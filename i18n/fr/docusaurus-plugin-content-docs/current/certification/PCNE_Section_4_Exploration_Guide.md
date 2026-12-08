@@ -6,7 +6,7 @@ description: "Préparez la section 4 de l'examen PCNE (connectivité hybride et 
 
 # Guide de préparation à la certification PCNE : Section 4 — Configuration et mise en œuvre de l'interconnectivité réseau hybride et multicloud (Configuring and implementing hybrid and multicloud network interconnectivity) (~16 % de l'examen) {#pcne-certification-preparation-guide-section-4--configuring-and-implementing-hybrid-and-multicloud-network-interconnectivity-16-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcne_section4.png" alt="Guide de préparation à la certification PCNE : Section 4 — Configuration et mise en œuvre de l'interconnectivité réseau hybride et multicloud (~16 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section4.png" alt="Guide de préparation à la certification PCNE : Section 4 — Configuration et mise en œuvre de l'interconnectivité réseau hybride et multicloud (~16 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud Network Engineer certification](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

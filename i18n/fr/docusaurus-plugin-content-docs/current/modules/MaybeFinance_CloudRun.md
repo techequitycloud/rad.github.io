@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Maybe Finance
 
 # Maybe Finance sur Google Cloud Run {#maybe-finance-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/MaybeFinance_CloudRun.png" alt="Maybe Finance sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MaybeFinance_CloudRun.png" alt="Maybe Finance sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Maybe (Maybe Finance) est une alternative open source auto-hébergée à Mint/Monarch
 pour la gestion des finances personnelles et du patrimoine — budgétisation, suivi de la valeur nette,

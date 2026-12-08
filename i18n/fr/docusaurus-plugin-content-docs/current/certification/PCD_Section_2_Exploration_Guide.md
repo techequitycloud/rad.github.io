@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen Professional Cloud Developer (P
 
 # Guide de préparation à la certification PCD : Section 2 — Création et test d'applications (Building and testing applications) (~23 % de l'examen) {#pcd-certification-preparation-guide-section-2--building-and-testing-applications-23-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcd_section2.png" alt="Guide de préparation à la certification PCD : Section 2 — Création et test d'applications (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section2.png" alt="Guide de préparation à la certification PCD : Section 2 — Création et test d'applications (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Professional Cloud Developer certification](https://cloud.google.com/learn/certification/cloud-developer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Windmill sur 
 
 # Windmill sur GKE Autopilot {#windmill-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Windmill_GKE.png" alt="Windmill sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_GKE.png" alt="Windmill sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Windmill est une plateforme de développement open source pour la création d'outils internes, de scripts, de flux et d'automatisations. Ce module déploie Windmill sur **GKE Autopilot** sur la base [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Tandoor sur G
 
 # Tandoor sur Google Cloud Run {#tandoor-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Tandoor_CloudRun.png" alt="Tandoor sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_CloudRun.png" alt="Tandoor sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tandoor Recipes est un gestionnaire de recettes et un planificateur de repas
 auto-hébergé, open source et sous licence AGPL-3.0, avec un backend API REST

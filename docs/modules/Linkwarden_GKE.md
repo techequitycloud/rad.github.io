@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Linkwarden on GKE Autopilot 
 
 # Linkwarden on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Linkwarden_GKE.png" alt="Linkwarden on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Linkwarden_GKE.png" alt="Linkwarden on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Linkwarden is an open-source, self-hosted bookmark manager that goes beyond
 simple link-saving: every bookmark can be automatically archived as a full-page

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de NocoDB sur GK
 
 # NocoDB sur GKE Autopilot {#nocodb-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/NocoDB_GKE.png" alt="NocoDB sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/NocoDB_GKE.png" alt="NocoDB sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 NocoDB est une alternative open source à Airtable qui transforme n'importe quelle
 base de données en une feuille de calcul intelligente avec une interface sans code,

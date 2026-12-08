@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Authentik sur 
 
 # Authentik sur Google Cloud Run {#authentik-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Authentik_CloudRun.png" alt="Authentik sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Authentik_CloudRun.png" alt="Authentik sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 authentik ([goauthentik.io](https://goauthentik.io/)) est un fournisseur d'identité
 open source (MIT, open-core) : authentification unique via OIDC et SAML, LDAP et

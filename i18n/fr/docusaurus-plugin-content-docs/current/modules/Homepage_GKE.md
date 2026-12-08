@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Homepage sur 
 
 # Homepage sur GKE Autopilot {#homepage-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Homepage_GKE.png" alt="Homepage sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homepage_GKE.png" alt="Homepage sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Homepage](https://gethomepage.dev/) (gethomepage/homepage) est un tableau de bord d'application/lanceur de services auto-hébergé et hautement personnalisable — une application Next.js 16 / Node 22 dont toute la configuration (services, favoris, widgets, mise en page) réside dans une poignée de fichiers YAML, avec des widgets optionnels d'état/statistiques en direct pour d'autres applications auto-hébergées que vous exécutez. Ce module déploie Homepage sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

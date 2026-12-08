@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de WordPress sur
 
 # WordPress sur Google Cloud Run {#wordpress-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wordpress_CloudRun.png" alt="WordPress sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wordpress_CloudRun.png" alt="WordPress sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 WordPress est le système de gestion de contenu le plus populaire au monde, alimentant plus de 43 % de tous les sites web à l'échelle mondiale. Ce module déploie WordPress sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

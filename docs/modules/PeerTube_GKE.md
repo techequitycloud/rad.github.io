@@ -5,7 +5,7 @@ description: "Configuration reference for deploying PeerTube on GKE Autopilot wi
 
 # PeerTube on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PeerTube_GKE.png" alt="PeerTube on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PeerTube_GKE.png" alt="PeerTube on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PeerTube is an open-source, ActivityPub-federated video hosting platform — a
 self-hosted YouTube alternative where independently-operated instances follow

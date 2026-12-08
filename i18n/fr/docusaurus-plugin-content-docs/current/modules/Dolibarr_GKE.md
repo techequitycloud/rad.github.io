@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Dolibarr sur 
 
 # Dolibarr sur GKE Autopilot {#dolibarr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Dolibarr_GKE.png" alt="Dolibarr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dolibarr_GKE.png" alt="Dolibarr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Dolibarr est une suite ERP et CRM gratuite et open source couvrant les clients et prospects,
 les devis, les commandes, les factures, les produits et les stocks, les RH, les projets et la comptabilité via une

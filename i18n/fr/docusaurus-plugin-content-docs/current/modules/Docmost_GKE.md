@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Docmost sur G
 
 # Docmost sur GKE Autopilot {#docmost-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Docmost_GKE.png" alt="Docmost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Docmost_GKE.png" alt="Docmost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Docmost est une plateforme wiki et de documentation collaborative en temps réel,
 open source (une alternative à Confluence/Notion) construite sur NestJS. Ce module déploie Docmost sur

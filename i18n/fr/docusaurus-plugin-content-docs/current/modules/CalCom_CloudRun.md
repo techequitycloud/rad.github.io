@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cal.com sur G
 
 # Cal.com sur Google Cloud Run {#calcom-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalCom_CloudRun.png" alt="Cal.com sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalCom_CloudRun.png" alt="Cal.com sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cal.com est une plateforme de planification open source, sous licence AGPL —
 l'alternative auto-hébergée à Calendly — construite avec **Next.js** et **Prisma**

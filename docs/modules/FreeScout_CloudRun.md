@@ -5,7 +5,7 @@ description: "Configuration reference for deploying FreeScout on Google Cloud Ru
 
 # FreeScout on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/FreeScout_CloudRun.png" alt="FreeScout on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FreeScout_CloudRun.png" alt="FreeScout on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 FreeScout is a free, self-hosted **help desk and shared-mailbox** platform built on
 Laravel (PHP) — it turns shared email inboxes into a collaborative ticket queue with

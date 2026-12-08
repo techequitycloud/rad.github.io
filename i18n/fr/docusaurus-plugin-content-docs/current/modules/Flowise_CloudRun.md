@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Flowise sur G
 
 # Flowise sur Google Cloud Run {#flowise-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Flowise_CloudRun.png" alt="Flowise sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Flowise_CloudRun.png" alt="Flowise sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Flowise est un constructeur de flux de travail visuels d'IA open source qui permet aux
 non-développeurs d'assembler des pipelines d'IA LangChain et LlamaIndex via une

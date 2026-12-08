@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de RAGFlow sur G
 
 # RAGFlow sur Google Cloud Run {#ragflow-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/RAGFlow_CloudRun.png" alt="RAGFlow sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_CloudRun.png" alt="RAGFlow sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 RAGFlow est une plateforme open source d'intelligence documentaire et de génération
 augmentée par récupération (RAG). Elle ingère des documents PDF, Word, des pages HTML

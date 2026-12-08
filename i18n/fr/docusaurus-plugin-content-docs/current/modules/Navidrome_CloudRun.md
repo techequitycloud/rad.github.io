@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Navidrome sur
 
 # Navidrome sur Google Cloud Run {#navidrome-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Navidrome_CloudRun.png" alt="Navidrome sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Navidrome_CloudRun.png" alt="Navidrome sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Navidrome est un serveur de streaming musical auto-hébergé, gratuit, open source
 (GPLv3) et compatible Subsonic, écrit en Go. Il scanne une bibliothèque musicale,

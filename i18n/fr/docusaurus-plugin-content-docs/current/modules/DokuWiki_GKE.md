@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de DokuWiki sur 
 
 # DokuWiki sur GKE Autopilot {#dokuwiki-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/DokuWiki_GKE.png" alt="DokuWiki sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/DokuWiki_GKE.png" alt="DokuWiki sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 DokuWiki est un wiki léger, conforme aux standards, **à fichiers plats** (sans base de données) qui
 stocke tout son contenu — pages, médias, plugins, utilisateurs et configuration — sous forme de

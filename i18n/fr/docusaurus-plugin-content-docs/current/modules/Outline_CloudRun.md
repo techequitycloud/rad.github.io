@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Outline sur Go
 
 # Outline sur Google Cloud Run {#outline-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Outline_CloudRun.png" alt="Outline sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_CloudRun.png" alt="Outline sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Outline est une base de connaissances et un wiki d'équipe rapide et collaboratif, de style Notion, avec édition en temps réel, documents Markdown riches et recherche puissante — une alternative open source à Confluence et Notion. Ce module déploie Outline sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

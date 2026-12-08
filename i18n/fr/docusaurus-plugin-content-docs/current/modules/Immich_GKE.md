@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Immich sur GKE
 
 # Immich sur GKE Autopilot {#immich-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Immich_GKE.png" alt="Immich sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Immich_GKE.png" alt="Immich sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Immich est une plateforme open source de gestion de photos et de vidéos auto-hébergée, sous licence AGPL-3.0 — une alternative à Google Photos avec sauvegarde automatique mobile, une chronologie, des albums, le partage, la recherche intelligente basée sur CLIP et la reconnaissance faciale. Toutes les fonctionnalités sont gratuites : la clé de produit optionnelle à 99 $ est un badge de soutien uniquement, sans aucune restriction de fonctionnalités. Ce module déploie Immich sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 

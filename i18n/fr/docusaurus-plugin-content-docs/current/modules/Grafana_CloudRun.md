@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Grafana sur G
 
 # Grafana sur Google Cloud Run {#grafana-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Grafana_CloudRun.png" alt="Grafana sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grafana_CloudRun.png" alt="Grafana sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Grafana est la première plateforme open source d'observabilité et d'analyse au
 monde, utilisée par plus de 10 millions d'utilisateurs dans des organisations

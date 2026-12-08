@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Crawl4AI sur 
 
 # Crawl4AI sur GKE Autopilot {#crawl4ai-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Crawl4AI_GKE.png" alt="Crawl4AI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Crawl4AI_GKE.png" alt="Crawl4AI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Crawl4AI est un crawler et scraper web open source compatible LLM. Ce module
 déploie Crawl4AI sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md),

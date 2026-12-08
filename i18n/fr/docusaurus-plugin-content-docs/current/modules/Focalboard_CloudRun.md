@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Focalboard su
 
 # Focalboard sur Google Cloud Run {#focalboard-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Focalboard_CloudRun.png" alt="Focalboard sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Focalboard_CloudRun.png" alt="Focalboard sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Focalboard est un serveur Kanban et de gestion de projets auto-hébergé et open source issu du
 projet Mattermost — un backend Go servant un frontend React construit pour gérer les tâches,

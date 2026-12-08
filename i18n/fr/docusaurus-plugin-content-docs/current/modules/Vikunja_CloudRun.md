@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Vikunja sur G
 
 # Vikunja sur Google Cloud Run {#vikunja-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Vikunja_CloudRun.png" alt="Vikunja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vikunja_CloudRun.png" alt="Vikunja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vikunja est une application open source auto-hébergée de gestion de tâches et de
 projets — listes, tableaux kanban, diagrammes de Gantt, calendriers, rappels et

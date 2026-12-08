@@ -5,7 +5,7 @@ description: "Prepare for the Professional Cloud Network Engineer (PCNE) exam Se
 
 # PCNE Certification Preparation Guide: Section 6 — Configuring, implementing and managing a cloud network security solution (~13% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcne_section6.png" alt="PCNE Certification Preparation Guide: Section 6 — Configuring, implementing and managing a cloud network security solution (~13% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section6.png" alt="PCNE Certification Preparation Guide: Section 6 — Configuring, implementing and managing a cloud network security solution (~13% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Network security is RAD's strongest suit in this exam after GKE networking. Both deployment engines build a production-shaped **Cloud Armor** policy (preconfigured OWASP rules, Adaptive Protection, rate-based banning), the platform VPC implements **tag-based firewall micro-segmentation**, and **Cloud NAT** handles all internet egress for private workloads. Cloud NGFW policies, Secure Web Proxy, NVAs, Packet Mirroring, and Network Security Integration are study-only. Deploy the **Global Edge** profile for 6.1 and the **VPC Foundation** profile for 6.2–6.4. Modules exercised: `App_CloudRun`, `App_GKE`, `Services_GCP`.
 

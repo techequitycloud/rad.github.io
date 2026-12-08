@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Snipe-IT sur 
 
 # Snipe-IT sur Google Cloud Run {#snipe-it-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SnipeIT_CloudRun.png" alt="Snipe-IT sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SnipeIT_CloudRun.png" alt="Snipe-IT sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Snipe-IT est un système de gestion des actifs informatiques et des stocks,
 gratuit et open source, utilisé pour suivre le matériel, les licences

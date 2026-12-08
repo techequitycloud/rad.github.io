@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Umami sur GKE 
 
 # Module Umami GKE — Guide de configuration {#umami-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Umami_GKE.png" alt="Module Umami GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Umami_GKE.png" alt="Module Umami GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Umami_GKE`. `Umami_GKE` est un **module enveloppe** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Umami_Common`](./Umami_Common) pour déployer la plateforme d'analyse web axée sur la confidentialité [Umami](https://umami.is/) sur Google Kubernetes Engine (GKE) Autopilot.
 

@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen PCA — gestion et provisionnem
 
 # Guide de préparation à la certification PCA : Section 2 — Gestion et provisionnement d'une infrastructure de solution cloud (Managing and provisioning a cloud solution infrastructure) (~17,5 % de l'examen) {#pca-certification-preparation-guide-section-2--managing-and-provisioning-a-cloud-solution-infrastructure-175-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pca_section2.png" alt="Guide de préparation à la certification PCA : Section 2 — Gestion et provisionnement d'une infrastructure de solution cloud (~17.5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section2.png" alt="Guide de préparation à la certification PCA : Section 2 — Gestion et provisionnement d'une infrastructure de solution cloud (~17.5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Professional Cloud Architect certification](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Trilium sur G
 
 # Trilium sur Google Cloud Run {#trilium-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Trilium_CloudRun.png" alt="Trilium sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Trilium_CloudRun.png" alt="Trilium sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Trilium Notes (le fork **TriliumNext** activement maintenu — pas le projet archivé
 `zadam/trilium`) est une application de prise de notes hiérarchique, auto-hébergée et open source

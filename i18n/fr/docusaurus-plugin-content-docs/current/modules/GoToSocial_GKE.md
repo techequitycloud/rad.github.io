@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de GoToSocial su
 
 # GoToSocial sur GKE Autopilot {#gotosocial-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/GoToSocial_GKE.png" alt="GoToSocial sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoToSocial_GKE.png" alt="GoToSocial sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GoToSocial est un serveur ActivityPub/Fediverse léger et auto-hébergé — une
 petite alternative à Mastodon, écrit sous la forme d'un unique binaire Go

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de l'agent Data 
 
 # Agent Data Analyst sur Google Cloud Run {#data-analyst-agent-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/DataAnalyst_CloudRun.png" alt="Agent Data Analyst sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/DataAnalyst_CloudRun.png" alt="Agent Data Analyst sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 L'agent Data Analyst permet à un utilisateur de télécharger un petit fichier de données (CSV, TSV, JSON, texte brut ou Excel) et de poser des questions à son sujet en langage clair. Contrairement à un assistant de chat typique, il ne devine jamais : il écrit du vrai Python (pandas/numpy/matplotlib) et l'exécute — isolé à l'intérieur du [lanceur de sandbox](https://docs.cloud.google.com/run/docs/configuring/services/sandboxes) de Cloud Run (gVisor) — pour calculer la réponse réelle, et peut renvoyer un véritable graphique avec son explication. Ce module déploie l'agent sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

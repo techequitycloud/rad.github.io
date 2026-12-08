@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Ghost sur Goo
 
 # Ghost sur Google Cloud Run {#ghost-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ghost_CloudRun.png" alt="Ghost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghost_CloudRun.png" alt="Ghost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ghost est une plateforme de publication open source moderne qui alimente plus de 2 millions de publications avec des fonctionnalités intégrées d'adhésion, d'abonnements et de newsletters. Ce module déploie Ghost sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

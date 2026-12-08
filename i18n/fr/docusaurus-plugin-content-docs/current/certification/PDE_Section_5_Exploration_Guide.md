@@ -6,7 +6,7 @@ description: "Préparez la section 5 de l'examen Professional Cloud DevOps Engin
 
 # Guide de préparation à la certification PDE : Section 5 — Optimiser les performances et les coûts (Optimizing performance and cost) (~12 % de l'examen) {#pde-certification-preparation-guide-section-5--optimizing-performance-and-cost-12-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pde_section5.png" alt="Guide de préparation à la certification PDE : section 5 — Optimiser les performances et les coûts (~12 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section5.png" alt="Guide de préparation à la certification PDE : section 5 — Optimiser les performances et les coûts (~12 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

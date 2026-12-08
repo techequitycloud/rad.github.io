@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenEMR sur Go
 
 # OpenEMR sur Google Cloud Run {#openemr-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenEMR_CloudRun.png" alt="OpenEMR sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenEMR_CloudRun.png" alt="OpenEMR sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenEMR est le système de dossiers de santé électroniques (DSE) et de gestion de cabinet
 open source le plus largement adopté au monde, utilisé par plus de 100 000

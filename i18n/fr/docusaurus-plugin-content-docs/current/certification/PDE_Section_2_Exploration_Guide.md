@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen Professional Cloud DevOps Engin
 
 # Guide de préparation à la certification PDE : Section 2 — Concevoir et mettre en œuvre des pipelines CI/CD, y compris les tests continus, pour les charges de travail applicatives, d'infrastructure et de machine learning (Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads) (~25 % de l'examen) {#pde-certification-preparation-guide-section-2--building-and-implementing-cicd-pipelines-including-continuous-testing-for-application-infrastructure-and-machine-learning-workloads-25-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pde_section2.png" alt="Guide de préparation à la certification PDE : section 2 — Concevoir et mettre en œuvre des pipelines CI/CD, y compris les tests continus, pour les charges de travail applicatives, d'infrastructure et de machine learning (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section2.png" alt="Guide de préparation à la certification PDE : section 2 — Concevoir et mettre en œuvre des pipelines CI/CD, y compris les tests continus, pour les charges de travail applicatives, d'infrastructure et de machine learning (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mattermost su
 
 # Module Mattermost GKE — Guide de configuration {#mattermost-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mattermost_GKE.png" alt="Module Mattermost GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mattermost_GKE.png" alt="Module Mattermost GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Mattermost_GKE`. `Mattermost_GKE` est un **module wrapper** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Mattermost_Common`](./Mattermost_Common) pour déployer [Mattermost](https://mattermost.com/) — une plateforme de messagerie et de collaboration d'équipe open source et auto-hébergeable — sur Google Kubernetes Engine (GKE) Autopilot.
 

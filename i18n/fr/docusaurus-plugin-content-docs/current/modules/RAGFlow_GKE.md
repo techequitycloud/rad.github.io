@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de RAGFlow sur G
 
 # RAGFlow sur GKE Autopilot {#ragflow-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/RAGFlow_GKE.png" alt="RAGFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_GKE.png" alt="RAGFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 RAGFlow est une plateforme open source d'intelligence documentaire et de génération augmentée par récupération (RAG).
 Elle ingère des PDF, des documents Word, des pages HTML et d'autres formats, les segmente et les intègre,

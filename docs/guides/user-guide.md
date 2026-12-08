@@ -5,7 +5,7 @@ description: "RAD Platform user guide — building a solution from a plain descr
 
 # User Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/User_Guide.png" alt="User Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/User_Guide.png" alt="User Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 This guide is for anyone using RAD to deploy and manage cloud modules — the default **User** role. New to RAD? Start with [Using RAD](using-rad.md).
 

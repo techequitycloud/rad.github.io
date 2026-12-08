@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kestra sur Go
 
 # Kestra sur Google Cloud Run {#kestra-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kestra_CloudRun.png" alt="Kestra sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kestra_CloudRun.png" alt="Kestra sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kestra est une plateforme d'orchestration de données open source (Apache 2.0) pour la
 construction, la planification et la surveillance de pipelines ETL/ELT, de jobs batch et

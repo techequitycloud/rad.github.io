@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Tandoor sur G
 
 # Tandoor sur GKE Autopilot {#tandoor-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Tandoor_GKE.png" alt="Tandoor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_GKE.png" alt="Tandoor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tandoor Recipes est un gestionnaire de recettes et un planificateur de repas auto-hébergé, open source et sous licence AGPL-3.0, avec un backend API REST Python/Django et un frontend Vue 3 intégré. Ce module déploie Tandoor sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

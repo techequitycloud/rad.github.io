@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Bank of Antho
 
 # Bank of Anthos multi-cluster sur GKE {#multi-cluster-bank-of-anthos-on-gke}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/MC_Bank_GKE.png" alt="Bank of Anthos multi-cluster sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MC_Bank_GKE.png" alt="Bank of Anthos multi-cluster sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce module déploie **Bank of Anthos** — la démo bancaire de microservices open source de Google — sur **plusieurs clusters GKE dans plusieurs régions**, connectés ensemble comme une seule plateforme d'application. C'est un module autonome et indépendant : il construit son propre VPC, crée chaque cluster GKE, les enregistre tous dans une **Flotte GKE**, les joint en un seul **Cloud Service Mesh multi-primaire**, et les met en façade avec une **passerelle multi-cluster / équilibreur de charge externe global** afin qu'une seule adresse publique serve la région saine la plus proche.
 

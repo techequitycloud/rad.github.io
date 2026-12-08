@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Komga sur GKE
 
 # Komga sur GKE Autopilot {#komga-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Komga_GKE.png" alt="Komga sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Komga_GKE.png" alt="Komga sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Komga est un serveur multimédia gratuit, open source et auto-hébergé pour les
 collections de bandes dessinées, mangas et livres numériques (Kotlin/Java, Spring

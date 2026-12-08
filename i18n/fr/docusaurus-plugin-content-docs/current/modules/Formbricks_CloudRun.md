@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Formbricks su
 
 # Formbricks sur Google Cloud Run {#formbricks-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Formbricks_CloudRun.png" alt="Formbricks sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Formbricks_CloudRun.png" alt="Formbricks sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/Formbricks_CloudRun`. Il couvre l'architecture, IAM, les variables de configuration, les comportements spécifiques à Formbricks et les modèles opérationnels pour le déploiement de Formbricks sur Google Cloud Run (v2).
 

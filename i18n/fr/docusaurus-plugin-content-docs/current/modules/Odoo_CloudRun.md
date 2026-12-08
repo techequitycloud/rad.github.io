@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Odoo sur Googl
 
 # Odoo sur Cloud Run {#odoo-on-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Odoo_CloudRun.png" alt="Odoo sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Odoo_CloudRun.png" alt="Odoo sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Odoo est une suite ERP open source complète avec plus de 12 millions d'utilisateurs et des
 modules couvrant le CRM, la comptabilité, les stocks, la fabrication, les RH et le commerce

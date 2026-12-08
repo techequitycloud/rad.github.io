@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Calibre-Web s
 
 # Calibre-Web sur Google Cloud Run {#calibre-web-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalibreWeb_CloudRun.png" alt="Calibre-Web sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalibreWeb_CloudRun.png" alt="Calibre-Web sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Calibre-Web est une application web propre et auto-hébergée pour parcourir, lire et
 télécharger des livres électroniques à partir d'une bibliothèque Calibre existante — elle

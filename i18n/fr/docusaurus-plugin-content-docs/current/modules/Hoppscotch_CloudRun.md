@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Hoppscotch su
 
 # Hoppscotch sur Google Cloud Run {#hoppscotch-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hoppscotch_CloudRun.png" alt="Hoppscotch sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hoppscotch_CloudRun.png" alt="Hoppscotch sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Hoppscotch est une plateforme de développement d'API open source, de type Postman,
 pour concevoir, envoyer et inspecter des requêtes HTTP, GraphQL et WebSocket

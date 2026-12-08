@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Maybe Finance
 
 # Maybe Finance sur GKE Autopilot {#maybe-finance-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/MaybeFinance_GKE.png" alt="Maybe Finance sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MaybeFinance_GKE.png" alt="Maybe Finance sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Maybe (Maybe Finance) est une alternative open-source et auto-hébergée à
 Mint/Monarch pour la gestion des finances personnelles et du patrimoine —

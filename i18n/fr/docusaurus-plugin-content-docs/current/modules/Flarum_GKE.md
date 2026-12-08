@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Flarum sur GK
 
 # Flarum sur GKE Autopilot {#flarum-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Flarum_GKE.png" alt="Flarum sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Flarum_GKE.png" alt="Flarum sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Flarum est une plateforme de forum et de discussion gratuite et open source —
 une alternative moderne et extensible aux logiciels de forum traditionnels,

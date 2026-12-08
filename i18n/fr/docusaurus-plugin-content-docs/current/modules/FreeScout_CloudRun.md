@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de FreeScout sur
 
 # FreeScout sur Google Cloud Run {#freescout-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/FreeScout_CloudRun.png" alt="FreeScout sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FreeScout_CloudRun.png" alt="FreeScout sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 FreeScout est une plateforme **de service d'assistance et de boîte de réception partagée** gratuite et auto-hébergée, basée sur Laravel (PHP). Elle transforme les boîtes de réception e-mail partagées en une file d'attente de tickets collaborative avec des conversations, des tags, des réponses enregistrées, un profil client, une API REST et un système de plugins. Ce module déploie FreeScout sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

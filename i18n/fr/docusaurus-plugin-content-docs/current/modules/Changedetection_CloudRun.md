@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Changedetecti
 
 # Changedetection sur Google Cloud Run {#changedetection-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Changedetection_CloudRun.png" alt="Changedetection sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Changedetection_CloudRun.png" alt="Changedetection sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 changedetection.io est un service open source auto-hébergé qui surveille les pages web
 pour détecter les changements et envoie des notifications lorsqu'ils se produisent. Ce

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Seerr sur GKE
 
 # Seerr sur GKE Autopilot {#seerr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Seerr_GKE.png" alt="Seerr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Seerr_GKE.png" alt="Seerr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Seerr est la fusion en 2026 de **Jellyseerr** et **Overseerr** — une interface
 utilisateur de requêtes open source, sous licence MIT, qui se place devant un

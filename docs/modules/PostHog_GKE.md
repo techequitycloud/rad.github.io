@@ -5,7 +5,7 @@ description: "Configuration reference for deploying PostHog on GKE Autopilot wit
 
 # PostHog on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PostHog_GKE.png" alt="PostHog on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PostHog_GKE.png" alt="PostHog on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PostHog is an open-source product-analytics platform — event analytics, session replay,
 feature flags, A/B testing, and funnels — released under a hybrid MIT/PostHog-commercial

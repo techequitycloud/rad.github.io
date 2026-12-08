@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Unleash sur Go
 
 # Unleash sur Google Cloud Run {#unleash-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Unleash_CloudRun.png" alt="Unleash sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Unleash_CloudRun.png" alt="Unleash sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Unleash est une plateforme open source, sous licence Apache 2.0, de gestion de
 fonctionnalités (feature flags) et de bascules (toggles) pour la livraison

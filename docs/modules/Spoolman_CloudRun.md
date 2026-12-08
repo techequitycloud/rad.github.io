@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Spoolman on Google Cloud Run
 
 # Spoolman on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Spoolman_CloudRun.png" alt="Spoolman on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Spoolman_CloudRun.png" alt="Spoolman on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Spoolman is a free, open-source inventory and usage tracker for 3D-printing
 filament spools — vendors, materials, remaining weight, cost per spool, and

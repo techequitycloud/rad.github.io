@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kavita sur Go
 
 # Kavita sur Google Cloud Run {#kavita-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kavita_CloudRun.png" alt="Kavita sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kavita_CloudRun.png" alt="Kavita sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kavita est un serveur de bibliothèque numérique et de lecture rapide, auto-hébergé, pour les bandes dessinées, les mangas et les livres électroniques — une interface utilisateur web de lecture propre, des flux OPDS, des collections, des listes de lecture et une recherche en texte intégral dans votre bibliothèque, construit sur .NET avec une base de données SQLite interne. Ce module déploie Kavita sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Homepage sur 
 
 # Homepage sur Google Cloud Run {#homepage-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Homepage_CloudRun.png" alt="Homepage sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homepage_CloudRun.png" alt="Homepage sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Homepage](https://gethomepage.dev/) (gethomepage/homepage) est un tableau de
 bord d'applications/lanceur de services auto-hébergé et hautement

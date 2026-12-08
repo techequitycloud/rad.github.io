@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LobeChat sur 
 
 # LobeChat sur GKE Autopilot {#lobechat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LobeChat_GKE.png" alt="LobeChat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LobeChat_GKE.png" alt="LobeChat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LobeChat est une interface utilisateur de chat LLM moderne et open source (construite avec Next.js) qui permet aux utilisateurs de converser avec de nombreux fournisseurs de modèles — OpenAI, Anthropic, Google et d'autres — via une interface soignée unique, les utilisateurs fournissant leurs propres clés API côté client. Ce module déploie LobeChat sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

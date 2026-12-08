@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Invoice Ninja 
 
 # Invoice Ninja sur Google Cloud Run {#invoice-ninja-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/InvoiceNinja_CloudRun.png" alt="Invoice Ninja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/InvoiceNinja_CloudRun.png" alt="Invoice Ninja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/InvoiceNinja_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Invoice Ninja et les modèles opérationnels pour le déploiement d'Invoice Ninja sur Google Cloud Run (v2).
 

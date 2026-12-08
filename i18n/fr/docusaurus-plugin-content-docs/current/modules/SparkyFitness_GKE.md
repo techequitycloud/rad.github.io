@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de SparkyFitness
 
 # SparkyFitness sur GKE Autopilot {#sparkyfitness-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SparkyFitness_GKE.png" alt="SparkyFitness sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SparkyFitness_GKE.png" alt="SparkyFitness sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 SparkyFitness est un outil auto-hébergé, assisté par l'IA, de suivi familial de
 l'alimentation, de la forme physique, de l'eau et de la santé, construit avec un

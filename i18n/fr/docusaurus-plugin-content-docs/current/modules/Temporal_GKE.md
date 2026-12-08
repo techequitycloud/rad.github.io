@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Temporal sur 
 
 # Temporal sur GKE Autopilot {#temporal-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Temporal_GKE.png" alt="Temporal sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Temporal_GKE.png" alt="Temporal sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Temporal est un moteur d'orchestration de workflows open source utilisé par des
 organisations comme Stripe, Netflix, Coinbase et HashiCorp pour construire des

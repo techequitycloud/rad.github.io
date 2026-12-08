@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Paperless sur
 
 # Module Paperless-ngx GKE — Guide de configuration {#paperless-ngx-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Paperless_GKE.png" alt="Module Paperless-ngx GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Paperless_GKE.png" alt="Module Paperless-ngx GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Paperless_GKE`. `Paperless_GKE` est un **module enveloppe** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Paperless_Common`](./Paperless_Common) pour déployer [Paperless-ngx](https://docs.paperless-ngx.com/) — un système de gestion de documents open source avec OCR, recherche plein texte et étiquetage automatisé — sur Google Kubernetes Engine (GKE) Autopilot.
 

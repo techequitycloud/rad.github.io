@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LiteLLM sur G
 
 # LiteLLM sur Google Cloud Run {#litellm-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LiteLLM_CloudRun.png" alt="LiteLLM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LiteLLM_CloudRun.png" alt="LiteLLM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LiteLLM est un proxy LLM open source et une passerelle IA qui fournit une API
 unifiée compatible OpenAI pour plus de 100 fournisseurs, y compris OpenAI,

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Hoppscotch su
 
 # Hoppscotch sur GKE Autopilot {#hoppscotch-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hoppscotch_GKE.png" alt="Hoppscotch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hoppscotch_GKE.png" alt="Hoppscotch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Hoppscotch est une plateforme de développement d'API open source, de type Postman,
 pour concevoir, envoyer et inspecter des requêtes HTTP, GraphQL et WebSocket

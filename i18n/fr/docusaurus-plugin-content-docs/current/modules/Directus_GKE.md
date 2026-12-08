@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Directus sur 
 
 # Directus sur GKE Autopilot {#directus-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Directus_GKE.png" alt="Directus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Directus_GKE.png" alt="Directus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Directus est une plateforme open source de CMS headless et de Backend-as-a-Service (BaaS) qui enveloppe toute base de données SQL avec des API REST et GraphQL auto-générées et une application d'administration sans code. Ce module déploie Directus sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

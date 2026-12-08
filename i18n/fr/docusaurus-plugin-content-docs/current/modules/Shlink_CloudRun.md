@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Shlink sur Go
 
 # Shlink sur Google Cloud Run {#shlink-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Shlink_CloudRun.png" alt="Shlink sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Shlink_CloudRun.png" alt="Shlink sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Shlink est un raccourcisseur d'URL auto-hébergé et open source avec des analyses de visites détaillées, la génération de codes QR et une API REST complète. Ce module déploie Shlink sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

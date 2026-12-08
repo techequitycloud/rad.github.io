@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Apache Superset on GKE Autop
 
 # Apache Superset on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Superset_GKE.png" alt="Apache Superset on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Superset_GKE.png" alt="Apache Superset on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Apache Superset is an open-source data exploration and visualisation platform trusted
 by organisations worldwide. This module deploys Superset on **GKE Autopilot** on top

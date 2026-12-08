@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AdGuard Home s
 
 # AdGuard Home sur GKE Autopilot {#adguard-home-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/AdGuardHome_GKE.png" alt="AdGuard Home sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AdGuardHome_GKE.png" alt="AdGuard Home sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **CRITIQUE — à lire avant de déployer.** La valeur principale d'AdGuard Home est le blocage des publicités/traqueurs DNS à l'échelle du réseau, ce qui nécessite que les clients l'interrogent via DNS sur le port 53 (TCP+UDP). **Ce module utilise le modèle de passerelle HTTP(S) standard de GKE, qui ne peut pas exposer le port 53 brut.** (Un `Service
 > type=LoadBalancer` L4 brut secondaire pour le port 53 est possible en principe sur GKE — contrairement à Cloud Run, qui ne peut pas le faire quelle que soit la configuration — mais est explicitement **hors de portée** pour la première version de ce module.) Ce module déploie **uniquement la console d'administration web** d'AdGuard Home (port 3000) pour la gestion des listes de filtres, des règles personnalisées et des paramètres clients. **L'instance déployée n'est PAS accessible en tant que résolveur DNS public.** Voir la [§6 Pièges de configuration](#6-configuration-pitfalls--sensible-defaults) pour l'explication complète.

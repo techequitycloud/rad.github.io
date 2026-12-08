@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de MongoDB sur G
 
 # MongoDB sur GKE Autopilot {#mongodb-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/MongoDB_GKE.png" alt="MongoDB sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MongoDB_GKE.png" alt="MongoDB sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 MongoDB est la base de données de documents NoSQL la plus populaire au monde,
 utilisée par des organisations de toutes tailles pour la gestion de contenu,

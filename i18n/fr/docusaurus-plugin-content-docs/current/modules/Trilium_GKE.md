@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Trilium sur G
 
 # Trilium sur GKE Autopilot {#trilium-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Trilium_GKE.png" alt="Trilium sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Trilium_GKE.png" alt="Trilium sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Trilium Notes (le fork **TriliumNext** activement maintenu — pas le
 `zadam/trilium` archivé) est une application de prise de notes open source,

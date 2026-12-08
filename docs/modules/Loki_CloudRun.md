@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Loki on Google Cloud Run wit
 
 # Loki on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Loki_CloudRun.png" alt="Loki on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Loki_CloudRun.png" alt="Loki on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Grafana Loki is a horizontally-scalable, highly-available log aggregation system —
 often described as "Prometheus for logs." Unlike full-text log indexers, Loki

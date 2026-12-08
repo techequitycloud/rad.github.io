@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Langfuse sur 
 
 # Langfuse sur GKE Autopilot {#langfuse-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Langfuse_GKE.png" alt="Langfuse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Langfuse_GKE.png" alt="Langfuse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Langfuse est une plateforme open source (licence MIT) d'ingénierie et d'observabilité LLM — traçage, gestion des invites, évaluations et métriques pour les applications basées sur de grands modèles linguistiques. Ce module déploie Langfuse sur **GKE Autopilot** sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 

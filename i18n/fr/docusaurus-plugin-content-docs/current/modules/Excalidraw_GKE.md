@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Excalidraw sur
 
 # Excalidraw sur GKE Autopilot {#excalidraw-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Excalidraw_GKE.png" alt="Excalidraw sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Excalidraw_GKE.png" alt="Excalidraw sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Excalidraw est un tableau blanc virtuel open source (MIT) pour esquisser des
 diagrammes, des wireframes et des dessins collaboratifs rapides de style

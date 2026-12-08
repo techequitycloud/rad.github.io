@@ -6,7 +6,7 @@ description: "Préparez la section 4 de l'examen PCD — intégration d'applicat
 
 # Guide de préparation à la certification PCD : Section 4 — Intégration d'applications aux services Google Cloud (Integrating applications with Google Cloud services) (~21 % de l'examen) {#pcd-certification-preparation-guide-section-4--integrating-applications-with-google-cloud-services-21-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcd_section4.png" alt="Guide de préparation à la certification PCD : Section 4 — Intégration d'applications aux services Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section4.png" alt="Guide de préparation à la certification PCD : Section 4 — Intégration d'applications aux services Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Professional Cloud Developer certification](https://cloud.google.com/learn/certification/cloud-developer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

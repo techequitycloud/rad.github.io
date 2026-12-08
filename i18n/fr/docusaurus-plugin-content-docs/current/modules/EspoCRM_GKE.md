@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'EspoCRM sur GK
 
 # EspoCRM sur GKE Autopilot {#espocrm-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/EspoCRM_GKE.png" alt="EspoCRM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/EspoCRM_GKE.png" alt="EspoCRM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 EspoCRM est une plateforme de gestion de la relation client (CRM) open source, sous licence
 GPLv3, basée sur PHP et Apache. Ce module déploie EspoCRM sur **GKE Autopilot** au-dessus

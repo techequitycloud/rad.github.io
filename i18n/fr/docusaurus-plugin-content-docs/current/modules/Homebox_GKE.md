@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Homebox sur G
 
 # Homebox sur GKE Autopilot {#homebox-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Homebox_GKE.png" alt="Homebox sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homebox_GKE.png" alt="Homebox sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Homebox est un système open-source d'inventaire et d'organisation domestique auto-hébergé, doté d'un backend API Go REST (style Echo, ORM Ent) et d'un frontend Vue 3/Nuxt intégré au même binaire — suivez les articles, joignez des photos et organisez-les par emplacement. Ce module déploie Homebox sur **GKE Autopilot** sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cloudreve sur
 
 # Cloudreve sur Google Cloud Run {#cloudreve-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Cloudreve_CloudRun.png" alt="Cloudreve sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Cloudreve_CloudRun.png" alt="Cloudreve sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cloudreve est une plateforme de stockage cloud et de partage de fichiers
 open-source et auto-hébergée populaire, écrite en Go. Elle fournit une

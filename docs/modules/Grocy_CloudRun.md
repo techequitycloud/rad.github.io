@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Grocy on Google Cloud Run wi
 
 # Grocy on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Grocy_CloudRun.png" alt="Grocy on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grocy_CloudRun.png" alt="Grocy on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Grocy](https://grocy.info/) is a self-hosted grocery and household ERP: inventory
 tracking with barcode scanning, chore/task management, shopping lists, and meal

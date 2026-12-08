@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Plane sur GKE
 
 # Plane sur GKE Autopilot {#plane-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Plane_GKE.png" alt="Plane sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Plane_GKE.png" alt="Plane sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Plane est un outil open source de gestion de projet et de suivi des problèmes
 (une alternative à Jira / Linear / Asana) couvrant les problèmes, les sprints,

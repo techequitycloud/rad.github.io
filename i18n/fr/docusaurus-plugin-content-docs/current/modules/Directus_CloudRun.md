@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Directus sur 
 
 # Directus sur Cloud Run {#directus-on-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Directus_CloudRun.png" alt="Directus sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Directus_CloudRun.png" alt="Directus sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Directus est une plateforme open source de CMS headless et de Backend-as-a-Service (BaaS) qui enveloppe toute base de données SQL avec des API REST et GraphQL auto-générées et une application d'administration sans code. Ce module déploie Directus sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

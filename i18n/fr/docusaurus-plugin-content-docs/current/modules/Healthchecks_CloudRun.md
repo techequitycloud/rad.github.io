@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Healthchecks 
 
 # Healthchecks sur Google Cloud Run {#healthchecks-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Healthchecks_CloudRun.png" alt="Healthchecks sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Healthchecks_CloudRun.png" alt="Healthchecks sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Healthchecks est un service open source et auto-hébergé de surveillance de tâches cron et de battements de cœur : les tâches planifiées le "pingent" en cas de succès (ou une tâche le pinge périodiquement et Healthchecks surveille un ping manqué), et il vous alerte par e-mail, Slack, SMS ou l'une des plus de 100 autres intégrations lorsqu'un ping est en retard ou manquant. Ce module déploie Healthchecks sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

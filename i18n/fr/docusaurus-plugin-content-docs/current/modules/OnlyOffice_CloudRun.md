@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OnlyOffice sur
 
 # OnlyOffice sur Google Cloud Run {#onlyoffice-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OnlyOffice_CloudRun.png" alt="OnlyOffice sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OnlyOffice_CloudRun.png" alt="OnlyOffice sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ONLYOFFICE Document Server est une suite bureautique collaborative en ligne open source
 pour la co-édition en temps réel de documents texte, feuilles de calcul, présentations, PDF et formulaires —

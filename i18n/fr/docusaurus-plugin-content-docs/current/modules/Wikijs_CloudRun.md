@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Wiki.js sur G
 
 # Wiki.js sur Google Cloud Run {#wikijs-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wikijs_CloudRun.png" alt="Wiki.js sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wikijs_CloudRun.png" alt="Wiki.js sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wiki.js est une plateforme wiki open source puissante conçue pour les équipes qui ont besoin d'une gestion des connaissances moderne et rapide avec un contrôle de version basé sur Git et une expérience d'écriture claire. Ce module déploie Wiki.js sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

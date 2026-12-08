@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de CloudBeaver s
 
 # CloudBeaver sur GKE Autopilot {#cloudbeaver-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CloudBeaver_GKE.png" alt="CloudBeaver sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CloudBeaver_GKE.png" alt="CloudBeaver sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 CloudBeaver est un gestionnaire de bases de données web, accessible par navigateur, issu du projet DBeaver — une console d'administration unique pour se connecter et interroger PostgreSQL, MySQL, SQL Server, Oracle, SQLite et de nombreux autres moteurs. Ce module déploie CloudBeaver sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

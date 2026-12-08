@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Dify sur GKE 
 
 # Dify sur GKE Autopilot {#dify-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Dify_GKE.png" alt="Dify sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dify_GKE.png" alt="Dify sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Dify est une plateforme open source de développement d'applications LLM pour la création
 d'applications d'IA de qualité production avec un constructeur de flux de travail visuel, un

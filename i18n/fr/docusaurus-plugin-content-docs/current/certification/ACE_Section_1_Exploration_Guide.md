@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen Associate Cloud Engineer (ACE) 
 
 # Guide de préparation à la certification ACE : Section 1 — Configuration d'un environnement de solution cloud (Setting up a cloud solution environment) (~20 % de l'examen) {#ace-certification-preparation-guide-section-1--setting-up-a-cloud-solution-environment-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/ace_section1.png" alt="Guide de préparation à la certification ACE : Section 1 — Configuration d'un environnement de solution cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/ace_section1.png" alt="Guide de préparation à la certification ACE : Section 1 — Configuration d'un environnement de solution cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Associate Cloud Engineer](https://cloud.google.com/learn/certification/cloud-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

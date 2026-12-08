@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Outline sur GK
 
 # Outline sur GKE Autopilot {#outline-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Outline_GKE.png" alt="Outline sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_GKE.png" alt="Outline sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Outline est une base de connaissances et un wiki d'équipe open source de style
 Notion : documents Markdown collaboratifs en temps réel, recherche en texte

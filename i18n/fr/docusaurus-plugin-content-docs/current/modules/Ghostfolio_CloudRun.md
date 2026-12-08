@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Ghostfolio su
 
 # Ghostfolio sur Google Cloud Run {#ghostfolio-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ghostfolio_CloudRun.png" alt="Ghostfolio sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghostfolio_CloudRun.png" alt="Ghostfolio sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ghostfolio est une application open source de gestion de patrimoine sous licence
 AGPL, permettant de suivre la valeur nette, les portefeuilles d'investissement et

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Linkwarden su
 
 # Linkwarden sur GKE Autopilot {#linkwarden-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Linkwarden_GKE.png" alt="Linkwarden sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Linkwarden_GKE.png" alt="Linkwarden sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Linkwarden est un gestionnaire de signets open source auto-hébergé qui va au-delà de la simple sauvegarde de liens : chaque signet peut être automatiquement archivé sous forme de capture d'écran pleine page, de PDF et d'instantané « monolithe » en un seul fichier à l'aide d'un Chrome sans interface graphique intégré, de sorte que vos liens continuent de fonctionner même après que la page source ait changé ou disparu. Ce module déploie Linkwarden sur **GKE Autopilot** en s'appuyant sur le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

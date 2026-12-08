@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mautic sur GK
 
 # Mautic sur GKE Autopilot {#mautic-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mautic_GKE.png" alt="Mautic sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mautic_GKE.png" alt="Mautic sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mautic est une plateforme open source d'automatisation du marketing pour les
 campagnes e-mail, la gestion des contacts, les pages de destination et la

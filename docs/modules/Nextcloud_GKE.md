@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Nextcloud on GKE Autopilot w
 
 # Nextcloud on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Nextcloud_GKE.png" alt="Nextcloud on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Nextcloud_GKE.png" alt="Nextcloud on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Nextcloud is the leading self-hosted file sync and collaboration platform, trusted by
 400 million users across 100,000+ organisations — including governments and healthcare

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Dify on Google Cloud Run wit
 
 # Dify on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Dify_CloudRun.png" alt="Dify on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dify_CloudRun.png" alt="Dify on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Dify is an open-source LLM application development platform for building production-grade AI
 applications with a visual workflow builder, RAG pipeline, agent framework, multi-model

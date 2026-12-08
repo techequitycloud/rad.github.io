@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de GoAlert sur G
 
 # GoAlert sur GKE Autopilot {#goalert-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/GoAlert_GKE.png" alt="GoAlert sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoAlert_GKE.png" alt="GoAlert sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GoAlert est une plateforme open source, sous licence Apache 2.0, de planification
 d'astreintes et d'escalade d'alertes d'incidents, initialement conçue par Target

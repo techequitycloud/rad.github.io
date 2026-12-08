@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Planka sur Go
 
 # Planka sur Google Cloud Run {#planka-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Planka_CloudRun.png" alt="Planka sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Planka_CloudRun.png" alt="Planka sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Planka est une application open-source de tableau kanban auto-hébergée,
 similaire à Trello, avec un backend Node.js (Sails.js) et un frontend React,

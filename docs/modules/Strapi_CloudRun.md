@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Strapi on Google Cloud Run w
 
 # Strapi on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Strapi_CloudRun.png" alt="Strapi on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Strapi_CloudRun.png" alt="Strapi on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Strapi is the leading open-source headless CMS — delivering a fully customisable
 content API (REST and GraphQL) with a rich admin panel, used by enterprises and

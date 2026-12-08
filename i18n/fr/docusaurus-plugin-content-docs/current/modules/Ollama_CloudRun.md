@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Ollama sur Goo
 
 # Ollama sur Google Cloud Run {#ollama-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ollama_CloudRun.png" alt="Ollama sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ollama_CloudRun.png" alt="Ollama sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ollama est un serveur d'inférence LLM open source qui sert de grands modèles de langage — Llama,
 Mistral, Gemma, Phi et autres — via une API REST. Ce module déploie Ollama sur **Cloud

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de l'Agent Herme
 
 # Agent Hermes sur Google Cloud Run {#hermes-agent-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hermes_CloudRun.png" alt="Agent Hermes sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hermes_CloudRun.png" alt="Agent Hermes sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 L'Agent Hermes est un agent d'IA personnel auto-hébergé et auto-améliorant,
 open-source (licence MIT), de Nous Research : il apprend des compétences par

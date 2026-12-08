@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AdGuard Home s
 
 # AdGuard Home sur Google Cloud Run {#adguard-home-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/AdGuardHome_CloudRun.png" alt="AdGuard Home sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AdGuardHome_CloudRun.png" alt="AdGuard Home sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **CRITIQUE — à lire avant le déploiement.** La valeur principale d'AdGuard Home est le blocage des publicités et des traqueurs DNS à l'échelle du réseau, ce qui nécessite que les clients l'interrogent via DNS sur le port 53 (TCP+UDP). **Cloud Run est uniquement en entrée HTTP(S) et ne peut pas exposer le port 53 brut quelle que soit la configuration.** Ce module déploie **uniquement la console d'administration web** d'AdGuard Home (port 3000) pour la gestion des listes de filtres, des règles personnalisées et des paramètres clients. **L'instance déployée n'est PAS accessible en tant que résolveur DNS public sur Cloud Run.** Si vous avez besoin qu'AdGuard Home résolve réellement les requêtes DNS pour de vrais clients, ce module (tel qu'il est actuellement défini) ne peut pas le faire — voir la [§6 Pièges de configuration](#6-configuration-pitfalls--sensible-defaults) pour l'explication complète et la solution de contournement (hors du champ d'application) que ce module n'implémente pas.
 

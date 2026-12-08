@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AKS sur GKE Au
 
 # Azure AKS attaché à une flotte Google Cloud {#azure-aks-attached-to-a-google-cloud-fleet}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/AKS_GKE.png" alt="Azure AKS attaché à une flotte Google Cloud" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AKS_GKE.png" alt="Azure AKS attaché à une flotte Google Cloud" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce module crée un cluster Microsoft Azure Kubernetes Service (AKS) et l'enregistre auprès de Google Cloud en tant que **cluster GKE attaché** — un membre à part entière d'une **flotte GKE**. Une fois attaché, le cluster AKS apparaît dans la console Google Cloud aux côtés de tous les clusters GKE natifs du projet, et peut être accédé, observé et gouverné via les mêmes outils Google Cloud, le même modèle IAM et la même pile d'observabilité que ceux utilisés pour GKE — sans migrer ni refactoriser les charges de travail qui y sont exécutées.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Budibase sur 
 
 # Budibase sur Google Cloud Run {#budibase-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Budibase_CloudRun.png" alt="Budibase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Budibase_CloudRun.png" alt="Budibase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Budibase est une plateforme open source low-code pour créer des outils internes,
 des applications métier et des workflows basés sur vos données. Ce module déploie

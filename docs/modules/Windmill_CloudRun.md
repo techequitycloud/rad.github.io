@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Windmill on Google Cloud Run
 
 # Windmill on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Windmill_CloudRun.png" alt="Windmill on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_CloudRun.png" alt="Windmill on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Windmill is an open-source developer platform for building internal tools, scripts, flows, and automations. This module deploys Windmill on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mautic sur Go
 
 # Mautic sur Google Cloud Run {#mautic-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mautic_CloudRun.png" alt="Mautic sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mautic_CloudRun.png" alt="Mautic sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mautic est une plateforme open source d'automatisation du marketing pour les
 campagnes e-mail, la gestion des contacts, les pages de destination et la

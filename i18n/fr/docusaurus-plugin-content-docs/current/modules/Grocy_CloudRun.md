@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Grocy sur Goo
 
 # Grocy sur Google Cloud Run {#grocy-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Grocy_CloudRun.png" alt="Grocy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grocy_CloudRun.png" alt="Grocy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Grocy](https://grocy.info/) est un ERP domestique auto-hébergé : suivi des stocks avec
 lecture de codes-barres, gestion des tâches, listes de courses et planification des repas.

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Calibre-Web on GKE Autopilot
 
 # Calibre-Web on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalibreWeb_GKE.png" alt="Calibre-Web on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalibreWeb_GKE.png" alt="Calibre-Web on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Calibre-Web is a clean, self-hosted web app for browsing, reading and downloading
 ebooks from an existing Calibre library — it serves an in-browser reader, an OPDS

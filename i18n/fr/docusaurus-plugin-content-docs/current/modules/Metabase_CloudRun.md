@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Metabase sur 
 
 # Metabase sur Google Cloud Run {#metabase-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Metabase_CloudRun.png" alt="Metabase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Metabase_CloudRun.png" alt="Metabase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Metabase est une plateforme open source de business intelligence et d'analyse qui
 permet aux utilisateurs non techniques d'interroger, de visualiser et de partager des données

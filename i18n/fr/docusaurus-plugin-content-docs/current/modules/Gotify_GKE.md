@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gotify sur GK
 
 # Gotify sur GKE Autopilot {#gotify-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gotify_GKE.png" alt="Gotify sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gotify_GKE.png" alt="Gotify sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gotify est un serveur open source (licence MIT) auto-hébergé pour l'envoi et la
 réception de notifications push en temps réel. Les applications publient des messages

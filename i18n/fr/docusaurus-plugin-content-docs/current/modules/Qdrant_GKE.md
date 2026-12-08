@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Qdrant sur GK
 
 # Qdrant sur GKE Autopilot {#qdrant-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Qdrant_GKE.png" alt="Qdrant sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Qdrant_GKE.png" alt="Qdrant sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Qdrant est une base de données vectorielle et un moteur de recherche de similarité
 hautes performances conçus pour les charges de travail d'IA — pipelines RAG,

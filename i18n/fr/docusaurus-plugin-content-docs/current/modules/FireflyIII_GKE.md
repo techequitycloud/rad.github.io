@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Firefly III s
 
 # Firefly III sur GKE Autopilot {#firefly-iii-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/FireflyIII_GKE.png" alt="Firefly III sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FireflyIII_GKE.png" alt="Firefly III sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Firefly III est un gestionnaire de finances personnelles auto-hébergé, gratuit,
 open-source et sous licence AGPL. Il suit les comptes, les transactions, les

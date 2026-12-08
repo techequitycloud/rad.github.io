@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Listmonk sur 
 
 # Module Listmonk GKE — Guide de configuration {#listmonk-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Listmonk_GKE.png" alt="Module Listmonk GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Listmonk_GKE.png" alt="Module Listmonk GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Listmonk_GKE`. `Listmonk_GKE` est un **module wrapper** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Listmonk_Common`](./Listmonk_Common) pour déployer [Listmonk](https://listmonk.app/), le gestionnaire de newsletters et de listes de diffusion auto-hébergé, sur Google Kubernetes Engine (GKE) Autopilot.
 

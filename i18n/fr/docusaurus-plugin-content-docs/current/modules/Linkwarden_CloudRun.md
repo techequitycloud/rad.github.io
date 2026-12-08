@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Linkwarden su
 
 # Linkwarden sur Google Cloud Run {#linkwarden-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Linkwarden_CloudRun.png" alt="Linkwarden sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Linkwarden_CloudRun.png" alt="Linkwarden sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Linkwarden est un gestionnaire de favoris open source auto-hébergé qui va au-delà
 de la simple sauvegarde de liens : chaque favori peut être automatiquement archivé

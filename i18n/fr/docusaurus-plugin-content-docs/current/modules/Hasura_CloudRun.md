@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Hasura sur Go
 
 # Hasura sur Google Cloud Run {#hasura-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hasura_CloudRun.png" alt="Hasura sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hasura_CloudRun.png" alt="Hasura sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Hasura est un moteur open source sous licence Apache 2.0 qui fournit une API
 GraphQL (et REST) instantanée et en temps réel sur une base de données PostgreSQL,

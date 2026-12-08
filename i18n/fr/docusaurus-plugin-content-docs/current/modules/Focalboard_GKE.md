@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Focalboard su
 
 # Focalboard sur GKE Autopilot {#focalboard-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Focalboard_GKE.png" alt="Focalboard sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Focalboard_GKE.png" alt="Focalboard sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Focalboard est un outil open source et auto-hébergé de gestion de projet et de
 tableau Kanban de Mattermost — une alternative à Trello/Asana/Notion-boards

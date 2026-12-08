@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de N8N AI sur GK
 
 # N8N AI sur GKE Autopilot {#n8n-ai-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/N8N_AI_GKE.png" alt="N8N AI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_AI_GKE.png" alt="N8N AI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail open source avec une interface
 visuelle basée sur des nœuds pour connecter des services, exécuter de la logique et créer des

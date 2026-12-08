@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Documenso sur
 
 # Documenso sur Google Cloud Run {#documenso-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Documenso_CloudRun.png" alt="Documenso sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Documenso_CloudRun.png" alt="Documenso sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Documenso est une alternative open source à DocuSign — une application Next.js
 pour l'envoi, la signature et la gestion de documents à signature électronique

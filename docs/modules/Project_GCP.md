@@ -5,7 +5,7 @@ description: "Configuration reference for the Project GCP RAD module — the Tie
 
 # Project GCP — Tier-0 Sandbox Guardrails
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Project_GCP.png" alt="Project GCP — Tier-0 Sandbox Guardrails" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Project_GCP.png" alt="Project GCP — Tier-0 Sandbox Guardrails" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 `Project GCP` is the platform's **Tier-0** module — the only module in this catalog applied *before* `Services GCP`. It does not deploy an application or shared application infrastructure; it hardens the **project itself**: which Google Cloud APIs are allowed to be enabled at all, a set of self-imposed quota ceilings, and — optionally — the creation of the sandbox project and a least-privilege deploying identity to operate inside it once created.
 

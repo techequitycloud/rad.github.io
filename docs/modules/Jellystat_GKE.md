@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Jellystat on GKE Autopilot w
 
 # Jellystat on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Jellystat_GKE.png" alt="Jellystat on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellystat_GKE.png" alt="Jellystat on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Jellystat](https://github.com/CyferShepard/Jellystat) is an open-source
 statistics and analytics dashboard for [Jellyfin](https://jellyfin.org/) media

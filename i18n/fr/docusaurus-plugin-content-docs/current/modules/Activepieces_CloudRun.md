@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Activepieces s
 
 # Activepieces sur Google Cloud Run {#activepieces-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Activepieces_CloudRun.png" alt="Activepieces sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Activepieces_CloudRun.png" alt="Activepieces sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Activepieces est une plateforme open source d'automatisation de flux de travail sans code, sous licence Apache 2.0, pour connecter des applications, des API et des sources de données. Ce module déploie Activepieces sur **Cloud Run v2** au-dessus de la fondation
 [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.

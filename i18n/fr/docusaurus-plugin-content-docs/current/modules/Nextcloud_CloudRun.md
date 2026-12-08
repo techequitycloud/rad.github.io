@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Nextcloud sur
 
 # Nextcloud sur Google Cloud Run {#nextcloud-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Nextcloud_CloudRun.png" alt="Nextcloud sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Nextcloud_CloudRun.png" alt="Nextcloud sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Nextcloud est la principale plateforme auto-hébergée de synchronisation de fichiers et de
 collaboration, à laquelle font confiance 400 millions d'utilisateurs dans plus de 100 000

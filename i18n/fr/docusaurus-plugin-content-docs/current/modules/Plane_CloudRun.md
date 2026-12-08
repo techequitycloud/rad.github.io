@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Plane sur Goo
 
 # Plane sur Google Cloud Run {#plane-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Plane_CloudRun.png" alt="Plane sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Plane_CloudRun.png" alt="Plane sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Plane est une plateforme open source de gestion de projet — une alternative à Jira / Linear pour les problèmes, les cycles, les modules et les feuilles de route. Ce module déploie Plane sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

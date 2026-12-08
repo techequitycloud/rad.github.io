@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Synapse sur G
 
 # Synapse sur Google Cloud Run {#synapse-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Synapse_CloudRun.png" alt="Synapse sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Synapse_CloudRun.png" alt="Synapse sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Synapse est le serveur domestique [Matrix](https://matrix.org/) de référence — le serveur Python open source, sous licence Apache 2.0, pour le protocole Matrix, une norme ouverte pour la communication décentralisée et fédérée en temps réel (chat sécurisé et VoIP). Ce module déploie Synapse sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée. Les utilisateurs se connectent au serveur domestique avec un client Matrix tel que l'application web [Element](https://element.io/).
 

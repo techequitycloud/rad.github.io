@@ -5,7 +5,7 @@ description: "Configuration reference for deploying VictoriaMetrics on GKE Autop
 
 # VictoriaMetrics on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 VictoriaMetrics is a fast, cost-efficient, Prometheus-compatible time-series
 database — the standard self-hosted metrics-storage backend for pairing with

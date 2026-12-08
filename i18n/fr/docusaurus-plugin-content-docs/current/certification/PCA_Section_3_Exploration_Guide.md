@@ -6,7 +6,7 @@ description: "Préparez la section 3 de l'examen Professional Cloud Architect (P
 
 # Guide de préparation à la certification PCA : Section 3 — Conception pour la sécurité et la conformité (Designing for security and compliance) (~17,5 % de l'examen) {#pca-certification-preparation-guide-section-3--designing-for-security-and-compliance-175-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pca_section3.png" alt="Guide de préparation à la certification PCA : Section 3 — Conception pour la sécurité et la conformité (~17.5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section3.png" alt="Guide de préparation à la certification PCA : Section 3 — Conception pour la sécurité et la conformité (~17.5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 La conception de la sécurité est le domaine où les modules RAD sont les plus riches : des comptes de service dédiés partout, des secrets qui ne touchent jamais l'état Terraform, CMEK avec rotation automatique et même *récupération* automatique des clés, Binary Authorization, VPC Service Controls avec un déploiement volontairement progressif en mode simulation (dry-run), et un accès zero-trust via IAP. Déployez le profil **Sécurité et livraison** de la [Carte des labs](PCA_Certification_Guide.md) par-dessus un déploiement de base. Modules sollicités : `Services_GCP`, `App_CloudRun` (ou `App_GKE`) et les couches de sécurité d'`App_Common` (secrets, IAM, CMEK et VPC-SC).
 

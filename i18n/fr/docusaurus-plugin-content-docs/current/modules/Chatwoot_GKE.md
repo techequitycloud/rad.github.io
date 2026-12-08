@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Chatwoot sur 
 
 # Chatwoot sur GKE Autopilot {#chatwoot-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Chatwoot_GKE.png" alt="Chatwoot sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chatwoot_GKE.png" alt="Chatwoot sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Chatwoot est une plateforme open source multicanal de service client et
 d'engagement client (e-mail, chat en direct, boîtes de réception sociales et de

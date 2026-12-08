@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Miniflux on GKE Autopilot wi
 
 # Miniflux on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Miniflux_GKE.png" alt="Miniflux on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Miniflux_GKE.png" alt="Miniflux on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Miniflux is a minimalist, self-hosted RSS/Atom feed reader — a single static Go
 binary that stores all state in PostgreSQL. This module deploys Miniflux on

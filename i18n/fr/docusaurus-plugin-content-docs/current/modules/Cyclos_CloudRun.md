@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cyclos sur Go
 
 # Cyclos sur Google Cloud Run {#cyclos-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Cyclos_CloudRun.png" alt="Cyclos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Cyclos_CloudRun.png" alt="Cyclos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cyclos est une plateforme bancaire et de paiement riche en fonctionnalités, utilisée par
 les institutions de microfinance, les coopératives de crédit et les réseaux de monnaies

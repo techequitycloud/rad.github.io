@@ -6,7 +6,7 @@ description: "Préparez la section 3 de l'examen Professional Cloud Network Engi
 
 # Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (Configuring managed network services) (~16 % de l'examen) {#pcne-certification-preparation-guide-section-3--configuring-managed-network-services-16-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcne_section3.png" alt="Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (~16 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section3.png" alt="Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (~16 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cette section couvre l'équilibrage de charge, Cloud CDN et Cloud DNS. RAD vous fournit *deux* constructions complètes d'équilibreur de charge d'application externe global à comparer : le moteur Cloud Run en assemble une explicitement à partir des primitives d'équilibrage de charge (NEG → service de backend → mappage d'URL → proxys → règles de transfert), tandis que le moteur GKE laisse le contrôleur Gateway assembler la même chaîne à partir de manifestes Kubernetes. Déployez le profil **Global Edge** avant de commencer. Cloud DNS n'est pas mis en œuvre — prévoyez un réel temps d'étude pour la partie 3.3.
 

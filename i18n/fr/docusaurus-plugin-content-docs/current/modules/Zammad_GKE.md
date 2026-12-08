@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Zammad sur GK
 
 # Zammad sur GKE Autopilot {#zammad-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Zammad_GKE.png" alt="Zammad sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zammad_GKE.png" alt="Zammad sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zammad est une plateforme open source de helpdesk et de support client — une
 alternative à Zendesk et Freshdesk conforme au RGPD. Ce module déploie Zammad sur

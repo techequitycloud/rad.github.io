@@ -5,7 +5,7 @@ description: "Prepare for the PCD exam Section 1 (Scalable Cloud-Native App Desi
 
 # PCD Certification Preparation Guide: Section 1 — Designing highly scalable, secure, and reliable cloud-native applications (~32% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcd_section1.png" alt="PCD Certification Preparation Guide: Section 1 — Designing highly scalable, secure, and reliable cloud-native applications (~32% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section1.png" alt="PCD Certification Preparation Guide: Section 1 — Designing highly scalable, secure, and reliable cloud-native applications (~32% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 This guide covers the largest PCD exam section using the RAD platform foundation modules. You will exercise `App_CloudRun` (Cloud Run v2 service design), `App_GKE` (Kubernetes workload design), and `Services_GCP` (the shared database, cache, and security infrastructure). Deploy the **Serverless baseline** profile from the [Lab Map](PCD_Certification_Guide.md) before starting; add the **Hardened edge** profile for 1.1 (caching/CDN) and 1.2 (IAP, rotation).
 

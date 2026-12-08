@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Docuseal sur 
 
 # Docuseal sur Google Cloud Run {#docuseal-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Docuseal_CloudRun.png" alt="Docuseal sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Docuseal_CloudRun.png" alt="Docuseal sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 DocuSeal est une plateforme de signature de documents open source — une
 alternative auto-hébergée à DocuSign pour créer, remplir et signer des

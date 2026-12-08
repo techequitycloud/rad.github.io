@@ -5,7 +5,7 @@ description: "RAD Platform agent guide — sharing your referral link, earning c
 
 # Agent Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Agent_Guide.png" alt="Agent Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Agent_Guide.png" alt="Agent Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 For referral partners who earn a cash commission when the people they refer pay for module deployments on RAD. Agent is a sales role. New to RAD? Start with [Using RAD](using-rad.md).
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Castopod sur 
 
 # Castopod sur Google Cloud Run {#castopod-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Castopod_CloudRun.png" alt="Castopod sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Castopod_CloudRun.png" alt="Castopod sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Castopod est une plateforme d'hébergement de podcasts open source, native d'ActivityPub,
 construite sur CodeIgniter 4 (PHP 8) et servie par FrankenPHP/Caddy. Ce module déploie

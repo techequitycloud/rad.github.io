@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cloudreve sur
 
 # Cloudreve sur GKE Autopilot {#cloudreve-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Cloudreve_GKE.png" alt="Cloudreve sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Cloudreve_GKE.png" alt="Cloudreve sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cloudreve est une plateforme open source populaire de stockage cloud et de
 partage de fichiers auto-hébergée, écrite en Go. Elle fournit une interface

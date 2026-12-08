@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Passbolt sur 
 
 # Passbolt sur Google Cloud Run {#passbolt-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Passbolt_CloudRun.png" alt="Passbolt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_CloudRun.png" alt="Passbolt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Passbolt (Community Edition) est un gestionnaire de mots de passe gratuit,
 open source et orienté équipe, avec chiffrement basé sur GPG et partage de

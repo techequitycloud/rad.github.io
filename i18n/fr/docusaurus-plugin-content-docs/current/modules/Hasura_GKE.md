@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Hasura sur GK
 
 # Hasura sur GKE Autopilot {#hasura-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hasura_GKE.png" alt="Hasura sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hasura_GKE.png" alt="Hasura sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Hasura est un moteur open source sous licence Apache 2.0 qui fournit une API
 GraphQL (et REST) instantanée et en temps réel sur une base de données

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Forgejo on GKE Autopilot wit
 
 # Forgejo on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Forgejo_GKE.png" alt="Forgejo on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Forgejo_GKE.png" alt="Forgejo on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Forgejo is a lightweight, community-managed, self-hosted Git service — a fork of
 Gitea — providing repository hosting, issue tracking, pull requests, a built-in

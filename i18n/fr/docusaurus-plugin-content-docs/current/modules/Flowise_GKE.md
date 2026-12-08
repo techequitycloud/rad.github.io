@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Flowise sur G
 
 # Flowise sur GKE Autopilot {#flowise-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Flowise_GKE.png" alt="Flowise sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Flowise_GKE.png" alt="Flowise sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Flowise est un constructeur de flux de travail visuels d'IA open source qui permet aux non-développeurs d'assembler des pipelines d'IA LangChain et LlamaIndex via une interface glisser-déposer. Ce module déploie Flowise sur **GKE Autopilot** en s'appuyant sur le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

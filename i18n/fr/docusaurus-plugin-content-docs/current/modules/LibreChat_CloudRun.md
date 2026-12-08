@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LibreChat sur
 
 # LibreChat sur Google Cloud Run {#librechat-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LibreChat_CloudRun.png" alt="LibreChat sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LibreChat_CloudRun.png" alt="LibreChat sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LibreChat est une interface de chat IA open source avec plus de 20 000 étoiles GitHub qui
 reproduit et étend l'expérience ChatGPT sur plus de 20 fournisseurs de LLM (OpenAI, Anthropic,

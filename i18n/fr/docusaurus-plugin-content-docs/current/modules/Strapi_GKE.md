@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Strapi sur GK
 
 # Strapi sur GKE Autopilot {#strapi-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Strapi_GKE.png" alt="Strapi sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Strapi_GKE.png" alt="Strapi sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Strapi est le CMS headless open source leader — il fournit une API de contenu
 entièrement personnalisable (REST et GraphQL) avec un panneau d'administration

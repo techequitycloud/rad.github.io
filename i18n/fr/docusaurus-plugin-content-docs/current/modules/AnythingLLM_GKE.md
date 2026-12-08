@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AnythingLLM su
 
 # AnythingLLM sur GKE Autopilot {#anythingllm-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/AnythingLLM_GKE.png" alt="AnythingLLM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AnythingLLM_GKE.png" alt="AnythingLLM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 AnythingLLM est un espace de travail d'IA privé et une plateforme de génération augmentée
 par récupération (RAG) qui permet aux équipes de discuter avec des documents, de se

@@ -6,7 +6,7 @@ description: "Préparez la section 3 de l'examen Associate Cloud Engineer (ACE) 
 
 # Guide de préparation à la certification ACE : Section 3 — Garantir le bon fonctionnement d'une solution cloud (Ensuring the successful operation of a cloud solution) (~30 % de l'examen) {#ace-certification-preparation-guide-section-3--ensuring-the-successful-operation-of-a-cloud-solution-30-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/ace_section3.png" alt="Guide de préparation à la certification ACE : Section 3 — Garantir le bon fonctionnement d'une solution cloud (~30 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/ace_section3.png" alt="Guide de préparation à la certification ACE : Section 3 — Garantir le bon fonctionnement d'une solution cloud (~30 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Associate Cloud Engineer](https://cloud.google.com/learn/certification/cloud-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

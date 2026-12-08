@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Ghost sur GKE
 
 # Ghost sur GKE Autopilot {#ghost-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ghost_GKE.png" alt="Ghost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghost_GKE.png" alt="Ghost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ghost est une plateforme de publication open source moderne qui alimente plus de 2 millions de publications avec des fonctionnalités intégrées d'adhésion, d'abonnements et de newsletters. Ce module déploie Ghost sur **GKE Autopilot** sur la base [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

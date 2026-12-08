@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de NetBox sur GK
 
 # NetBox sur GKE Autopilot {#netbox-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Netbox_GKE.png" alt="NetBox sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netbox_GKE.png" alt="NetBox sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 NetBox est la "source de vérité" open source standard de l'industrie pour les
 équipes d'ingénierie réseau — gestion des adresses IP (IPAM), inventaire des

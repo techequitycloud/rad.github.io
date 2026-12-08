@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Netdata sur G
 
 # Netdata sur Google Cloud Run {#netdata-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Netdata_CloudRun.png" alt="Netdata sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netdata_CloudRun.png" alt="Netdata sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Netdata est un agent de surveillance d'infrastructure et d'applications open source
 en temps réel qui collecte des milliers de métriques par seconde et fournit des

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Outline on Google Cloud Run 
 
 # Outline on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Outline_CloudRun.png" alt="Outline on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_CloudRun.png" alt="Outline on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Outline is a fast, collaborative, Notion-style team knowledge base and wiki with real-time editing, rich markdown documents, and powerful search — an open-source alternative to Confluence and Notion. This module deploys Outline on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Vikunja sur G
 
 # Vikunja sur GKE Autopilot {#vikunja-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Vikunja_GKE.png" alt="Vikunja sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vikunja_GKE.png" alt="Vikunja sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vikunja est une application open source auto-hébergée de gestion de tâches et de
 projets — listes, tableaux kanban, diagrammes de Gantt, calendriers, rappels et

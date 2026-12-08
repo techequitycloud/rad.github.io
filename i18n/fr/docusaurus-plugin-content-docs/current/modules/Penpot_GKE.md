@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Penpot sur GK
 
 # Module Penpot GKE — Guide de configuration {#penpot-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Penpot_GKE.png" alt="Module Penpot GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Penpot_GKE.png" alt="Module Penpot GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Penpot_GKE`. `Penpot_GKE` est un **module enveloppe** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Penpot_Common`](./Penpot_Common) pour déployer [Penpot](https://penpot.app/) — un outil de conception et de prototypage open source — sur Google Kubernetes Engine (GKE) Autopilot.
 

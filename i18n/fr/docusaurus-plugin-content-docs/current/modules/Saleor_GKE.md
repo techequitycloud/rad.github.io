@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Saleor sur GK
 
 # Saleor sur GKE Autopilot {#saleor-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Saleor_GKE.png" alt="Saleor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Saleor_GKE.png" alt="Saleor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Saleor est une plateforme e-commerce headless open source, GraphQL-first, basée
 sur Python/Django (catalogue de produits, paiement, commandes et plugins de

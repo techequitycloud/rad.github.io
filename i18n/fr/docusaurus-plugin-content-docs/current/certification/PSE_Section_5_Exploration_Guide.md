@@ -6,7 +6,7 @@ description: "Préparez la section 5 de l'examen Professional Cloud Security Eng
 
 # Guide de préparation à la certification PSE : Section 5 — Prise en charge des exigences de conformité (Supporting compliance requirements) (~11 % de l'examen) {#pse-certification-preparation-guide-section-5--supporting-compliance-requirements-11-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pse_section5.png" alt="Guide de préparation à la certification PSE : Section 5 — Prise en charge des exigences de conformité (~11 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section5.png" alt="Guide de préparation à la certification PSE : Section 5 — Prise en charge des exigences de conformité (~11 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Professional Cloud Security Engineer](https://cloud.google.com/learn/certification/cloud-security-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

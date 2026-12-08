@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de GoToSocial su
 
 # GoToSocial sur Google Cloud Run {#gotosocial-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/GoToSocial_CloudRun.png" alt="GoToSocial sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoToSocial_CloudRun.png" alt="GoToSocial sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GoToSocial est un serveur ActivityPub/Fediverse léger et auto-hébergé — une
 petite alternative à Mastodon, écrit sous la forme d'un unique binaire Go

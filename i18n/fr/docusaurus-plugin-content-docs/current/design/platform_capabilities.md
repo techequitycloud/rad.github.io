@@ -6,7 +6,7 @@ description: "Les capacités de RAD Platform sur Google Cloud : calcul, données
 
 # Capacités de la plateforme {#platform-capabilities}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Platform_Capabilities.png" alt="Capacités de la plateforme" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Platform_Capabilities.png" alt="Capacités de la plateforme" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## Vue d'ensemble {#overview}
 

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying InvoiceNinja on GKE Autopilo
 
 # Invoice Ninja GKE Module — Configuration Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/InvoiceNinja_GKE.png" alt="Invoice Ninja GKE Module — Configuration Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/InvoiceNinja_GKE.png" alt="Invoice Ninja GKE Module — Configuration Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 This guide describes every configuration variable available in the `InvoiceNinja_GKE` module. `InvoiceNinja_GKE` is a **wrapper module** that combines the generic `App_GKE` infrastructure module with the `InvoiceNinja_Common` shared application configuration to deploy [Invoice Ninja](https://invoiceninja.com/) — the open-source invoicing and billing platform — on Google Kubernetes Engine (GKE) Autopilot.
 

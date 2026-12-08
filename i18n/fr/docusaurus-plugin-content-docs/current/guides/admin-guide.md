@@ -7,7 +7,7 @@ description: "Guide de l'administrateur de la plateforme RAD — gestion des uti
 
 # Guide de l'administrateur {#administrator-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Admin_Guide.png" alt="Guide de l'administrateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Admin_Guide.png" alt="Guide de l'administrateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Pour les administrateurs qui gèrent la plateforme RAD : gestion des utilisateurs, des rôles, des crédits, des modules, des demandes et supervision. Vous découvrez RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

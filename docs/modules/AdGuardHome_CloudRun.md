@@ -5,7 +5,7 @@ description: "Configuration reference for deploying AdGuard Home on Google Cloud
 
 # AdGuard Home on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/AdGuardHome_CloudRun.png" alt="AdGuard Home on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AdGuardHome_CloudRun.png" alt="AdGuard Home on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **CRITICAL — read before deploying.** AdGuard Home's core value is
 > network-wide DNS ad/tracker blocking, which requires clients to query it over

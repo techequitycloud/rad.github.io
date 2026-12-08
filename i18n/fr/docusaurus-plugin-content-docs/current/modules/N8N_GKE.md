@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de n8n sur GKE A
 
 # n8n sur GKE Autopilot {#n8n-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/N8N_GKE.png" alt="n8n sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_GKE.png" alt="n8n sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail à code équitable qui
 connecte les API, les bases de données et les services avec un éditeur de nœuds

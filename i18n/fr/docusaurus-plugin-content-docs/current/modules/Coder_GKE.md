@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Coder sur GKE
 
 # Coder sur GKE Autopilot {#coder-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Coder_GKE.png" alt="Coder sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Coder_GKE.png" alt="Coder sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Coder est une plateforme open source auto-hébergée pour le provisionnement
 d'environnements de développement distants ("espaces de travail") définis

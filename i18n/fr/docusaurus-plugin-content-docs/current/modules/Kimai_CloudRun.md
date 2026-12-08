@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kimai sur Goo
 
 # Kimai sur Google Cloud Run {#kimai-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kimai_CloudRun.png" alt="Kimai sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kimai_CloudRun.png" alt="Kimai sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kimai est une application de suivi du temps (Symfony/PHP) gratuite et open
 source, utilisée par les freelances et les agences pour le suivi des heures

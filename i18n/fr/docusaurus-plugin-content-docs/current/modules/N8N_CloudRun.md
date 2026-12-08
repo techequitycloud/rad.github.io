@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de n8n sur Googl
 
 # n8n sur Google Cloud Run {#n8n-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/N8N_CloudRun.png" alt="n8n sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_CloudRun.png" alt="n8n sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail "fair-code" qui connecte des API, des bases de données et des services avec un éditeur de nœuds visuel. Ce module déploie n8n sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Moodle sur GK
 
 # Moodle sur GKE Autopilot {#moodle-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Moodle_GKE.png" alt="Moodle sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Moodle_GKE.png" alt="Moodle sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Moodle est le système de gestion de l'apprentissage (LMS) open source le plus
 populaire au monde, utilisé par les universités, les écoles, les entreprises et

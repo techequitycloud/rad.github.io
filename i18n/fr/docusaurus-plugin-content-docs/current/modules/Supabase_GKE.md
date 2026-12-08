@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Supabase sur 
 
 # Supabase sur GKE Autopilot {#supabase-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Supabase_GKE.png" alt="Supabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Supabase_GKE.png" alt="Supabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Supabase est une alternative open source à Firebase — un backend complet en tant que service
 basé sur PostgreSQL. Il fournit une base de données PostgreSQL 15 avec l'extension pgvector,

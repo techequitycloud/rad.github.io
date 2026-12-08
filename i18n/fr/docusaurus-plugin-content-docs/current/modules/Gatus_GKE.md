@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gatus sur GKE
 
 # Gatus sur GKE Autopilot {#gatus-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gatus_GKE.png" alt="Gatus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gatus_GKE.png" alt="Gatus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gatus est une page de statut et un moniteur de contrôle de santé orientés
 développeur, open source, sous licence Apache 2.0, écrits en Go. Il interroge

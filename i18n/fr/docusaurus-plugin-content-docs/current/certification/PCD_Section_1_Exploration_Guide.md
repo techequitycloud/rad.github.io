@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen PCD (conception d'applications 
 
 # Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (Designing highly scalable, secure, and reliable cloud-native applications) (~32 % de l'examen) {#pcd-certification-preparation-guide-section-1--designing-highly-scalable-secure-and-reliable-cloud-native-applications-32-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcd_section1.png" alt="Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section1.png" alt="Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide couvre la plus importante section de l'examen PCD à l'aide des modules de fondation de la plateforme RAD. Vous mettrez en pratique `App_CloudRun` (conception de services Cloud Run v2), `App_GKE` (conception de charges de travail Kubernetes) et `Services_GCP` (l'infrastructure partagée de base de données, de cache et de sécurité). Déployez le profil **Serverless baseline** (socle serverless) de la [carte des labs](PCD_Certification_Guide.md) avant de commencer ; ajoutez le profil **Hardened edge** (périphérie renforcée) pour 1.1 (mise en cache/CDN) et 1.2 (IAP, rotation).
 

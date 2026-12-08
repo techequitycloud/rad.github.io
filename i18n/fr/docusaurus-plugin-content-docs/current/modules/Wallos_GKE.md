@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Wallos sur GK
 
 # Wallos sur GKE Autopilot {#wallos-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wallos_GKE.png" alt="Wallos sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallos_GKE.png" alt="Wallos sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wallos est un traqueur de souscriptions et de dépenses récurrentes open-source,
 auto-hébergé, basé sur PHP 8.3 + php-fpm (sans framework MVC). Il suit les

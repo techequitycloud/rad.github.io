@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'EvolutionAPI s
 
 # EvolutionAPI sur Google Cloud Run {#evolutionapi-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/EvolutionAPI_CloudRun.png" alt="EvolutionAPI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/EvolutionAPI_CloudRun.png" alt="EvolutionAPI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Evolution API est une passerelle open source Node.js pour l'API WhatsApp Business
 (construite sur la bibliothèque Baileys) qui provisionne des instances WhatsApp,

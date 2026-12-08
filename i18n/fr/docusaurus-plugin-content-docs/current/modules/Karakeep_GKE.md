@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Karakeep sur 
 
 # Karakeep sur GKE Autopilot {#karakeep-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Karakeep_GKE.png" alt="Karakeep sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Karakeep_GKE.png" alt="Karakeep sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Karakeep est une application open source, auto-hébergeable, qui permet de
 sauvegarder tout (liens, notes et images) avec un taggage automatique basé sur

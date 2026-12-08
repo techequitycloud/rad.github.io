@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Twenty CRM su
 
 # Twenty CRM sur Google Cloud Run {#twenty-crm-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Twenty_CloudRun.png" alt="Twenty CRM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Twenty_CloudRun.png" alt="Twenty CRM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Twenty est un CRM open source avec plus de 25 000 étoiles sur GitHub, conçu comme
 une alternative moderne et conviviale pour les développeurs à Salesforce et HubSpot.

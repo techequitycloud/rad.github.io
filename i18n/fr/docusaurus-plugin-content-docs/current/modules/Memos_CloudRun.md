@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Memos sur Goo
 
 # Memos sur Google Cloud Run {#memos-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Memos_CloudRun.png" alt="Memos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_CloudRun.png" alt="Memos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Memos est un service de prise de notes auto-hébergé, open source, sous licence MIT, conçu pour la capture rapide de markdown — un binaire Go unique d'environ 20 Mo avec un frontend React. Ce module déploie Memos sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

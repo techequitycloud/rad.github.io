@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen Professional Cloud Security Eng
 
 # Guide de préparation à la certification PSE : Section 1 — Configuration de l'accès (Configuring access) (~25 % de l'examen) {#pse-certification-preparation-guide-section-1--configuring-access-25-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pse_section1.png" alt="Guide de préparation à la certification PSE : Section 1 — Configuration de l'accès (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section1.png" alt="Guide de préparation à la certification PSE : Section 1 — Configuration de l'accès (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Professional Cloud Security Engineer](https://cloud.google.com/learn/certification/cloud-security-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

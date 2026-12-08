@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LangFlow sur 
 
 # LangFlow sur Google Cloud Run {#langflow-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LangFlow_CloudRun.png" alt="LangFlow sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LangFlow_CloudRun.png" alt="LangFlow sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LangFlow est un constructeur visuel open source et low-code pour les agents et
 workflows d'IA, basé sur LangChain. Il permet d'assembler des chaînes de

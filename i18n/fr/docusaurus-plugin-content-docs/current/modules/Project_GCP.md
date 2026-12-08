@@ -7,7 +7,7 @@ description: "Référence de configuration pour le module RAD Project GCP — le
 
 # Project GCP — Garde-fous de bac à sable de niveau 0 {#project-gcp--tier-0-sandbox-guardrails}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Project_GCP.png" alt="Project GCP — Garde-fous de bac à sable de niveau 0" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Project_GCP.png" alt="Project GCP — Garde-fous de bac à sable de niveau 0" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 `Project GCP` est le module de **niveau 0** de la plateforme — le seul module de ce catalogue appliqué *avant* `Services GCP`. Il ne déploie pas d'application ou d'infrastructure d'application partagée ; il renforce le **projet lui-même** : quelles API Google Cloud sont autorisées à être activées, un ensemble de plafonds de quota auto-imposés, et — facultativement — la création du projet de bac à sable et une identité de déploiement à moindre privilège pour opérer à l'intérieur une fois créé.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Plausible Ana
 
 # Plausible Analytics sur GKE Autopilot {#plausible-analytics-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Plausible_GKE.png" alt="Plausible Analytics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Plausible_GKE.png" alt="Plausible Analytics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Plausible Analytics Community Edition est la principale plateforme d'analyse web open source, sous licence AGPL-3.0, axée sur la confidentialité — une alternative légère, sans cookies, conforme au RGPD/CCPA/PECR à Google Analytics que vous possédez et auto-hébergez entièrement. Ce module déploie Plausible CE sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

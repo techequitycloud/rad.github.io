@@ -7,7 +7,7 @@ description: "Guide du formateur de la plateforme RAD — gérer des sessions de
 
 # Guide du formateur {#trainer-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Trainer_Guide.png" alt="Guide du formateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/guides/Trainer_Guide.png" alt="Guide du formateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Pour les formateurs qui animent un cours sur RAD et donnent à chaque participant son propre environnement de lab dans Google Cloud. Nouveau sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

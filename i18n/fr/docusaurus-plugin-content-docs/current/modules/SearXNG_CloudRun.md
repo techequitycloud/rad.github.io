@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de SearXNG sur G
 
 # SearXNG sur Google Cloud Run {#searxng-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SearXNG_CloudRun.png" alt="SearXNG sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SearXNG_CloudRun.png" alt="SearXNG sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 SearXNG est un métamoteur de recherche auto-hébergé respectueux de la vie privée qui agrège
 les résultats de plus de 70 services de recherche sans suivre les utilisateurs ni diffuser

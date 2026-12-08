@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Calibre-Web s
 
 # Calibre-Web sur GKE Autopilot {#calibre-web-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalibreWeb_GKE.png" alt="Calibre-Web sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalibreWeb_GKE.png" alt="Calibre-Web sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Calibre-Web est une application web propre, auto-hébergée, pour naviguer, lire et
 télécharger des ebooks à partir d'une bibliothèque Calibre existante — elle offre un

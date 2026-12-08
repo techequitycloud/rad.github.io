@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Emby sur GKE A
 
 # Emby sur GKE Autopilot {#emby-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Emby_GKE.png" alt="Emby sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Emby_GKE.png" alt="Emby sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Emby est un serveur multimédia auto-hébergé pour organiser et diffuser vos propres films,
 séries télévisées, musiques et photos, avec des applications clientes pour la plupart des téléviseurs, téléphones et navigateurs.
