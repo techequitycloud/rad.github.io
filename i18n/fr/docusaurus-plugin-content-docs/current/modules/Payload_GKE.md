@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Payload CMS s
 
 # Payload CMS sur GKE Autopilot {#payload-cms-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Payload_GKE.png" alt="Payload CMS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Payload_GKE.png" alt="Payload CMS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Payload CMS est un CMS headless et un framework d'application TypeScript-native, code-first,
 construit directement sur Next.js — ce n'est pas un produit SaaS hébergé, mais une bibliothèque

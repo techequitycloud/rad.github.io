@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de FreshRSS sur 
 
 # FreshRSS sur Google Cloud Run {#freshrss-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/FreshRSS_CloudRun.png" alt="FreshRSS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FreshRSS_CloudRun.png" alt="FreshRSS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 FreshRSS est un agrégateur de flux RSS et Atom gratuit, auto-hébergé et sous
 licence GPL-3.0 — un « lecteur de nouvelles » léger et multi-utilisateur écrit

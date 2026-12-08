@@ -7,7 +7,7 @@ description: "Guide du partenaire de la plateforme RAD — connexion de votre d�
 
 # Guide du partenaire {#partner-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Partner_Guide.png" alt="Guide du partenaire" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Partner_Guide.png" alt="Guide du partenaire" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Pour les auteurs de modules qui publient leurs propres modules sur RAD et perçoivent une part des revenus lorsque d'autres les déploient. Nouveau sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

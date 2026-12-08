@@ -142,7 +142,7 @@ description: "Configuration reference for deploying Module Name on Google Cloud 
 
 # Module Name on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Module_Name_CloudRun.png" alt="Module Name on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Module_Name_CloudRun.png" alt="Module Name on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Module description paragraph]
 
@@ -222,7 +222,7 @@ description: "RAD Platform administrator guide — managing users, roles, organi
 
 # Admin Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Admin_Guide.png" alt="Admin Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Admin_Guide.png" alt="Admin Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Introduction]
 
@@ -242,7 +242,7 @@ description: "What the RAD platform provides — module catalog breadth, deploym
 
 # Platform Capabilities
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Platform_Capabilities.png" alt="Platform Capabilities" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Platform_Capabilities.png" alt="Platform Capabilities" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > **Scope.** [One-sentence canonical ownership statement]
 
@@ -318,10 +318,12 @@ Use a blank-line `---` divider between major sections:
 ```markdown
 # Page Title
 
-<img src="https://storage.googleapis.com/rad-public-2b65/{category}/{Slug}.png" alt="Page Title" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/{folder}/{Slug}.png" alt="Page Title" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [body content]
 ```
+
+`{folder}` is the page's folder in the bucket, one per brand: `rad-modules/modules` for `modules/`, `rad-modules/guides` for `guides/` (the Trainer guide: `rad-training/guides`), `rad-training/certification` for `certification/`.
 
 - One blank line before the tag, one blank line after, matching the blank line the body already had — do not add a second blank line.
 - `alt` text is sourced from the page's own `# ` heading text (not from front matter `title`, which sometimes carries an escaped `\uXXXX` sequence instead of the real character).

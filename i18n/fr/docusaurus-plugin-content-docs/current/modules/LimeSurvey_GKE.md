@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LimeSurvey su
 
 # LimeSurvey sur GKE Autopilot {#limesurvey-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LimeSurvey_GKE.png" alt="LimeSurvey sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LimeSurvey_GKE.png" alt="LimeSurvey sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LimeSurvey est une plateforme de sondage et de questionnaire en ligne gratuite
 et open source (PHP/Yii). Elle prend en charge un nombre illimité de sondages

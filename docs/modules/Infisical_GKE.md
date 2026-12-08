@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Infisical on GKE Autopilot w
 
 # Infisical on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Infisical_GKE.png" alt="Infisical on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Infisical_GKE.png" alt="Infisical on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Infisical is an open-source, end-to-end encrypted secrets management platform:
 teams and CI/CD pipelines store, inject, and rotate application secrets from a

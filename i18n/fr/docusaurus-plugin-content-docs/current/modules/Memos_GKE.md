@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Memos sur GKE
 
 # Memos sur GKE Autopilot {#memos-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Memos_GKE.png" alt="Memos sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_GKE.png" alt="Memos sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Memos est un service de prise de notes auto-hébergé, open source et sous licence
 MIT, conçu pour la capture rapide de markdown — un binaire Go unique d'environ

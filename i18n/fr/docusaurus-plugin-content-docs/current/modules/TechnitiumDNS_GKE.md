@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de TechnitiumDNS
 
 # TechnitiumDNS sur GKE Autopilot {#technitiumdns-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/TechnitiumDNS_GKE.png" alt="TechnitiumDNS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_GKE.png" alt="TechnitiumDNS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **Divulgation de la portée :** ce module déploie **uniquement la console d'administration web + l'API REST** de Technitium
 > (port 5380/HTTP). La fonction de résolveur DNS principale de Technitium (port 53/udp+tcp) **ne peut pas** être exposée

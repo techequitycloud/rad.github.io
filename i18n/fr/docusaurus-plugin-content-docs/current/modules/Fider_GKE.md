@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Fider sur GKE
 
 # Fider sur GKE Autopilot {#fider-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Fider_GKE.png" alt="Fider sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Fider_GKE.png" alt="Fider sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Fider est un tableau de bord open source auto-hébergé pour les retours et le vote de fonctionnalités — les clients
 publient des idées, votent et commentent, et vous priorisez en fonction de la demande. Ce module déploie

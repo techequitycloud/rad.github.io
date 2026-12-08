@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Fider sur Goo
 
 # Fider sur Google Cloud Run {#fider-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Fider_CloudRun.png" alt="Fider sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Fider_CloudRun.png" alt="Fider sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Fider est un tableau de bord de feedback et de vote de fonctionnalités, open source et auto-hébergé — les clients
 publient des idées, votent et commentent, et vous priorisez en fonction de la demande. Ce module déploie

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Prowlarr on GKE Autopilot wi
 
 # Prowlarr on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Prowlarr_GKE.png" alt="Prowlarr on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Prowlarr_GKE.png" alt="Prowlarr on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Prowlarr is the central **indexer manager** for the *arr media-automation
 suite — Sonarr, Radarr, Lidarr, and Readarr all point at Prowlarr instead of

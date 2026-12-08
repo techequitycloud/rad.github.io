@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenProject su
 
 # OpenProject sur GKE Autopilot {#openproject-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenProject_GKE.png" alt="OpenProject sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenProject_GKE.png" alt="OpenProject sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenProject est une suite open source de gestion de projet et de collaboration
 d'équipe sous licence GPLv3 — paquets de travail, diagrammes de Gantt, tableaux

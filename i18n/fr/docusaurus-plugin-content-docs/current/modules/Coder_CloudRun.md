@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Coder sur Goo
 
 # Coder sur Google Cloud Run {#coder-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Coder_CloudRun.png" alt="Coder sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Coder_CloudRun.png" alt="Coder sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Coder est une plateforme open source auto-hébergée pour le provisionnement d'environnements de développement à distance (espaces de travail) définis comme du code avec Terraform — les développeurs obtiennent des environnements cohérents et prêts à coder tandis que les équipes de plateforme conservent le code source et les dépendances sur leur propre infrastructure. Ce module déploie le plan de contrôle Coder sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

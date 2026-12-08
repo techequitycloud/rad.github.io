@@ -141,8 +141,8 @@ def update_type5(path, video_id, img_name, pdf_name):
     """Module pages: add YouTubeEmbed with GCS thumbnail + PDF link after heading."""
     content = read_file(path)
 
-    img_url = f'{GCS_BASE}/modules/{img_name}'
-    pdf_url = f'{GCS_BASE}/modules/{pdf_name}' if pdf_name else None
+    img_url = f'{GCS_BASE}/rad-modules/modules/{img_name}'
+    pdf_url = f'{GCS_BASE}/rad-modules/modules/{pdf_name}' if pdf_name else None
 
     embed = make_youtube_embed(video_id, img_url)
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Dolibarr sur 
 
 # Dolibarr sur Google Cloud Run {#dolibarr-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Dolibarr_CloudRun.png" alt="Dolibarr sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dolibarr_CloudRun.png" alt="Dolibarr sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Dolibarr est une suite ERP et CRM gratuite et open source couvrant les clients et prospects,
 les devis, les commandes, les factures, les produits et les stocks, les RH, les projets et la comptabilité via une

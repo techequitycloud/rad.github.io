@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen PSE — sécurisation des commu
 
 # Guide de préparation à la certification PSE : Section 2 — Sécurisation des communications et mise en place de la protection des frontières (Securing communications and establishing boundary protection) (~22 % de l'examen) {#pse-certification-preparation-guide-section-2--securing-communications-and-establishing-boundary-protection-22-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pse_section2.png" alt="Guide de préparation à la certification PSE : Section 2 — Sécurisation des communications et mise en place de la protection des frontières (~22 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section2.png" alt="Guide de préparation à la certification PSE : Section 2 — Sécurisation des communications et mise en place de la protection des frontières (~22 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide couvre la section 2 de l'examen Professional Cloud Security Engineer. Les modules fondamentaux concernés : `Services_GCP` construit le VPC, les règles de pare-feu, Cloud NAT et Private Services Access ; `App_CloudRun` et `App_GKE` mettent chacun en œuvre une périphérie protégée par le WAF Cloud Armor et un périmètre VPC Service Controls ; `App_GKE` ajoute la micro-segmentation par NetworkPolicy Kubernetes sur Dataplane V2. Avant de commencer, déployez **guarded-edge** (ou **zero-trust-gke**) et **perimeter-lab**, décrits dans la carte des labs.
 

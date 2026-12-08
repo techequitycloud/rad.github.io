@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OnlyOffice sur
 
 # OnlyOffice sur GKE Autopilot {#onlyoffice-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OnlyOffice_GKE.png" alt="OnlyOffice sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OnlyOffice_GKE.png" alt="OnlyOffice sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ONLYOFFICE Document Server est une suite bureautique collaborative en ligne open source pour
 l'édition collaborative en temps réel de documents texte, feuilles de calcul, présentations, PDF et formulaires —

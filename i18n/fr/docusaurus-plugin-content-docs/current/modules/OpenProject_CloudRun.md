@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenProject su
 
 # OpenProject sur Google Cloud Run {#openproject-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenProject_CloudRun.png" alt="OpenProject sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenProject_CloudRun.png" alt="OpenProject sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenProject est une suite de gestion de projet et de collaboration d'équipe open source, sous licence GPLv3 — paquets de travail, diagrammes de Gantt, tableaux agiles, wikis, suivi du temps et budgets. Ce module déploie OpenProject sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

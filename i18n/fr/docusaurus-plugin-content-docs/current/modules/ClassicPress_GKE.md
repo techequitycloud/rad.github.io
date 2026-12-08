@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de ClassicPress 
 
 # ClassicPress sur GKE Autopilot {#classicpress-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/ClassicPress_GKE.png" alt="ClassicPress sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ClassicPress_GKE.png" alt="ClassicPress sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ClassicPress est un CMS gratuit, open source et axé sur les entreprises — un fork
 léger de WordPress 4.9.x qui préserve l'expérience d'édition classique (avant

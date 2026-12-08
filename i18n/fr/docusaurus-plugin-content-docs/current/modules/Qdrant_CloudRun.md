@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Qdrant sur Go
 
 # Qdrant sur Google Cloud Run {#qdrant-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Qdrant_CloudRun.png" alt="Qdrant sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Qdrant_CloudRun.png" alt="Qdrant sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Qdrant est une base de données vectorielle et un moteur de recherche de similarité
 haute performance conçu pour les charges de travail d'IA — pipelines RAG,

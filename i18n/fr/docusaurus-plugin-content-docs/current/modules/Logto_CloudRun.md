@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Logto sur Goo
 
 # Logto sur Google Cloud Run {#logto-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Logto_CloudRun.png" alt="Logto sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Logto_CloudRun.png" alt="Logto sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Logto est un fournisseur d'identité open source sous licence MPL-2.0 — une
 alternative à Auth0 qui prend en charge OIDC et OAuth 2.0 et qui est livré avec

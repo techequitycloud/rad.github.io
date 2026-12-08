@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Emby on Google Cloud Run wit
 
 # Emby on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Emby_CloudRun.png" alt="Emby on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Emby_CloudRun.png" alt="Emby on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Emby is a self-hosted media server for organising and streaming your own movies,
 TV shows, music, and photos, with client apps for most TVs, phones, and browsers.

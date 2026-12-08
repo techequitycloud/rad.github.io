@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Chroma sur GK
 
 # Chroma sur GKE Autopilot {#chroma-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Chroma_GKE.png" alt="Chroma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chroma_GKE.png" alt="Chroma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Chroma est une base de données vectorielle open source native de l'IA, conçue
 spécifiquement pour les embeddings et la recherche de similarité. Elle alimente les

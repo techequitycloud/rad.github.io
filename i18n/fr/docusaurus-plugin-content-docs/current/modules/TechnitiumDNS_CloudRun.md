@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de TechnitiumDNS
 
 # TechnitiumDNS sur Google Cloud Run {#technitiumdns-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/TechnitiumDNS_CloudRun.png" alt="TechnitiumDNS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_CloudRun.png" alt="TechnitiumDNS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **Divulgation de la portée :** ce module déploie **uniquement la console d'administration web + l'API REST** de Technitium (port 5380/HTTP). La fonction de résolveur DNS principale de Technitium (port 53/udp+tcp) **ne peut pas** être exposée via l'entrée HTTP(S) uniquement de Cloud Run. Aucun client ne peut interroger ce déploiement en tant que résolveur DNS. Voir les §1 et §7 ci-dessous pour l'explication complète.
 

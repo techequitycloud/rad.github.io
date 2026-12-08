@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Healthchecks 
 
 # Healthchecks sur GKE Autopilot {#healthchecks-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Healthchecks_GKE.png" alt="Healthchecks sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Healthchecks_GKE.png" alt="Healthchecks sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Healthchecks est un service open source auto-hébergé de surveillance de tâches
 cron et de battements de cœur : les tâches planifiées le « pingent » en cas de

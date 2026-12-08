@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Speedtest Tracker on Google 
 
 # Speedtest Tracker on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Speedtest Tracker is a free, open-source, self-hosted internet speed test
 monitoring tool built on Laravel (PHP). It runs Ookla speed tests on a recurring

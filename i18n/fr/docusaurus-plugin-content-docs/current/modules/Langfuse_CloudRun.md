@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Langfuse sur 
 
 # Langfuse sur Google Cloud Run {#langfuse-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Langfuse_CloudRun.png" alt="Langfuse sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Langfuse_CloudRun.png" alt="Langfuse sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Langfuse est une plateforme open source, sous licence MIT, d'ingénierie et
 d'observabilité LLM — traçage, gestion des invites, évaluations et métriques pour les

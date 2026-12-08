@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PeerTube sur 
 
 # PeerTube sur Google Cloud Run {#peertube-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PeerTube_CloudRun.png" alt="PeerTube sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PeerTube_CloudRun.png" alt="PeerTube sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PeerTube est une plateforme d'hébergement vidéo open source fédérée par ActivityPub — une alternative auto-hébergée à YouTube où des instances gérées indépendamment se suivent et fédèrent des vidéos, des commentaires et des chaînes entre elles (et le reste du Fediverse) de la même manière que Mastodon fédère les publications. Ce module déploie PeerTube sur **Cloud Run v2** au-dessus du socle
 [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.

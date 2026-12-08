@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Vaultwarden s
 
 # Vaultwarden sur Google Cloud Run {#vaultwarden-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Vaultwarden_CloudRun.png" alt="Vaultwarden sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vaultwarden_CloudRun.png" alt="Vaultwarden sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vaultwarden est un gestionnaire de mots de passe léger, auto-hébergé et compatible
 Bitwarden, écrit en Rust. Ce module déploie Vaultwarden sur **Cloud Run v2**

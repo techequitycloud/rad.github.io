@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Twenty CRM su
 
 # Twenty CRM sur GKE Autopilot {#twenty-crm-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Twenty_GKE.png" alt="Twenty CRM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Twenty_GKE.png" alt="Twenty CRM sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Twenty est un CRM open source avec plus de 25 000 étoiles sur GitHub, conçu comme
 une alternative moderne et conviviale pour les développeurs à Salesforce et HubSpot.

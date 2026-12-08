@@ -6,7 +6,7 @@ description: "Préparez la section 4 de l'examen Professional Cloud Security Eng
 
 # Guide de préparation à la certification PSE : Section 4 — Gestion des opérations (Managing operations) (~19 % de l'examen) {#pse-certification-preparation-guide-section-4--managing-operations-19-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pse_section4.png" alt="Guide de préparation à la certification PSE : Section 4 — Gestion des opérations (~19 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section4.png" alt="Guide de préparation à la certification PSE : Section 4 — Gestion des opérations (~19 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Professional Cloud Security Engineer](https://cloud.google.com/learn/certification/cloud-security-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

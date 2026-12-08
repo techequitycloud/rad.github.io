@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de NocoDB sur Go
 
 # NocoDB sur Google Cloud Run {#nocodb-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/NocoDB_CloudRun.png" alt="NocoDB sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/NocoDB_CloudRun.png" alt="NocoDB sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 NocoDB est une alternative open source à Airtable qui transforme n'importe quelle
 base de données en une feuille de calcul intelligente avec une interface sans code,

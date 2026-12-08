@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LimeSurvey su
 
 # LimeSurvey sur Google Cloud Run {#limesurvey-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LimeSurvey_CloudRun.png" alt="LimeSurvey sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LimeSurvey_CloudRun.png" alt="LimeSurvey sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LimeSurvey est une plateforme gratuite et open source (GPL) de sondages et
 questionnaires en ligne écrite en PHP, prenant en charge un nombre illimité de

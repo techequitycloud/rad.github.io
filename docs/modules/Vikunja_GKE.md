@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Vikunja on GKE Autopilot wit
 
 # Vikunja on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Vikunja_GKE.png" alt="Vikunja on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vikunja_GKE.png" alt="Vikunja on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vikunja is an open-source, self-hosted to-do and project management application —
 lists, kanban boards, gantt charts, calendars, reminders, and team sharing via a

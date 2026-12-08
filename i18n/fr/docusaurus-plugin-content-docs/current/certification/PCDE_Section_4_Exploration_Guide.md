@@ -6,7 +6,7 @@ description: "Préparez la section 4 de l'examen PCDE — déployer des bases de
 
 # Guide de préparation à la certification PCDE : Section 4 — Déployer des bases de données évolutives et hautement disponibles dans Google Cloud (Deploy scalable and highly available databases in Google Cloud) (~20 % de l'examen) {#pcde-certification-preparation-guide-section-4--deploy-scalable-and-highly-available-databases-in-google-cloud-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcde_section4.png" alt="Guide de préparation à la certification PCDE : section 4 — Déployer des bases de données évolutives et hautement disponibles dans Google Cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section4.png" alt="Guide de préparation à la certification PCDE : section 4 — Déployer des bases de données évolutives et hautement disponibles dans Google Cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mixpost sur G
 
 # Mixpost sur Google Cloud Run {#mixpost-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mixpost_CloudRun.png" alt="Mixpost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mixpost_CloudRun.png" alt="Mixpost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mixpost est une plateforme open source et auto-hébergée de planification et de
 gestion des médias sociaux — une alternative à Buffer/Hootsuite pour composer,

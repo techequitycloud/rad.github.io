@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Monica sur Go
 
 # Monica sur Google Cloud Run {#monica-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Monica_CloudRun.png" alt="Monica sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Monica_CloudRun.png" alt="Monica sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Monica est une application open source de gestion des relations personnelles (PRM) — un
 « CRM personnel » pour organiser vos contacts avec vos amis, votre famille et vos

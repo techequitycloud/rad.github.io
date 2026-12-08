@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Spoolman sur 
 
 # Spoolman sur Google Cloud Run {#spoolman-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Spoolman_CloudRun.png" alt="Spoolman sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Spoolman_CloudRun.png" alt="Spoolman sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Spoolman est un outil gratuit et open-source de suivi d'inventaire et d'utilisation des bobines de filament pour l'impression 3D — fournisseurs, matériaux, poids restant, coût par bobine et consommation par impression. Il est livré sous la forme d'un backend Python/FastAPI à processus unique avec un frontend statique Vue/Quasar intégré. Ce module déploie Spoolman sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

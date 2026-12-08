@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Meilisearch s
 
 # Meilisearch sur GKE Autopilot {#meilisearch-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Meilisearch_GKE.png" alt="Meilisearch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Meilisearch_GKE.png" alt="Meilisearch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Meilisearch est un moteur de recherche rapide et open source — un binaire Rust
 unique qui offre une recherche instantanée, tolérante aux fautes de frappe et

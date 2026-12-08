@@ -5,7 +5,7 @@ description: "Prepare for the Associate Cloud Engineer (ACE) exam Section 2 — 
 
 # ACE Certification Preparation Guide: Section 2 — Planning and implementing a cloud solution (~30% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/ace_section2.png" alt="ACE Certification Preparation Guide: Section 2 — Planning and implementing a cloud solution (~30% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/ace_section2.png" alt="ACE Certification Preparation Guide: Section 2 — Planning and implementing a cloud solution (~30% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 This guide covers exam Section 2 using the RAD platform foundation modules as a hands-on lab. All four foundation modules are exercised: `Services_GCP` provides the VPC, databases, and (optionally) the GKE Autopilot cluster; `App_CloudRun` and `App_GKE` are the two deployment engines; the `App_Common` shared library handles storage, secrets, and builds. Deploy the **Serverless application** profile first, then the **Kubernetes application** profile from the [Lab Map](ACE_Certification_Guide.md).
 

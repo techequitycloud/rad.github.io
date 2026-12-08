@@ -7,7 +7,7 @@ description: "Référence de configuration pour déployer une application sur GK
 
 # Module App GKE — Guide de configuration {#app-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/App_GKE.png" alt="Module App GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/App_GKE.png" alt="Module App GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `App GKE`, organisée par groupes fonctionnels. Pour chaque variable, il détaille les options disponibles, les implications de chaque choix et la façon de valider la configuration obtenue dans la console Google Cloud ou à l'aide des commandes CLI `gcloud` et `kubectl`.
 

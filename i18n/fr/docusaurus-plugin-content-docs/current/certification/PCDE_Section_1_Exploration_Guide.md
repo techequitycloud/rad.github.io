@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen PCDE (conception de solutions d
 
 # Guide de préparation à la certification PCDE : Section 1 — Concevoir des solutions de bases de données cloud innovantes, évolutives et hautement disponibles (Design innovative, scalable, and highly available cloud database solutions) (~32 % de l'examen) {#pcde-certification-preparation-guide-section-1--design-innovative-scalable-and-highly-available-cloud-database-solutions-32-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcde_section1.png" alt="Guide de préparation à la certification PCDE : section 1 — Concevoir des solutions de bases de données cloud innovantes, évolutives et hautement disponibles (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section1.png" alt="Guide de préparation à la certification PCDE : section 1 — Concevoir des solutions de bases de données cloud innovantes, évolutives et hautement disponibles (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Linkwarden on Google Cloud R
 
 # Linkwarden on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Linkwarden_CloudRun.png" alt="Linkwarden on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Linkwarden_CloudRun.png" alt="Linkwarden on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Linkwarden is an open-source, self-hosted bookmark manager that goes beyond
 simple link-saving: every bookmark can be automatically archived as a full-page

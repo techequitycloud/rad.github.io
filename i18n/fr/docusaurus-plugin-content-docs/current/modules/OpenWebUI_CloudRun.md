@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Open WebUI sur
 
 # Open WebUI sur Google Cloud Run {#open-webui-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenWebUI_CloudRun.png" alt="Open WebUI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenWebUI_CloudRun.png" alt="Open WebUI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Open WebUI est une interface d'IA auto-hébergée offrant une interface utilisateur
 raffinée de style ChatGPT pour Ollama, les API compatibles OpenAI et des dizaines

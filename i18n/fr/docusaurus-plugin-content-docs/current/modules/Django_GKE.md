@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Django sur GK
 
 # Django sur GKE Autopilot {#django-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Django_GKE.png" alt="Django sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Django_GKE.png" alt="Django sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Django est un framework web Python éprouvé qui encourage le développement rapide et
 une conception propre et pragmatique, alimentant certaines des applications web les plus exigeantes au monde.

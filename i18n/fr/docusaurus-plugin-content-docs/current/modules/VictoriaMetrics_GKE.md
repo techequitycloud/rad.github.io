@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de VictoriaMetri
 
 # VictoriaMetrics sur GKE Autopilot {#victoriametrics-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 VictoriaMetrics est une base de données de séries temporelles rapide,
 économique et compatible avec Prometheus — le backend de stockage de métriques

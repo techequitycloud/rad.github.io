@@ -6,7 +6,7 @@ description: "Déployez une pile LLM auto-hébergée complète sur Google Cloud 
 
 # Outils d'IA {#ai-tooling}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/AI_Tooling.png" alt="Outils d'IA" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/AI_Tooling.png" alt="Outils d'IA" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 La plateforme RAD comprend une pile d'IA générative auto-hébergée complète que
 vous pouvez déployer dans votre propre projet Google Cloud, ou dans un projet que RAD crée pour vous — service de modèles, interfaces de chat, outils de

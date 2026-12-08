@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LubeLogger su
 
 # LubeLogger sur Google Cloud Run {#lubelogger-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LubeLogger_CloudRun.png" alt="LubeLogger sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_CloudRun.png" alt="LubeLogger sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LubeLogger est un outil de suivi de l'entretien des véhicules et de la consommation de carburant, gratuit et open-source, basé sur ASP.NET Core (.NET), livré sous forme d'une image conteneur unique avec une base de données LiteDB intégrée. Ce module déploie LubeLogger sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying the Data Analyst Agent on Go
 
 # Data Analyst Agent on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/DataAnalyst_CloudRun.png" alt="Data Analyst Agent on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/DataAnalyst_CloudRun.png" alt="Data Analyst Agent on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 The Data Analyst Agent lets a user upload a small data file (CSV, TSV, JSON, plain text, or
 Excel) and ask questions about it in plain language. Unlike a typical chat assistant, it

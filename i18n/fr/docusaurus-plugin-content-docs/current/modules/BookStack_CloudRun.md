@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de BookStack sur
 
 # BookStack sur Google Cloud Run {#bookstack-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/BookStack_CloudRun.png" alt="BookStack sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/BookStack_CloudRun.png" alt="BookStack sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 BookStack est une plateforme wiki et de documentation gratuite, open source, sous
 licence MIT, construite sur Laravel (PHP), organisant le contenu en étagères

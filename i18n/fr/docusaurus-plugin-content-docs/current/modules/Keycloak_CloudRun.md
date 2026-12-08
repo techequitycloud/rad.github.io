@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Keycloak sur 
 
 # Keycloak sur Google Cloud Run {#keycloak-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Keycloak_CloudRun.png" alt="Keycloak sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Keycloak_CloudRun.png" alt="Keycloak sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Keycloak est une plateforme open source de gestion des identités et des accès (un projet CNCF) offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la connexion sociale, la fédération d'utilisateurs (LDAP/Active Directory) et une autorisation granulaire — une alternative auto-hébergée à Auth0/Okta sans frais par utilisateur. Ce module déploie Keycloak sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

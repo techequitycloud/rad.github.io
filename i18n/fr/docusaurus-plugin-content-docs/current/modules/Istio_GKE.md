@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Istio sur GKE 
 
 # Istio sur GKE {#istio-on-gke}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Istio_GKE.png" alt="Istio sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Istio_GKE.png" alt="Istio sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce module met en place un **cluster GKE Standard** et y installe le **service mesh open source Istio** — le projet CNCF en amont qui sous-tend Google Cloud Service Mesh et de nombreuses autres offres de mesh gérées. Istio est installé directement avec `istioctl`, de sorte que chaque décision de configuration est transparente et inspectable, ce qui en fait un environnement pratique idéal pour les ingénieurs de plateforme qui apprennent le fonctionnement d'un service mesh à partir de zéro.
 

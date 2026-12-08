@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen Professional Cloud Network Engi
 
 # Guide de préparation à la certification PCNE : Section 2 — Mise en œuvre d'un réseau VPC (Implementing a VPC network) (~20 % de l'examen) {#pcne-certification-preparation-guide-section-2--implementing-a-vpc-network-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcne_section2.png" alt="Guide de préparation à la certification PCNE : Section 2 — Mise en œuvre d'un réseau VPC (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section2.png" alt="Guide de préparation à la certification PCNE : Section 2 — Mise en œuvre d'un réseau VPC (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud Network Engineer certification](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

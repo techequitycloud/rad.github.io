@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Zitadel sur G
 
 # Zitadel sur GKE Autopilot {#zitadel-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Zitadel_GKE.png" alt="Zitadel sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zitadel_GKE.png" alt="Zitadel sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zitadel est une plateforme open source et cloud-native de gestion des identités et des accès (IAM)
 fournissant OpenID Connect, OAuth 2.0, SAML et la gestion des utilisateurs/organisations. Ce

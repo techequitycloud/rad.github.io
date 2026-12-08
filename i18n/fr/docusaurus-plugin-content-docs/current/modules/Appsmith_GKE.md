@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Appsmith sur G
 
 # Appsmith sur GKE Autopilot {#appsmith-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Appsmith_GKE.png" alt="Appsmith sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Appsmith_GKE.png" alt="Appsmith sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Appsmith est une plateforme open source low-code pour la création d'outils
 internes, de panneaux d'administration et de tableaux de bord — une

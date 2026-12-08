@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Authentik sur 
 
 # Authentik sur GKE Autopilot {#authentik-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Authentik_GKE.png" alt="Authentik sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Authentik_GKE.png" alt="Authentik sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 authentik ([goauthentik.io](https://goauthentik.io/)) est un fournisseur d'identité
 open source (MIT, open-core) : authentification unique via OIDC et SAML, LDAP et

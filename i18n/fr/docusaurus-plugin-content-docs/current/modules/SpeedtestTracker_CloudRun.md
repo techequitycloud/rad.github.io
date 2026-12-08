@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Speedtest Tra
 
 # Speedtest Tracker sur Google Cloud Run {#speedtest-tracker-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Speedtest Tracker est un outil de surveillance de la vitesse d'Internet gratuit,
 open source et auto-hébergé, basé sur Laravel (PHP). Il exécute des tests de

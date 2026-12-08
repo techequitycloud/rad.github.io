@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cal.diy sur G
 
 # Cal.diy sur GKE Autopilot {#caldiy-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalDiy_GKE.png" alt="Cal.diy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalDiy_GKE.png" alt="Cal.diy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cal.diy est le fork auto-hébergeable sous licence MIT de Cal.com — la plateforme
 de planification open source utilisée par des millions de personnes dans le monde

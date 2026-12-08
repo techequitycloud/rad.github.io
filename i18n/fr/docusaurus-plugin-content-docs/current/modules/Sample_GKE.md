@@ -7,7 +7,7 @@ description: "Référence de configuration pour déployer l'application Sample s
 
 # Application Sample sur GKE Autopilot {#sample-application-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Sample_GKE.png" alt="Application Sample sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_GKE.png" alt="Application Sample sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Le module Sample est une implémentation de référence qui montre comment les modules
 applicatifs sont construits sur cette plateforme. Il déploie une application web Flask

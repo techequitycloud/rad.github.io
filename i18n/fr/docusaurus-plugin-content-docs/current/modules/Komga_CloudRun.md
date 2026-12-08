@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Komga sur Goo
 
 # Komga sur Google Cloud Run {#komga-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Komga_CloudRun.png" alt="Komga sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Komga_CloudRun.png" alt="Komga sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Komga est un serveur multimédia gratuit, open source et auto-hébergé pour les
 bandes dessinées, les mangas et les collections de livres numériques (Kotlin/Java,

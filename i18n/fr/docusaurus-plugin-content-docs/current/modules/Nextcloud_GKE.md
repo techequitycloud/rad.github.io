@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Nextcloud sur
 
 # Nextcloud sur GKE Autopilot {#nextcloud-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Nextcloud_GKE.png" alt="Nextcloud sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Nextcloud_GKE.png" alt="Nextcloud sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Nextcloud est la principale plateforme auto-hébergée de synchronisation de fichiers et de collaboration, utilisée par 400 millions d'utilisateurs dans plus de 100 000 organisations — y compris des gouvernements et des prestataires de soins de santé à la recherche d'une alternative conforme au RGPD à Google Drive et OneDrive. Ce module déploie Nextcloud sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 

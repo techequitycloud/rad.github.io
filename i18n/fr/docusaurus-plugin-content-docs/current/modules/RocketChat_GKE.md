@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Rocket.Chat s
 
 # Rocket.Chat sur GKE Autopilot {#rocketchat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/RocketChat_GKE.png" alt="Rocket.Chat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RocketChat_GKE.png" alt="Rocket.Chat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Rocket.Chat est une plateforme de communication d'équipe open source auto-hébergée — une
 alternative à Slack/Teams basée sur Node.js et Meteor, avec des canaux, des messages directs,

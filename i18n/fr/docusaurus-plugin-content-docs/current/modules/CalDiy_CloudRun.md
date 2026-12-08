@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Cal.diy sur G
 
 # Cal.diy sur Google Cloud Run {#caldiy-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CalDiy_CloudRun.png" alt="Cal.diy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalDiy_CloudRun.png" alt="Cal.diy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cal.diy est le fork auto-hébergeable sous licence MIT de Cal.com — la plateforme de
 planification open source utilisée par des millions de personnes dans le monde pour

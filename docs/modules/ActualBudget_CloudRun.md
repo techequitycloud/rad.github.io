@@ -5,7 +5,7 @@ description: "Configuration reference for deploying ActualBudget on Google Cloud
 
 # ActualBudget on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/ActualBudget_CloudRun.png" alt="ActualBudget on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ActualBudget_CloudRun.png" alt="ActualBudget on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Actual Budget is a privacy-first, local-first personal finance application built around zero-based envelope budgeting. The `actual-server` component is a lightweight Node.js sync server that stores each budget as a SQLite file and synchronises it across the web UI, desktop, and mobile clients. This module deploys the Actual Budget server on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
 

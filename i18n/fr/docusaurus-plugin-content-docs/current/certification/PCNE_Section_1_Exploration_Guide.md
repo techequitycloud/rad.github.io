@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen PCNE — conception et planific
 
 # Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (Designing and planning a Google Cloud VPC network) (~21 % de l'examen) {#pcne-certification-preparation-guide-section-1--designing-and-planning-a-google-cloud-vpc-network-21-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcne_section1.png" alt="Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section1.png" alt="Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud Network Engineer certification](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Beszel sur GK
 
 # Beszel sur GKE Autopilot {#beszel-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Beszel_GKE.png" alt="Beszel sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Beszel_GKE.png" alt="Beszel sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Beszel est un hub de surveillance de serveurs léger et open source — métriques
 historiques des ressources, statistiques des conteneurs Docker et alertes

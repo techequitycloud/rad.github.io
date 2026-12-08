@@ -5,7 +5,7 @@ description: "Prepare for the Professional Cloud Architect (PCA) exam Section 3 
 
 # PCA Certification Preparation Guide: Section 3 — Designing for security and compliance (~17.5% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pca_section3.png" alt="PCA Certification Preparation Guide: Section 3 — Designing for security and compliance (~17.5% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section3.png" alt="PCA Certification Preparation Guide: Section 3 — Designing for security and compliance (~17.5% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Security design is where the RAD modules are at their densest: dedicated service accounts everywhere, secrets that never touch Terraform state, CMEK with automatic rotation and even automatic key *recovery*, Binary Authorization, VPC Service Controls with a deliberately staged dry-run rollout, and zero-trust access via IAP. Deploy the **Security and delivery** profile from the [Lab Map](PCA_Certification_Guide.md) on top of a baseline deployment. Modules exercised: `Services_GCP`, `App_CloudRun` (or `App_GKE`), and the `App_Common` security layers (secrets, IAM, CMEK, and VPC-SC).
 

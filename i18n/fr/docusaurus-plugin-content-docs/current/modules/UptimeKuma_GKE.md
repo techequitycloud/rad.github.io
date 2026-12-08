@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Uptime Kuma su
 
 # Uptime Kuma sur GKE Autopilot {#uptime-kuma-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/UptimeKuma_GKE.png" alt="Uptime Kuma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UptimeKuma_GKE.png" alt="Uptime Kuma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Uptime Kuma est un outil d'auto-hébergement pour la surveillance de la
 disponibilité des sites web, des API, des ports TCP, des enregistrements DNS,

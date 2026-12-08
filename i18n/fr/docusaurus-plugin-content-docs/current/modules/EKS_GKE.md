@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'EKS sur GKE Au
 
 # AWS EKS attaché à une flotte Google Cloud {#aws-eks-attached-to-a-google-cloud-fleet}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/EKS_GKE.png" alt="AWS EKS attaché à une flotte Google Cloud" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/EKS_GKE.png" alt="AWS EKS attaché à une flotte Google Cloud" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce module provisionne un cluster Amazon Elastic Kubernetes Service (EKS) complet sur AWS et l'enregistre auprès de Google Cloud en tant que **cluster GKE attaché** — un membre d'une flotte Google Cloud. Une fois attaché, le cluster EKS apparaît dans la console Google Cloud aux côtés de tous les clusters GKE natifs du même projet et peut être opéré de manière centralisée : accessible avec `kubectl` via la passerelle Connect en utilisant une identité Google (pas de identifiants AWS), avec ses logs qui s'écoulent vers Cloud Logging et ses métriques vers Cloud Monitoring / Managed Service for Prometheus.
 

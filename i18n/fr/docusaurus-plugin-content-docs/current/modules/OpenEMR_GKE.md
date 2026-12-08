@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenEMR sur GK
 
 # OpenEMR sur GKE Autopilot {#openemr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenEMR_GKE.png" alt="OpenEMR sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenEMR_GKE.png" alt="OpenEMR sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenEMR est le système de dossiers de santé électroniques (DSE) et de gestion de cabinet
 open source le plus largement adopté au monde, utilisé par plus de 100 000

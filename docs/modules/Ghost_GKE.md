@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Ghost on GKE Autopilot with 
 
 # Ghost on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ghost_GKE.png" alt="Ghost on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghost_GKE.png" alt="Ghost on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ghost is a modern open-source publishing platform powering 2M+ publications with built-in membership, subscriptions, and newsletters. This module deploys Ghost on **GKE Autopilot** on top of the [App_GKE](App_GKE.md) foundation, which provisions and manages the shared Google Cloud and Kubernetes infrastructure.
 

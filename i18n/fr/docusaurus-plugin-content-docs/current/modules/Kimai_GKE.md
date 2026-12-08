@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kimai sur GKE
 
 # Kimai sur GKE Autopilot {#kimai-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kimai_GKE.png" alt="Kimai sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kimai_GKE.png" alt="Kimai sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kimai est une application de suivi du temps gratuite et open source (Symfony/PHP)
 utilisée par les freelances et les agences pour le suivi des heures facturables,

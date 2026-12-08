@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Filebrowser s
 
 # Filebrowser sur GKE Autopilot {#filebrowser-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Filebrowser_GKE.png" alt="Filebrowser sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Filebrowser_GKE.png" alt="Filebrowser sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 File Browser est un gestionnaire de fichiers web léger et open source écrit en Go — il
 sert une arborescence de répertoires via HTTP pour la navigation, le téléchargement, l'édition et le partage

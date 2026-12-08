@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mealie sur GK
 
 # Mealie sur GKE Autopilot {#mealie-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mealie_GKE.png" alt="Mealie sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mealie_GKE.png" alt="Mealie sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mealie est un gestionnaire de recettes et un planificateur de repas auto-hébergé
 open source, avec un backend FastAPI et un frontend Vue, offrant une

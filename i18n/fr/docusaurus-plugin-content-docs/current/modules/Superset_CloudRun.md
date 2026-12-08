@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Apache Superse
 
 # Apache Superset sur Google Cloud Run {#apache-superset-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Superset_CloudRun.png" alt="Apache Superset sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Superset_CloudRun.png" alt="Apache Superset sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Apache Superset est une plateforme open source d'exploration et de visualisation de
 données, utilisée par des organisations du monde entier. Ce module déploie Superset

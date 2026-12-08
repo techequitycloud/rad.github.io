@@ -7,7 +7,7 @@ description: "Guide financier de la plateforme RAD — tarifs et paramètres de 
 
 # Guide Finance {#finance-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Finance_Guide.png" alt="Guide Finance" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Finance_Guide.png" alt="Guide Finance" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide est destiné aux personnes disposant du rôle **Finance**, qui gèrent la configuration de la facturation de RAD, génèrent les rapports de revenus et de règlements et effectuent le rapprochement des coûts cloud. Vous découvrez RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

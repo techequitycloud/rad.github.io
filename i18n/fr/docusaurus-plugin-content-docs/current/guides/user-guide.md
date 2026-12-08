@@ -7,7 +7,7 @@ description: "Guide de l'utilisateur de la plateforme RAD — créer une solutio
 
 # Guide de l'utilisateur {#user-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/User_Guide.png" alt="Guide de l'utilisateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/User_Guide.png" alt="Guide de l'utilisateur" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide s'adresse à toute personne utilisant RAD pour déployer et gérer des modules cloud — le rôle **Utilisateur** par défaut. Nouveau sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'une applicatio
 
 # Exemple d'application sur Google Cloud Run {#sample-application-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Sample_CloudRun.png" alt="Exemple d'application sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_CloudRun.png" alt="Exemple d'application sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Le module Sample est une implémentation de référence qui démontre comment les modules
 d'application sont construits sur cette plateforme. Il déploie une application web Flask

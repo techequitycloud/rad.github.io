@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de N8N AI sur Go
 
 # N8N AI sur Cloud Run {#n8n-ai-on-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/N8N_AI_CloudRun.png" alt="N8N AI sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_AI_CloudRun.png" alt="N8N AI sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail open source avec une interface
 visuelle basée sur des nœuds pour connecter des services, exécuter de la logique et créer

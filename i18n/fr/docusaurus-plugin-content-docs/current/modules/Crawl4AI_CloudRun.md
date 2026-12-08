@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Crawl4AI sur 
 
 # Crawl4AI sur Google Cloud Run {#crawl4ai-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Crawl4AI_CloudRun.png" alt="Crawl4AI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Crawl4AI_CloudRun.png" alt="Crawl4AI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Crawl4AI est un robot d'exploration et de scraping web open-source compatible LLM. Ce module déploie Crawl4AI sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

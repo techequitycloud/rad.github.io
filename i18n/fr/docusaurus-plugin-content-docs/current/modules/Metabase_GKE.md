@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Metabase sur 
 
 # Metabase sur GKE Autopilot {#metabase-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Metabase_GKE.png" alt="Metabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Metabase_GKE.png" alt="Metabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Metabase est une plateforme open source de business intelligence et d'analyse qui
 permet aux utilisateurs non techniques d'interroger, de visualiser et de partager des

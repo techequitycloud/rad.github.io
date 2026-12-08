@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Miniflux sur 
 
 # Miniflux sur Google Cloud Run {#miniflux-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Miniflux_CloudRun.png" alt="Miniflux sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Miniflux_CloudRun.png" alt="Miniflux sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Miniflux est un lecteur de flux RSS/Atom minimaliste auto-hébergé — un seul binaire Go statique qui stocke tout son état dans PostgreSQL. Ce module déploie Miniflux sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

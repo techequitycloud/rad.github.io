@@ -6,7 +6,7 @@ description: "Préparez la section 3 de l'examen Professional Cloud Database Eng
 
 # Guide de préparation à la certification PCDE : Section 3 — Migrer des solutions de données (Migrate data solutions) (~23 % de l'examen) {#pcde-certification-preparation-guide-section-3--migrate-data-solutions-23-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pcde_section3.png" alt="Guide de préparation à la certification PCDE : section 3 — Migrer des solutions de données (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section3.png" alt="Guide de préparation à la certification PCDE : section 3 — Migrer des solutions de données (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

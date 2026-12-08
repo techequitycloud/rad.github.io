@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Ntfy sur Goog
 
 # Ntfy sur Google Cloud Run {#ntfy-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ntfy_CloudRun.png" alt="Ntfy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ntfy_CloudRun.png" alt="Ntfy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ntfy est un serveur de notifications push pub/sub open source, sous licence Apache 2.0,
 écrit en Go. Les applications publient des messages via une API REST/HTTP simple et les clients les reçoivent

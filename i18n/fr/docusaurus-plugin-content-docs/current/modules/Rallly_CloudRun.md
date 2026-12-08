@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Rallly sur Go
 
 # Rallly sur Google Cloud Run {#rallly-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Rallly_CloudRun.png" alt="Rallly sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Rallly_CloudRun.png" alt="Rallly sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Rallly est une application open source auto-hébergée de planification de réunions et
 de sondages de groupe — une alternative respectueuse de la vie privée à Doodle —

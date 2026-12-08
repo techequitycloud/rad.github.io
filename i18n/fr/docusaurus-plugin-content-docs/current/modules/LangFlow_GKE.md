@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LangFlow sur 
 
 # LangFlow sur GKE Autopilot {#langflow-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LangFlow_GKE.png" alt="LangFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LangFlow_GKE.png" alt="LangFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LangFlow est un constructeur visuel open source, low-code, pour les agents et workflows d'IA,
 basé sur LangChain — vous assemblez des chaînes de modèles de langage, des pipelines RAG et des agents en

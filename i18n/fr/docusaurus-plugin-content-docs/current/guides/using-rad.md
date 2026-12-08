@@ -7,7 +7,7 @@ description: "Comment utiliser la plateforme RAD : connexion, navigation, rôles
 
 # Utiliser RAD {#using-rad}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Using_RAD.png" alt="Utiliser RAD" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Using_RAD.png" alt="Utiliser RAD" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Voici la vue d'ensemble partagée destinée à tous les utilisateurs de RAD. Elle couvre la connexion, l'orientation dans l'interface, les rôles et les concepts fondamentaux (modules, déploiements, crédits, facturation et obtention d'aide). Le guide dédié à chaque rôle renvoie ici pour les notions de base, puis se concentre sur les missions spécifiques à ce rôle.
 

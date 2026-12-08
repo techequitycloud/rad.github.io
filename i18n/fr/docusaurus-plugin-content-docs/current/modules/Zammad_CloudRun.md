@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Zammad sur Go
 
 # Zammad sur Google Cloud Run {#zammad-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Zammad_CloudRun.png" alt="Zammad sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zammad_CloudRun.png" alt="Zammad sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zammad est une plateforme open source de helpdesk et de support client — une
 alternative conforme au RGPD à Zendesk et Freshdesk. Ce module déploie Zammad sur

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Homebox on Google Cloud Run 
 
 # Homebox on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Homebox_CloudRun.png" alt="Homebox on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homebox_CloudRun.png" alt="Homebox on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Homebox is an open-source, self-hosted home inventory and organization system
 with a Go REST API backend (Echo-style, Ent ORM) and a Vue 3/Nuxt frontend

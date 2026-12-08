@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Payload CMS s
 
 # Payload CMS sur Google Cloud Run {#payload-cms-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Payload_CloudRun.png" alt="Payload CMS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Payload_CloudRun.png" alt="Payload CMS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Payload CMS est un CMS headless et un framework d'application TypeScript-natif, code-first, construit
 directement sur Next.js — ce n'est pas un produit SaaS hébergé, mais une bibliothèque installée dans votre propre application Next.js. Le contenu est modélisé via des « Collections » typées définies dans `payload.config.ts`, et

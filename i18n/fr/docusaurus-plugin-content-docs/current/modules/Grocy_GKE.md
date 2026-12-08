@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Grocy sur GKE
 
 # Grocy sur GKE Autopilot {#grocy-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Grocy_GKE.png" alt="Grocy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grocy_GKE.png" alt="Grocy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Grocy](https://grocy.info/) est un ERP domestique et d'épicerie auto-hébergé :
 suivi des stocks avec scan de codes-barres, gestion des tâches, listes de courses

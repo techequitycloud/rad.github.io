@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Shlink sur GK
 
 # Shlink sur GKE Autopilot {#shlink-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Shlink_GKE.png" alt="Shlink sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Shlink_GKE.png" alt="Shlink sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Shlink est un raccourcisseur d'URL auto-hébergé et open source qui expose une
 API REST, un client web, la génération de codes QR et des analyses détaillées

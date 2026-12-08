@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Wallabag sur 
 
 # Wallabag sur GKE Autopilot {#wallabag-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wallabag_GKE.png" alt="Wallabag sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallabag_GKE.png" alt="Wallabag sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wallabag est une application d'archivage d'articles "lire plus tard" gratuite,
 open source et auto-hébergée — une alternative à Pocket. Enregistrez des

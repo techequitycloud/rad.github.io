@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Castopod sur 
 
 # Castopod sur GKE Autopilot {#castopod-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Castopod_GKE.png" alt="Castopod sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Castopod_GKE.png" alt="Castopod sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Castopod est une plateforme d'hébergement de podcasts open source, native ActivityPub,
 construite sur CodeIgniter 4 (PHP 8) et servie par FrankenPHP/Caddy. Ce module déploie

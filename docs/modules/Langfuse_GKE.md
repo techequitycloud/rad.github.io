@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Langfuse on GKE Autopilot wi
 
 # Langfuse on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Langfuse_GKE.png" alt="Langfuse on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Langfuse_GKE.png" alt="Langfuse on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Langfuse is an open-source, MIT-licensed LLM engineering and observability platform —
 tracing, prompt management, evaluations, and metrics for applications built on large

@@ -7,7 +7,7 @@ description: "Guide de l'agent de la plateforme RAD — partager votre lien de p
 
 # Guide de l'agent {#agent-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Agent_Guide.png" alt="Guide de l'agent" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Agent_Guide.png" alt="Guide de l'agent" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Destiné aux partenaires de parrainage qui perçoivent une commission en argent lorsque les personnes qu'ils ont parrainées paient pour des déploiements de modules sur RAD. L'agent est un rôle commercial. Vous découvrez RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Matomo sur GK
 
 # Matomo sur GKE Autopilot {#matomo-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Matomo_GKE.png" alt="Matomo sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Matomo_GKE.png" alt="Matomo sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Matomo est la principale plateforme d'analyse web open source et une alternative auto-hébergée à Google Analytics, axée sur la confidentialité — pas d'échantillonnage de données, suivi compatible GDPR/CCPA, cartes thermiques, enregistrements de sessions, tests A/B et analyses d'entonnoir, avec une propriété à 100 % des données collectées. Ce module déploie Matomo sur **GKE Autopilot** sur la base [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

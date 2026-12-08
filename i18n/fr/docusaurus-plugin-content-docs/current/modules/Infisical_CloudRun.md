@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Infisical sur 
 
 # Infisical sur Google Cloud Run {#infisical-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Infisical_CloudRun.png" alt="Infisical sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Infisical_CloudRun.png" alt="Infisical sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Infisical est une plateforme open source de gestion de secrets chiffrés de bout
 en bout : les équipes et les pipelines CI/CD stockent, injectent et font

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Monica sur GK
 
 # Monica sur GKE Autopilot {#monica-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Monica_GKE.png" alt="Monica sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Monica_GKE.png" alt="Monica sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Monica est une application open source de gestion des relations personnelles (PRM) — un
 « CRM personnel » pour organiser la façon dont vous restez en contact avec vos amis, votre famille et

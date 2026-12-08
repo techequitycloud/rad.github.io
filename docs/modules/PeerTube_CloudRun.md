@@ -5,7 +5,7 @@ description: "Configuration reference for deploying PeerTube on Google Cloud Run
 
 # PeerTube on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PeerTube_CloudRun.png" alt="PeerTube on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PeerTube_CloudRun.png" alt="PeerTube on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PeerTube is an open-source, ActivityPub-federated video hosting platform — a
 self-hosted YouTube alternative where independently-operated instances follow

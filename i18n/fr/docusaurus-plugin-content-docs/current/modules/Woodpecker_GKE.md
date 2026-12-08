@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Woodpecker CI
 
 # Woodpecker CI sur GKE Autopilot {#woodpecker-ci-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Woodpecker_GKE.png" alt="Woodpecker CI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Woodpecker_GKE.png" alt="Woodpecker CI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Woodpecker CI est un moteur CI/CD léger, natif des conteneurs — une alternative
 plus simple et auto-hébergeable à Drone. Les pipelines sont définis comme des

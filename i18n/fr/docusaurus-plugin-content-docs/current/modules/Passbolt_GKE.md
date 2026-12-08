@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Passbolt sur 
 
 # Passbolt sur GKE Autopilot {#passbolt-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Passbolt_GKE.png" alt="Passbolt sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_GKE.png" alt="Passbolt sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Passbolt (Community Edition) est un gestionnaire de mots de passe gratuit, open
 source et orienté équipe, avec chiffrement basé sur GPG et partage de

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de FreshRSS sur 
 
 # FreshRSS sur GKE Autopilot {#freshrss-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/FreshRSS_GKE.png" alt="FreshRSS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FreshRSS_GKE.png" alt="FreshRSS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 FreshRSS est un agrégateur de flux RSS et Atom gratuit, auto-hébergé et sous
 licence GPL-3.0 — un « lecteur de nouvelles » léger et multi-utilisateur écrit

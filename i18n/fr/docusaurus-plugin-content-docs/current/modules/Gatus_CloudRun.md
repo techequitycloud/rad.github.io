@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gatus sur Goo
 
 # Gatus sur Google Cloud Run {#gatus-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gatus_CloudRun.png" alt="Gatus sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gatus_CloudRun.png" alt="Gatus sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gatus est une page de statut et un moniteur de vérification de santé open source, sous licence Apache 2.0, orienté développeur, écrit en Go. Il interroge les points de terminaison HTTP, TCP, DNS, ICMP et autres configurés selon des calendriers indépendants par point de terminaison, évalue des conditions de résultat simples (code de statut, temps de réponse, contenu du corps de la réponse, expiration du certificat TLS) et sert une page de statut publique en direct ainsi que des alertes — aucune base de données externe n'est requise. Ce module déploie Gatus sur **Cloud Run v2** sur la base [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

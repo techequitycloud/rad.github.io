@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PostHog sur G
 
 # PostHog sur GKE Autopilot {#posthog-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PostHog_GKE.png" alt="PostHog sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PostHog_GKE.png" alt="PostHog sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PostHog est une plateforme open source d'analyse de produits — analyse d'événements,
 relecture de sessions, indicateurs de fonctionnalités, tests A/B et entonnoirs —

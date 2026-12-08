@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PeerTube sur 
 
 # PeerTube sur GKE Autopilot {#peertube-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PeerTube_GKE.png" alt="PeerTube sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PeerTube_GKE.png" alt="PeerTube sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PeerTube est une plateforme d'hébergement vidéo open source fédérée par ActivityPub — une alternative auto-hébergée à YouTube où des instances gérées indépendamment se suivent et fédèrent des vidéos, des commentaires et des chaînes entre elles (et le reste du Fediverse) de la même manière que Mastodon fédère les publications. Ce module déploie PeerTube sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Spoolman sur 
 
 # Spoolman sur GKE Autopilot {#spoolman-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Spoolman_GKE.png" alt="Spoolman sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Spoolman_GKE.png" alt="Spoolman sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Spoolman est un outil gratuit et open source de suivi des stocks et de
 l'utilisation des bobines de filament pour l'impression 3D — fournisseurs,

@@ -6,7 +6,7 @@ description: "Les pratiques d'ingénierie appliquées dans l'ensemble des module
 
 # Pratiques d'ingénierie {#engineering-practices}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Engineering_Practices.png" alt="Pratiques d'ingénierie" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Engineering_Practices.png" alt="Pratiques d'ingénierie" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## Vue d'ensemble {#overview}
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PhotoPrism su
 
 # PhotoPrism sur Google Cloud Run {#photoprism-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PhotoPrism_CloudRun.png" alt="PhotoPrism sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhotoPrism_CloudRun.png" alt="PhotoPrism sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PhotoPrism est une application auto-hébergée de gestion de photos et de vidéos basée sur l'IA : elle
 parcourt, organise et partage une bibliothèque multimédia personnelle avec un étiquetage automatique,

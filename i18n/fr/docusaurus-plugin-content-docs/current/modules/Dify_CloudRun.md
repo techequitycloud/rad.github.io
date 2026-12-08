@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Dify sur Goog
 
 # Dify sur Google Cloud Run {#dify-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Dify_CloudRun.png" alt="Dify sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dify_CloudRun.png" alt="Dify sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Dify est une plateforme open source de développement d'applications LLM pour la création
 d'applications d'IA de qualité production avec un constructeur de flux de travail visuel, un

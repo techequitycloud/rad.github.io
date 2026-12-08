@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Bank of Antho
 
 # Bank of Anthos sur GKE {#bank-of-anthos-on-gke}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Bank_GKE.png" alt="Bank of Anthos sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Bank_GKE.png" alt="Bank of Anthos sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Bank of Anthos est l'application bancaire de référence open source de Google Cloud — une démo de microservices polyglottes (services Python et Java, deux bases de données PostgreSQL et un générateur de charge synthétique) qui imite une banque de détail avec des comptes, un grand livre de transactions et une interface web. Ce module est un déploiement **autonome** : il construit son propre VPC, son cluster GKE, son adhésion à la flotte, son Cloud Service Mesh et sa surveillance, puis déploie les manifestes Bank of Anthos en amont sur le cluster. Il ne dépend d'aucun module de socle partagé.
 

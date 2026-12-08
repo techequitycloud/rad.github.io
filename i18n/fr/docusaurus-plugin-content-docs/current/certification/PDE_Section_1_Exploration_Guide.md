@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen PDE — amorcer et maintenir un
 
 # Guide de préparation à la certification PDE : Section 1 — Amorcer et maintenir une organisation Google Cloud (Bootstrapping and maintaining a Google Cloud organization) (~20 % de l'examen) {#pde-certification-preparation-guide-section-1--bootstrapping-and-maintaining-a-google-cloud-organization-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pde_section1.png" alt="Guide de préparation à la certification PDE : section 1 — Amorcer et maintenir une organisation Google Cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section1.png" alt="Guide de préparation à la certification PDE : section 1 — Amorcer et maintenir une organisation Google Cloud (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

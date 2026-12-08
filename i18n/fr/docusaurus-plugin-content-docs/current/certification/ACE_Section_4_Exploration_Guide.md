@@ -6,7 +6,7 @@ description: "Préparez la section 4 de l'examen Associate Cloud Engineer (ACE) 
 
 # Guide de préparation à la certification ACE : Section 4 — Configuration des accès et de la sécurité (Configuring access and security) (~20 % de l'examen) {#ace-certification-preparation-guide-section-4--configuring-access-and-security-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/ace_section4.png" alt="Guide de préparation à la certification ACE : Section 4 — Configuration des accès et de la sécurité (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/ace_section4.png" alt="Guide de préparation à la certification ACE : Section 4 — Configuration des accès et de la sécurité (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide officiel de l'examen :** [certification Associate Cloud Engineer](https://cloud.google.com/learn/certification/cloud-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

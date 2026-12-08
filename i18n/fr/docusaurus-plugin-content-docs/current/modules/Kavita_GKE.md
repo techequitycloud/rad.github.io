@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kavita sur GK
 
 # Kavita sur GKE Autopilot {#kavita-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kavita_GKE.png" alt="Kavita sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kavita_GKE.png" alt="Kavita sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kavita est un serveur de bibliothèque numérique et de lecture auto-hébergé, rapide et riche en fonctionnalités, pour les bandes dessinées, les mangas et les livres électroniques — une interface utilisateur web de lecture épurée, des flux OPDS, des collections, des listes de lecture et une recherche en texte intégral dans votre bibliothèque, construit sur .NET avec une base de données SQLite interne. Ce module déploie Kavita sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

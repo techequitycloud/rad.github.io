@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Audiobookshelf on Google Clo
 
 # Audiobookshelf on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Audiobookshelf_CloudRun.png" alt="Audiobookshelf on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Audiobookshelf_CloudRun.png" alt="Audiobookshelf on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Audiobookshelf is a self-hosted audiobook and podcast server — it organises your audio library, streams to the web UI and the official mobile apps, and keeps per-user listening progress in sync. This module deploys Audiobookshelf on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
 

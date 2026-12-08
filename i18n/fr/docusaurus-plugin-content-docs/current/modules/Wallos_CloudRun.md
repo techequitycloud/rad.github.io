@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Wallos sur Go
 
 # Wallos sur Google Cloud Run {#wallos-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wallos_CloudRun.png" alt="Wallos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallos_CloudRun.png" alt="Wallos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wallos est un outil open-source auto-hébergé de suivi des abonnements et des
 dépenses récurrentes, basé sur PHP 8.3 + php-fpm (sans framework MVC). Il

@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Speedtest Tracker on GKE Aut
 
 # Speedtest Tracker on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SpeedtestTracker_GKE.png" alt="Speedtest Tracker on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SpeedtestTracker_GKE.png" alt="Speedtest Tracker on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Speedtest Tracker is a free, open-source, self-hosted internet speed test
 monitoring tool built on Laravel (PHP). It runs Ookla speed tests on a recurring

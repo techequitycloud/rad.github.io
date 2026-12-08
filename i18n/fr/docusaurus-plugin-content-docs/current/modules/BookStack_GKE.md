@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de BookStack sur
 
 # BookStack sur GKE Autopilot {#bookstack-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/BookStack_GKE.png" alt="BookStack sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/BookStack_GKE.png" alt="BookStack sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 BookStack est une plateforme wiki et de documentation gratuite, open source et sous
 licence MIT, construite sur Laravel (PHP). Elle organise le contenu en Étagères →

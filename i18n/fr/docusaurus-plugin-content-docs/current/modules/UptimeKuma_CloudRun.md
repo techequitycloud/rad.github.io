@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Uptime Kuma su
 
 # Uptime Kuma sur Google Cloud Run {#uptime-kuma-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/UptimeKuma_CloudRun.png" alt="Uptime Kuma sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UptimeKuma_CloudRun.png" alt="Uptime Kuma sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Uptime Kuma est un outil de surveillance sophistiqué et auto-hébergé pour suivre la disponibilité des sites web, des API, des ports TCP, des enregistrements DNS, et plus encore, avec un tableau de bord clair, des pages de statut et plus de 90 canaux de notification. Ce module déploie Uptime Kuma sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

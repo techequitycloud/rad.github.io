@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PocketBase su
 
 # PocketBase sur Google Cloud Run {#pocketbase-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PocketBase_CloudRun.png" alt="PocketBase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PocketBase_CloudRun.png" alt="PocketBase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PocketBase est un backend open source en un seul fichier — une base de données SQLite
 embarquée avec une API REST en temps réel, une authentification intégrée, un stockage de

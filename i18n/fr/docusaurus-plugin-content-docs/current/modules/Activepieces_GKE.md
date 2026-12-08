@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Activepieces s
 
 # Activepieces sur GKE Autopilot {#activepieces-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Activepieces_GKE.png" alt="Activepieces sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Activepieces_GKE.png" alt="Activepieces sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Activepieces est une plateforme d'automatisation de flux de travail sans code,
 open source et sous licence Apache 2.0, pour connecter des applications, des API

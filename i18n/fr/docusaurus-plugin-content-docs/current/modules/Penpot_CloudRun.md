@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Penpot sur Go
 
 # Penpot sur Google Cloud Run {#penpot-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Penpot_CloudRun.png" alt="Penpot sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Penpot_CloudRun.png" alt="Penpot sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/Penpot_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Penpot et les modèles opérationnels pour le déploiement de Penpot sur Google Cloud Run (v2).
 

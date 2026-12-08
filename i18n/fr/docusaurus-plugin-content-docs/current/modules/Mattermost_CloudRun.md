@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mattermost su
 
 # Mattermost sur Google Cloud Run {#mattermost-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mattermost_CloudRun.png" alt="Mattermost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mattermost_CloudRun.png" alt="Mattermost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/Mattermost_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Mattermost et les modèles opérationnels pour le déploiement de Mattermost sur Google Cloud Run (v2).
 

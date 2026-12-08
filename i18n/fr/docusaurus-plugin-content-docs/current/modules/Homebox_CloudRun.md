@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Homebox sur G
 
 # Homebox sur Google Cloud Run {#homebox-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Homebox_CloudRun.png" alt="Homebox sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homebox_CloudRun.png" alt="Homebox sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Homebox est un système open source d'inventaire et d'organisation domestique auto-hébergé, avec un backend API REST en Go (style Echo, ORM Ent) et un frontend Vue 3/Nuxt intégré dans le même binaire — suivez les articles, joignez des photos et organisez-les par emplacement. Ce module déploie Homebox sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

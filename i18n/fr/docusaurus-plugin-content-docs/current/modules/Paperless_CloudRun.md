@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Paperless-ngx
 
 # Paperless-ngx sur Google Cloud Run {#paperless-ngx-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Paperless_CloudRun.png" alt="Paperless-ngx sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Paperless_CloudRun.png" alt="Paperless-ngx sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/Paperless_CloudRun`. Il couvre l'architecture, IAM, les variables de configuration, les comportements spécifiques à Paperless-ngx et les modèles opérationnels pour le déploiement de Paperless-ngx sur Google Cloud Run (v2).
 

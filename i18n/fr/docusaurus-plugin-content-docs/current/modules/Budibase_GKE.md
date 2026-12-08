@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Budibase sur 
 
 # Budibase sur GKE Autopilot {#budibase-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Budibase_GKE.png" alt="Budibase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Budibase_GKE.png" alt="Budibase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Budibase est une plateforme low-code open source pour créer des outils internes,
 des applications métier et des workflows basés sur vos données. Ce module déploie

@@ -7,7 +7,7 @@ description: "Référence de configuration du module RAD Migration Center sur Go
 
 # Migration Center — Environnement de découverte et d'évaluation {#migration-center--discovery--assessment-environment}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Migration_Center.png" alt="Migration Center — Environnement de découverte et d'évaluation" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Migration_Center.png" alt="Migration Center — Environnement de découverte et d'évaluation" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Google Cloud Migration Center est la plateforme unifiée et gratuite de Google Cloud pour la *phase d'évaluation* d'une migration vers le cloud — découvrir les charges de travail existantes, constituer un inventaire précis, estimer ce que coûterait leur exécution sur Google Cloud et planifier les vagues de migration. Ce module déploie un environnement pratique complet de découverte et d'évaluation Migration Center : il initialise le service Migration Center pour votre projet, enregistre une source de découverte et provisionne un ensemble de charges de travail sources d'exemple (un hôte Windows MCDCv6 plus des cibles d'analyse Linux Debian) afin que vous puissiez effectuer une découverte de bout en bout réaliste et produire un rapport de coût total de possession (TCO).
 

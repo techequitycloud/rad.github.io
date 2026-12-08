@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Azimutt sur Go
 
 # Azimutt sur Google Cloud Run {#azimutt-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Azimutt_CloudRun.png" alt="Azimutt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Azimutt_CloudRun.png" alt="Azimutt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Azimutt est un explorateur de schémas de base de données et un outil ERD (diagramme
 entité-relation) open source de nouvelle génération pour les bases de données réelles,

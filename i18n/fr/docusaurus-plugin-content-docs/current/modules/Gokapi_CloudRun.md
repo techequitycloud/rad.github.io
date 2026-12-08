@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gokapi sur Go
 
 # Gokapi sur Google Cloud Run {#gokapi-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gokapi_CloudRun.png" alt="Gokapi sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gokapi_CloudRun.png" alt="Gokapi sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gokapi est un serveur de partage de fichiers léger et auto-hébergé écrit en Go
 — une alternative auto-hébergée à WeTransfer. Les utilisateurs téléchargent des

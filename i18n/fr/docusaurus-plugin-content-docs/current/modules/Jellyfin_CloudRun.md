@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Jellyfin sur 
 
 # Jellyfin sur Google Cloud Run {#jellyfin-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Jellyfin_CloudRun.png" alt="Jellyfin sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellyfin_CloudRun.png" alt="Jellyfin sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Jellyfin est un serveur multimédia auto-hébergé gratuit et open source (GPLv2)
 pour diffuser vos propres films, émissions de télévision, musique, photos et

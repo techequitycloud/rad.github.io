@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AFFiNE sur Goo
 
 # AFFiNE sur Google Cloud Run {#affine-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Affine_CloudRun.png" alt="AFFiNE sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Affine_CloudRun.png" alt="AFFiNE sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 AFFiNE est une base de connaissances open source, axée sur la confidentialité, qui unifie les documents, les tableaux blancs et les bases de données dans un seul espace de travail — une alternative auto-hébergeable à Notion et Miro. Ce module déploie AFFiNE sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

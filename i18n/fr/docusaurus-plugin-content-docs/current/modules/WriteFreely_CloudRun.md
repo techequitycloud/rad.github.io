@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de WriteFreely s
 
 # WriteFreely sur Google Cloud Run {#writefreely-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/WriteFreely_CloudRun.png" alt="WriteFreely sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/WriteFreely_CloudRun.png" alt="WriteFreely sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 WriteFreely est une plateforme de blog open-source, minimaliste et fédérée, écrite en Go
 — une alternative légère à Medium pour publier des écrits clairs et sans distraction.

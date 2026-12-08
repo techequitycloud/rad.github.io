@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Jellystat sur
 
 # Jellystat sur GKE Autopilot {#jellystat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Jellystat_GKE.png" alt="Jellystat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellystat_GKE.png" alt="Jellystat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Jellystat](https://github.com/CyferShepard/Jellystat) est un tableau de bord
 open source de statistiques et d'analyse pour les serveurs multimédias

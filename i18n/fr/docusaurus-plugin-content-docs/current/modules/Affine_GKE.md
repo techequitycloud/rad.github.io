@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'AFFiNE sur GKE
 
 # AFFiNE sur GKE Autopilot {#affine-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Affine_GKE.png" alt="AFFiNE sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Affine_GKE.png" alt="AFFiNE sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 AFFiNE est une base de connaissances open source, axée sur la confidentialité, qui unifie les documents, les tableaux blancs et les bases de données dans un seul espace de travail — une alternative auto-hébergeable à Notion et Miro. Ce module déploie AFFiNE sur **GKE Autopilot** comme une fine couche au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Chatwoot sur 
 
 # Chatwoot sur Google Cloud Run {#chatwoot-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Chatwoot_CloudRun.png" alt="Chatwoot sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chatwoot_CloudRun.png" alt="Chatwoot sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Chatwoot est une plateforme open source de service client et d'engagement
 client multicanal (e-mail, chat en direct, réseaux sociaux et boîtes de

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Netdata sur G
 
 # Netdata sur GKE Autopilot {#netdata-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Netdata_GKE.png" alt="Netdata sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netdata_GKE.png" alt="Netdata sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Netdata est un agent open source de surveillance des performances et de la
 santé en temps réel qui collecte des milliers de métriques par seconde (CPU,

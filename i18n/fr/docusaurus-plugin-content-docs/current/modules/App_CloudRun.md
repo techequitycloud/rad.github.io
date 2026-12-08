@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'applications s
 
 # Module App CloudRun — Guide de configuration {#app-cloudrun-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/App_CloudRun.png" alt="Module App CloudRun — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/App_CloudRun.png" alt="Module App CloudRun — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `App CloudRun`, organisée en groupes fonctionnels. Pour chaque variable, il explique les options disponibles, les implications de chaque choix et comment valider la configuration résultante dans la console Google Cloud ou à l'aide de la CLI `gcloud`.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Element sur Go
 
 # Element sur Google Cloud Run {#element-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Element_CloudRun.png" alt="Element sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Element_CloudRun.png" alt="Element sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Element est le principal client web [Matrix](https://matrix.org/) open source (AGPLv3) — une application de messagerie et de collaboration auto-hébergée et chiffrée de bout en bout. Ce module déploie Element sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Elasticsearch 
 
 # Elasticsearch sur GKE Autopilot {#elasticsearch-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Elasticsearch_GKE.png" alt="Elasticsearch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Elasticsearch_GKE.png" alt="Elasticsearch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Elasticsearch est un moteur de recherche et d'analyse distribué open source basé sur Apache
 Lucene. Ce module déploie un **cluster Elasticsearch à nœud unique** sur **GKE Autopilot**

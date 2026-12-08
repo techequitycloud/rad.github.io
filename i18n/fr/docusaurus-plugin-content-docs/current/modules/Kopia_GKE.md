@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Kopia sur GKE
 
 # Kopia sur GKE Autopilot {#kopia-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Kopia_GKE.png" alt="Kopia sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kopia_GKE.png" alt="Kopia sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kopia est un outil de sauvegarde rapide, sécurisé et open source, doté d'un
 chiffrement côté client, d'une compression et d'une déduplication. Ce module

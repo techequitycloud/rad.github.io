@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Headscale sur
 
 # Headscale sur Google Cloud Run {#headscale-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Headscale_CloudRun.png" alt="Headscale sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Headscale_CloudRun.png" alt="Headscale sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Headscale est une implémentation open-source et auto-hébergée du serveur de
 coordination Tailscale — un plan de contrôle pour un VPN maillé WireGuard

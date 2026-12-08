@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Navidrome sur
 
 # Navidrome sur GKE Autopilot {#navidrome-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Navidrome_GKE.png" alt="Navidrome sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Navidrome_GKE.png" alt="Navidrome sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Navidrome est un serveur de streaming musical gratuit, open source et auto-hébergé, écrit en Go. Il expose une API compatible Subsonic/OpenSubsonic (de sorte que tout client Subsonic — DSub, Symfonium, Sublime Music, play:Sub, etc. — peut parcourir et diffuser votre bibliothèque) ainsi que sa propre interface utilisateur web, et stocke son état dans une base de données **SQLite** embarquée plutôt que dans un backend SQL géré. Ce module déploie Navidrome sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 

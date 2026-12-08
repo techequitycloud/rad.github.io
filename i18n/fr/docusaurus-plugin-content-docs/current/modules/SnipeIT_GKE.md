@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Snipe-IT sur 
 
 # Snipe-IT sur GKE Autopilot {#snipe-it-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SnipeIT_GKE.png" alt="Snipe-IT sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SnipeIT_GKE.png" alt="Snipe-IT sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Snipe-IT est un système de gestion des actifs informatiques et des stocks, libre et open source, utilisé pour suivre le matériel, les licences logicielles, les accessoires et les consommables, avec enregistrement/sortie des actifs, journal d'audit, amortissement et une API REST complète. Il est construit sur Laravel/PHP et fonctionne derrière Apache. Ce module déploie Snipe-IT sur **GKE Autopilot** sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

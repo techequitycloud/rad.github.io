@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de l'agent Herme
 
 # Agent Hermes sur GKE Autopilot {#hermes-agent-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Hermes_GKE.png" alt="Agent Hermes sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hermes_GKE.png" alt="Agent Hermes sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 L'agent Hermes est un agent IA personnel auto-hébergé et auto-améliorant, open
 source (licence MIT) de Nous Research : il apprend des compétences par

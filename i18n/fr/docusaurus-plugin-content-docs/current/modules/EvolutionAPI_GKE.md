@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'EvolutionAPI s
 
 # EvolutionAPI sur GKE Autopilot {#evolutionapi-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/EvolutionAPI_GKE.png" alt="EvolutionAPI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/EvolutionAPI_GKE.png" alt="EvolutionAPI sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Evolution API est une passerelle API WhatsApp Business open source en Node.js (basée sur la
 bibliothèque Baileys) qui provisionne des instances WhatsApp, envoie et reçoit des messages, et

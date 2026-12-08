@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Keycloak sur 
 
 # Keycloak sur GKE Autopilot {#keycloak-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Keycloak_GKE.png" alt="Keycloak sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Keycloak_GKE.png" alt="Keycloak sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Keycloak est une plateforme open source de gestion des identités et des accès
 offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'EspoCRM sur Go
 
 # EspoCRM sur Google Cloud Run {#espocrm-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/EspoCRM_CloudRun.png" alt="EspoCRM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/EspoCRM_CloudRun.png" alt="EspoCRM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 EspoCRM est une plateforme de gestion de la relation client (CRM) open source, sous
 licence GPLv3, basée sur PHP et Apache. Ce module déploie EspoCRM sur **Cloud Run v2**

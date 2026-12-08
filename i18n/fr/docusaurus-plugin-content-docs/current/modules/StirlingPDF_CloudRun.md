@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Stirling-PDF 
 
 # Stirling-PDF sur Google Cloud Run {#stirling-pdf-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/StirlingPDF_CloudRun.png" alt="Stirling-PDF sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_CloudRun.png" alt="Stirling-PDF sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Stirling-PDF est une boîte à outils PDF web open source (licence MIT pour le
 cœur), hébergée localement — fusionner, diviser, convertir, OCR, compresser,

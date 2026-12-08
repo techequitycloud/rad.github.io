@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Planka sur GK
 
 # Planka sur GKE Autopilot {#planka-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Planka_GKE.png" alt="Planka sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Planka_GKE.png" alt="Planka sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Planka est une application de tableau kanban open source, auto-hébergée,
 similaire à Trello, avec un backend Node.js (Sails.js) et un frontend React,

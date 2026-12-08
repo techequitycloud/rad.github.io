@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenClaw sur G
 
 # OpenClaw sur GKE Autopilot {#openclaw-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenClaw_GKE.png" alt="OpenClaw sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenClaw_GKE.png" alt="OpenClaw sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenClaw est une passerelle d'agents IA mutualisée, conçue spécifiquement pour des
 déploiements d'agents isolés et persistants. Elle permet aux équipes d'exécuter des

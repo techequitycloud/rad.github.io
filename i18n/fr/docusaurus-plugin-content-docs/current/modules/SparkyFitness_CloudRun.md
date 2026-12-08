@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de SparkyFitness
 
 # SparkyFitness sur Google Cloud Run {#sparkyfitness-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/SparkyFitness_CloudRun.png" alt="SparkyFitness sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SparkyFitness_CloudRun.png" alt="SparkyFitness sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 SparkyFitness est un suivi familial auto-hébergé, assisté par l'IA, pour l'alimentation, la
 forme physique, l'eau et la santé, construit comme un backend Node.js/Express (`codewithcj/sparkyfitness_server`)

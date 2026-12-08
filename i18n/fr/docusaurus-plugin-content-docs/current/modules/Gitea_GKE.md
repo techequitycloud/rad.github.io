@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gitea sur GKE
 
 # Gitea sur GKE Autopilot {#gitea-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gitea_GKE.png" alt="Gitea sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gitea_GKE.png" alt="Gitea sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gitea est un service Git léger et auto-hébergé, ainsi qu'une plateforme d'hébergement de code source (un
 fork communautaire de Gogs) offrant l'hébergement de dépôts, le suivi des problèmes, les requêtes de tirage (pull requests),

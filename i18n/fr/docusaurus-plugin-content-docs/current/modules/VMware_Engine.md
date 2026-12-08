@@ -7,7 +7,7 @@ description: "Référence de configuration du module RAD VMware Engine sur Googl
 
 # Google Cloud VMware Engine {#google-cloud-vmware-engine}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/VMware_Engine.png" alt="Google Cloud VMware Engine" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/VMware_Engine.png" alt="Google Cloud VMware Engine" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Google Cloud VMware Engine (GCVE) exécute la pile complète du Software-Defined Data Center de VMware — vSphere, vSAN, NSX-T et HCX — sur du matériel bare metal dédié et géré par Google. C'est la voie éprouvée en entreprise pour migrer tels quels (lift and shift) des charges de travail VMware existantes vers Google Cloud sans refactorisation : les mêmes outils vCenter, NSX-T et HCX que vous utilisez sur site fonctionnent sans modification, tandis que l'environnement bénéficie d'un accès natif aux services Google Cloud.
 

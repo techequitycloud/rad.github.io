@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Karakeep sur 
 
 # Karakeep sur Google Cloud Run {#karakeep-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Karakeep_CloudRun.png" alt="Karakeep sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Karakeep_CloudRun.png" alt="Karakeep sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Karakeep est une application open-source et auto-hébergeable pour marquer tout
 (liens, notes et images) avec un étiquetage automatique basé sur l'IA et une

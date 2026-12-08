@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Changedetecti
 
 # Changedetection sur GKE Autopilot {#changedetection-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Changedetection_GKE.png" alt="Changedetection sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Changedetection_GKE.png" alt="Changedetection sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 changedetection.io est un service open source auto-hébergé qui surveille les pages web
 pour détecter les changements et envoie des notifications lorsqu'ils se produisent. Ce module

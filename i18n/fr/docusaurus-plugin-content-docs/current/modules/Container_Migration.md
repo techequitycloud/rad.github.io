@@ -7,7 +7,7 @@ description: "Référence de configuration du module RAD Migrate to Containers s
 
 # Migrate to Containers sur GKE {#migrate-to-containers-on-gke}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Container_Migration.png" alt="Migrate to Containers sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Container_Migration.png" alt="Migrate to Containers sur GKE" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce module provisionne un environnement pratique complet pour s'exercer à **Google Cloud Migrate to Containers (M2C)** — la voie automatisée pour transférer des charges de travail Linux basées sur des VM vers des conteneurs sur Google Kubernetes Engine (GKE) sans modifier le code source des applications. Il s'agit d'un **module autonome** : il construit son propre VPC, ses VM sources, un poste de travail de migration et un cluster GKE cible, et ne dépend d'aucune infrastructure de socle partagée.
 

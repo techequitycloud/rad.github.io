@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de WriteFreely s
 
 # WriteFreely sur GKE Autopilot {#writefreely-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/WriteFreely_GKE.png" alt="WriteFreely sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/WriteFreely_GKE.png" alt="WriteFreely sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 WriteFreely est une plateforme de blog open-source, minimaliste et fédérée, écrite en Go
 — une alternative légère à Medium pour publier des écrits clairs et sans distraction.

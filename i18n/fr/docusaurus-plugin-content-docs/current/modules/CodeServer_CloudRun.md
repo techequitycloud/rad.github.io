@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de code-server s
 
 # code-server sur Google Cloud Run {#code-server-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CodeServer_CloudRun.png" alt="code-server sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CodeServer_CloudRun.png" alt="code-server sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 code-server est la version open source (MIT) de Visual Studio Code de Coder qui
 s'exécute sur un serveur distant et est entièrement accessible via le navigateur

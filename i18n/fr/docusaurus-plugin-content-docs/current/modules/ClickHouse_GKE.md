@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de ClickHouse su
 
 # ClickHouse sur GKE Autopilot {#clickhouse-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/ClickHouse_GKE.png" alt="ClickHouse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ClickHouse_GKE.png" alt="ClickHouse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ClickHouse est une base de données OLAP orientée colonne open source (Apache-2.0)
 conçue pour l'analyse en temps réel de grands flux d'événements. Ce module déploie

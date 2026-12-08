@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de GlitchTip sur
 
 # GlitchTip sur Google Cloud Run {#glitchtip-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/GlitchTip_CloudRun.png" alt="GlitchTip sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GlitchTip_CloudRun.png" alt="GlitchTip sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GlitchTip est une plateforme open source de suivi des erreurs et de surveillance des
 performances compatible Sentry (Django/Python). Vos applications envoient les exceptions

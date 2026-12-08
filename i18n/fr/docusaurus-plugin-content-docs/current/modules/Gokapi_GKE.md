@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Gokapi sur GK
 
 # Gokapi sur GKE Autopilot {#gokapi-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Gokapi_GKE.png" alt="Gokapi sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gokapi_GKE.png" alt="Gokapi sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Gokapi est un serveur de partage de fichiers léger et auto-hébergé écrit en Go —
 une alternative auto-hébergée à WeTransfer. Les utilisateurs téléchargent des

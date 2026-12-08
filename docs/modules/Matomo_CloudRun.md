@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Matomo on Google Cloud Run w
 
 # Matomo on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Matomo_CloudRun.png" alt="Matomo on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Matomo_CloudRun.png" alt="Matomo on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Matomo is the leading open-source web analytics platform — a privacy-focused, self-hosted alternative to Google Analytics used by over a million websites. This module deploys Matomo on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
 

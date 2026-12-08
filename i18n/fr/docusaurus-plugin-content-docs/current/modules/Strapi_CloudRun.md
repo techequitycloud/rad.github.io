@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Strapi sur Go
 
 # Strapi sur Google Cloud Run {#strapi-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Strapi_CloudRun.png" alt="Strapi sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Strapi_CloudRun.png" alt="Strapi sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Strapi est le CMS headless open source leader — offrant une API de contenu
 entièrement personnalisable (REST et GraphQL) avec un panneau d'administration

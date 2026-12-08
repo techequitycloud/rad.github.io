@@ -5,7 +5,7 @@ description: "RAD Platform trainer guide — running lab sessions: creating a se
 
 # Trainer Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Trainer_Guide.png" alt="Trainer Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/guides/Trainer_Guide.png" alt="Trainer Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 For trainers who run a course on RAD and give each participant their own lab environment in Google Cloud. New to RAD? Start with [Using RAD](using-rad.md).
 

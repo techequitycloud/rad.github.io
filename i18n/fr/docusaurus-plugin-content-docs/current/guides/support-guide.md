@@ -7,7 +7,7 @@ description: "Guide de support de la plateforme RAD — gestion de la file d'att
 
 # Guide de support {#support-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Support_Guide.png" alt="Guide de support" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Support_Guide.png" alt="Guide de support" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Pour le personnel du service d'assistance qui trie les demandes de support et aide les utilisateurs sur RAD. Nouveau sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

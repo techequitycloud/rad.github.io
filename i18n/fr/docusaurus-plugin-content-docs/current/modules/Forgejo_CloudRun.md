@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Forgejo sur G
 
 # Forgejo sur Google Cloud Run {#forgejo-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Forgejo_CloudRun.png" alt="Forgejo sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Forgejo_CloudRun.png" alt="Forgejo sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Forgejo est un service Git léger, autohébergé et géré par la communauté — un
 fork de Gitea — offrant l'hébergement de dépôts, le suivi des problèmes, les

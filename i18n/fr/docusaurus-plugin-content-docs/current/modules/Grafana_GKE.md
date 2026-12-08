@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Grafana sur G
 
 # Grafana sur GKE Autopilot {#grafana-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Grafana_GKE.png" alt="Grafana sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grafana_GKE.png" alt="Grafana sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Grafana est la première plateforme open source d'observabilité et d'analyse au
 monde, utilisée par plus de 10 millions d'utilisateurs dans des organisations

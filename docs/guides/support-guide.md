@@ -5,7 +5,7 @@ description: "RAD Platform support guide — handling the support ticket queue, 
 
 # Support Guide
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Support_Guide.png" alt="Support Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Support_Guide.png" alt="Support Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 For help-desk staff who triage support requests and assist users on RAD. New to RAD? Start with [Using RAD](using-rad.md).
 

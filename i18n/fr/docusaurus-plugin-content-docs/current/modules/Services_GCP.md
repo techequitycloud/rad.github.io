@@ -7,7 +7,7 @@ description: "Référence de configuration pour le module RAD Services GCP sur G
 
 # Services GCP — Module Socle de Plateforme {#services-gcp--platform-foundation-module}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Services_GCP.png" alt="Services GCP — Module Socle de Plateforme" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Services_GCP.png" alt="Services GCP — Module Socle de Plateforme" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 `Services GCP` est la couche socle de la plateforme, provisionnant l'infrastructure partagée dont dépend chaque application : le VPC et le réseau, les bases de données Cloud SQL et AlloyDB, Memorystore Redis, Cloud Filestore (ou une VM NFS/Redis autogérée), le cluster GKE Autopilot, le dépôt Artifact Registry partagé, les comptes de service de la plateforme et IAM, et les contrôles de sécurité optionnels (Binary Authorization, CMEK, VPC Service Controls et Security Command Center).
 

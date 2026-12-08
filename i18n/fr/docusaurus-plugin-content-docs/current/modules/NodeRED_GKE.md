@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Node-RED sur 
 
 # Node-RED sur GKE Autopilot {#node-red-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/NodeRED_GKE.png" alt="Node-RED sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/NodeRED_GKE.png" alt="Node-RED sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Node-RED est un outil de programmation open source basé sur les flux pour
 connecter des appareils IoT, des API et des services en ligne via un éditeur

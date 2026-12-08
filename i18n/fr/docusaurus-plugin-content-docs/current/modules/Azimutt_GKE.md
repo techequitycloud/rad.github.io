@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Azimutt sur GK
 
 # Azimutt sur GKE Autopilot {#azimutt-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Azimutt_GKE.png" alt="Azimutt sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Azimutt_GKE.png" alt="Azimutt sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Azimutt est un explorateur de schémas de base de données open source de nouvelle
 génération et un outil ERD (diagramme d'entité-relation) pour les bases de données

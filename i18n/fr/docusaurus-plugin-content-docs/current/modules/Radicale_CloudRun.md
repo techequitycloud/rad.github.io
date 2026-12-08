@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Radicale sur 
 
 # Radicale sur Google Cloud Run {#radicale-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Radicale_CloudRun.png" alt="Radicale sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Radicale_CloudRun.png" alt="Radicale sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Radicale est un **serveur CalDAV/CardDAV** open-source auto-hébergé pour la
 synchronisation des calendriers et des contacts — une application WSGI

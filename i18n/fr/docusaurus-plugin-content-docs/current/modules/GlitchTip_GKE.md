@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de GlitchTip sur
 
 # GlitchTip sur GKE Autopilot {#glitchtip-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/GlitchTip_GKE.png" alt="GlitchTip sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GlitchTip_GKE.png" alt="GlitchTip sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GlitchTip est une plateforme open source de suivi des erreurs et de surveillance des
 performances (Django/Python) compatible avec Sentry. Vos applications envoient les

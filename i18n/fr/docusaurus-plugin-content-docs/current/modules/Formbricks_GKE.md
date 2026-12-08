@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Formbricks su
 
 # Module Formbricks GKE — Guide de configuration {#formbricks-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Formbricks_GKE.png" alt="Module Formbricks GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Formbricks_GKE.png" alt="Module Formbricks GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Formbricks_GKE`. `Formbricks_GKE` est un **module enveloppe** qui combine le module d'infrastructure générique `App_GKE` avec la configuration d'application partagée `Formbricks_Common` pour déployer la plateforme open source de gestion d'enquêtes et d'expériences [Formbricks](https://formbricks.com/) sur Google Kubernetes Engine (GKE) Autopilot.
 

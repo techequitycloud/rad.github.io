@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Stirling-PDF 
 
 # Stirling-PDF sur GKE Autopilot {#stirling-pdf-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/StirlingPDF_GKE.png" alt="Stirling-PDF sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_GKE.png" alt="Stirling-PDF sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Stirling-PDF est une boîte à outils PDF web open source (noyau sous licence MIT),
 hébergée localement — fusionner, diviser, convertir, OCR, compresser, filigraner,

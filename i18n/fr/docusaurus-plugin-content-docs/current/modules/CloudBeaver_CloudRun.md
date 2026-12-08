@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de CloudBeaver s
 
 # CloudBeaver sur Google Cloud Run {#cloudbeaver-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/CloudBeaver_CloudRun.png" alt="CloudBeaver sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CloudBeaver_CloudRun.png" alt="CloudBeaver sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 CloudBeaver est un gestionnaire de bases de données web, accessible par navigateur,
 issu du projet DBeaver — une console administrative unique pour se connecter et

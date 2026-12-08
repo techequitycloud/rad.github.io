@@ -6,7 +6,7 @@ description: "Les principes d'ingénierie qui sous-tendent les modules de RAD Pl
 
 # L'excellence d'ingénierie, par défaut {#engineering-excellence-by-default}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/guides/Engineering_Excellence.png" alt="L'excellence d'ingénierie, par défaut" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Engineering_Excellence.png" alt="L'excellence d'ingénierie, par défaut" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## Vue d'ensemble {#overview}
 

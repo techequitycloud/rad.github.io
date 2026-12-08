@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Chibisafe sur
 
 # Chibisafe sur GKE Autopilot {#chibisafe-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Chibisafe_GKE.png" alt="Chibisafe sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chibisafe_GKE.png" alt="Chibisafe sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Chibisafe est un outil d'upload de fichiers et d'images auto-hébergé avec un
 tableau de bord moderne, des uploads par glisser-déposer, des albums et une API

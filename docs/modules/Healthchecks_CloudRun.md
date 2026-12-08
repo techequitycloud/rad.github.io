@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Healthchecks on Google Cloud
 
 # Healthchecks on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Healthchecks_CloudRun.png" alt="Healthchecks on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Healthchecks_CloudRun.png" alt="Healthchecks on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Healthchecks is an open-source, self-hosted cron job and heartbeat monitoring
 service: scheduled tasks "ping" it on success (or a task pings it periodically

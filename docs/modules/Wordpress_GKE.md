@@ -5,7 +5,7 @@ description: "Configuration reference for deploying WordPress on GKE Autopilot w
 
 # WordPress on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Wordpress_GKE.png" alt="WordPress on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wordpress_GKE.png" alt="WordPress on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 WordPress is the world's most popular content management system, powering over 43% of all websites globally. This module deploys WordPress on **GKE Autopilot** on top of the [App_GKE](App_GKE.md) foundation, which provisions and manages the shared Google Cloud and Kubernetes infrastructure.
 

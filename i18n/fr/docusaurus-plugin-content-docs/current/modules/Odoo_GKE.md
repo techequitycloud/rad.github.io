@@ -7,7 +7,7 @@ description: "Référence de configuration pour déployer Odoo sur GKE Autopilot
 
 # Odoo sur GKE Autopilot {#odoo-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Odoo_GKE.png" alt="Odoo sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Odoo_GKE.png" alt="Odoo sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Odoo est une suite ERP open source complète comptant plus de 12 millions d'utilisateurs et proposant des modules couvrant le CRM,
 la comptabilité, les stocks, la fabrication, les RH et l'e-commerce. Ce module déploie Odoo Community

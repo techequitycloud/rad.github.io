@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de PhpMyAdmin su
 
 # PhpMyAdmin sur GKE Autopilot {#phpmyadmin-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/PhpMyAdmin_GKE.png" alt="PhpMyAdmin sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhpMyAdmin_GKE.png" alt="PhpMyAdmin sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 phpMyAdmin est l'outil web open source (GPLv2) le plus populaire pour
 administrer les bases de données MySQL et MariaDB via le navigateur — parcourir

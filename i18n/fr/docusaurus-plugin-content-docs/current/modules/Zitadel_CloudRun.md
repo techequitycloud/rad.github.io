@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Zitadel sur G
 
 # Zitadel sur Google Cloud Run {#zitadel-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Zitadel_CloudRun.png" alt="Zitadel sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zitadel_CloudRun.png" alt="Zitadel sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zitadel est une plateforme open source de gestion des identités et des accès (IAM)
 native du cloud, offrant OpenID Connect, OAuth 2.0, SAML et la gestion des utilisateurs/organisations. Ce

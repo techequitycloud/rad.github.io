@@ -6,7 +6,7 @@ description: "Préparez la section 1 de l'examen PCA — conception et planifica
 
 # Guide de préparation à la certification PCA : Section 1 — Conception et planification d'une architecture de solution cloud (Designing and planning a cloud solution architecture) (~25 % de l'examen) {#pca-certification-preparation-guide-section-1--designing-and-planning-a-cloud-solution-architecture-25-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/pca_section1.png" alt="Guide de préparation à la certification PCA : Section 1 — Conception et planification d'une architecture de solution cloud (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section1.png" alt="Guide de préparation à la certification PCA : Section 1 — Conception et planification d'une architecture de solution cloud (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Professional Cloud Architect certification](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
 

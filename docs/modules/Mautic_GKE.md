@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Mautic on GKE Autopilot with
 
 # Mautic on GKE Autopilot
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mautic_GKE.png" alt="Mautic on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mautic_GKE.png" alt="Mautic on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mautic is an open-source marketing-automation platform for email campaigns, contact
 management, landing pages, and lead scoring. This module deploys Mautic on **GKE

@@ -6,7 +6,7 @@ description: "Préparez la section 2 de l'examen Associate Cloud Engineer (ACE) 
 
 # Guide de préparation à la certification ACE : Section 2 — Planification et mise en œuvre d'une solution cloud (Planning and implementing a cloud solution) (~30 % de l'examen) {#ace-certification-preparation-guide-section-2--planning-and-implementing-a-cloud-solution-30-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/certification/ace_section2.png" alt="Guide de préparation à la certification ACE : Section 2 — Planification et mise en œuvre d'une solution cloud (~30 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/ace_section2.png" alt="Guide de préparation à la certification ACE : Section 2 — Planification et mise en œuvre d'une solution cloud (~30 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide couvre la Section 2 de l'examen en utilisant les modules de base de la plateforme RAD comme lab pratique. Les quatre modules de base sont mis en œuvre : `Services_GCP` fournit le VPC, les bases de données et (en option) le cluster GKE Autopilot ; `App_CloudRun` et `App_GKE` sont les deux moteurs de déploiement ; la bibliothèque partagée `App_Common` gère le stockage, les secrets et les builds. Déployez d'abord le profil **application serverless**, puis le profil **application Kubernetes** de la [cartographie des labs](ACE_Certification_Guide.md).
 

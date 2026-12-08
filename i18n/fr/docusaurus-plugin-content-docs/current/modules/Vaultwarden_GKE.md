@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Vaultwarden s
 
 # Vaultwarden sur GKE Autopilot {#vaultwarden-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Vaultwarden_GKE.png" alt="Vaultwarden sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vaultwarden_GKE.png" alt="Vaultwarden sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vaultwarden est un gestionnaire de mots de passe léger, auto-hébergé et compatible
 Bitwarden, écrit en Rust. Ce module déploie Vaultwarden sur **GKE Autopilot**

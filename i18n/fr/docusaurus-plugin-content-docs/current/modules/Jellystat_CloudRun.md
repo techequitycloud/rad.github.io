@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Jellystat sur
 
 # Jellystat sur Google Cloud Run {#jellystat-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Jellystat_CloudRun.png" alt="Jellystat sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellystat_CloudRun.png" alt="Jellystat sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Jellystat](https://github.com/CyferShepard/Jellystat) est un tableau de bord
 open source de statistiques et d'analyses pour les serveurs multimédias

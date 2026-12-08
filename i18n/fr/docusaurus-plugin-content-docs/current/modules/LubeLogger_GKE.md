@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LubeLogger su
 
 # LubeLogger sur GKE Autopilot {#lubelogger-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LubeLogger_GKE.png" alt="LubeLogger sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_GKE.png" alt="LubeLogger sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LubeLogger est un outil gratuit et open source de suivi de l'entretien des véhicules et de la consommation de carburant, basé sur ASP.NET Core (.NET), livré sous forme d'une seule image conteneur avec une base de données LiteDB intégrée. Ce module déploie LubeLogger sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 

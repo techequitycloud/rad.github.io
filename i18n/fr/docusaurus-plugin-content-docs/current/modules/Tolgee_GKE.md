@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Tolgee sur GK
 
 # Tolgee sur GKE Autopilot {#tolgee-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Tolgee_GKE.png" alt="Tolgee sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_GKE.png" alt="Tolgee sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tolgee est une plateforme open source de **gestion de la localisation (i18n) et de la
 traduction** conviviale pour les développeurs, basée sur Spring Boot. Ce module déploie

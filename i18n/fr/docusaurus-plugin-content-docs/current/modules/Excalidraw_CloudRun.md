@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Excalidraw sur
 
 # Excalidraw sur Google Cloud Run {#excalidraw-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Excalidraw_CloudRun.png" alt="Excalidraw sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Excalidraw_CloudRun.png" alt="Excalidraw sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Excalidraw est un tableau blanc virtuel open source (MIT) pour esquisser des
 diagrammes, des wireframes et des dessins collaboratifs rapides de style

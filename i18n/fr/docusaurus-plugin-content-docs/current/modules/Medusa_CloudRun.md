@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Medusa sur Go
 
 # Medusa sur Google Cloud Run {#medusa-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Medusa_CloudRun.png" alt="Medusa sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Medusa_CloudRun.png" alt="Medusa sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## 1. Introduction {#1-introduction}
 

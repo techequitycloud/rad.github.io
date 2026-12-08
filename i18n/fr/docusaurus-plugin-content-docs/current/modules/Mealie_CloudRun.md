@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Mealie sur Go
 
 # Mealie sur Google Cloud Run {#mealie-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Mealie_CloudRun.png" alt="Mealie sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mealie_CloudRun.png" alt="Mealie sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mealie est un gestionnaire de recettes et un planificateur de repas auto-hébergé et open source, avec un backend FastAPI et un frontend Vue, offrant une importation automatique de recettes par URL ainsi qu'un éditeur d'interface utilisateur manuel. Ce module déploie Mealie sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

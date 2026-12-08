@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'OpenClaw sur G
 
 # OpenClaw sur Google Cloud Run {#openclaw-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/OpenClaw_CloudRun.png" alt="OpenClaw sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenClaw_CloudRun.png" alt="OpenClaw sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenClaw est une passerelle d'agents IA multi-locataires conçue spécifiquement pour des
 déploiements d'agents isolés et persistants. Elle permet aux équipes d'exécuter des

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de Beszel sur Go
 
 # Beszel sur Google Cloud Run {#beszel-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Beszel_CloudRun.png" alt="Beszel sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Beszel_CloudRun.png" alt="Beszel sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Beszel est un hub de surveillance de serveur léger et open source — métriques
 historiques des ressources, statistiques des conteneurs Docker et alertes

@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Ollama sur GKE
 
 # Ollama sur GKE Autopilot {#ollama-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Ollama_GKE.png" alt="Ollama sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ollama_GKE.png" alt="Ollama sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ollama est un serveur d'inférence LLM open source qui sert de grands modèles de langage — Llama,
 Mistral, Gemma, Phi et autres — via une API REST. Ce module déploie Ollama sur **GKE

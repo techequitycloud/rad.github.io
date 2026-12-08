@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de LibreChat sur
 
 # LibreChat sur GKE Autopilot {#librechat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/LibreChat_GKE.png" alt="LibreChat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LibreChat_GKE.png" alt="LibreChat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LibreChat est une interface de chat IA open source avec plus de 20 000 étoiles sur GitHub qui
 réplique et étend l'expérience ChatGPT à plus de 20 fournisseurs de LLM (OpenAI, Anthropic,

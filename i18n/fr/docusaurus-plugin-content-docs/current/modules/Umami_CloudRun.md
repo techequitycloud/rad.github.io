@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement d'Umami sur Goog
 
 # Umami sur Google Cloud Run {#umami-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Umami_CloudRun.png" alt="Umami sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Umami_CloudRun.png" alt="Umami sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module Terraform `modules/Umami_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Umami et les modèles opérationnels pour le déploiement d'Umami sur Google Cloud Run (v2).
 

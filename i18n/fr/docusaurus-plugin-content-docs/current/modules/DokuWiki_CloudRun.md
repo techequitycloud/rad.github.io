@@ -7,7 +7,7 @@ description: "Référence de configuration pour le déploiement de DokuWiki sur 
 
 # DokuWiki sur Google Cloud Run {#dokuwiki-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/DokuWiki_CloudRun.png" alt="DokuWiki sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/DokuWiki_CloudRun.png" alt="DokuWiki sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 DokuWiki est un wiki léger, conforme aux standards, **basé sur des fichiers plats** (sans base de données) qui stocke tout son contenu — pages, médias, plugins, utilisateurs et configuration — sous forme de fichiers sur disque. Ce module déploie DokuWiki sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 

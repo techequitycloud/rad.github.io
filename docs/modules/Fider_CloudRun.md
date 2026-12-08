@@ -5,7 +5,7 @@ description: "Configuration reference for deploying Fider on Google Cloud Run wi
 
 # Fider on Google Cloud Run
 
-<img src="https://storage.googleapis.com/rad-public-2b65/modules/Fider_CloudRun.png" alt="Fider on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Fider_CloudRun.png" alt="Fider on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Fider is an open-source, self-hosted feedback and feature-voting board — customers
 post ideas, vote, and comment, and you prioritise by demand. This module deploys
