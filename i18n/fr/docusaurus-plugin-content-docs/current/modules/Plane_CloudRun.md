@@ -3,7 +3,7 @@ title: "Plane sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Plane sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Plane_CloudRun.md @ d8297b62 sha256:46e906f192fc -->
+<!-- translated-from: docs/modules/Plane_CloudRun.md @ b1ed9c9 sha256:7f7d39b996cf -->
 
 # Plane sur Google Cloud Run {#plane-on-google-cloud-run}
 
@@ -17,7 +17,7 @@ Ce guide se concentre sur les services cloud utilisés par Plane et sur la mani�
 
 ## Ce que coûte Plane sur RAD, et comparaison {#what-plane-costs-on-rad-and-how-that-compares}
 
-**L'exécution de Plane dans votre propre projet Google Cloud coûte environ 109,88 $ US/mois en infrastructure, plus des frais de module uniques de 175 crédits RAD** (dimensionnés à 2 vCPU / 4 Gio sur une instance Cloud Run chaude toujours active). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 79 crédits/jour — et les frais de module sont inférieurs de 10 %, soit 157,50 crédits. Voir "Mettez-le en pause gratuitement" ci-dessous pour savoir comment un déploiement Plane géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin. (ou voir le [guide GKE](Plane_GKE.md) si vous avez besoin de Kubernetes)
+**L'exécution de Plane dans votre propre projet Google Cloud coûte environ 109,88 $ US/mois en infrastructure, plus des frais de module uniques de 175 crédits RAD** (dimensionnés à 2 vCPU / 4 Gio sur une instance Cloud Run chaude toujours active). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 82 crédits/jour — et les frais de module sont inférieurs de 10 %, soit 157,50 crédits. Voir "Mettez-le en pause gratuitement" ci-dessous pour savoir comment un déploiement Plane géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin. (ou voir le [guide GKE](Plane_GKE.md) si vous avez besoin de Kubernetes)
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -25,7 +25,7 @@ Ce guide se concentre sur les services cloud utilisés par Plane et sur la mani�
 |---|---|---|
 | Frais de module | 175 crédits (une fois) | 157,50 crédits (une fois) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : le temps de build est toujours facturé à la minute | Identique |
-| Coût d'exécution Google Cloud | ~109,88 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~79 crédits/jour, mesuré à l'heure au prix catalogue + marge de RAD |
+| Coût d'exécution Google Cloud | ~109,88 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~82 crédits/jour, mesuré à l'heure au prix catalogue + marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**
 

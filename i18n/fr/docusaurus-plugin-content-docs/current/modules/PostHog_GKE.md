@@ -3,7 +3,7 @@ title: "PostHog sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de PostHog sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PostHog_GKE.md @ d8297b62 sha256:476547fc707a -->
+<!-- translated-from: docs/modules/PostHog_GKE.md @ b1ed9c9 sha256:bdce4d185fde -->
 
 # PostHog sur GKE Autopilot {#posthog-on-gke-autopilot}
 
@@ -44,7 +44,7 @@ Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
 
 ## Ce que coûte PostHog sur RAD, et comment cela se compare {#what-posthog-costs-on-rad-and-how-that-compares}
 
-**L'exécution de PostHog dans votre propre projet Google Cloud coûte environ 257,89 $ US/mois en infrastructure, plus des frais de module uniques de 300 crédits RAD** (dimensionnés à 4 vCPU / 16 GiB sur les pods GKE Autopilot). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 190 crédits/jour — et les frais de module sont 10 % inférieurs, à 270 crédits. Voir "Mettez-le en pause gratuitement" ci-dessous pour savoir comment un déploiement PostHog géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin.
+**L'exécution de PostHog dans votre propre projet Google Cloud coûte environ 257,89 $ US/mois en infrastructure, plus des frais de module uniques de 300 crédits RAD** (dimensionnés à 4 vCPU / 16 GiB sur les pods GKE Autopilot). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 206 crédits/jour — et les frais de module sont 10 % inférieurs, à 270 crédits. Voir "Mettez-le en pause gratuitement" ci-dessous pour savoir comment un déploiement PostHog géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -52,7 +52,7 @@ Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
 |---|---|---|
 | Frais de module | 300 crédits (une fois) | 270 crédits (une fois) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
-| Coût d'exécution Google Cloud | ~257,89 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~190 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
+| Coût d'exécution Google Cloud | ~257,89 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~206 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**
 

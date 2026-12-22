@@ -3,7 +3,7 @@ title: "ToolJet sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de ToolJet sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ToolJet_CloudRun.md @ d8297b62 sha256:9e7a749ea0c2 -->
+<!-- translated-from: docs/modules/ToolJet_CloudRun.md @ b1ed9c9 sha256:cf005c603873 -->
 
 # ToolJet sur Google Cloud Run {#tooljet-on-google-cloud-run}
 
@@ -48,7 +48,7 @@ l'exécuter sur Kubernetes.
 |---|---|---|
 | Frais de module (une seule fois) | 300 crédits | 270 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
-| Coût d'exécution Google Cloud | 180,87 $ US/mois, facturé par Google au prix catalogue | ~113 crédits/jour (environ 3 390/mois, 339 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
+| Coût d'exécution Google Cloud | 180,87 $ US/mois, facturé par Google au prix catalogue | ~125 crédits/jour (environ 3 750/mois, 375 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
 
 10 crédits coûtent 1 $ US pour une recharge unique, et moins pour un abonnement
 mensuel.
@@ -145,7 +145,7 @@ propre projet, ou environ 273-276 crédits dans un projet géré par RAD.
 La suppression ne permet d'économiser de l'argent que si ToolJet reste inutilisé
 assez longtemps pour compenser ce coût de redéploiement par rapport à son propre
 coût d'exécution — environ 5 jours ou plus dans votre propre projet (environ
-6,03 $ US par jour), ou environ 3 jours ou plus dans un projet géré par RAD (113
+6,03 $ US par jour), ou environ 3 jours ou plus dans un projet géré par RAD (125
 crédits par jour).
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à

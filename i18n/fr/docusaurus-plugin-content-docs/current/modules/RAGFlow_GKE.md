@@ -3,7 +3,7 @@ title: "RAGFlow sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de RAGFlow sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/RAGFlow_GKE.md @ d8297b62 sha256:23d84d0d830f -->
+<!-- translated-from: docs/modules/RAGFlow_GKE.md @ b1ed9c9 sha256:7b653a7d30be -->
 
 # RAGFlow sur GKE Autopilot {#ragflow-on-gke-autopilot}
 
@@ -31,7 +31,7 @@ que de les répéter ici.
 
 ## Ce que coûte RAGFlow sur RAD, et comment cela se compare {#what-ragflow-costs-on-rad-and-how-that-compares}
 
-**L'exécution de RAGFlow dans votre propre projet Google Cloud coûte environ 229,14 $ US/mois en infrastructure, plus des frais de module uniques de 300 crédits RAD** (dimensionnés à 4 vCPU / 8 Gio sur les pods GKE Autopilot). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 180 crédits/jour — et les frais de module sont inférieurs de 10 %, soit 270 crédits. Voir « Mettez-le en pause gratuitement » ci-dessous pour savoir comment un déploiement RAGFlow géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin. (ou voir le [guide Cloud Run](RAGFlow_CloudRun.md) pour l'option moins chère)
+**L'exécution de RAGFlow dans votre propre projet Google Cloud coûte environ 229,14 $ US/mois en infrastructure, plus des frais de module uniques de 300 crédits RAD** (dimensionnés à 4 vCPU / 8 Gio sur les pods GKE Autopilot). RAD facture les frais de module une seule fois, au moment du déploiement — jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ; l'utilisation de Google Cloud elle-même est facturée à votre propre compte de facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la marge de RAD — environ 197 crédits/jour — et les frais de module sont inférieurs de 10 %, soit 270 crédits. Voir « Mettez-le en pause gratuitement » ci-dessous pour savoir comment un déploiement RAGFlow géré par RAD peut être arrêté, sans frais d'exécution, jusqu'à ce que vous en ayez à nouveau besoin. (ou voir le [guide Cloud Run](RAGFlow_CloudRun.md) pour l'option moins chère)
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -39,7 +39,7 @@ que de les répéter ici.
 |---|---|---|
 | Frais de module | 300 crédits (une fois) | 270 crédits (une fois) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | ~229,14 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~180 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
+| Coût d'exécution Google Cloud | ~229,14 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~197 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**
 

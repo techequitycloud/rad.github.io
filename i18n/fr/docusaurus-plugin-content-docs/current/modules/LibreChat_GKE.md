@@ -3,7 +3,7 @@ title: "LibreChat sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de LibreChat sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LibreChat_GKE.md @ d8297b62 sha256:1c8d8ec03e79 -->
+<!-- translated-from: docs/modules/LibreChat_GKE.md @ b1ed9c9 sha256:5bddd103db27 -->
 
 # LibreChat sur GKE Autopilot {#librechat-on-gke-autopilot}
 
@@ -40,7 +40,7 @@ deviennent quelques dollars par mois. Voir **Mettez-le en pause gratuitement**, 
 |---|---|---|
 | Frais de module, une fois par déploiement | 75 crédits (7,50 US$ au prix de la recharge) | 67,5 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **92 US$ par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **97 crédits par jour**, soit environ 2 910 par mois (environ 291 US$ au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
+| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **92 US$ par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **113 crédits par jour**, soit environ 3 390 par mois (environ 339 US$ au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde acheté minimum est conservé en réserve |
 
 **Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les frais de gestion
@@ -144,8 +144,8 @@ supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 - **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont
   inclus) : 75 crédits (7,50 US$), car RAD recrée le projet et les services partagés
   avant LibreChat. La suppression ne permet d'économiser de l'argent que si LibreChat
-  devait rester inutilisé pendant environ trois jours ou plus, à la fois dans votre
-  propre projet (environ 3,05 US$ par jour) et dans un projet géré par RAD (97 crédits
+  devait rester inutilisé pendant environ trois jours ou plus dans votre
+  propre projet (environ 3,05 US$ par jour), ou environ un jour ou plus dans un projet géré par RAD (113 crédits
   par jour).
 - **Supprimez tout ce que LibreChat utilise.** La majeure partie du coût d'exécution est
   généralement la VM de fichier/cache partagée. Elle ne s'arrête que si rien d'autre dans

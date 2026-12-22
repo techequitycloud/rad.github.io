@@ -3,7 +3,7 @@ title: "Plane sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Plane sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Plane_GKE.md @ d8297b62 sha256:d9786be65544 -->
+<!-- translated-from: docs/modules/Plane_GKE.md @ b1ed9c9 sha256:2e4012ba4cf0 -->
 
 # Plane sur GKE Autopilot {#plane-on-gke-autopilot}
 
@@ -36,7 +36,7 @@ jamais plus lors d'une mise à jour — et les builds sont inclus dans le prix ;
 l'utilisation de Google Cloud elle-même est facturée à votre propre compte de
 facturation au prix catalogue de Google. Sur un projet **géré par RAD**, les
 mêmes ressources sont mesurées à l'heure en crédits au prix catalogue plus la
-marge de RAD — environ 146 crédits/jour — et les frais de module sont
+marge de RAD — environ 154 crédits/jour — et les frais de module sont
 inférieurs de 10 %, à 270 crédits. Voir "Mettre en pause gratuitement" ci-dessous
 pour savoir comment un déploiement Plane géré par RAD peut être arrêté, sans
 frais de fonctionnement, jusqu'à ce que vous en ayez à nouveau besoin. (ou
@@ -48,7 +48,7 @@ consultez le [guide Cloud Run](Plane_CloudRun.md) pour l'option moins chère)
 |---|---|---|
 | Frais de module | 300 crédits (une fois) | 270 crédits (une fois) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
-| Coût de fonctionnement Google Cloud | ~149,81 $ US/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~146 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
+| Coût de fonctionnement Google Cloud | ~149,81 $ US/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~154 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 

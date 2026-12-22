@@ -3,7 +3,7 @@ title: "ToolJet sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de ToolJet sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ToolJet_GKE.md @ d8297b62 sha256:6aab5943315a -->
+<!-- translated-from: docs/modules/ToolJet_GKE.md @ b1ed9c9 sha256:9e951985a1ba -->
 
 # ToolJet sur GKE Autopilot {#tooljet-on-gke-autopilot}
 
@@ -46,7 +46,7 @@ ci-dessous.
 |---|---|---|
 | Frais de module (une seule fois) | 300 crédits | 270 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | 149,81 $ US/mois, facturé par Google au prix catalogue | ~141 crédits/jour (environ 4 230/mois, 423 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
+| Coût d'exécution Google Cloud | 149,81 $ US/mois, facturé par Google au prix catalogue | ~149 crédits/jour (environ 4 470/mois, 447 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
 
 10 crédits coûtent 1 $ US pour une recharge unique, et moins pour un plan
 mensuel.
@@ -144,7 +144,7 @@ environ 273-276 crédits dans un projet géré par RAD.
 La suppression ne permet d'économiser de l'argent que si ToolJet reste inutilisé
 assez longtemps pour compenser le coût de redéploiement par rapport à son propre
 coût d'exécution — environ 6 jours ou plus dans votre propre projet (environ
-4,99 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (141
+4,99 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (149
 crédits par jour).
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à

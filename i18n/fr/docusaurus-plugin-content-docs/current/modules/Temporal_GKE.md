@@ -3,7 +3,7 @@ title: "Temporal sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Temporal sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Temporal_GKE.md @ d8297b62 sha256:f34217b131b6 -->
+<!-- translated-from: docs/modules/Temporal_GKE.md @ b1ed9c9 sha256:f94d8e3ed147 -->
 
 # Temporal sur GKE Autopilot {#temporal-on-gke-autopilot}
 
@@ -46,7 +46,7 @@ ceux du 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 |---|---|---|
 | Frais de module, une fois par déploiement | 110 crédits (11 $ US au prix de la recharge) | 99 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **136,37 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **123 crédits par jour**, environ 3 690 par mois (environ 369 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
+| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **136,37 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **139 crédits par jour**, environ 4 170 par mois (environ 417 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est conservé en réserve |
 
 **Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les
@@ -165,7 +165,7 @@ La suppression ne permet d'économiser de l'argent que si Temporal reste inutili
 assez longtemps pour compenser ce coût de redéploiement par rapport à son propre
 coût d'exécution quotidien — par rapport au total du projet propre ci-dessus
 (environ 4,55 $ US par jour), cela représente environ 3 jours ou plus, ou environ
-1 jour ou plus dans un projet géré par RAD (123 crédits par jour). La majeure
+1 jour ou plus dans un projet géré par RAD (139 crédits par jour). La majeure
 partie du coût d'exécution ici est la base de données et le pod GKE ; ils ne
 s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression
 de Temporal alors que quelque chose d'autre partage le projet n'économise que la

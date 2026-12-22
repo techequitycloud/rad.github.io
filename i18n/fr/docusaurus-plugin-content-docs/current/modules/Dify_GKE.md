@@ -3,7 +3,7 @@ title: "Dify sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Dify sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Dify_GKE.md @ d8297b62 sha256:c4373db91c46 -->
+<!-- translated-from: docs/modules/Dify_GKE.md @ b1ed9c9 sha256:bdbfd7166e42 -->
 
 # Dify sur GKE Autopilot {#dify-on-gke-autopilot}
 
@@ -37,7 +37,7 @@ Si Dify n'est nécessaire qu'occasionnellement — une démo, un essai, une char
 |---|---|---|
 | Frais de module, une fois par déploiement | 300 crédits (30 $ US au prix de la recharge) | 270 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **149,81 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **146 crédits par jour**, environ 4 380 par mois (environ 438 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
+| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **149,81 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **180 crédits par jour**, environ 5 400 par mois (environ 540 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde acheté minimum est conservé en réserve |
 
 10 crédits coûtent 1 $ US pour une recharge ponctuelle, moins sur un plan. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par chaque application du projet, de sorte qu'une deuxième application n'ajoute pas une deuxième base de données.
@@ -77,7 +77,7 @@ Si Dify s'exécute dans **un projet que RAD gère pour vous**, vous avez une deu
 
 GKE Autopilot maintient au moins un pod en cours d'exécution, il ne se met donc jamais à l'échelle à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 300 crédits (30,00 $ US) dans votre propre projet. La suppression ne permet d'économiser de l'argent que si Dify resterait inutilisé pendant environ 7 jours ou plus dans votre propre projet (5 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (146 crédits par jour).
+- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 300 crédits (30,00 $ US) dans votre propre projet. La suppression ne permet d'économiser de l'argent que si Dify resterait inutilisé pendant environ 7 jours ou plus dans votre propre projet (5 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (180 crédits par jour).
 - **La majeure partie du coût d'exécution est généralement la base de données et le serveur de fichiers ou de cache partagé.** Ils ne s'arrêtent que lorsque rien d'autre dans le projet ne les utilise, donc la suppression de Dify pendant que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec celui-ci, alors copiez la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lorsque vous déployez.

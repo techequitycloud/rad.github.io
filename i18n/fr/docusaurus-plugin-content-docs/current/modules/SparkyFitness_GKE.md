@@ -3,7 +3,7 @@ title: "SparkyFitness sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de SparkyFitness sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/SparkyFitness_GKE.md @ d8297b62 sha256:f4323246f9b5 -->
+<!-- translated-from: docs/modules/SparkyFitness_GKE.md @ b1ed9c9 sha256:94ddcca47228 -->
 
 # SparkyFitness sur GKE Autopilot {#sparkyfitness-on-gke-autopilot}
 
@@ -37,7 +37,7 @@ Si un coût d'exécution inférieur est plus important que la cible de déploiem
 |---|---|---|
 | Frais de module | 300 crédits, une fois | 270 crédits, une fois (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés au temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | ~142,62 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~143 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
+| Coût d'exécution Google Cloud | ~142,62 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~151 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
 
 **Coût d'exécution par défaut dans votre propre projet**
 

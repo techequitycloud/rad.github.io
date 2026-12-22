@@ -3,7 +3,7 @@ title: "LibreChat sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de LibreChat sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LibreChat_CloudRun.md @ d8297b62 sha256:36179bab423a -->
+<!-- translated-from: docs/modules/LibreChat_CloudRun.md @ b1ed9c9 sha256:a9dd31c091e8 -->
 
 # LibreChat sur Google Cloud Run {#librechat-on-google-cloud-run}
 
@@ -34,7 +34,7 @@ Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous 
 |---|---|---|
 | Frais de module, une fois par déploiement | 75 crédits (7,50 $ US au prix de la recharge) | 67,5 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés au temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **46 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **29 crédits par jour**, environ 870 par mois (environ 87 $ US au prix de la recharge) |
+| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **46 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **34 crédits par jour**, environ 1 020 par mois (environ 102 $ US au prix de la recharge) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est maintenu en réserve |
 
 Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
@@ -105,7 +105,7 @@ n'avez besoin qu'occasionnellement — un projet de cours, une démo, une évalu
 
 Ce module maintient Cloud Run chaud (au moins une instance allouée) plutôt que de se mettre à l'échelle complètement à zéro, de sorte qu'une partie de son coût est déjà continue. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 75 crédits (7,50 $ US), car RAD recrée le projet et les services partagés avant LibreChat. La suppression ne permet d'économiser de l'argent que si LibreChat reste inutilisé pendant environ six jours ou plus, à la fois dans votre propre projet (environ 1,52 $ US par jour) et dans un projet géré par RAD (29 crédits par jour).
+- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 75 crédits (7,50 $ US), car RAD recrée le projet et les services partagés avant LibreChat. La suppression ne permet d'économiser de l'argent que si LibreChat reste inutilisé pendant environ six jours ou plus dans votre propre projet (environ 1,52 $ US par jour), ou environ deux jours ou plus dans un projet géré par RAD (34 crédits par jour).
 - **Supprimer tout ce que LibreChat utilise.** La majeure partie du coût d'exécution est généralement la VM de fichier/cache partagée. Elle ne s'arrête que si rien d'autre dans le projet ne l'utilise, donc la suppression de LibreChat alors que quelque chose d'autre partage le projet n'économise que la partie calcul propre de LibreChat.
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
 
