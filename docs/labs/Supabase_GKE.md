@@ -43,7 +43,7 @@ By the end of this lab you will be able to:
 
 ## Prerequisites
 
-- **Services_GCP** (provides the VPC, GKE Autopilot cluster, Cloud SQL, Artifact
+- **Services_GCP** (provides the VPC, GKE Autopilot cluster, Artifact
   Registry, and shared service accounts this module depends on). You do not need
   to deploy this yourself first — the platform automatically detects whether it
   already exists in the target project and provisions it before this module if
@@ -74,12 +74,12 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the Kong gateway workload into the GKE Autopilot cluster,
    deploys the Supabase backend services — including an **in-namespace
-   `supabase/postgres` database** (the module forces the foundation's
-   `database_type` to `NONE`, so no Cloud SQL instance is provisioned for it) —
+   `supabase/postgres` database** (`database_type` is `NONE`,
+   so no Cloud SQL instance is provisioned for it) —
    creates six Secret Manager secrets (JWT secret, anon key, service role key, and others),
    provisions a Cloud Storage bucket for file uploads, builds the container image,
    and runs a one-shot database-initialisation job. First deploys take roughly
-   **20–35 minutes** (Cloud SQL creation dominates).
+   **20–35 minutes**.
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
 
@@ -248,9 +248,9 @@ requirement for memory quota values.
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload
-and namespace, Cloud SQL database, Secret Manager secrets, Cloud Storage bucket, and
+and namespace (with the database inside it), Secret Manager secrets, Cloud Storage bucket, and
 Artifact Registry images. Resources owned by **Services_GCP** (the VPC, GKE cluster,
-shared Cloud SQL, registry) are managed separately and are not removed here.
+registry) are managed separately and are not removed here.
 
 ---
 

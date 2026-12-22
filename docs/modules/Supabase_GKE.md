@@ -30,7 +30,7 @@ than repeating them here.
 
 ## What Supabase costs on RAD, and how that compares
 
-**Supabase on RAD's GKE Autopilot module costs about US$263 a month in a Google Cloud project you own, plus a one-time 110-credit module fee (US$11, or 99 credits in a RAD-managed project, 10% lower).** There is no Cloud Run variant — Supabase's multi-service architecture (Kong gateway, GoTrue, PostgREST, Realtime, Storage, Studio) needs persistent connections and Kubernetes primitives Cloud Run does not provide — so GKE Autopilot is the only way RAD deploys it. If you only need Supabase occasionally — a prototype backend, an evaluation before committing — a RAD-managed project can be deleted instead of paying for it to sit idle, and restored within 30 days if Google can recover it (not guaranteed, so keep your own backups). See **Pause it for free**, below. Figures are as at 8 October 2026, except the own-project running cost, updated 22 December 2026; sources are listed at the end of this section.
+**Supabase on RAD's GKE Autopilot module costs about US$212 a month in a Google Cloud project you own, plus a one-time 110-credit module fee (US$11, or 99 credits in a RAD-managed project, 10% lower).** There is no Cloud Run variant — Supabase's multi-service architecture (Kong gateway, GoTrue, PostgREST, Realtime, Storage, Studio) needs persistent connections and Kubernetes primitives Cloud Run does not provide — so GKE Autopilot is the only way RAD deploys it. If you only need Supabase occasionally — a prototype backend, an evaluation before committing — a RAD-managed project can be deleted instead of paying for it to sit idle, and restored within 30 days if Google can recover it (not guaranteed, so keep your own backups). See **Pause it for free**, below. Figures are as at 8 October 2026, except the own-project running cost, updated 22 December 2026; sources are listed at the end of this section.
 
 ### What you pay on RAD
 
@@ -38,7 +38,7 @@ than repeating them here.
 |---|---|---|
 | Module fee, once per deployment | 110 credits (US$11 at the top-up price) | 99 credits (10% lower) |
 | Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | Billed by Google to your own billing account, about **US$263 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **117 credits a day**, about 3,510 a month (about US$351 at the top-up price; an estimate that includes the cluster fee; the metered charge can be higher, because Supabase runs nine containers) |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$212 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **117 credits a day**, about 3,510 a month (about US$351 at the top-up price; an estimate that includes the cluster fee; the metered charge can be higher, because Supabase runs nine containers) |
 | Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
 **Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
@@ -54,18 +54,17 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 | GKE Autopilot pod: Kong gateway, 1x vCPU / 2 GiB | US$39.68 |
 | GKE Autopilot pod: Supabase's own PostgreSQL 15, 1x vCPU / 2 GiB | US$39.68 |
 | Seven GKE Autopilot pods, 0.5x vCPU / 512 MiB each: auth, REST, realtime, storage, image proxy, metadata and Studio | US$126.28 |
-| The project's shared Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD (see below) | US$51.02 |
 | Cloud NAT and networking | US$5.00 |
 | Cloud Storage (add-ons, backups) | US$1.00 |
 | GKE cluster management fee | shared across every GKE app in the project; $0 if this is your only cluster, else ~73 |
-| **Total** | **about US$263** |
+| **Total** | **about US$212** |
 
 **All nine containers run all the time.** Each keeps one replica, so nothing here scales to zero.
 
-**Supabase does not use the Cloud SQL database.** It runs its own PostgreSQL inside the cluster. RAD creates the Cloud SQL
-instance with the project's shared services, for other applications to use, and Google bills it either way. Without it
-the total is about US$212. The shared file server that RAD also creates adds about US$13 if nothing else in the project
-already uses it. Traffic and the external load balancer's forwarding rule are extra.
+**No Cloud SQL database is needed.** Supabase runs its own PostgreSQL inside the cluster. Before 22 December 2026, RAD
+also created a shared Cloud SQL instance (about US$51 a month) in the project, which Supabase never used. An existing
+project keeps that instance, and Google keeps billing it. Traffic and the external load balancer's forwarding rule are
+extra.
 
 ### How it compares
 
@@ -89,7 +88,7 @@ One real gap: nightly backups are written to a bucket inside the project, and th
 
 In your own project, or once the 30-day restore window has passed, the alternative is to delete Supabase outright and redeploy it later. A redeploy costs the module fee again (builds are included) — 110 credits (US$11.00) in your own project, or 99 credits in a RAD-managed one.
 
-Deleting saves money only once Supabase would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$8.75 a day), that works out to about 2 days or more, or about 1 day or more in a RAD-managed one (117 credits a day). Most of the running cost here is Supabase's own nine containers (about US$206 a month), and that part stops as soon as you delete it. The shared Cloud SQL database keeps billing while anything else in the project uses it.
+Deleting saves money only once Supabase would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$7.05 a day), that works out to about 2 days or more, or about 1 day or more in a RAD-managed one (117 credits a day). Most of the running cost here is Supabase's own nine containers (about US$206 a month), and that part stops as soon as you delete it.
 
 Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
 
@@ -353,7 +352,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `min_instance_count` | `1` | Minimum Kong pod replicas. Keep ≥ 1 — cold starts disrupt OAuth redirect flows. |
 | `max_instance_count` | `3` | Maximum Kong pod replicas (autoscaler ceiling). |
 | `container_port` | `8000` | Kong HTTP proxy port. |
-| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar. Not used by Supabase — every service connects to the in-namespace `supabase/postgres` directly. |
+| `enable_cloudsql_volume` | `false` | Cloud SQL Auth Proxy sidecar. Not used by Supabase — every service connects to the in-namespace `supabase/postgres` directly. |
 | `enable_vertical_pod_autoscaling` | `false` | Let Autopilot tune resource requests automatically. |
 | `container_image_source` | `custom` | Image source mode. `custom` builds via Cloud Build from `Supabase_Common/scripts/Dockerfile`. |
 | `enable_image_mirroring` | `true` | Always enabled — Kong is mirrored from Docker Hub into Artifact Registry. |
@@ -453,10 +452,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Inert — `main.tf` overrides the value the foundation actually receives to `"NONE"`, since PostgreSQL runs in-namespace rather than on Cloud SQL. |
+| `database_type` | `NONE` | Leave at `NONE`: PostgreSQL runs in-namespace rather than on Cloud SQL. Any other value makes RAD create a Cloud SQL instance that Supabase does not use. |
 | `application_database_name` | `postgres` | Database name. Immutable after first deploy. |
 | `application_database_user` | `supabase_admin` | Application user. Immutable after first deploy. |
-| `enable_postgres_extensions` | `true` | Install `pgcrypto`, `uuid-ossp`, and `pgvector`. Required. |
+| `enable_postgres_extensions` | `false` | Installs extensions on a Cloud SQL database. Not used: `pgcrypto`, `uuid-ossp` and `pgvector` ship in the `supabase/postgres` image. |
 | `postgres_extensions` | `["pgcrypto","uuid-ossp","pgvector"]` | Extension list. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
@@ -555,12 +554,12 @@ locate and explore the running resources.
 |---|---|---|---|
 | `jwt_secret` | auto-generated or fixed at first deploy | Critical | Changing it post-deploy invalidates every issued JWT; all client connections break. `anon_key` and `service_role_key` must be regenerated together. |
 | `anon_key` / `service_role_key` | signed JWTs (replace placeholders) | Critical | Placeholder values cause every Supabase API call to return 401. All three JWT credentials must be regenerated as an atomic set. |
-| `enable_cloudsql_volume` | `true` | Low | Inert for Supabase — GoTrue, PostgREST, Realtime and Storage all connect to the in-namespace `supabase/postgres` over their own `postgres://` URLs, not through the Auth Proxy. |
-| `database_type` | `POSTGRES_15` | Low | Inert — `main.tf` passes `"NONE"` to the foundation regardless, because PostgreSQL 15 runs as an in-namespace `supabase/postgres` service. |
+| `enable_cloudsql_volume` | `false` | Low | Inert for Supabase — GoTrue, PostgREST, Realtime and Storage all connect to the in-namespace `supabase/postgres` over their own `postgres://` URLs, not through the Auth Proxy. |
+| `database_type` | `NONE` | Medium | Any other value makes RAD create a Cloud SQL instance (about US$51 a month) that Supabase never uses: PostgreSQL 15 runs as an in-namespace `supabase/postgres` service. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`) | Critical | Bare integers are bytes and block all pod scheduling. |
-| `enable_postgres_extensions` | `true` | Low | Overridden to `false` in `main.tf` (the foundation's extension jobs target Cloud SQL, which this module does not use); the extensions ship inside the `supabase/postgres` image. |
+| `enable_postgres_extensions` | `false` | Low | Overridden to `false` in `main.tf` (the foundation's extension jobs target Cloud SQL, which this module does not use); the extensions ship inside the `supabase/postgres` image. |
 | `min_instance_count` | `1` | High | Setting to `0` allows scale-to-zero; Kong cold starts take 15–30 s and disrupt OAuth redirect flows. |
 | `container_resources` CPU | `2000m` for production | High | Insufficient CPU causes elevated latency and 504 timeouts under load. |
 | `container_resources` memory | `2Gi` minimum | High | Too little memory causes OOM kills under concurrent load. |

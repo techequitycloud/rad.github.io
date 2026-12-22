@@ -45,7 +45,7 @@ lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact
   Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin
   de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il
   existe déjà dans le projet cible et, sinon, le provisionne avant ce module
@@ -76,12 +76,12 @@ export REGION="us-central1"           # the region you deploy into
 
 2. La plateforme déploie la charge de travail de la passerelle Kong dans le cluster GKE Autopilot,
    déploie les services backend de Supabase — y compris une **base de données
-   `supabase/postgres` dans l'espace de noms** (le module force le `database_type` de la
-   fondation à `NONE`, de sorte qu'aucune instance Cloud SQL n'est provisionnée pour elle) —
+   `supabase/postgres` dans l'espace de noms** (`database_type` vaut `NONE`,
+   donc aucune instance Cloud SQL n'est provisionnée pour elle) —
    crée six secrets Secret Manager (secret JWT, clé anon, clé service role et autres),
    provisionne un bucket Cloud Storage pour les fichiers téléversés, construit l'image de conteneur
    et exécute un job ponctuel d'initialisation de la base de données. Les premiers déploiements prennent environ
-   **20–35 minutes** (la création de Cloud SQL domine).
+   **20–35 minutes**.
 
 3. Connectez-vous au cluster et identifiez l'espace de noms avec des filtres indépendants des noms :
 
@@ -251,9 +251,9 @@ d'unités binaires pour les valeurs de quota mémoire.
 ## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — elle retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). La suppression retire tout ce que le module a créé — la charge de travail Kubernetes
-et son espace de noms, la base de données Cloud SQL, les secrets Secret Manager, le bucket Cloud Storage et
+et son espace de noms (avec la base de données qu'il contient), les secrets Secret Manager, le bucket Cloud Storage et
 les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE,
-le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
