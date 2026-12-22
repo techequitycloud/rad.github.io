@@ -3,7 +3,7 @@ title: "Supabase sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Supabase sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Supabase_GKE.md @ a7f66b6 sha256:4e1097f040c9 -->
+<!-- translated-from: docs/modules/Supabase_GKE.md @ 6e077a3 sha256:38b092d3df36 -->
 
 # Supabase sur GKE Autopilot {#supabase-on-gke-autopilot}
 
@@ -32,7 +32,7 @@ plutôt que de les répéter ici.
 
 ## Ce que coûte Supabase sur RAD, et comment cela se compare {#what-supabase-costs-on-rad-and-how-that-compares}
 
-**Le module GKE Autopilot de Supabase sur RAD coûte environ 212 $ US par mois dans un projet Google Cloud que vous possédez, plus des frais de module uniques de 110 crédits (11 $ US, ou 99 crédits dans un projet géré par RAD, soit 10 % de moins).** Il n'y a pas de variante Cloud Run — l'architecture multi-services de Supabase (passerelle Kong, GoTrue, PostgREST, Realtime, Storage, Studio) nécessite des connexions persistantes et des primitives Kubernetes que Cloud Run ne fournit pas — GKE Autopilot est donc la seule façon dont RAD le déploie. Si vous n'avez besoin de Supabase qu'occasionnellement — un backend prototype, une évaluation avant de vous engager — un projet géré par RAD peut être supprimé au lieu de payer pour qu'il reste inactif, puis restauré dans les 30 jours si Google peut le récupérer (ce n'est pas garanti, gardez donc vos propres sauvegardes). Voir **Mettez-le en pause gratuitement**, ci-dessous. Les chiffres sont à jour au 8 octobre 2026, sauf le coût d'exécution dans votre propre projet, mis à jour le 22 décembre 2026 ; les sources sont listées à la fin de cette section.
+**Le module GKE Autopilot de Supabase sur RAD coûte environ 212 $ US par mois dans un projet Google Cloud que vous possédez, plus des frais de module uniques de 110 crédits (11 $ US, ou 99 crédits dans un projet géré par RAD, soit 10 % de moins).** Il n'y a pas de variante Cloud Run — l'architecture multi-services de Supabase (passerelle Kong, GoTrue, PostgREST, Realtime, Storage, Studio) nécessite des connexions persistantes et des primitives Kubernetes que Cloud Run ne fournit pas — GKE Autopilot est donc la seule façon dont RAD le déploie. Si vous n'avez besoin de Supabase qu'occasionnellement — un backend prototype, une évaluation avant de vous engager — un projet géré par RAD peut être supprimé au lieu de payer pour qu'il reste inactif, puis restauré dans les 30 jours si Google peut le récupérer (ce n'est pas garanti, gardez donc vos propres sauvegardes). Voir **Mettez-le en pause gratuitement**, ci-dessous. Les chiffres sont à jour au 8 octobre 2026, sauf les coûts d'exécution, mis à jour le 22 décembre 2026 ; les sources sont listées à la fin de cette section.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -40,7 +40,7 @@ plutôt que de les répéter ici.
 |---|---|---|
 | Frais de module, une fois par déploiement | 110 crédits (11 $ US au prix de la recharge) | 99 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **212 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **117 crédits par jour**, soit environ 3 510 par mois (environ 351 $ US au prix de la recharge ; une estimation qui inclut les frais de cluster ; le montant mesuré peut être plus élevé, car Supabase exécute neuf conteneurs) |
+| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **212 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **146 crédits par jour**, soit environ 4 380 par mois (environ 438 $ US au prix de la recharge ; une estimation pour les neuf conteneurs, frais de cluster compris) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est conservé en réserve |
 
 **Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du projet propre suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore assez d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
@@ -84,15 +84,15 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des tables ou des objets de stockage que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Un véritable manque : **vos données Supabase ne sont pas sauvegardées et ne survivent pas à une mise en pause.** La tâche de sauvegarde nocturne de RAD ne couvre que les bases de données Cloud SQL. Supabase conserve ses tables dans son propre pod PostgreSQL et les fichiers téléversés dans son pod de stockage, tous deux sur un disque temporaire effacé au redémarrage du pod. Si vous avez des tables ou des fichiers à conserver, exportez-les vous-même avant de supprimer, et stockez la copie en dehors du projet. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois que la fenêtre de restauration de 30 jours est passée, l'alternative est de supprimer Supabase purement et simplement et de le redéployer plus tard. Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) — 110 crédits (11,00 $ US) dans votre propre projet, ou 99 crédits dans un projet géré par RAD.
 
-La suppression ne permet d'économiser de l'argent que si Supabase resterait inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet propre ci-dessus (environ 7,05 $ US par jour), cela représente environ 2 jours ou plus, ou environ 1 jour ou plus dans un projet géré par RAD (117 crédits par jour). La majeure partie du coût d'exécution ici vient des neuf conteneurs de Supabase (environ 206 $ US par mois), et cette partie s'arrête dès que vous le supprimez.
+La suppression ne permet d'économiser de l'argent que si Supabase resterait inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet propre ci-dessus (environ 7,05 $ US par jour), cela représente environ 2 jours ou plus, ou environ 1 jour ou plus dans un projet géré par RAD (146 crédits par jour). La majeure partie du coût d'exécution ici vient des neuf conteneurs de Supabase (environ 206 $ US par mois), et cette partie s'arrête dès que vous le supprimez.
 
-Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+Conservez d'abord les données : RAD ne sauvegarde pas la base de données propre à Supabase, alors exportez tout ce que vous voulez conserver avant de supprimer.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -437,7 +437,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Couvre uniquement Cloud SQL : la base de données propre à Supabase n'est pas sauvegardée. |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
