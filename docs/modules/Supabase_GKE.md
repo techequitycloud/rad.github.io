@@ -30,7 +30,7 @@ than repeating them here.
 
 ## What Supabase costs on RAD, and how that compares
 
-**Supabase on RAD's GKE Autopilot module costs about US$212 a month in a Google Cloud project you own, plus a one-time 110-credit module fee (US$11, or 99 credits in a RAD-managed project, 10% lower).** There is no Cloud Run variant — Supabase's multi-service architecture (Kong gateway, GoTrue, PostgREST, Realtime, Storage, Studio) needs persistent connections and Kubernetes primitives Cloud Run does not provide — so GKE Autopilot is the only way RAD deploys it. If you only need Supabase occasionally — a prototype backend, an evaluation before committing — a RAD-managed project can be deleted instead of paying for it to sit idle, and restored within 30 days if Google can recover it (not guaranteed, so keep your own backups). See **Pause it for free**, below. Figures are as at 8 October 2026, except the own-project running cost, updated 22 December 2026; sources are listed at the end of this section.
+**Supabase on RAD's GKE Autopilot module costs about US$212 a month in a Google Cloud project you own, plus a one-time 110-credit module fee (US$11, or 99 credits in a RAD-managed project, 10% lower).** There is no Cloud Run variant — Supabase's multi-service architecture (Kong gateway, GoTrue, PostgREST, Realtime, Storage, Studio) needs persistent connections and Kubernetes primitives Cloud Run does not provide — so GKE Autopilot is the only way RAD deploys it. If you only need Supabase occasionally — a prototype backend, an evaluation before committing — a RAD-managed project can be deleted instead of paying for it to sit idle, and restored within 30 days if Google can recover it (not guaranteed, so keep your own backups). See **Pause it for free**, below. Figures are as at 8 October 2026, except the running costs, updated 22 December 2026; sources are listed at the end of this section.
 
 ### What you pay on RAD
 
@@ -38,7 +38,7 @@ than repeating them here.
 |---|---|---|
 | Module fee, once per deployment | 110 credits (US$11 at the top-up price) | 99 credits (10% lower) |
 | Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | Billed by Google to your own billing account, about **US$212 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **117 credits a day**, about 3,510 a month (about US$351 at the top-up price; an estimate that includes the cluster fee; the metered charge can be higher, because Supabase runs nine containers) |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$212 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **146 credits a day**, about 4,380 a month (about US$438 at the top-up price; an estimate for all nine containers, including the cluster fee) |
 | Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
 **Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
@@ -82,15 +82,15 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have tables or storage objects you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: **your Supabase data is not backed up, and it does not survive a pause.** RAD's nightly backup job covers Cloud SQL databases only. Supabase keeps its tables in its own PostgreSQL pod, and uploaded files in its storage pod, both on temporary disk that is wiped when the pod restarts. If you have tables or files you want to keep, export them yourself before deleting, and store the copy outside the project. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
 In your own project, or once the 30-day restore window has passed, the alternative is to delete Supabase outright and redeploy it later. A redeploy costs the module fee again (builds are included) — 110 credits (US$11.00) in your own project, or 99 credits in a RAD-managed one.
 
-Deleting saves money only once Supabase would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$7.05 a day), that works out to about 2 days or more, or about 1 day or more in a RAD-managed one (117 credits a day). Most of the running cost here is Supabase's own nine containers (about US$206 a month), and that part stops as soon as you delete it.
+Deleting saves money only once Supabase would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$7.05 a day), that works out to about 2 days or more, or about 1 day or more in a RAD-managed one (146 credits a day). Most of the running cost here is Supabase's own nine containers (about US$206 a month), and that part stops as soon as you delete it.
 
-Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
+Keep data first: RAD does not back up Supabase's own database, so export anything you want to keep before deleting.
 
 ### Lab sessions and Managed Environments
 
@@ -464,7 +464,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Covers Cloud SQL only, so it does not back up Supabase's own database. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
 
