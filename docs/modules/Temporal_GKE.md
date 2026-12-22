@@ -32,7 +32,7 @@ repeating them here.
 |---|---|---|
 | Module fee, once per deployment | 110 credits (US$11 at the top-up price) | 99 credits (10% lower) |
 | Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | Billed by Google to your own billing account, about **US$136.37 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **123 credits a day**, about 3,690 a month (about US$369 at the top-up price; estimated from Google list prices, and including the cluster fee) |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$136.37 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **139 credits a day**, about 4,170 a month (about US$417 at the top-up price; estimated from Google list prices, and including the cluster fee) |
 | Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
 **Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
@@ -74,7 +74,7 @@ One real gap: nightly backups are written to a bucket inside the project, and th
 
 In your own project, or once the 30-day restore window has passed, the alternative is to delete Temporal outright and redeploy it later. A redeploy costs the module fee again (builds are included) — 110 credits (US$11.00) in your own project, or 99 credits in a RAD-managed one.
 
-Deleting saves money only once Temporal would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$4.55 a day), that works out to about 3 days or more, or about 1 day or more in a RAD-managed one (123 credits a day). Most of the running cost here is the database and the GKE pod; they stop only when nothing else in the project uses them, so deleting Temporal while something else shares the project saves only this app's own compute part.
+Deleting saves money only once Temporal would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$4.55 a day), that works out to about 3 days or more, or about 1 day or more in a RAD-managed one (139 credits a day). Most of the running cost here is the database and the GKE pod; they stop only when nothing else in the project uses them, so deleting Temporal while something else shares the project saves only this app's own compute part.
 
 Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
 

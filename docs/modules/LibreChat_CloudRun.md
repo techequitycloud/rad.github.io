@@ -32,7 +32,7 @@ them here.
 |---|---|---|
 | Module fee, once per deployment | 75 credits (US$7.50 at the top-up price) | 67.5 credits (10% lower) |
 | Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | Billed by Google to your own billing account, about **US$46 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **29 credits a day**, about 870 a month (about US$87 at the top-up price) |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$46 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **34 credits a day**, about 1,020 a month (about US$102 at the top-up price) |
 | Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
 Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
@@ -105,8 +105,8 @@ delete the deployment and deploy it again when you need it.**
 - **What a redeploy costs.** The module fee again (builds are included): 75 credits (US$7.50), because RAD
   recreates the project and shared services before LibreChat. Deleting saves money
   only once LibreChat would otherwise sit unused for about six days
-  or more, both in your own project (about US$1.52 a day) and in
-  a RAD-managed one (29 credits a day).
+  or more in your own project (about US$1.52 a day), or about two days or more in
+  a RAD-managed one (34 credits a day).
 - **Delete everything LibreChat uses.** Most of the running cost is usually the shared file/cache VM. It stops only when nothing else in the project uses it, so deleting LibreChat while something else shares the project saves only LibreChat's own compute part.
 - **Keep your data first.** Nightly backups go to a bucket inside the deployment
   and are deleted with it, so copy the latest backup out before deleting if you
