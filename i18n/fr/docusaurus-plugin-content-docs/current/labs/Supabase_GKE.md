@@ -3,7 +3,7 @@ title: "Supabase sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Supabase sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Supabase_GKE.md @ d8297b62 sha256:242159bfee6b -->
+<!-- translated-from: docs/labs/Supabase_GKE.md @ a7f66b6 sha256:68426675e5b4 -->
 
 # Supabase sur GKE Autopilot — Guide de lab {#supabase-on-gke-autopilot--lab-guide}
 
