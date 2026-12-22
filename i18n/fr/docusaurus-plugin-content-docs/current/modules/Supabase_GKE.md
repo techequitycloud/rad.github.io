@@ -3,7 +3,7 @@ title: "Supabase sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Supabase sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Supabase_GKE.md @ d8297b62 sha256:79b5c1433697 -->
+<!-- translated-from: docs/modules/Supabase_GKE.md @ 87fdffe sha256:ccddf03846cc -->
 
 # Supabase sur GKE Autopilot {#supabase-on-gke-autopilot}
 
