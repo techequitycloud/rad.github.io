@@ -98,11 +98,14 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. Focalboard runs in `authMode = native` with no
-   pre-seeded admin credential in Secret Manager — register the first account through
-   the UI (name, email, password) and it automatically becomes the workspace owner.
-   Public shared boards are enabled by default, so boards can be shared via public
-   links once created.
+2. **Sign in** as `siteadmin` with the generated password, then change it:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~focalboard.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Strangers cannot create an account.
 
 ---
 
@@ -147,11 +150,18 @@ export REGION="us-central1"          # the region you deploy into
 6. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. focalboarddemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^focalboard" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -228,7 +238,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, attachment bucket, and runs DB init |
-| 2 — Access & verify | Manual | Health check (`/`) passes; register the first account in the UI to become owner |
+| 2 — Access & verify | Manual | Health check (`/`) passes; sign in |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/jobs, inspect attachments, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, upload, build, and IAM issues |

@@ -67,9 +67,9 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL) database with its Secret Manager secrets, builds the
-   container image, and runs a one-shot database-initialisation job that creates the
-   Metabase schema before first boot. First deploys take roughly **20–35 minutes**
-   (Cloud SQL creation dominates).
+   container image, and runs two one-shot jobs: `db-init` (the database and its user)
+   and `create-admin` (Metabase's schema and the first administrator). First deploys
+   take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
 
@@ -86,21 +86,32 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}:3000/api/health"   # expect {"status":"ok"}
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/api/health"   # expect {"status":"ok"}
    ```
 
-2. Open `http://${EXTERNAL_IP}:3000` in a browser. Metabase's JVM takes 60–120
-   seconds to fully start after the pod becomes ready. On first boot Metabase presents
-   a **setup wizard** — create your admin account, set your language, and optionally
-   add a data source. Metabase manages its own admin credentials internally; no admin
-   password is stored in Secret Manager by this module.
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+2. Read the administrator password. The `create-admin` job creates
+   `admin@example.com` with a generated password before the site starts, so no
+   visitor can claim it. The deployment's **Outputs** show `admin_password_secret`,
+   the name of the Secret Manager secret that holds the password:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+3. Open `$URL` in a browser. Metabase's JVM takes 60–120
+   seconds to fully start after the pod becomes ready. Sign in as
+   `admin@example.com` with that password. You can then change the password and
+   add a data source.
 
 ---
 
@@ -131,11 +142,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. metabasedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^metabase" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -177,8 +195,9 @@ platform-level diagnostics and do not change with Metabase releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -200,8 +219,8 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; complete the first-boot setup wizard |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs `db-init` and `create-admin` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, JVM startup, database, init-job, scheduling, and image-pull issues |

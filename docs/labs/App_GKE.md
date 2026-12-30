@@ -50,12 +50,12 @@ Group 1 (project and tenant) is covered by Task 1 rather than a separate lab. Gr
 | [Lab 9](#lab-9--reliability-group-9) | 9 | Keep the app available during node upgrades with a PodDisruptionBudget and spread replicas across zones | 20 min | Yes (a second pod) | None |
 | [Lab 10](#lab-10--observability-group-10) | 10 | Tune startup/liveness/readiness probes (which also drive the Gateway health check), and add an uptime check and a custom alert | 25 min | Small (uptime check) | None |
 | [Lab 11](#lab-11--workload-automation-group-11) | 11 | Run ordered initialization Jobs, a scheduled CronJob and a sibling service the app reaches by injected URL | 30 min | Small (one extra pod) | None |
-| [Lab 12](#lab-12--cicd-group-12) | 12 | Turn on Binary Authorization for the cluster; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline | 20 min (BinAuthz) | No | **CI/CD and Cloud Deploy need a GitHub repo + token** |
+| [Lab 12](#lab-12--cicd-group-12) | 12 | Sign the image for Binary Authorization and read the policy; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline | 20 min (BinAuthz) | No | **CI/CD and Cloud Deploy need a GitHub repo + token** |
 | [Lab 13](#lab-13--nfs-storage-group-13) | 13 | Move the shared NFS mount, prove files survive a restart, and see why NFS is also what provides Redis | 20 min | No | None |
 | [Lab 14](#lab-14--cloud-storage-group-14) | 14 | Provision a bucket, mount it into the pod with GCS Fuse, write to it as the non-root app user, and encrypt it with CMEK | 30 min | Small (bucket, KMS key) | None |
 | [Lab 15](#lab-15--redis-cache-group-15) | 15 | Point the app at a Redis host/port and see how setting a password changes what is injected | 15 min | No | None |
 | [Lab 16](#lab-16--database-configuration-group-16) | 16 | Alias the DB connection variables for apps with non-standard names and run a real, zero-downtime password rotation | 40 min | Small (rotation job) | None |
-| [Lab 17](#lab-17--backup--maintenance-group-17) | 17 | Schedule the database export CronJob, run a backup on demand, and restore the bundled sample backup | 25 min | Small (backup bucket) | None (a sample `backup.sql` is staged for you) |
+| [Lab 17](#lab-17--backup--maintenance-group-17) | 17 | Schedule the database export CronJob, run a backup on demand, and see what a restore needs | 25 min | Small (backup bucket) | None |
 | [Lab 18](#lab-18--custom-sql-scripts-group-18) | 18 | Run your own ordered SQL scripts from a GCS bucket against the app database | 20 min | Negligible | You stage one bucket |
 | [Lab 19](#lab-19--access--networking-group-19) | 19 | Put the app behind the Gateway API load balancer with a zero-config `nip.io` HTTPS certificate (or your own domain) and control its static IP | 40 min | Yes (global LB + IP) | Own domain optional (DNS record) |
 | [Lab 20](#lab-20--identity-aware-proxy-group-20) | 20 | Require Google sign-in in front of the app with IAP | 30 min | Small | **OAuth consent screen + OAuth client** |
@@ -213,7 +213,9 @@ The defaults then give you:
 4. **Database, user and secret.** The database and user are named after `SERVICE` (hyphens become underscores) — **not** after `application_database_name`/`application_database_user`:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
    gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
    DB_SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)" | grep -v github | head -1)
@@ -380,7 +382,7 @@ application_version      = "1.0.0"     # only if you bumped it; triggers another
 
 > **Objective:** Control how many pods run and how big they are, choose between horizontal (HPA) and vertical (VPA) autoscaling, and learn which runtime settings are applied only when the workload is created.
 
-**You will:** raise the HPA floor and ceiling and watch a second pod appear · lengthen the load-balancer timeout · try to resize a running pod and see why it does not change · see the plan refuse VPA with a minimum above 1.
+**You will:** raise the HPA floor and ceiling and watch a second pod appear · lengthen the load-balancer timeout · change the size of the pod and see it replaced · see the plan refuse VPA with a minimum above 1.
 **Time:** 30 min · **Cost:** each extra pod is billed for its requested CPU/memory (Autopilot bills requests) · **Prerequisites / external setup:** none.
 
 #### Settings in this group
@@ -397,7 +399,7 @@ application_version      = "1.0.0"     # only if you bumped it; triggers another
 | `enable_vertical_pod_autoscaling` | `false` | **No** | Creates a VPA (`<SERVICE>-vpa`) and **removes the HPA** — the workload then scales up, never out. Refused at plan time with `min_instance_count` above 1. |
 | `container_port` | `8080` | Yes | Port the container listens on; the Service targets it. Must match the app (the sample's gunicorn binds 8080). |
 | `container_protocol` | `"http1"` | Yes | `h2c` advertises `appProtocol: kubernetes.io/h2c` on the Service port so Gateway backends speak HTTP/2 cleartext (gRPC). |
-| `container_resources` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Yes (flag) — but **create-time only**, see below | Limits plus optional `cpu_request`, `mem_request` (note: `mem_request`, not `memory_request`), `ephemeral_storage_limit`, `ephemeral_storage_request`. Requests default to the limits. |
+| `container_resources` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Yes (flag) | Limits plus optional `cpu_request`, `mem_request` (note: `mem_request`, not `memory_request`), `ephemeral_storage_limit`, `ephemeral_storage_request`. Requests default to the limits. |
 | `timeout_seconds` | `300` | Yes | Backend timeout written to the Gateway's `GCPBackendPolicy` (`timeoutSec`). Takes effect once the Gateway exists (Labs 19–21). |
 | `enable_cloudsql_volume` | `true` | Yes | Adds the Cloud SQL Auth Proxy sidecar; the app reaches the DB on `127.0.0.1`. Must be `false` when `database_type = "NONE"` (plan-time check). |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Socket path setting. On GKE the proxy listens on TCP loopback and this path is not mounted into the app container, so it has no visible effect. |
@@ -414,7 +416,7 @@ min_instance_count = 2          # HPA floor: a second pod starts
 max_instance_count = 5          # HPA ceiling / cost cap
 timeout_seconds    = 600        # LB backend timeout (visible from Lab 19 on)
 container_resources = {
-  cpu_limit    = "2000m"        # attempt to resize the RUNNING pod (see Verify)
+  cpu_limit    = "2000m"        # the pod is replaced with this size (see Verify)
   memory_limit = "1Gi"
   cpu_request  = "500m"
   mem_request  = "512Mi"        # mem_request — a misspelt key is silently dropped
@@ -431,22 +433,21 @@ container_resources = {
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
 kubectl get pods -n "$NS" -l app="$APP"                               # two pods, 2/2 Running
 
-# Did the resource change reach the running pods?
+# The size of the running pods
 kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 "NAME:.metadata.name,CPU_REQ:.spec.containers[0].resources.requests.cpu,MEM_REQ:.spec.containers[0].resources.requests.memory,CPU_LIM:.spec.containers[0].resources.limits.cpu,MEM_LIM:.spec.containers[0].resources.limits.memory"
 ```
 
-Expected: the HPA shows `2/5` and two pods run. The resource columns still show the **original** sizes (about `1` CPU / `512Mi`, as normalised by Autopilot): the module ignores later changes to the container's `resources` block because GKE Autopilot rewrites it after admission. The apply was green and reported no drift — this is the documented create-time-only behaviour, measured in testing.
+Expected: the HPA shows `2/5` and two pods run. The resource columns show the sizes you set (Autopilot can round a size up to one it allows): the pods are replaced with the new size. *Read from the code (`App_GKE/container_sizes.tf`); the linked record is older.*
 
 #### Explore further
 
 - **Prove the plan guard:** set `enable_vertical_pod_autoscaling = true` while `min_instance_count = 2`. The update fails at plan with *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Then try `min_instance_count = 1` with VPA on: it applies, `kubectl get vpa -n "$NS"` shows `$SERVICE-vpa`, and `kubectl get hpa -n "$NS"` shows **No resources found**.
-- **To really resize a pod**, the pod template has to be recreated — for example by switching `workload_type` (Lab 7), which creates a new workload that picks up the current `container_resources`. In a self-managed Terraform workflow you would taint the Deployment.
 - **Prebuilt image:** `container_image_source = "prebuilt"` with an empty `container_image` fails the plan — try it to see the message. A real prebuilt image must listen on `container_port` and answer the probe path, or the rollout never becomes Ready.
 
 #### Watch out for
 
-- `container_resources`, `service_annotations` and `service_labels` are **create-time only** on a running deployment: green apply, no diff, no change.
+- `service_annotations` and `service_labels` are **create-time only** on a running deployment: green apply, no diff, no change.
 - On Autopilot you pay for **requests**. Leaving requests unset makes them equal to the limits.
 - `max_instance_count` × the DB connections per pod must stay under Cloud SQL's `max_connections`.
 
@@ -565,9 +566,9 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `gke_cluster_name` | `""` | Yes | Target cluster; empty = discover the Services_GCP cluster. |
-| `gke_cluster_selection_mode` | `"primary"` | Yes | `primary`, `round-robin`, or `explicit` (requires `gke_cluster_name`; plan-time check). |
-| `namespace_name` | `""` | Yes (flag) | Explicit namespace; empty = `SERVICE`. Changing it on a running app moves every Kubernetes object to a new namespace — treat it as create-time. |
+| `gke_cluster_name` | `""` | **No** | Target cluster; empty = discover the Services_GCP cluster. |
+| `gke_cluster_selection_mode` | `"primary"` | Yes | `primary`, `round-robin`, or `explicit` (requires `gke_cluster_name`; plan-time check). Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
+| `namespace_name` | `""` | **No** | Explicit namespace; empty = `SERVICE`. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. Treat it as create-time. |
 | `workload_type` | `null` (Deployment) | **No** | `Deployment` or `StatefulSet`. See Lab 7. |
 | `service_type` | `"LoadBalancer"` | **No** | `LoadBalancer` (external L4 IP), `ClusterIP` (internal), `NodePort`. While a Gateway is in use (Lab 19, CDN or Cloud Armor), `LoadBalancer` is created as `ClusterIP`, so the Gateway is the only public entry. |
 | `service_port` | `80` | Yes | Port clients connect to on the Service. |
@@ -660,8 +661,8 @@ enable_network_segmentation      = false
 |---|---|---|---|
 | `stateful_pvc_enabled` | `null` | **No** | `true` adds a per-pod PVC template and auto-selects `StatefulSet` (plan fails if `workload_type = "Deployment"`). |
 | `stateful_pvc_size` | `null` | Yes | PVC size, e.g. `"10Gi"` — required when enabled (plan-time check). |
-| `stateful_pvc_mount_path` | `null` | Yes | Where the PVC is mounted — required when enabled; must differ from `nfs_mount_path` and any GCS mount (plan-time check). |
-| `stateful_pvc_storage_class` | `null` (`standard-rwo`, SSD-backed Balanced PD) | **No** | StorageClass; `standard` (HDD) spares the tight regional SSD quota. Applies to **new** PVCs only. |
+| `stateful_pvc_mount_path` | `null` | **No** | Where the PVC is mounted — required when enabled; must differ from `nfs_mount_path` and any GCS mount (plan-time check). |
+| `stateful_pvc_storage_class` | `null` (`standard-rwo`, SSD-backed Balanced PD) | **No** | StorageClass; `rad-hdd-rwo` (HDD) spares the tight regional SSD quota. Applies to **new** PVCs only. |
 | `stateful_headless_service` | `null` | **No** | Creates `<SERVICE>-headless` (`clusterIP: None`) for stable per-pod DNS. |
 | `stateful_pod_management_policy` | `null` (`OrderedReady`) | Yes | `OrderedReady` or `Parallel`. |
 | `stateful_update_strategy` | `null` (`RollingUpdate`) | Yes | `RollingUpdate` or `OnDelete`. |
@@ -674,7 +675,7 @@ workload_type                  = "StatefulSet"   # explicit, though stateful_pvc
 stateful_pvc_enabled           = true
 stateful_pvc_size              = "10Gi"
 stateful_pvc_mount_path        = "/srv/appdata"  # NOT /mnt/nfs — one path, one volume
-stateful_pvc_storage_class     = "standard"      # HDD: keeps SSD_TOTAL_GB quota free
+stateful_pvc_storage_class     = "rad-hdd-rwo"      # HDD: keeps SSD_TOTAL_GB quota free
 stateful_headless_service      = true
 stateful_pod_management_policy = "OrderedReady"
 stateful_update_strategy       = "RollingUpdate"
@@ -692,7 +693,7 @@ export WL="sts/$SERVICE"
 #### Step 3 — Verify
 
 ```bash
-kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi standard
+kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
 kubectl get svc "$SERVICE-headless" -n "$NS" -o jsonpath='{.spec.clusterIP}{"\n"}'   # None
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{.spec.securityContext.fsGroup}{"\n"}'   # 1000
 kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- df -h /srv/appdata /mnt/nfs   # a real block device + the NFS share
@@ -713,7 +714,7 @@ curl -s "http://$LB_IP/"; echo                   # still serving
 
 #### Watch out for
 
-- `stateful_fs_group` and `container_resources` are create-time only on a StatefulSet: changing them later applies green and changes nothing.
+- `stateful_fs_group` is create-time only on a StatefulSet: changing it later applies green and changes nothing.
 - Changing `stateful_pvc_storage_class` later affects only new PVCs; existing disks keep their class with no plan diff.
 - The default class is SSD-backed and the regional `SSD_TOTAL_GB` quota is small on lab projects; scaling to zero **keeps** PVCs.
 - A StatefulSet update occasionally fails with *"Missing Resource Identity After Update"* (a provider bug). The change has usually landed: run **Update** again unchanged; it completes.
@@ -971,7 +972,7 @@ alert_policies       = []
 |---|---|---|---|
 | `initialization_jobs` | one `db-init` job (`postgres:15-alpine`, `scripts/db-init.sh`) | Yes | Kubernetes Jobs `<SERVICE>-<name>`. Fields: `name`, `image`, `command`, `args`, `script_path`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `needs_db` (default true), `needs_secrets` (default true). **A list you supply replaces the default.** |
 | `cron_jobs` | `[]` | Yes | CronJobs `<SERVICE>-<name>`: `schedule` (UTC), `image`, `command`, `args`, resources, `concurrency_policy` (`Forbid`), history limits, `suspend`, `mount_nfs`, `mount_gcs_volumes`, `script_path`. |
-| `additional_services` | `[]` | Yes | Extra Deployments + Services `<SERVICE>-<name>` in the namespace. The app gets `<NAME>_URL = http://<SERVICE>-<name>:<port>` (or `output_env_var_name`). Fields include `image`, `port`, `env_vars`, `secret_env_vars`, resources, scaling, `persistent_volume`, probes. |
+| `additional_services` | `[]` | **No** | Extra Deployments + Services `<SERVICE>-<name>` in the namespace. The app gets `<NAME>_URL = http://<SERVICE>-<name>:<port>` (or `output_env_var_name`). Fields include `image`, `port`, `env_vars`, `secret_env_vars`, resources, scaling, `persistent_volume`, probes. Removing an entry that has a persistent_volume deletes that disk with its data. |
 
 #### Step 1 — Configure
 
@@ -1071,9 +1072,9 @@ additional_services = []
 
 ### Lab 12 — CI/CD (Group 12)
 
-> **Objective:** Enforce Binary Authorization on the cluster, and understand how the GitHub-triggered Cloud Build pipeline and the Cloud Deploy promotion pipeline are configured.
+> **Objective:** Switch Binary Authorization on for this app, see what it does and does not do, and understand how the GitHub-triggered Cloud Build pipeline and the Cloud Deploy promotion pipeline are configured.
 
-**You will:** enable Binary Authorization in `ALWAYS_ALLOW` mode and read back the cluster and project policy · confirm that sibling pods are covered by the same cluster policy · walk through the CI/CD and Cloud Deploy settings.
+**You will:** enable Binary Authorization and read back the cluster setting and the project policy · see that the default policy blocks nothing · walk through the CI/CD and Cloud Deploy settings.
 **Time:** 20 min for Binary Authorization; +40 min for CI/CD if you have a repo · **Cost:** none for BinAuthz; Cloud Build minutes for CI/CD · **Prerequisites / external setup:** **[External setup required for CI/CD]** a GitHub repository containing a Dockerfile, plus a GitHub Personal Access Token (`repo`, `admin:repo_hook`) or a Cloud Build GitHub App installation. Binary Authorization needs nothing external.
 
 #### Settings in this group
@@ -1085,10 +1086,10 @@ additional_services = []
 | `github_token` | `""` | Yes (sensitive) | PAT used to create the connection on the first apply; stored in Secret Manager (`secret-<SERVICE>-github-token`) and reused. |
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation (preferred for organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
-| `enable_cloud_deploy` | `false` | Yes | Replaces direct deploys with a Cloud Deploy pipeline. Requires `enable_cicd_trigger` (plan-time check). |
-| `cloud_deploy_stages` | `dev`, `staging`, `prod` (prod requires approval) | Yes | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. |
-| `enable_binary_authorization` | `false` | **No** | Enforces the project Binary Authorization policy on the cluster and creates the attestor/KMS signing key if missing. |
-| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY`. |
+| `enable_cloud_deploy` | `false` | **No** | Replaces direct deploys with a Cloud Deploy pipeline. Requires `enable_cicd_trigger` (plan-time check). |
+| `cloud_deploy_stages` | `dev`, `staging`, `prod` (prod requires approval) | **No** | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW` (every image runs), `REQUIRE_ATTESTATION` (only signed images run) or `ALWAYS_DENY`. The policy counts for the whole project; a strict policy that already exists is kept. |
 
 `gateway_backend_stage` (which Cloud Deploy stage the Gateway serves) is a Group 19 field on the form.
 
@@ -1096,25 +1097,24 @@ additional_services = []
 
 ```hcl
 enable_binary_authorization = true
-binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # audit everything, block nothing
 ```
 
 #### Step 2 — Apply
 
-**Update** (the form warns: not update-safe). Expect the attestor, note and KMS signing key to be created or reused, and the policy to be imported. ~5–8 minutes.
+**Update** (the form warns: not update-safe). Expect the attestor, note and KMS signing key to be created or reused, and the image to be signed. The project policy stays as it is. ~5–8 minutes.
 
 #### Step 3 — Verify
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
-  --format="value(binaryAuthorization.evaluationMode)"         # PROJECT_SINGLETON_POLICY_ENFORCE
+  --format="value(binaryAuthorization.evaluationMode)"         # PROJECT_SINGLETON_POLICY_ENFORCE only if Services_GCP switched the check on
 gcloud container binauthz policy export --project="$PROJECT" | grep -A2 defaultAdmissionRule
 # evaluationMode: ALWAYS_ALLOW
 gcloud container binauthz attestors list --project="$PROJECT" --format="value(name)"
 kubectl get pods -n "$NS"                                      # app (and any sibling) still Running
 ```
 
-Binary Authorization on GKE is enforced by the **cluster's** admission controller, so every pod in the cluster — including `additional_services` siblings — goes through the same policy; there is no per-workload setting to forget.
+**This blocks nothing by itself.** With the default policy, `ALWAYS_ALLOW`, every image runs. Images are refused only when the project's policy requires attestations and the cluster checks images; both are set in `Services_GCP`. Then every pod in the cluster — including `additional_services` siblings — goes through the same policy.
 
 #### CI/CD walkthrough (read-only unless you have a repository)
 
@@ -1131,7 +1131,7 @@ Verify with `gcloud builds triggers list --project="$PROJECT" --region="$REGION"
 
 #### Explore further
 
-- `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"` blocks any image without an attestation, including emergency rollbacks; `ALWAYS_DENY` blocks everything. Only try these in a throwaway project, and check `kubectl get events -n "$NS"` for `image policy webhook` denials.
+- A policy that requires attestations (`REQUIRE_ATTESTATION`, set in `Services_GCP`) refuses every image that has not been signed by each attestor in the policy, rollbacks included. `Services_GCP` has an attestor of its own, so this app's image is refused until that one has signed it too. Only try this in a throwaway project, and check `kubectl get events -n "$NS"` for `image policy webhook` denials.
 
 #### Watch out for
 
@@ -1142,7 +1142,6 @@ Verify with `gcloud builds triggers list --project="$PROJECT" --region="$REGION"
 #### Revert
 
 ```hcl
-binauthz_evaluation_mode    = "ALWAYS_ALLOW"
 enable_binary_authorization = false
 ```
 
@@ -1160,10 +1159,10 @@ enable_binary_authorization = false
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `enable_nfs` | `true` | **No** | Mounts the Services_GCP NFS share (app-scoped subtree `/share/<SERVICE>`) into the pod and Jobs that ask for it. Also makes the default Redis host available. |
-| `nfs_mount_path` | `"/mnt/nfs"` | Yes | Mount path in the container. Must not equal `stateful_pvc_mount_path` (plan-time check). |
+| `nfs_mount_path` | `"/mnt/nfs"` | **No** | Mount path in the container. Must not equal `stateful_pvc_mount_path` (plan-time check). |
 | `nfs_volume_name` | `"nfs-data-volume"` | Yes | Kubernetes volume name for the mount. |
-| `nfs_instance_name` | `""` | Yes | Use a specific NFS VM instead of discovering one. |
-| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone deployments only). |
+| `nfs_instance_name` | `""` | **No** | Use a specific NFS VM instead of discovering one. |
+| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone deployments only). Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `job_active_deadline_seconds` | `3600` | Yes | Wall-clock budget for each Kubernetes Job, counted from Job **creation** (so Autopilot node provisioning time counts against it). |
 
 #### Step 1 — Configure
@@ -1231,7 +1230,7 @@ The marker file stays on the share (`/share/<SERVICE>`); it is removed when the 
 |---|---|---|---|
 | `create_cloud_storage` | `true` | **No** | Master switch for the buckets in `storage_buckets`. |
 | `storage_buckets` | `[]` | **No** | Buckets named `gcs-<SERVICE>-<name_suffix>`: `location`, `storage_class`, `force_destroy` (default **true**), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention`, `uniform_bucket_level_access`, `cors`. **Removing an entry destroys that bucket and its objects.** |
-| `gcs_volumes` | `[]` | Yes | GCS Fuse mounts: `name`, `bucket_name` (empty = the `storage_buckets` entry whose `name_suffix` equals `name`), `mount_path`, `readonly`, `mount_options` (default `implicit-dirs`, `stat-cache-ttl=60s`, `type-cache-ttl=60s`). |
+| `gcs_volumes` | `[]` | **No** | GCS Fuse mounts: `name`, `bucket_name` (empty = the `storage_buckets` entry whose `name_suffix` equals `name`), `mount_path`, `readonly`, `mount_options` (default `implicit-dirs`, `stat-cache-ttl=60s`, `type-cache-ttl=60s`). |
 | `manage_storage_kms_iam` | `false` | **No** | Creates (or reuses) a KMS keyring and `storage-key`, grants the GCS service agent access, and sets CMEK as the buckets' default key. |
 | `enable_artifact_registry_cmek` | `false` | **No** | Creates an Artifact Registry key; it is applied only to a registry this module creates itself, which it does not do on a Services_GCP foundation. |
 | `max_images_to_retain` | `7` | Yes | Image retention guard — only for a module-created registry; no effect on the shared Services_GCP registry. |
@@ -1315,7 +1314,7 @@ KMS keyrings and keys cannot be deleted in GCP; the key stays (unused) in the pr
 | `enable_redis` | `true` | Yes | Injects `REDIS_HOST`, `REDIS_PORT` and (without a password) `REDIS_URL`. Requires a host: `redis_host`, or NFS (plan-time check). Set `false` for apps that do not use Redis. |
 | `redis_host` | `""` | Yes | Redis host; empty = the NFS server's IP (Redis is co-hosted on the Services_GCP NFS VM). |
 | `redis_port` | `"6379"` | Yes | Port; validated as a number at plan time. |
-| `redis_auth` | `""` | Yes (sensitive) | Redis password. When set, `REDIS_AUTH` is injected from the Kubernetes Secret `<PREFIX>-explicit-secrets` and `REDIS_URL` is **no longer injected**. |
+| `redis_auth` | `""` | Yes (sensitive) | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
 
 #### Step 1 — Configure
 
@@ -1371,8 +1370,8 @@ redis_auth = ""
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `database_type` | `"POSTGRES"` | Yes (flag) — treat as **create-time** | `POSTGRES`, `MYSQL`, a pinned version such as `POSTGRES_17`, or `NONE`. `NONE` also requires `enable_cloudsql_volume = false` (plan-time check). Changing the engine later points the app at a different, empty database. |
-| `sql_instance_name` | `""` | Yes | Use a specific Cloud SQL instance instead of discovering the Services_GCP one. |
+| `database_type` | `"POSTGRES"` | **No** — treat as **create-time** | `POSTGRES`, `MYSQL`, a pinned version such as `POSTGRES_17`, or `NONE`. `NONE` also requires `enable_cloudsql_volume = false` (plan-time check). Changing the engine later points the app at a different, empty database. |
+| `sql_instance_name` | `""` | **No** | Use a specific Cloud SQL instance instead of discovering the Services_GCP one. |
 | `sql_instance_base_name` | `"app-sql"` | Yes | Base name for an inline instance (standalone only). |
 | `application_database_name` | `"gkeappdb"` | Yes | **Inert**: the database is always named after `SERVICE`. |
 | `application_database_user` | `"gkeappuser"` | Yes | **Inert**: the user is always named after `SERVICE`. |
@@ -1464,70 +1463,91 @@ Disabling rotation removes the job, dispatcher and trigger; the current (rotated
 
 ### Lab 17 — Backup & Maintenance (Group 17)
 
-> **Objective:** Schedule the database export, take a backup on demand, and restore a backup file into the database.
+> **Objective:** Schedule the database export, take a backup on demand, and know how to restore one.
 
-**You will:** move the backup CronJob schedule and retention · run an export now and find the file in the backup bucket · import the bundled sample `backup.sql` and confirm what it did · switch the import back off.
-**Time:** 25 min · **Cost:** small (backup bucket storage) · **Prerequisites / external setup:** none — the module stages a non-destructive sample `backup.sql` into `gs://gcs-<SERVICE>-backups/` for you. To restore your **own** dump, upload it to that bucket first.
+**You will:** move the backup CronJob schedule and retention · run an export now and find the file in the backup bucket · see what a restore needs.
+**Time:** 25 min · **Cost:** small (backup bucket storage) · **Prerequisites / external setup:** none. A restore (Step 4) needs a second deployment.
 
 #### Settings in this group
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `backup_schedule` | `"0 2 * * *"` | Yes | Cron (UTC) of the export CronJob `<SERVICE>-db-export`. |
-| `backup_retention_days` | `7` | Yes | Lifecycle rule on `gcs-<SERVICE>-backups` deleting older files. |
-| `enable_backup_import` | `false` | **No** | Runs the import Job `<SERVICE>-db-import`, restoring `backup_file` **over the live database**. Requires a database and a `backup_file` (plan-time checks). |
-| `backup_source` | `"gcs"` | Yes | `gcs` (the backup bucket) or `gdrive`. |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives in `gcs-<SERVICE>-backups`: after a new backup is complete it removes older ones and keeps the newest three. Not a bucket lifecycle rule. |
+| `enable_backup_import` | `false` | **No** | Runs the import Job `<SERVICE>-db-import`, restoring `backup_file` into an **empty** database. It refuses a database that already has tables. Requires a database and a `backup_file` (plan-time checks). |
+| `backup_source` | `"gcs"` | Yes | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
 | `backup_file` | `"backup.sql"` | Yes | A bare **filename** in the backup bucket — the module builds the `gs://` URI itself. |
-| `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto` (`auto` not allowed with `gdrive`). |
+| `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
 #### Step 1 — Configure
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
-enable_backup_import  = true           # one-off restore of the sample file
-backup_source         = "gcs"
-backup_file           = "backup.sql"   # bare filename, already staged by the module
-backup_format         = "sql"
 ```
 
 #### Step 2 — Apply
 
-**Update** (warning on `enable_backup_import`). The CronJob schedule and bucket lifecycle are updated and the import Job runs. ~5 minutes.
+**Update**. The CronJob schedule and the backup job's retention setting are updated. ~3 minutes.
 
 #### Step 3 — Verify
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
-gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"   # age: 21
-
-# Restore result — assert on what the SQL did, not just the Job status
-kubectl get job "$SERVICE-db-import" -n "$NS"
-kubectl logs -n "$NS" job/"$SERVICE"-db-import --all-containers | grep -E "CREATE TABLE|INSERT|validation table"
-# CREATE TABLE / INSERT 0 1 / NOTICE: Platform validation table is ready.
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"   # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
 
 # Take a backup now
 kubectl create job lab-export-now --from=cronjob/"$SERVICE"-db-export -n "$NS"
 kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
-gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # backup.sql plus a new timestamped export
+gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"    # a new backup-<time>.tar.gz
 ```
 
-#### Step 4 — Switch the import off
+#### Step 4 — A restore, if you need one
 
-Leaving `enable_backup_import = true` re-runs the restore whenever the import Job is re-created, overwriting newer data with the old file. Set it back now:
+A backup made by this module holds the database **and** the files on the shared disk. The backup job also copies the files of the application's buckets into the folder `files/` of the backups bucket. A backup can only be restored into an **empty** database; on a site that already has data the import stops and changes nothing. So restore into a new deployment, and keep the old one until you have checked the result.
 
-```hcl
-enable_backup_import = false
-```
+1. Find the newest backup file: `gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"`.
+2. Create a second deployment with **another `application_name`**, the `application_version` of the old
+   site and `deploy_application = false`. This makes the empty database and the backups bucket, but does
+   not start the application.
+3. Copy the file from bucket to bucket. `<NEW_SERVICE>` is the service name of the new
+   deployment:
+
+   ```bash
+   gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>.tar.gz" "gs://gcs-<NEW_SERVICE>-backups/"
+   gcloud storage rsync -r "gs://gcs-$SERVICE-backups/files" "gs://gcs-<NEW_SERVICE>-backups/files"   # the files from the buckets; leave this out if there is no folder files/
+   ```
+
+4. Update the new deployment. The job `<NEW_SERVICE>-db-import` restores the backup before the application starts:
+
+   ```hcl
+   deploy_application   = true
+   enable_backup_import = true
+   backup_source        = "gcs"
+   backup_file          = "<file>.tar.gz"   # the file name only
+   backup_format        = "auto"            # taken from the file name
+   ```
+
+5. Read the log of the import job: it ends with `Import Complete`. Then check your data in the new site.
+   If your application has accounts, they are those of the old site, with their old passwords.
+6. Set `enable_backup_import = false` and update once more. The restored data stays.
+
+**The sample `backup.sql`.** The module puts a small sample file into every backups bucket. It creates a
+`platform_validation` table with one row. On this site it is refused like any other backup, because the
+`db-init` job has already made the table `visitors`. To try an import without a backup of your own, leave
+out steps 1 and 3 and use `backup_file = "backup.sql"` with `backup_format = "sql"` in the new
+deployment: the log then says `Platform validation table is ready.`
+
+*These steps are read from the code; the restore was not run for this lab.*
 
 #### Explore further
 
-- Download the export you just made (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) and look inside — it is the dump you would restore with `backup_file = "<file>"`.
+- Download the export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) and list what is inside (`tar tzf <file>`): `database.sql`, and the files of the shared disk under `nfs_files/`.
 - Try `enable_backup_import = true` with `backup_file = ""`: the plan fails.
 
 #### Watch out for
 
-- An import **restores over the live database**. The bundled sample only creates a validation table, but a real dump replaces data. Take an export first.
+- An import never replaces the data of a running site: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Set `enable_backup_import = false` and update again.
 - `backup_file` is a filename, not a `gs://` URI.
 - Delete your manual Job afterwards: `kubectl delete job lab-export-now -n "$NS"`.
 
@@ -1627,7 +1647,7 @@ Then delete the staged bucket (Task 6 lists it too): `gcloud storage rm -r "gs:/
 | `application_domains` | `[]` | **No** | Your hostnames; each needs a DNS `A` record to the Gateway IP before the certificate can be issued. |
 | `reserve_static_ip` | `true` | Yes | Reserves a static IP: `<SERVICE>-lb-ip` (regional) for a plain LoadBalancer, `<SERVICE>-gateway-ip` (global) for the Gateway. |
 | `static_ip_name` | `""` | **No** | Overrides the IP resource name. Renaming releases the old address and reserves a **new** one — the IP and `nip.io` host change. |
-| `network_tags` | `["nfsserver"]` | Yes | **Inert**: merged into a value nothing reads; Autopilot does not let a workload set node tags. NFS does not depend on it. |
+| `network_tags` | `["nfsserver"]` | Yes | **Inert**: merged into a value nothing reads; Autopilot does not let a workload set node tags. NFS does not depend on it. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `network_name` | `""` | Yes | VPC to use; required only when several Services_GCP networks exist. |
 | `gateway_backend_stage` | `"dev"` | Yes | Cloud Deploy stage the Gateway routes to; ignored without Cloud Deploy. |
 
@@ -1709,7 +1729,7 @@ The Gateway, certificate and global IP are deleted and a new regional `$SERVICE-
 | `iap_authorized_groups` | `[]` | Yes | `group:…`. At least one user or group is required (plan-time check). |
 | `iap_oauth_client_id` | `""` | Yes (sensitive) | OAuth client ID. Required (plan-time check). |
 | `iap_oauth_client_secret` | `""` | Yes (sensitive) | Stored as the Kubernetes Secret `<SERVICE>-iap-oauth`. Required (plan-time check). |
-| `iap_support_email` | `""` | Yes | Support contact for the consent screen. Required (plan-time check). |
+| `iap_support_email` | `""` | Yes | Support contact for the consent screen. Required (plan-time check). Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
 
 #### Step 1 — External setup (Console)
 
@@ -1730,7 +1750,7 @@ iap_oauth_client_secret = "<client-secret>"
 iap_support_email       = "<your-email>"
 ```
 
-Try it first **without** the client ID/secret or the support email: the plan fails with *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — and the companion checks for the support email and an authorised identity. Then fill them in and **Update**. ~5–10 minutes.
+Try it first **without** the client ID/secret: the plan fails with *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — and the companion check for an authorised identity. Then fill them in and **Update**. ~5–10 minutes.
 
 #### Step 3 — Verify
 
@@ -2001,10 +2021,10 @@ Durable techniques, plus the failure modes observed when this module was tested 
   `exitCode 137` with `reason: Error` is a **probe kill**, not out-of-memory (which reports `OOMKilled`). Check the probe path returns a literal 200 at the pod (Task 2, step 3).
 - **`/` says "DB unavailable" or `/db` returns 500:** confirm the `cloud-sql-proxy` sidecar is running (`kubectl get pod … -o jsonpath='{.status.containerStatuses[*].name}'`), the `db-create`/`db-init` Jobs succeeded, and `$PREFIX-secrets` exists. With network segmentation on (Lab 6), check the NetworkPolicy's Cloud SQL rule. After a password rotation, restart the pods (Lab 16).
 - **Init job failed or never ran:** `kubectl get jobs -n "$NS"` and `kubectl logs -n "$NS" job/<name> --all-containers`. A Job that hits `job_active_deadline_seconds` reports `DeadlineExceeded` — on a cold Autopilot cluster, node provisioning counts against the budget. A dependency chain deeper than four levels fails the plan rather than silently not running.
-- **Pending pod:** `kubectl describe pod` events show the reason — `exceeded quota` (Lab 8; raise the quota or use binary memory suffixes), `Insufficient cpu/memory` while Autopilot adds a node (wait), or `FailedScaleUp` (project CPU quota — scale down other apps). A PVC `Pending` on SSD often means the regional `SSD_TOTAL_GB` quota is exhausted; use `stateful_pvc_storage_class = "standard"`.
+- **Pending pod:** `kubectl describe pod` events show the reason — `exceeded quota` (Lab 8; raise the quota or use binary memory suffixes), `Insufficient cpu/memory` while Autopilot adds a node (wait), or `FailedScaleUp` (project CPU quota — scale down other apps). A PVC `Pending` on SSD often means the regional `SSD_TOTAL_GB` quota is exhausted; use `stateful_pvc_storage_class = "rad-hdd-rwo"`.
 - **No external IP / `<pending>`:** `kubectl describe svc "$SERVICE" -n "$NS"`; an address quota (`IN_USE_ADDRESSES`, `STATIC_ADDRESSES`) is exhausted — free unused addresses (`gcloud compute addresses list --filter="status=RESERVED"`).
 - **Gateway returns 503 / 404 / no TLS:** wait 5–15 minutes after `PROGRAMMED` and up to an hour for the certificate. If it persists, test the health path at the pod — the Gateway health check needs a literal `200`, while kubelet accepts redirects. `gcloud compute backend-services get-health` showing `EMPTY` is uninformative; trust the HTTP response through the LB.
-- **A setting "applied" but nothing changed:** check the lab's *Watch out for* — `container_resources`, `stateful_fs_group`, `service_annotations`/`service_labels` (create-time only), `network_tags`, `application_database_name`/`user`, `cloud_armor_policy_name`, the registry retention settings (inert on a foundation), and misspelt object keys (dropped silently).
+- **A setting "applied" but nothing changed:** check the lab's *Watch out for* — `stateful_fs_group`, `service_annotations`/`service_labels` (create-time only), `network_tags`, `application_database_name`/`user`, `cloud_armor_policy_name`, the registry retention settings (inert on a foundation), and misspelt object keys (dropped silently).
 - **StatefulSet update fails with "Missing Resource Identity After Update":** a provider bug. Run **Update** again unchanged; in testing the second run completed both times.
 - **Image build or mirror failed:** review **Cloud Build → History**; the workload keeps its previous image.
 - **403 / permission errors from the app:** the pod runs as the Kubernetes SA bound by Workload Identity to `gke-sa-<PREFIX>`; each secret the app reads must grant that SA `secretAccessor` (the module does this for secrets it knows about — check with `gcloud secrets get-iam-policy`).
@@ -2060,7 +2080,7 @@ These variables are never shown on the form. The platform or a wrapper module (s
 | `requires_services` | `create_postgres`, `create_network_filesystem`, `create_google_kubernetes_engine` … | Which Services_GCP features the platform must enable for this module. |
 | `credit_cost` | `0` | Platform credit cost. |
 | `require_credit_purchases` | `false` | Fee payable only from purchased credits. |
-| `enable_purge` | `true` | Allows full deletion of module resources. |
+| `enable_purge` | `true` | Has no effect; a destroy always deletes the resources. |
 | `public_access` | `true` | Listed in the public catalogue. |
 | `require_services_gcp_module` | `true` | Fail the plan if no Services_GCP network exists. |
 | `shared_users` | `[]` | Users who may see and deploy the module regardless of `public_access`. |
@@ -2082,7 +2102,7 @@ These variables are never shown on the form. The platform or a wrapper module (s
 | Task 2 — Access & verify | Manual | All four endpoints answer; DB, secrets, env, mounts, jobs and image confirmed from live objects |
 | Lab 2 — Deployment Identity | Feature | Alert recipients, dashboard and default alerts; labels on existing resources |
 | Lab 3 — Application Identity | Feature | Display name/description changed without renaming anything; version bump rebuilds the image |
-| Lab 4 — Runtime & Scaling | Feature | HPA min/max honoured; container resources shown to be create-time only; VPA guard demonstrated |
+| Lab 4 — Runtime & Scaling | Feature | HPA min/max honoured; a container size change replaces the pods; VPA guard demonstrated |
 | Lab 5 — Environment Variables & Secrets | Feature | Plain env, Secret Manager env via SecretSync, and automatic protection of credential-named values |
 | Lab 6 — GKE Backend Config | Feature | Extra Service port, affinity, grace period and a NetworkPolicy that keeps LB, DB and Redis working |
 | Lab 7 — StatefulSet / PVC | Feature | StatefulSet with an HDD PVC; persistence proven by write–restart–read |
@@ -2090,12 +2110,12 @@ These variables are never shown on the form. The platform or a wrapper module (s
 | Lab 9 — Reliability | Feature | PDB allowing one disruption; zone/node topology spread |
 | Lab 10 — Observability | Feature | Probe timings on the live pod; uptime check on the `nip.io` host; custom alert |
 | Lab 11 — Workload Automation | Feature | Ordered init jobs, an on-demand CronJob run, and a sibling reached by injected URL |
-| Lab 12 — CI/CD | Feature (CI/CD external) | Binary Authorization enforced cluster-wide; CI/CD and Cloud Deploy walkthrough |
+| Lab 12 — CI/CD | Feature (CI/CD external) | Binary Authorization read back; CI/CD and Cloud Deploy walkthrough |
 | Lab 13 — NFS Storage | Feature | NFS mount moved and persistence proven; NFS shown to carry Redis |
 | Lab 14 — Cloud Storage | Feature | Bucket + GCS Fuse mount written by the non-root user; CMEK on buckets |
 | Lab 15 — Redis Cache | Feature | Port change and the `REDIS_URL` → `REDIS_AUTH` switch on setting a password |
 | Lab 16 — Database Configuration | Feature | DB env aliases; inert name/user shown; real password rotation with reconnect |
-| Lab 17 — Backup & Maintenance | Feature | Export schedule, on-demand backup, sample restore asserted on its SQL output |
+| Lab 17 — Backup & Maintenance | Feature | Export schedule, on-demand backup; way to restore into a new deployment understood |
 | Lab 18 — Custom SQL Scripts | Feature | Ordered scripts from your bucket executed as the app user |
 | Lab 19 — Access & Networking | Feature | Gateway with zero-config `nip.io` HTTPS; static IP behaviour |
 | Lab 20 — Identity-Aware Proxy | Feature (external) | Anonymous requests redirected to Google sign-in; authorised users get through |

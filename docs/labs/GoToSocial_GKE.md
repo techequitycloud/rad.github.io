@@ -68,8 +68,8 @@ export REGION="us-central1"           # the region you deploy into
    (GKE)** from the **Platform Modules** list, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and set
    **`host`** to your real domain if you have one (this value is baked into
    every ActivityPub URI at creation time and is **immutable** once real
-   accounts/posts exist — the placeholder `gotosocial.local` is fine for this
-   lab). Review the other inputs — the
+   accounts/posts exist — leave it empty for this lab: the site then uses
+   its own address). Review the other inputs — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment
    status page with real-time logs.
@@ -78,9 +78,9 @@ export REGION="us-central1"           # the region you deploy into
    provisions a Cloud SQL (PostgreSQL 15, created with the mandatory `C`
    collation) database with its Secret Manager secrets (`SUPERUSER_PASSWORD`,
    an HMAC key pair for S3-compatible object storage, and the database
-   password), a Cloud Storage `storage` bucket, a reserved static IP with a
-   LoadBalancer Service, and runs the `db-init` initialization job (plus a
-   best-effort `admin-create` attempt — see Task 2). First deploys take
+   password), a Cloud Storage `storage` bucket, a Gateway with a
+   reserved static IP, and runs the `db-init` initialization job (plus a
+   job `admin-create` for the first administrator — see Task 2). First deploys take
    roughly **15–25 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -98,14 +98,17 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Find the external address (a static IP is reserved by default):
+1. Find the address (a static IP is reserved by default):
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. **Confirm the service is up — but you must send a `User-Agent` header, or
    GoToSocial will reject the request.** GoToSocial's health endpoints
@@ -114,29 +117,19 @@ export REGION="us-central1"           # the region you deploy into
    response — this is an anti-scraper measure, not a bug:
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/readyz"                        # 418 — no User-Agent sent
-   curl -A "gotosocial-lab-check/1.0" -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/readyz"   # expect 200
+   curl -s "$URL/readyz"                        # 418 — no User-Agent sent
+   curl -A "gotosocial-lab-check/1.0" -s -o /dev/null -w "%{http_code}\n" "$URL/readyz"   # expect 200
    ```
 
-3. **Check whether the admin account was already created automatically.**
-   Unlike Cloud Run, GKE's looser initialization-job ordering gives the
-   `admin-create` job's internal retry loop (20 attempts, 15s apart) a real
-   chance to win its race against the main pod's boot — so it may have
-   already succeeded during the deploy:
+3. **See that the first administrator was created.** The job `admin-create` waits
+   until the server answers, creates the account and checks it. The deployment
+   ends with an error if this fails, so this is only a look:
 
    ```bash
-   kubectl get jobs -n "$NS"
-   kubectl logs -n "$NS" job/$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2)
+   kubectl logs -n "$NS" job/$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2) --all-containers | grep admin-create
    ```
 
-   Look for `[admin-create] Done.` in the output. If instead you see it still
-   retrying or failed, trigger a fresh run:
-
-   ```bash
-   JOB=$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2)
-   kubectl create job --from=job/"$JOB" "${JOB}-retry" -n "$NS"
-   kubectl wait --for=condition=complete --timeout=300s job/"${JOB}-retry" -n "$NS"
-   ```
+   The last line says `Checked: admin is a confirmed administrator. Done.`
 
 4. **Retrieve the generated `SUPERUSER_PASSWORD` from Secret Manager:**
 
@@ -151,7 +144,7 @@ export REGION="us-central1"           # the region you deploy into
    directly:
 
    ```bash
-   curl -A "gotosocial-lab-check/1.0" -s "http://${EXTERNAL_IP}/api/v1/instance" | head -c 500
+   curl -A "gotosocial-lab-check/1.0" -s "$URL/api/v1/instance" | head -c 500
    ```
 
 ---
@@ -190,11 +183,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. gotosocialdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^gotosocial" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Verify object storage is being used** (media/avatars/attachments go
@@ -255,32 +255,14 @@ platform-level diagnostics and do not change with GoToSocial releases.
   BUCKET=$(gcloud storage buckets list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
   gcloud storage buckets get-iam-policy "gs://$BUCKET"
   ```
-- **`admin-create` job never completed (no `[admin-create] Done.` in its
-  logs):** the job's own 20-attempt/15-second retry loop lost the race
-  against the main pod's first boot. Confirm the main pod is `Ready`, then
-  re-trigger the job (Task 2, step 3).
-- **`admin-create` retry fails with `sql: no rows in result set` /
-  `IsUsernameAvailable` reports the username is already taken, but you never
-  successfully created it:** this means an earlier attempt left an orphaned
-  `accounts` row with no matching `users` row (GoToSocial inserts the account
-  first, then panics on the user-row step if the instance application wasn't
-  ready). This is a real, recurring failure mode on any deploy where the
-  first attempt races the pod's boot and loses — not a one-off. Recover by
-  connecting directly to the database (a one-off debug pod is simplest on
-  GKE) and cleaning up the orphaned row before retrying:
-  ```bash
-  kubectl run pg-debug --rm -it --restart=Never --image=postgres:15-alpine -n "$NS" -- sh
-  # inside the debug pod:
-  #   psql "postgresql://<db-user>:<db-password>@<db-host>:5432/<db-name>"
-  ```
-  ```sql
-  SELECT id, username, domain FROM accounts WHERE username='admin';  -- or your superuser_username
-  DELETE FROM account_settings WHERE account_id='<the id above>';
-  DELETE FROM account_stats WHERE account_id='<id>';
-  DELETE FROM accounts WHERE id='<id>';
-  ```
-  Then re-run `admin-create` (Task 2, step 3) cleanly. (DB credentials are in
-  Secret Manager — `gcloud secrets list --project="$PROJECT" --filter="name~gotosocial-db"`.)
+- **The deployment ended with an error that names `admin-create`:** the site is up,
+  but it has no administrator. The error shows the last lines of the job or the
+  command that finds its log. When the cause is solved, deploy again (an update
+  without changes); the job is repeated.
+- **Nobody can sign in on a site from an earlier release, and `admin-create` says
+  that the name is in use:** the account was half-created, because the job and the
+  server changed the database at the same moment. Update the site once: `db-init`
+  removes the half-created account and `admin-create` makes it again.
 - **Database connection errors:** confirm the Cloud SQL instance is
   `RUNNABLE`, the DB password secret materialised into the namespace via the
   Secret Store CSI driver, and the `db-init` job completed with the database
@@ -297,17 +279,17 @@ platform-level diagnostics and do not change with GoToSocial releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-init-job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP (`reserve_static_ip = true` is the default and recommended
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`) (`reserve_static_ip = true` is the default and recommended
   setting — see the Configuration Guide for the internal-DNS race it avoids).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it.
 
 See the Configuration Guide's *Configuration Pitfalls & Sensible Defaults*
 section for setting-specific gotchas (including `max_instance_count` being a
-hard architectural ceiling, the `host` immutability, and the orphaned-account
-recovery procedure).
+hard architectural ceiling, the `host` immutability, and the first-administrator
+check procedure).
 
 ---
 
@@ -332,8 +314,8 @@ shared Cloud SQL, registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15, `C` collation), secrets, `storage` bucket, static IP, and runs `db-init` (+ best-effort `admin-create`) |
-| 2 — Access & verify | Manual | Confirm health with a `User-Agent` header; verify or manually complete `admin-create`; retrieve `SUPERUSER_PASSWORD` |
+| 2 — Access & verify | Manual | Confirm health with a `User-Agent` header; verify `admin-create`; retrieve `SUPERUSER_PASSWORD` |
 | 3 — Operate | Manual | Inspect workload, scale (never above `max_instance_count = 1`), update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose the 418/User-Agent quirk, storage IAM propagation, admin-create races, orphaned account rows, DB, scheduling, and image-pull issues |
+| 5 — Troubleshoot | Manual | Diagnose the 418/User-Agent quirk, storage IAM propagation, a failed `admin-create`, DB, scheduling, and image-pull issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

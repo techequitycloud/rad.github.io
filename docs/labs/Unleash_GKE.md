@@ -88,18 +88,21 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   export SERVICE_URL="http://${EXTERNAL_IP}:4242"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   export SERVICE_URL="$URL"
    echo "URL: $SERVICE_URL"
    ```
 
-   > Unleash listens on port **4242**; the LoadBalancer Service exposes it. Adjust the
-   > port if you fronted the workload with a custom domain / Ingress.
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+   > Unleash listens on port **4242** inside the cluster; the Gateway serves it on the normal
+   > HTTPS port.
 
 2. Confirm the service is healthy. Unleash exposes a public health endpoint that
    returns 200 only when the server is fully initialised and PostgreSQL is reachable:
@@ -108,9 +111,10 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
    ```
 
-3. Open `$SERVICE_URL` in a browser. Log in to the admin UI with the well-known
-   first-run credentials **`admin` / `unleash4all`** and **change the password
-   immediately** under **Admin → Users**.
+3. Open `$SERVICE_URL` in a browser. Log in to the admin UI as **`admin`** with the
+   password the deployment generated:
+   `gcloud secrets versions access latest --secret=<admin_password_secret>` (the secret's name
+   is in the deployment's outputs).
 
 ---
 
@@ -202,11 +206,18 @@ uses.
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. unleashdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^unleash" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -248,8 +259,9 @@ platform-level diagnostics and do not change with Unleash releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -273,7 +285,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; log in as `admin` / `unleash4all` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; log in as `admin` with the generated password |
 | 3 — Worked example | Manual | Create a feature flag and evaluate it via the Unleash API with a token |
 | 4 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 5 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

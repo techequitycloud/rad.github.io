@@ -5,6 +5,12 @@ description: "Hands-on lab: deploy PostHog on GKE Autopilot in your own Google C
 
 # PostHog on GKE Autopilot — Lab Guide
 
+> **This module does not collect events yet.** The app installs, the administrator can sign in
+> and queries run, but events sent to the site are lost: every address answers `200` and nothing
+> reaches PostHog (tested live on 25 December 2026). PostHog moved the parts that receive and
+> process events, and the feature flags, into separate services, which this module does not
+> install. Do not use it for real analytics.
+
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/PostHog_GKE)**
 
 ## Overview
@@ -79,11 +85,12 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a Cloud
    SQL (PostgreSQL 15) database for Django's own app metadata, its Secret Manager
-   secrets (`SECRET_KEY`, the S3-interop HMAC key pair, and the database password), a
+   secrets (`SECRET_KEY`, the S3-interop HMAC key pair, the first administrator password, and the database password), a
    Cloud Storage bucket for session-replay/export data, builds the custom container
-   image, and runs two one-shot jobs: `db-init` (creates the Postgres role and database)
-   and `clickhouse-migrate` (applies PostHog's ClickHouse schema to completion before the
-   app boots). Unless you supplied an external `clickhouse_host`, a single-node
+   image, and runs four one-shot jobs in order: `db-init` (creates the Postgres role and
+   database), `postgres-migrate`, `clickhouse-migrate` (applies PostHog's ClickHouse schema
+   to completion before the app boots) and `create-admin` (creates the first
+   administrator). Unless you supplied an external `clickhouse_host`, a single-node
    ClickHouse instance and a single-node Redpanda (Kafka) broker are also deployed as
    companion services. First deploys take roughly **25–40 minutes** — Cloud SQL creation
    and the ClickHouse schema migration both take real time.
@@ -103,22 +110,25 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is genuinely healthy. `/_readyz` performs deep dependency checks
    across all four data stores — it will not return 200 until Postgres migrations,
    ClickHouse, Kafka, the Celery broker, and the cache are all reachable:
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/_readyz"    # expect: {"clickhouse": true, "postgres": true, ...}
-   curl -s "http://${EXTERNAL_IP}/_livez"     # expect: {"http": true}
+   curl -s "$URL/_readyz"    # expect: {"clickhouse": true, "postgres": true, ...}
+   curl -s "$URL/_livez"     # expect: {"http": true}
    ```
 
    The startup probe allows a generous window (~25 minutes) for this to pass on first
@@ -126,9 +136,17 @@ export REGION="us-central1"           # the region you deploy into
    sequence take real time. If `/_readyz` returns a partial `false` for one dependency,
    see Task 5.
 
-3. Open `http://${EXTERNAL_IP}` in a browser. On first visit PostHog prompts you to
-   create the initial administrator account and organisation — no pre-seeded admin
-   credential exists in Secret Manager. Complete the sign-up form to reach the dashboard.
+3. Read the administrator password. The `create-admin` job creates the administrator
+   `admin@example.com` and the organization "My organization" before the site is created,
+   so no visitor can claim it. The deployment's **Outputs** show `admin_password_secret`,
+   the name of the Secret Manager secret that holds the password:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Open `$URL` in a browser and sign in with that password. You can then
+   change it in PostHog.
 
 ---
 
@@ -151,26 +169,34 @@ export REGION="us-central1"           # the region you deploy into
 
 3. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image builds and a rolling update replaces the
-   pod. `posthog/posthog` publishes a genuinely fresh `latest` tag, so leaving the
-   version at `latest` and re-triggering a build picks up the newest upstream release.
+   pod. `latest` stands for the version tested
+   with this module, so a rebuild does not change PostHog's version. A newer one needs
+   `application_version` and the matching `clickhouse_image_tag` together.
 
 4. **Manage secrets, storage, and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~posthog"
-   kubectl get jobs -n "$NS"          # db-init and clickhouse-migrate
+   kubectl get jobs -n "$NS"          # db-init, postgres-migrate, clickhouse-migrate and create-admin
    ```
 
 5. **Open a database session** to inspect Django's own app metadata (not analytics data
    — that's in ClickHouse):
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. posthogdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^posthog" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Query ClickHouse directly** to inspect the actual event store:
@@ -211,7 +237,7 @@ platform-level and module-specific diagnostics that do not change with PostHog r
   check is failing (`clickhouse`, `postgres`, `celery_broker`, `cache`) — go straight to
   that dependency instead of guessing:
   ```bash
-  curl -s "http://${EXTERNAL_IP}/_readyz" | python3 -m json.tool
+  curl -s "$URL/_readyz" | python3 -m json.tool
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from a crashed container
   ```
@@ -243,8 +269,9 @@ platform-level and module-specific diagnostics that do not change with PostHog r
   set or `enable_nfs = true` — the plan-time validation guard should have already caught
   a missing combination, but a manually-supplied `redis_host` that's unreachable will
   fail silently at connection time instead.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the custom-built image exists in Artifact Registry and
   the node service account can pull it.
 
@@ -275,7 +302,7 @@ external path — are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), secrets, storage bucket, and runs `db-init` + `clickhouse-migrate` |
-| 2 — Access & verify | Manual | Connect to the cluster; `/_readyz` confirms all four dependencies (Postgres, ClickHouse, Kafka, Redis) are reachable; create the initial admin account in the UI |
+| 2 — Access & verify | Manual | Connect to the cluster; `/_readyz` confirms all four dependencies (Postgres, ClickHouse, Kafka, Redis) are reachable; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect workload, update version, manage secrets/storage, query Postgres and ClickHouse directly |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose per-dependency readiness failures, init-job, scheduling, and image-pull issues |

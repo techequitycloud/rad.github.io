@@ -333,6 +333,8 @@ Standard App_CloudRun behaviour — see [App_CloudRun](App_CloudRun.md). Note th
 | `gcs_volumes` | `[]` | Additional GCS FUSE mounts; the `/data` storage mount is added automatically. |
 | `enable_nfs` | `false` | Not needed — persistence is on the GCS bucket. |
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 All other inputs follow standard App_CloudRun behaviour.
 
 ### Group 12 — Database Backend

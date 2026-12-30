@@ -67,9 +67,9 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions three Cloud Run services (n8n, Qdrant internal, Ollama internal),
-   a Cloud SQL (PostgreSQL) database with its Secret Manager secrets, Filestore NFS, a GCS
-   bucket for AI data persistence, and runs a one-shot database-initialisation job. First
-   deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
+   a Cloud SQL (PostgreSQL) database with its Secret Manager secrets, shared NFS storage, a GCS
+   bucket for AI data persistence, and runs two one-shot jobs: `db-init` (the database) and
+   `n8n-prepare` (the owner account). First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the commands keep
    working regardless of the deployment suffix):
@@ -115,8 +115,18 @@ export REGION="us-central1"          # the region you deploy into
      --project="$PROJECT" --region="$REGION" --format="value(status.conditions)"
    ```
 
-3. Open `$SERVICE_URL` in a browser. On first launch, n8n prompts you to create an owner
-   account. The n8n encryption key is auto-generated and stored in Secret Manager — back it
+3. Open `$SERVICE_URL` in a browser and sign in with the email in `admin_email` (default
+   `admin@example.com`) and the password from the secret
+   `secret-<tenant><hash>-n8nai-admin-password`. The `n8n-prepare` job created this owner
+   before the site was public:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~n8nai-admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   The n8n encryption key is auto-generated and stored in Secret Manager — back it
    up before destroying the module, as all saved credentials are encrypted with it.
 
    ```bash
@@ -139,7 +149,12 @@ export REGION="us-central1"          # the region you deploy into
 
 2. **Scale** by changing the min/max instance inputs and clicking **Update** on the deployment details page — the
    module owns the service spec, so scaling is a configuration change, not a manual `gcloud`
-   edit (a manual edit would be reverted on the next apply).
+   edit (a manual edit would be reverted on the next apply). The module runs at most one copy
+   of n8n unless you set up queue mode. By default one n8n instance stays on
+   (`min_instance_count = 1`, `cpu_always_allocated = true`), so scheduled workflows run when nobody
+   uses the site; it is billed around the clock. To let n8n sleep when idle, set
+   `min_instance_count = 0` and `cpu_always_allocated = false`. That is cheaper, but scheduled
+   workflows then wait for the next visit.
 
 3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a new revision rolls out.
 
@@ -147,19 +162,26 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~n8nai"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, n8n-prepare + scheduled backup jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. n8naidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^n8nai" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^n8nai" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -184,8 +206,9 @@ export REGION="us-central1"          # the region you deploy into
 
 2. **Monitoring** — open the Cloud Run dashboard and review request count, request latency
    (P50/P95/P99), instance count (scaling behaviour), and CPU/memory utilisation for each
-   service. The module provisions an **uptime check** for the n8n service; confirm it is
-   green under Monitoring → Uptime checks, and review Alerting → Policies.
+   service. An **uptime check** for the n8n service exists only if you enable it
+   (`uptime_check_config`, off by default); then confirm it is green under Monitoring → Uptime
+   checks, and review Alerting → Policies.
 
 ---
 
@@ -208,6 +231,8 @@ platform-level diagnostics and do not change with n8n releases.
   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="name~n8nai"
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-n8n-prepare" \
+    --project="$PROJECT" --region="$REGION"
   ```
 - **Qdrant or Ollama unreachable from n8n:** confirm the companion services have a healthy
   revision and that `QDRANT_URL` / `OLLAMA_HOST` are injected correctly into the n8n service
@@ -227,8 +252,8 @@ including the critical `N8N_ENCRYPTION_KEY` and `enable_redis` notes.
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — all three Cloud Run services
-(n8n, Qdrant, Ollama), the Cloud SQL database, Secret Manager secrets, GCS buckets, Filestore
-NFS, and Artifact Registry images. Resources owned by **Services_GCP** (the VPC, shared Cloud
+(n8n, Qdrant, Ollama), the Cloud SQL database, Secret Manager secrets, GCS buckets, the
+site's folder on the shared NFS server, and Artifact Registry images. Resources owned by **Services_GCP** (the VPC, shared Cloud
 SQL, registry) are managed separately and are not removed here.
 
 ---
@@ -237,8 +262,8 @@ SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions n8n, Qdrant, and Ollama Cloud Run services, Cloud SQL, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; companion services ready; n8n account created; encryption key backed up |
+| 1 — Deploy | Automated | Module provisions n8n, Qdrant, and Ollama Cloud Run services, Cloud SQL, secrets, and runs DB init and owner creation |
+| 2 — Access & verify | Manual | Health check passes; companion services ready; sign in as the generated owner; encryption key backed up |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging for all three services; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, AI companion, build, and IAM issues |

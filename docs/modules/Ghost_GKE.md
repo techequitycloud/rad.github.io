@@ -354,6 +354,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -397,7 +399,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -483,7 +485,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploaded content is lost on pod restart and not shared across replicas. |
 | `container_port` | `2368` | Critical | Ghost's native port; mismatching it causes all health probes to fail. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `startup_probe` initial_delay_seconds | `90` | High | Reducing below 60 causes Kubernetes to kill Ghost before it finishes running migrations. |
 | `enable_redis` | `true` | High | Without Redis, Ghost serves all pages without a cache, increasing database load. |

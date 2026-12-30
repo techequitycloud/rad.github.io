@@ -21,7 +21,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster, find the Uptime Kuma workload, and verify it is healthy.
-- Explain why this module has no Cloud SQL instance and no Secret Manager entries, and why all durable state lives on a single Filestore (NFS) share.
+- Explain why this module has no Cloud SQL instance and why all durable state lives on a single Filestore (NFS) share.
 - Perform day-2 operations — inspect the workload, understand why it must stay at a single replica, update the version, and check the NFS-backed data.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues, including the SQLite-over-NFS journal-mode fix this module ships by default.
@@ -59,8 +59,9 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform schedules the workload onto the GKE Autopilot cluster, provisions no
-   Cloud SQL instance (`database_type = "NONE"`), creates no Secret Manager entries,
-   and runs no database-initialisation job — Uptime Kuma stores everything in an
+   Cloud SQL instance (`database_type = "NONE"`), creates one Secret Manager secret
+   (the first administrator password), and runs no database-initialisation job —
+   Uptime Kuma stores everything in an
    embedded SQLite database that it creates itself on first boot. The platform
    mounts a Filestore (NFS) share at the fixed container path `/app/data`. Because
    `container_image_source = "custom"` (the default), a Cloud Build step first
@@ -88,36 +89,40 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Both the startup and liveness probes are a plain
    HTTP `GET /` on port `3001` — Uptime Kuma's native port:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
    The startup probe is deliberately generous (30 s initial delay, 10 s period, 30
    failure threshold — up to several minutes), which covers first-boot SQLite
    schema creation on a fresh NFS volume.
 
-3. Open `http://${EXTERNAL_IP}` in a browser. On first access Uptime Kuma serves its
-   **setup wizard** — create the admin account immediately. There is no default or
-   auto-generated credential in Secret Manager to retrieve:
+3. Read the administrator password. At its start, before the site is public, the
+   container creates the user `admin` with a generated password. The deployment's
+   **Outputs** show `admin_password_secret`, the name of the Secret Manager secret
+   that holds it:
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~uptimekuma"   # expect empty
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
    ```
 
-   Until the admin account exists, the setup page is reachable by anyone who finds
-   the external IP — do not leave a freshly deployed instance unconfigured for long.
+   Open `$URL` in a browser and sign in as `admin` with that
+   password. You can then change it in Uptime Kuma.
 
 4. Add a first monitor (e.g. an HTTPS check against a site you own) and watch it
    turn green.
@@ -148,12 +153,12 @@ export REGION="us-central1"           # the region you deploy into
    the same SQLite file concurrently. Expect a short gap in monitoring coverage
    during the update, not a seamless rolling replace.
 
-4. **Confirm there are no secrets or init jobs to manage** — this module creates
-   neither:
+4. **Secrets and init jobs** — the module creates one secret, the first
+   administrator password, and no init jobs:
 
    ```bash
    kubectl get secrets -n "$NS"
-   gcloud secrets list --project="$PROJECT" --filter="name~uptimekuma"   # expect empty
+   gcloud secrets list --project="$PROJECT" --filter="name~uptimekuma"   # the first administrator password
    kubectl get jobs -n "$NS"                                             # expect none by default
    ```
 
@@ -241,9 +246,9 @@ platform-level diagnostics and do not change with Uptime Kuma releases.
   (`kubectl get pods -n "$NS"` restart count) and that only one replica is
   running — `max_instance_count` above `1` risks lock contention on the shared
   SQLite file, which can itself present as gaps or corruption.
-- **No external IP:** check `kubectl describe pod` events for resource or quota
-  issues, and confirm the LoadBalancer Service has an assigned IP
-  (`kubectl get svc -n "$NS"`).
+- **No address:** check `kubectl describe pod` events for resource or quota
+  issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors / stale image:** this module builds a custom image via
   Cloud Build (`container_image_source = "custom"`, the default) and pushes it
   to Artifact Registry — confirm the build succeeded
@@ -277,8 +282,8 @@ networking, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload with a Filestore NFS mount at `/app/data` and builds/mirrors a custom image patched for NFS-safe SQLite — no Cloud SQL, secrets, or init jobs |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; create the initial admin account on the first-run setup page |
+| 1 — Deploy | Automated | Module deploys the GKE workload with a Filestore NFS mount at `/app/data` and builds/mirrors a custom image patched for NFS-safe SQLite — no Cloud SQL or init jobs |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect workload, keep replica count at 1, update version (Recreate strategy), verify and back up NFS-backed SQLite state |
 | 4 — Observe | Manual | Query Cloud Logging; review pod restarts and CPU/memory; optionally monitor the monitor |
 | 5 — Troubleshoot | Manual | Diagnose pod, NFS-mount, SQLite-over-NFS corruption, scheduling, and image-pull issues |

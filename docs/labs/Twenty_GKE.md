@@ -69,9 +69,10 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL 15) database with its Secret Manager secrets, optional
-   Redis/GCS storage, builds the container image, and runs three one-shot
+   Redis, the Cloud Storage bucket for uploaded files, builds the container image, and runs four one-shot
    initialisation jobs in sequence (`db-init`, then `twenty-migrate`, then
-   `twenty-verify` — a guard job that fails the deploy if the schema ends up empty).
+   `twenty-verify` — a guard job that fails the deploy if the schema ends up empty —
+   and `create-admin`, which creates the first administrator).
    First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -89,20 +90,31 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}:3000/healthz"   # expect {"status":"ok"} or similar healthy response
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/healthz"   # expect {"status":"ok"} or similar healthy response
    ```
 
-2. Open `http://${EXTERNAL_IP}:3000` in a browser. On first visit Twenty presents a
-   workspace creation screen. Create a workspace and admin account directly in the UI —
-   there is no pre-seeded admin password to retrieve. The `APP_SECRET` / `ENCRYPTION_KEY`
-   stored in Secret Manager is the JWT signing secret and is not an admin password:
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+2. Read the administrator password. The `create-admin` job creates the user
+   `admin@example.com` and a workspace named "Twenty" before the site is created, so no
+   visitor can claim it. The deployment's **Outputs** show `admin_password_secret`, the
+   name of the Secret Manager secret that holds the password:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Open `$URL` in a browser and sign in with that password. You
+   can then change the password and rename the workspace in Twenty. The `APP_SECRET` /
+   `ENCRYPTION_KEY` in Secret Manager is the JWT signing secret, not a password:
 
    ```bash
    APP_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -133,17 +145,44 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~twenty"
-   kubectl get jobs -n "$NS"          # db-init, twenty-migrate, twenty-verify, and any scheduled jobs
+   kubectl get jobs -n "$NS"          # db-init, twenty-migrate, twenty-verify, create-admin, and any scheduled jobs
    ```
+
+   Uploaded files (profile pictures, attachments) are kept in the bucket whose name ends in
+   `-storage`. It is mounted in the pod at `/app/packages/twenty-server/.local-storage` by
+   default. To prove a file survives a restart, upload a profile picture in Twenty, then:
+
+   ```bash
+   BUCKET=$(gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep -- '-storage$')
+   gcloud storage ls -r "gs://$BUCKET/"        # the uploaded file is listed
+   kubectl rollout restart deploy -n "$NS"
+   kubectl rollout status deploy -n "$NS"
+   gcloud storage ls -r "gs://$BUCKET/"        # the same file is still listed
+   ```
+
+   Reload the page in Twenty: the picture is still there. Tested on a real Twenty site on GKE
+   on 25 December 2026: with the old code the file was gone after a restart (HTTP 404); with
+   the default mount it was still there, identical, after a restart and after a second apply.
+   Your own `gcs_volumes` are added to the default mount (checked in a plan, not on a running
+   site). On a site deployed before the mount
+   existed, files uploaded earlier are inside the pod and are lost when the update replaces
+   it. Nothing copies them; download them from Twenty before you apply the update.
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. twentydemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^twenty" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -178,14 +217,15 @@ platform-level diagnostics and do not change with Twenty releases.
   ```
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
   DB password secret materialised into the namespace, `enable_cloudsql_volume` is
-  `true`, and all three initialisation jobs (`db-init`, `twenty-migrate`,
-  `twenty-verify`) completed.
+  `true`, and all four initialisation jobs (`db-init`, `twenty-migrate`,
+  `twenty-verify`, `create-admin`) completed.
 - **Initialisation job failed:** inspect the jobs and their pod logs:
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/db-init
   kubectl logs -n "$NS" job/twenty-migrate
   kubectl logs -n "$NS" job/twenty-verify
+  kubectl logs -n "$NS" job/create-admin
   ```
 - **"Unable to Reach Back-end" in the UI on an otherwise Ready pod (Twenty-specific):**
   an init-job failure does NOT fail the module apply on its own, so a raced or failed
@@ -201,8 +241,9 @@ platform-level diagnostics and do not change with Twenty releases.
   ```
 - **Redis connection failure:** Twenty v0.4+ requires Redis. If `enable_redis = true`
   and pods fail to start, confirm `redis_host` is set or `enable_nfs = true`.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -224,8 +265,8 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs db-init + twenty-migrate + twenty-verify |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; create workspace via browser |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs db-init + twenty-migrate + twenty-verify + create-admin |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job (including the empty-DB guard), Redis, scheduling, and image-pull issues |

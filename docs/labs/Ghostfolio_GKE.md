@@ -72,7 +72,8 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 
 2. The platform provisions the GKE Deployment + Service, a Cloud SQL
    (PostgreSQL 15) database with its Secret Manager secrets
-   (`ACCESS_TOKEN_SALT`, `JWT_SECRET_KEY`, and the database password), builds the
+   (`ACCESS_TOKEN_SALT`, `JWT_SECRET_KEY`, the administrator's security token, and
+   the database password), builds the
    container image, and runs a one-shot database-initialisation Job. First
    deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
@@ -81,9 +82,9 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
    ```bash
    kubectl get deployment -n "$NAMESPACE" | grep -i ghostfolio
    kubectl get svc -n "$NAMESPACE" | grep -i ghostfolio
-   SERVICE_IP=$(kubectl get svc -n "$NAMESPACE" -l app=ghostfolio \
-     -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
-   echo "Service IP: $SERVICE_IP"
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 ---
@@ -95,15 +96,22 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
    both are reachable:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' "http://$SERVICE_IP/api/v1/health"   # expect 200
-   curl -s "http://$SERVICE_IP/api/v1/health"                                    # expect {"status":"OK"}
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/api/v1/health"   # expect 200
+   curl -s "$URL/api/v1/health"                                    # expect {"status":"OK"}
    kubectl get pods -n "$NAMESPACE" -l app=ghostfolio   # expect N/N Running, 0 restarts
    ```
 
-2. Open `http://$SERVICE_IP` (or your configured custom domain) in a browser.
-   Ghostfolio has **no email/password login form** — click **Get Started** and
-   the app mints a random anonymous "Security Token" as your account owner
-   credential. Save this token; it is your only credential for this account.
+2. **Sign in as the administrator.** The start script created the account before the
+   site was public. There is no user name: open `$URL` in a browser, choose to sign
+   in, and enter the generated password as **Security Token**:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~ghostfolio.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Strangers cannot create an account on a new site. The input `registration`
+   (`auto`, `open` or `closed`) decides who can.
 
 ---
 
@@ -136,11 +144,18 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. ghostfoliodemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^ghostfolio" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -190,9 +205,8 @@ platform-level diagnostics and do not change with Ghostfolio releases.
   kubectl logs -n "$NAMESPACE" job/<job-name>
   ```
 - **Image build failed:** review Cloud Build history for the failed build's log.
-- **Unreachable from a browser:** confirm `service_type = "LoadBalancer"` (the
-  default) and that an external IP has been assigned
-  (`kubectl get svc -n "$NAMESPACE"`).
+- **Unreachable from a browser:** confirm that the Gateway has an address
+  (`kubectl get gateway -n "$NAMESPACE"`).
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
 gotchas (including the critical rule never to rotate `ACCESS_TOKEN_SALT` after
@@ -220,7 +234,7 @@ registry, NFS Redis host) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions GKE Deployment/Service, Cloud SQL (PostgreSQL 15), secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes (DB + Redis); mint an anonymous Security Token via "Get Started" |
+| 2 — Access & verify | Manual | Health check passes (DB + Redis); sign in with the generated Security Token |
 | 3 — Operate | Manual | Inspect rollout, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, Redis, init-job, build, and networking issues |

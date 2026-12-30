@@ -66,8 +66,9 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0) database
    with its Secret Manager secrets, a GCS bucket for document storage (mounted via
-   GCS Fuse), builds the container image, and runs two one-shot initialisation jobs
-   (`db-init` and `artisan-migrate`). First deploys take roughly
+   GCS Fuse), a Cloud Scheduler job for recurring invoices and reminders, builds the
+   container image, and runs three one-shot initialisation jobs in order: `db-init`,
+   `artisan-migrate` (the schema) and `admin-create` (the administrator). First deploys take roughly
    **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -90,17 +91,23 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}" "$SERVICE_URL"
-   # expect 200 or 302 (redirect to setup wizard on first visit)
+   # expect 200 or 302 (redirect to the login page)
    ```
 
-2. Open `$SERVICE_URL` in a browser. Invoice Ninja redirects to its **setup wizard**
-   on first visit. Enter your admin email address and a password of your choice, then
-   click **Submit**. The wizard completes the final schema bootstrap and redirects to
-   the login page.
+2. **Sign in.** Open `$SERVICE_URL` in a browser. There is no setup wizard and no open sign-up:
+   the `admin-create` job creates the administrator during the deployment. The e-mail is the
+   input `invoiceninja_admin_email` (default `admin@example.com`); the password is in the secret
+   `secret-<tenant><hash>-invoiceninja-admin-password`:
 
-   > Note: Invoice Ninja does not store the admin password in Secret Manager. The only
-   > secret the module provisions is the application encryption key (`APP_KEY`). You
-   > can inspect it if needed:
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~invoiceninja-admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   > Note: The module also creates the application encryption key (`APP_KEY`), a secret
+   > ending in `-update-secret`, and a secret ending in `-webcron-secret`, the key that Cloud
+   > Scheduler uses to run timed work (Task 3). You can inspect the `APP_KEY` if needed:
    >
    > ```bash
    > APP_KEY_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -130,19 +137,38 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~invoiceninja"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + artisan-migrate jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, artisan-migrate, admin-create
    ```
 
-5. **Open a database session** for inspection or maintenance:
+5. **Check the timed work.** Cloud Scheduler calls Invoice Ninja's `/webcron` address every
+   minute. The call wakes the site and runs the recurring invoices, reminders, automatic
+   payments and overdue notices that are due, also when nobody uses the site:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   gcloud scheduler jobs describe "${SERVICE}-webcron" --project="$PROJECT" \
+     --location="$REGION" --format="value(schedule,state,lastAttemptTime)"
+   ```
+
+   Change how often with `scheduler_schedule`; empty removes the job. Keep every minute:
+   Invoice Ninja only starts what is due in the current minute.
+
+6. **Open a database session** for inspection or maintenance:
+
+   ```bash
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. invoiceninjademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^invoiceninja" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^invoiceninja" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -160,8 +186,9 @@ export REGION="us-central1"          # the region you deploy into
 
 2. **Monitoring** — open the Cloud Run dashboard for the service and review request
    count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU
-   / memory utilisation. The module also provisions an **uptime check**; confirm it
-   is green under Monitoring → Uptime checks, and review Alerting → Policies.
+   / memory utilisation. An **uptime check** exists only if you enable it
+   (`uptime_check_config`, off by default); then confirm it is green under Monitoring →
+   Uptime checks, and review Alerting → Policies.
 
 ---
 
@@ -179,7 +206,7 @@ platform-level diagnostics and do not change with Invoice Ninja releases.
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
-  DB password secret exists in the namespace, and both initialisation jobs completed
+  DB password secret exists, and all three initialisation jobs completed
   successfully.
 - **Initialisation job failed:** list executions and read the failed one's logs:
   ```bash
@@ -187,7 +214,12 @@ platform-level diagnostics and do not change with Invoice Ninja releases.
     --project="$PROJECT" --region="$REGION"
   gcloud run jobs executions list --job="${SERVICE}-artisan-migrate" \
     --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-admin-create" \
+    --project="$PROJECT" --region="$REGION"
   ```
+- **Recurring invoices or reminders do not go out:** confirm that the `${SERVICE}-webcron`
+  job exists and is `ENABLED`, and that `ingress_settings` is `all`, so that Cloud
+  Scheduler can reach the site. Then check the e-mail (SMTP) settings.
 - **Image build failed:** review Cloud Build history for the failed build's log.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
@@ -209,8 +241,8 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), secrets, GCS bucket, and runs DB init + migration |
-| 2 — Access & verify | Manual | Service responds; setup wizard sets admin credentials on first visit |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), secrets, GCS bucket, and runs DB init, migration and administrator creation |
+| 2 — Access & verify | Manual | Service responds; sign in as the generated administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues |

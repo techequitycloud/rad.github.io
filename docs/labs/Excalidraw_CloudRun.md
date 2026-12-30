@@ -193,7 +193,7 @@ platform-level diagnostics and do not change with Excalidraw releases.
   feature requires.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including the fixed port and the `latest`-tag caveat for production use).
+gotchas (including the fixed port and what the `latest` tag means).
 
 ---
 

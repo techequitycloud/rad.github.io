@@ -457,6 +457,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -570,7 +572,7 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | Twenty requires PostgreSQL; MySQL or `NONE` breaks schema migrations and startup. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `true` | Critical | Twenty connects via the Auth Proxy Unix socket; disabling removes the socket and breaks all DB connections. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job; re-enabling on a live deployment overwrites data. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. |
 | `APP_SECRET` / `ENCRYPTION_KEY` (auto-generated) | do not rotate manually | Critical | Rotating the secret invalidates all active JWT sessions, immediately logging out every user. |
 | `enable_redis` | `true` (required in v0.4+) | High | Without Redis, Twenty v0.4+ fails to start; session and cache storage are hardcoded to Redis. |
 | `redis_host` | explicit host or `enable_nfs = true` | High | When `enable_redis = true` and `redis_host` is empty with no NFS VM, the Redis URL is empty and Twenty fails to connect. |

@@ -21,7 +21,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload.
-- Access the forge, claim the first-registrant admin account, and verify health.
+- Access the forge, sign in as administrator, and verify health.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and NFS-backed storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -60,8 +60,7 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL 15) database with its Secret Manager secrets (auto-generated
-   `SECRET_KEY` and `INTERNAL_TOKEN`, plus the database password), a Cloud Filestore
-   (NFS) share mounted at `/mnt/nfs` for repositories, Git LFS objects, and
+   `SECRET_KEY` and `INTERNAL_TOKEN`, plus the database password), a shared network folder (NFS) mounted at `/mnt/nfs` for repositories, Git LFS objects, and
    attachments (no GCS buckets are created for this module), builds the thin custom
    image over `gitea/gitea` via Cloud Build, and runs a one-shot, PostgreSQL-only
    database-initialisation job. First deploys take roughly **20–35 minutes** (Cloud
@@ -82,43 +81,47 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Both the startup and liveness probes target
    `GET /api/healthz`, which Gitea serves unauthenticated with HTTP 200 once it has
    finished booting:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/api/healthz"
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/healthz"
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. The first-run web installer is skipped
-   (`GITEA__security__INSTALL_LOCK = "true"` — configuration is entirely env-driven),
-   and **the first user to register becomes the administrator** — there is no
-   Terraform-managed job that bootstraps an admin account. Click **Register**, create
-   your admin account immediately, and sign in.
+3. Open `$URL` in a browser. The first-run web installer is skipped
+   (`INSTALL_LOCK=true`: the settings are environment variables). Sign in as `siteadmin` with the generated password:
 
-4. **Immediate hardening:** self-registration is enabled by default
-   (`GITEA__service__DISABLE_REGISTRATION = "false"`). For a private forge, disable it
-   right after claiming the admin account by adding
-   `GITEA__service__DISABLE_REGISTRATION = "true"` to `environment_variables` via the
-   RAD **Update** flow. Also set `public_domain` / `public_url` to the assigned
-   external IP or your real hostname — both default to `localhost`, which otherwise
-   breaks clone URLs, webhook callbacks, and OAuth redirects.
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~gitea.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Change the password in the user settings. Registration is closed, so strangers cannot create an
+   account; you add people under **Site Administration → Accounts**. To let everybody register, set
+   `registration = "open"`.
+
+4. Leave `public_url` empty to use the address of the site; Gitea then prints correct clone
+   URLs. With your own domain, set `public_domain` and `public_url` to it.
 
 5. Create a test repository in the UI and clone it over **HTTPS** — only the HTTP
    port is wired into the Kubernetes Service; the image's own `sshd` is not exposed,
    so SSH clone URLs are not reachable:
 
    ```bash
-   git clone "http://${EXTERNAL_IP}/<your-user>/<test-repo>.git"
+   git clone "$URL/<your-user>/<test-repo>.git"
    ```
 
 ---
@@ -170,13 +173,20 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. giteademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^gitea" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^gitea" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -234,8 +244,8 @@ platform-level diagnostics and do not change with Gitea releases.
   A genuine hang (pod stuck `Terminating` past its grace period, or the new pod
   stuck `Pending`/`Init`) points at a different cause — check NFS mount health and
   node scheduling, not the update mechanism itself.
-- **Broken clone URLs / redirects to `localhost`:** `public_domain` / `public_url`
-  still hold their defaults — set them to the external IP or your real hostname via
+- **Broken clone URLs / redirects to `localhost`:** an empty `public_url` means the
+  address of the site. If you use your own domain, set `public_domain` and `public_url` to it via
   **Update**.
 - **SSH clone fails:** expected — only the HTTP port is wired into the Kubernetes
   Service. Use HTTPS remotes with a Gitea access token.
@@ -245,8 +255,9 @@ platform-level diagnostics and do not change with Gitea releases.
   kubectl get pvc -n "$NS"
   kubectl exec -n "$NS" deploy/<service-name> -- df -h /mnt/nfs
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -270,7 +281,7 @@ cluster, shared Cloud SQL, registry) are managed separately and are not removed 
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), NFS (Filestore), secrets, builds the image, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; first registrant claims the admin account; registration hardened |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; signed in as administrator |
 | 3 — Operate | Manual | Inspect workload, scale, update version (Recreate rollout — brief downtime, not a hang), manage secrets/NFS, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, rollout, clone-URL, NFS, and image-pull issues |

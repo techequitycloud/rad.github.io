@@ -372,6 +372,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`,
 `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 Also in this group: `enable_resource_quota`, `quota_cpu_requests`, `quota_cpu_limits`,
 `quota_memory_requests`, `quota_memory_limits`, `quota_max_pods`, `quota_max_services`,
 `quota_max_pvcs`. When `enable_resource_quota = true`, memory values **must use binary unit

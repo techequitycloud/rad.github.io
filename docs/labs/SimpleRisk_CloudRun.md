@@ -28,7 +28,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access the running service and create the SimpleRisk administrator account.
+- Access the running service and sign in as the SimpleRisk administrator.
 - Perform day-2 operations — inspect, scale, update, and manage secrets, storage and backups.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -67,10 +67,11 @@ export REGION="us-central1"          # the region you deploy into
 2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0) database
    and its password secret, a `storage` bucket mounted with GCS FUSE at
    `/var/www/simplerisk/files`, builds the wrapper container image, and runs the
-   two-stage initialization chain: `db-init` (creates the database, user and
-   grants) followed by `schema-load` (loads SimpleRisk's schema into the empty
-   database). First deploys take roughly **15–25 minutes** (Cloud SQL creation and
-   the image build dominate).
+   initialization chain: `db-init` (creates the database, user and
+   grants), `schema-load` (loads SimpleRisk's schema into the empty database) and
+   `create-admin` (creates the administrator before the site is created). First
+   deploys take roughly **15–25 minutes** (Cloud SQL creation and the image build
+   dominate).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -94,15 +95,19 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
    ```
 
-2. **Create the administrator account straight away.** Open `$SERVICE_URL` in a
-   browser. SimpleRisk ships no default credentials — on first access it shows a
-   **Default Admin Account Creation** form, and whoever submits it becomes the
-   administrator. The service is public by default, so do this as soon as the
-   deployment finishes. (To keep the URL private while you work, set
-   `ingress_settings = "internal-and-cloud-load-balancing"` or `enable_iap = true`
-   — see the Configuration Guide.)
+2. **Sign in as the administrator.** The `create-admin` setup job creates the
+   user `admin` with a generated password before the site is created, so no
+   visitor can claim the account. The deployment's **Outputs** show
+   `admin_password_secret`, the name of the Secret Manager secret that holds the
+   password:
 
-3. Log in with the account you created and add a test risk. Then confirm the
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Open `$SERVICE_URL` in a browser and sign in as `admin` with that password.
+
+3. Add a test risk. Then confirm the
    schema really is in Cloud SQL — `schema-load` reports the table count it found
    or loaded:
 
@@ -144,17 +149,26 @@ export REGION="us-central1"          # the region you deploy into
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~simplerisk"
    gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep -i simplerisk
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init + scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init jobs, simplerisk-cron + scheduled backup jobs
+   # simplerisk-cron runs SimpleRisk's timed work once every 15 minutes (scheduler_schedule)
+   gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --filter="name~simplerisk-cron"
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. simpleriskdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^simplerisk" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -211,9 +225,9 @@ platform-level diagnostics and do not change with SimpleRisk releases.
     --region="$REGION" --filter="metadata.name~schema-load" --format="value(metadata.name)" --limit=1)" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **The administrator form was already used:** someone reached the URL first.
-  Restrict access first (Task 2), then delete the deployment and deploy it again
-  so the schema is loaded into a fresh database with no administrator.
+- **The generated password does not sign in:** it is the *first* password. The
+  `create-admin` job leaves a site that already has users alone, and a password
+  chosen in SimpleRisk is never changed.
 - **A configuration change did not reach the running service:** if you rebuilt
   the image without changing `application_version`, no new revision was created.
   Change the tag and apply again.
@@ -239,9 +253,9 @@ separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the `storage` GCS FUSE volume, and runs the `db-init` → `schema-load` init chain |
-| 2 — Access & verify | Manual | Service answers; administrator created through the first-run form; schema confirmed in Cloud SQL |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the `storage` GCS FUSE volume, and runs the `db-init` → `schema-load` → `create-admin` init chain |
+| 2 — Access & verify | Manual | Service answers; sign in as `admin` with the generated password; schema confirmed in Cloud SQL |
 | 3 — Operate | Manual | Inspect revisions, scale, update the dated version tag, manage secrets/storage/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose revision, database-auth, schema-load, first-run, stale-image and build issues |
+| 5 — Troubleshoot | Manual | Diagnose revision, database-auth, schema-load, sign-in, stale-image and build issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

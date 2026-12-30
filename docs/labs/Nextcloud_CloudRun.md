@@ -127,23 +127,34 @@ export REGION="us-central1"          # the region you deploy into
    file-locking errors across concurrent instances.
 
 3. **Update the application version** by changing the `application_version` input in
-   the RAD platform and applying it via **Update**; a new image builds and a new revision rolls out.
+   the RAD platform and applying it via **Update**. Nextcloud moves one major release at a
+   time and cannot go back, and visitors see a maintenance page meanwhile. Make a backup
+   first; see *Upgrading Nextcloud* in the [module guide](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun).
 
 4. **Manage secrets and backups:**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~nextcloud"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, nextcloud-upgrade, nextcloud-cron + scheduled backup jobs
+   # nextcloud-cron runs Nextcloud's background jobs (cron.php) every 15 minutes (scheduler_schedule)
+   gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --filter="name~nextcloud-cron"
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. nextclouddemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^nextcloud" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---

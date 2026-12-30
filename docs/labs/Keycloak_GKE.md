@@ -84,14 +84,17 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. The OIDC discovery document of the built-in
    `master` realm is public and proves Keycloak is up **and** talking to its
@@ -99,8 +102,8 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" \
-     "http://${EXTERNAL_IP}/realms/master/.well-known/openid-configuration"   # expect 200
-   curl -s "http://${EXTERNAL_IP}/realms/master/.well-known/openid-configuration" | head -c 300
+     "$URL/realms/master/.well-known/openid-configuration"   # expect 200
+   curl -s "$URL/realms/master/.well-known/openid-configuration" | head -c 300
    ```
 
    Note: Keycloak's `/health` endpoint lives on the separate management port 9000,
@@ -108,7 +111,7 @@ export REGION="us-central1"           # the region you deploy into
    the platform actually uses are plain **TCP checks against port 8080**, and the
    OIDC discovery document above is the correct external check for you to run.
 
-3. Open `http://${EXTERNAL_IP}/admin` in a browser to reach the admin console. Log
+3. Open `$URL/admin` in a browser to reach the admin console. Log
    in with the **bootstrap admin** — username `admin`, password from Secret
    Manager:
 
@@ -164,10 +167,17 @@ export REGION="us-central1"           # the region you deploy into
    realms, clients, and users in PostgreSQL):
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~keycloak" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -219,9 +229,9 @@ platform-level diagnostics and do not change with Keycloak releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-init-job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an assigned
-  IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it. `imagePullPolicy=Always` is set for
   custom-built images, so a rebuild-redeploy always fetches the latest layers.

@@ -68,10 +68,12 @@ export REGION="us-central1"          # the region you deploy into
    database with its password in Secret Manager, a `storage` Cloud Storage bucket
    (mounted at `/app/public/uploads` for item pictures and the company logo) and
    a generic `data` bucket, builds the custom container image (wrapping
-   `jekkos/opensourcepos:3.4.1`), and runs the two-stage initialization chain:
+   `jekkos/opensourcepos:3.4.1`), and runs the initialization chain:
    `db-init` (creates the database, user and grants) followed by `schema-load`
-   (loads the schema that ships inside the OpenSourcePOS image). Cloud SQL
-   creation and the image build dominate a first deploy.
+   (loads the schema that ships inside the OpenSourcePOS image). The
+   `secure-admin` setup job then replaces the publicly known administrator
+   password before the site is created. Cloud SQL creation and the image build
+   dominate a first deploy.
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -114,9 +116,16 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~schema-load"
    ```
 
-4. Open `$SERVICE_URL` in a browser and sign in as the administrator (username
-   `admin`) created by the bundled schema. **Change the administrator password
-   immediately** — the module does not randomise it.
+4. Read the administrator password. The bundled schema creates the user `admin`
+   with a publicly known password; `secure-admin` replaces it with a generated
+   one. The deployment's **Outputs** show `admin_password_secret`, the name of
+   the Secret Manager secret that holds it:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Open `$SERVICE_URL` in a browser and sign in as `admin` with that password.
 
 5. Upload a company logo or an item picture, then confirm it landed in the
    `storage` bucket (and therefore survives a restart):
@@ -162,11 +171,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # User and database are tenant-prefixed — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^ospos" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -243,8 +259,8 @@ VPC, shared Cloud SQL, registry) are managed separately and are not removed here
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the `storage` and `data` buckets, and runs the `db-init` → `schema-load` init chain |
-| 2 — Access & verify | Manual | `[startup]` log line names Cloud SQL; schema loaded; sign in as `admin` and change the password; upload lands in the `storage` bucket |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the `storage` and `data` buckets, and runs the `db-init` → `schema-load` → `secure-admin` init chain |
+| 2 — Access & verify | Manual | `[startup]` log line names Cloud SQL; schema loaded; sign in as `admin` with the generated password; upload lands in the `storage` bucket |
 | 3 — Operate | Manual | Inspect revisions, scale (min 1 for a till), update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics; optionally enable the uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, empty-variable refusal, database, init-job, upload and build issues |

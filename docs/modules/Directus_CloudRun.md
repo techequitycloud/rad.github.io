@@ -347,6 +347,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts & NFS
 
 | Variable | Default | Description |
@@ -467,7 +469,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `enable_redis` | `true` for multi-instance | High | Without Redis, each instance has an isolated cache; rate-limiting is per-instance and Directus caching breaks across replicas. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid Redis endpoint if Redis is enabled, NFS is off, and no host is set. |
 | `startup_probe.failure_threshold` | `10` on first deploy | High | Too low: Directus migrations can take 1–3 minutes on a fresh database; the instance is killed before migrations complete. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the import on every apply, overwriting live data with the stale backup. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | `memory_limit` | `2Gi` | High | Too little memory causes OOM kills during schema loading or image transformation. |
 | `min_instance_count` | `1` for production | Medium | `0` in production causes 20–40 s cold starts on the first API request after an idle period. |
 | `max_instance_count` | scale for traffic | Medium | `1` blocks horizontal scaling and causes request queuing under load. |

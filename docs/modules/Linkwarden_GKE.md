@@ -393,7 +393,7 @@ is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `gcs_volumes` | `[]` (falls back to a built-in default) | A default "storage" volume mounted at `/data/data` is wired automatically unless you supply your own list, which fully replaces it. |
+| `gcs_volumes` | `[]` (falls back to a built-in default) | A default "storage" volume mounted at `/data/data` is wired automatically. Your own `gcs_volumes` are added to it. |
 
 ### Group 16 — Database Backend
 
@@ -469,7 +469,7 @@ the running resources.
 | `service_type` | `LoadBalancer` | High | Setting `ClusterIP` on a public-facing bookmark UI makes it unreachable from a browser (a known copy-paste bug pattern elsewhere in this catalogue). |
 | `reserve_static_ip` | `true` | Medium | `false` risks Linkwarden's baked-in `NEXTAUTH_URL` resolving to unreachable internal DNS if the ephemeral IP isn't known at apply time. |
 | `disable_browser` | `false` unless Chrome misbehaves | Medium | Leaving it `true` unnecessarily disables all screenshot/PDF/monolith archiving. |
-| `gcs_volumes` | Use the built-in default | Medium | Supplying a custom list without matching the `/data/data` mount path leaves archived content unwritable or split across storage backends. |
+| `gcs_volumes` | Use the built-in default | Medium | Your own entries are added. An entry of your own at `/data/data` takes the place of the default: with another bucket there, the existing archives are not visible. |
 
 ---
 

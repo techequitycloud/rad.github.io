@@ -28,7 +28,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running service, and create the first admin account.
+- Access and verify the running service, and sign in as the owner the deployment created.
 - Perform day-2 operations — inspect, scale, update, manage secrets and backups, and wire the cron endpoint.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -65,11 +65,12 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15) database
-   with its Secret Manager secrets (the Laravel `APP_KEY`, the `STATIC_CRON_TOKEN`, and
-   the database password), a Cloud Storage uploads bucket, an NFS/Filestore volume for
-   attachments, and runs a one-shot `db-init` job (create role + database). First
-   deploys take roughly **20–35 minutes** (Cloud SQL creation dominates). The schema
-   itself is created on the container's first boot, not by a separate migrate job.
+   with its Secret Manager secrets (the Laravel `APP_KEY`, the `STATIC_CRON_TOKEN`, the
+   owner's password, and the database password), a Cloud Storage uploads bucket, an
+   NFS/Filestore volume for attachments, and runs two one-shot jobs: `db-init` (create
+   role + database) and then `firefly-prepare`, which on a new site creates the schema and
+   the owner account before the site is public. First deploys take roughly
+   **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -94,11 +95,14 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/status"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first visit Firefly III shows the **`/register`**
-   page. Fill in your email and a password and submit — the **first account created
-   becomes the site owner/administrator**; no pre-seeded admin credential exists in
-   Secret Manager. After creating it, open **Administration → Settings** and disable
-   further registration to prevent unauthorised account creation.
+2. **Sign in as the owner.** The deployment created the account with the email in `admin_email`
+   (`admin@example.com` by default), and public registration is closed. Read its password, then
+   open `$SERVICE_URL/login`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~fireflyiii-admin-password" --format="value(name)" | head -1)"
+   ```
 
 ---
 
@@ -142,11 +146,18 @@ export REGION="us-central1"          # the region you deploy into
 6. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. fireflyiiidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^fireflyiii" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -184,6 +195,9 @@ platform-level diagnostics and do not change with Firefly III releases.
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the DB
   password secret exists, and the `db-init` job completed. On Cloud Run the connection
   is private-IP TCP with `PGSQL_SSL_MODE = require` — a plaintext/`disable` mode fails.
+- **`Firefly III was not started: the site has no users yet`:** the `firefly-prepare` job
+  has not created the owner, and the site refuses to run without one. Read that job's logs,
+  then deploy again with **Update**.
 - **Initialisation job failed:** list executions and read the failed one's logs:
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
@@ -213,8 +227,8 @@ registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, uploads bucket, NFS, and runs DB init |
-| 2 — Access & verify | Manual | `/status` returns 200; create the owner account at `/register` |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, uploads bucket, NFS, and runs the `db-init` and `firefly-prepare` jobs |
+| 2 — Access & verify | Manual | `/status` returns 200; sign in as the owner |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, wire cron, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, cron, NFS, and IAM issues |

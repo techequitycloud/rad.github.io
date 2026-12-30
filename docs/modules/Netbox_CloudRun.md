@@ -463,6 +463,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`,
@@ -487,7 +489,7 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[]` | Additional GCS buckets beyond the auto-provisioned media bucket. |
 | `enable_nfs` | `true` | Provisions NFS; used as the Redis host when `redis_host` is blank. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
-| `gcs_volumes` | `[]` | GCS Fuse volume mounts. When empty, `Netbox_Common` auto-mounts `netbox-media` at `/etc/netbox/media` (NetBox's real `MEDIA_ROOT`). |
+| `gcs_volumes` | `[]` | GCS Fuse volume mounts. `Netbox_Common` auto-mounts `netbox-media` at `/etc/netbox/media` (NetBox's real `MEDIA_ROOT`). Your own entries are added to it. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
 ### Group 12 — Database Backend

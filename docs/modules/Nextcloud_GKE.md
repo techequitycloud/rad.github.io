@@ -493,6 +493,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -540,7 +542,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -650,7 +652,7 @@ locate and explore the running resources.
 | `enable_cloudsql_volume` | `true` | Critical | Nextcloud connects via Unix socket; removing the sidecar breaks all DB connections on startup. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `application_domains` | include all access hostnames | Critical | Nextcloud blocks requests from unlisted domains with "Access through untrusted domain". |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `enable_redis` | `true` | High | With > 1 replica, file locks become stale and concurrent writes return HTTP 503. |
 | `redis_host` | `""` or explicit IP | High | No valid Redis endpoint when NFS is off and no host is set. |

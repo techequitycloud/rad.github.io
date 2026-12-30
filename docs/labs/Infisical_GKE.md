@@ -68,12 +68,12 @@ export REGION="us-central1"          # the region you deploy into
    page with real-time logs.
 
 2. The platform provisions the GKE workload (a stateless `Deployment` behind a
-   `LoadBalancer` Service with a reserved static IP), a Cloud SQL (PostgreSQL 15)
+   Gateway with a reserved static IP), a Cloud SQL (PostgreSQL 15)
    database, its Secret Manager secrets (`ENCRYPTION_KEY`, `AUTH_SECRET`,
    `ADMIN_PASSWORD`, and the database password), builds the custom container
    image, and runs the `db-init` job. First deploys take roughly **20–35
-   minutes** (Cloud SQL creation, the custom image build, and the external IP
-   reservation dominate).
+   minutes** (Cloud SQL creation, the custom image build, and the Gateway
+   dominate).
 
 3. When it completes, get cluster credentials and discover the resources:
 
@@ -83,12 +83,15 @@ export REGION="us-central1"          # the region you deploy into
 
    NAMESPACE=$(kubectl get ns -o name | grep infisical | sed 's|namespace/||' | head -1)
    SERVICE=$(kubectl get svc -n "$NAMESPACE" -o name | grep infisical | sed 's|service/||' | head -1)
-   EXTERNAL_IP=$(kubectl get svc "$SERVICE" -n "$NAMESPACE" \
-     -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
    echo "Namespace: $NAMESPACE"
    echo "Service:   $SERVICE"
-   echo "External IP: $EXTERNAL_IP"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 ---
 
@@ -98,20 +101,20 @@ export REGION="us-central1"          # the region you deploy into
    exposes an unauthenticated status endpoint:
 
    ```bash
-   curl -s "http://$EXTERNAL_IP/api/status"   # expect HTTP 200 with a JSON body
+   curl -s "$URL/api/status"   # expect HTTP 200 with a JSON body
    ```
 
-2. **Set `site_url` once the external IP is known.** The `admin-bootstrap` job
-   targets `site_url` when it is set; when it is left empty the job's script falls
-   back to the platform-injected `GKE_SERVICE_URL` (the reserved static IP), and
-   only to an unreachable `http://localhost:8080` if neither is available. Set
-   `site_url` anyway so invite/email links and CORS use the real address: set
-   `site_url = "http://<EXTERNAL_IP>"` (or your custom domain) on the deployment and
-   apply **Update**. The `admin-bootstrap` job's pod retries automatically (up to 20
-   attempts, 15 seconds apart) once the target is reachable — no separate manual
-   trigger is needed on GKE.
+2. **Check that the site has its administrator.** The server creates it while it
+   starts; until then anybody who opens the site could sign up as its administrator:
 
-3. Retrieve the generated admin password and log in at `http://$EXTERNAL_IP`:
+   ```bash
+   curl -s "$URL/api/v1/admin/config" | grep -o '"initialized":[a-z]*'   # expect true
+   ```
+
+   An empty `site_url` means the address the platform gives the site. Set it only
+   for a custom domain.
+
+3. Retrieve the generated admin password and log in at `$URL`:
 
    ```bash
    gcloud secrets versions access latest \
@@ -121,7 +124,7 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
    The admin email is the module's `admin_email` input (default
-   `admin@techequity.cloud`). If the account still doesn't exist, check the
+   `admin@example.com`). If the account still doesn't exist, check the
    job's pod logs (Task 5).
 
 ---
@@ -154,11 +157,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. infisicaldemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^infisical" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -196,11 +206,12 @@ platform-level diagnostics and do not change with Infisical releases.
   the DB password secret exists, and the `db-init` job completed. Confirm the
   Cloud SQL Auth Proxy sidecar container is running (`enable_cloudsql_volume =
   true`).
-- **`admin-bootstrap` never creates an account:** check the job's pod logs — the
-  most common cause is `site_url` pointing at an unreachable
-  address (see Task 2).
+- **The site has no administrator** (`"initialized":false` in Task 2; the deployment
+  then ends with an error that names `admin-bootstrap`): look for
+  `[admin-bootstrap]` in the site's log. The server tries for 10 minutes after each
+  start.
   ```bash
-  kubectl logs -n "$NAMESPACE" job/"${SERVICE}-admin-bootstrap"
+  kubectl logs -n "$NAMESPACE" "deployment/$SERVICE" --all-containers --tail=-1 | grep admin-bootstrap
   ```
 - **`REDIS_URL` / `REDIS_SENTINEL_HOSTS` / `REDIS_CLUSTER_HOSTS` must be defined
   crash on boot:** confirm `enable_redis` was forwarded correctly and, if
@@ -235,7 +246,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions the GKE workload, Cloud SQL (PostgreSQL 15), secrets, builds the custom image, and runs `db-init` |
-| 2 — Access & verify | Manual | Health check passes; set `site_url` to the external IP, then log in with the generated admin password |
+| 2 — Access & verify | Manual | Health check passes; log in with the generated admin password |
 | 3 — Operate | Manual | Inspect pods, scale, update version, manage secrets/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review GKE/Cloud SQL metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, build, and IAM issues |

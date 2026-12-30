@@ -71,7 +71,7 @@ export REGION="us-central1"           # the region you deploy into
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions
    a Cloud SQL (MySQL 8.0) database with its Secret Manager secrets (the
    auto-generated `FLARUM_ADMIN_PASS`; the database password is managed
-   separately), a Cloud Filestore (NFS) share for uploaded avatars/attachments,
+   separately), a shared network folder (NFS) for uploaded avatars/attachments,
    a `flarum-assets` Cloud Storage bucket, builds the container image (a thin
    wrapper `FROM mondedie/flarum`), and runs a one-shot database-initialisation
    job. First deploys take roughly **20–35 minutes** (Cloud SQL creation
@@ -92,25 +92,28 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address (a static IP
+1. Confirm the workload is running and find its address (a static IP
    is reserved by default, so it survives redeploys):
 
    ```bash
    kubectl get pods,svc -n "$NAMESPACE"
-   EXTERNAL_IP=$(kubectl get svc -n "$NAMESPACE" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Flarum serves its public forum home page
    at `/` once installed and the database is reachable:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
 3. Retrieve the generated administrator password — the admin username and
-   email are fixed by the module at `admin` / `admin@techequity.cloud` and
+   email are fixed by the module at `admin` / `admin@example.com` and
    are not exposed as configuration inputs:
 
    ```bash
@@ -119,22 +122,9 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
-4. Open `http://${EXTERNAL_IP}` in a browser and sign in with `admin` / the
-   password retrieved above. **`FORUM_URL` is a known gap on this variant —
-   it is NOT set automatically.** Set it once the external IP or custom
-   domain is known, or Flarum will generate incorrect absolute links, asset
-   URLs, and redirects:
-
-   ```bash
-   SERVICE_NAME=$(kubectl get deploy -n "$NAMESPACE" -o jsonpath='{.items[0].metadata.name}')
-   kubectl patch deploy "$SERVICE_NAME" -n "$NAMESPACE" \
-     -p '{"spec":{"template":{"spec":{"containers":[{"name":"flarum","env":[
-       {"name":"FORUM_URL","value":"http://'"${EXTERNAL_IP}"'"}]}]}}}}'
-   ```
-
-   Note that a manual `kubectl patch` is overwritten on the next **Update** —
-   set `FORUM_URL` permanently via the module's `environment_variables` input
-   once you know the durable public address.
+4. Open `$URL` in a browser and sign in with `admin` / the
+   password retrieved above. The start script takes `FORUM_URL` from the service's
+   address. With your own domain, set `FORUM_URL` in the module's `environment_variables` input.
 
 ---
 
@@ -174,17 +164,24 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. flarumdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^flarum" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^flarum" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Check uploaded assets persistence** — avatars and attachments live on
-   Cloud Filestore (NFS) at `/flarum/app/public/assets`, mounted because
+   the shared network folder (NFS) at `/flarum/app/public/assets`, mounted because
    `enable_nfs = true` by default, and shared across pods:
 
    ```bash
@@ -235,13 +232,11 @@ platform-level diagnostics and do not change with Flarum releases.
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<db-init-job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP (`reserve_static_ip = true` by default keeps it stable across
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address (`reserve_static_ip = true` by default keeps it stable across
   redeploys).
-- **Broken links / assets pointing at the wrong host:** confirm `FORUM_URL`
-  was set to the real external IP or custom domain — this variant does not
-  auto-inject it (see Task 2, step 4).
+- **Broken links / assets pointing at the wrong host:** the start script takes `FORUM_URL` from
+  the address of the site; with your own domain, set it yourself (see Task 2, step 4).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it.
 - **Locked out of the admin account:** the `FLARUM_ADMIN_PASS` secret is only
@@ -271,7 +266,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), Filestore (NFS), storage bucket, secrets, and runs db-init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; retrieve `FLARUM_ADMIN_PASS`, sign in as `admin`, and set `FORUM_URL` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; retrieve `FLARUM_ADMIN_PASS`, and sign in as `admin` |
 | 3 — Operate | Manual | Inspect workload, scale, update version (Recreate rollout), manage secrets/storage, DB access, verify NFS persistence |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, db-init, scheduling, image-pull, and FORUM_URL issues |

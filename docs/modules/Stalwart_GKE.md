@@ -435,6 +435,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~stalwart"
 
 | Variable | Sensible Default | Risk | Consequence of Incorrect Value |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `startup_probe_config` / `health_check_config` | `type = "TCP"` | **Critical** | An `HTTP` probe cannot check Stalwart's HTTPS-only 443 and will fail a healthy pod. The probe port is fixed at 443 by `Stalwart_Common`; never work around a failing probe by targeting 8080, which answers exactly when Stalwart is unconfigured or has failed to start. |
 | `container_image_source` | `"custom"` | **Critical** | Without the wrapper there is no `config.json`; Stalwart opens 8080 in bootstrap mode and serves no mail. |
 | `STALWART_RECOVERY_ADMIN` | Created by the module | **High** | Anyone who can read the secret controls the mail server. Do not put the value in `environment_variables`, where it is readable. |

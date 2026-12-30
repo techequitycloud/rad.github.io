@@ -449,6 +449,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -583,7 +585,7 @@ locate and explore the running resources.
 | `container_image_source` | `custom` (default) | Critical | Using `prebuilt` without the custom entrypoint means `DB_*` → `POSTGRESQL_*` mapping does not happen and all database connections fail on startup. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling removes the Auth Proxy socket; all database connections fail. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all helpdesk data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job; enabling on every apply overwrites live data. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `enable_redis` | `true` | Critical | Without Redis, ActionCable and Sidekiq fail to initialise; Zammad will not start. |
 | `redis_host` | explicit or NFS IP | Critical | Empty with NFS disabled means no valid Redis endpoint — Zammad fails to start. |

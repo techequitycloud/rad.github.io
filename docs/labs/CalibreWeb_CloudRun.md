@@ -99,12 +99,9 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. Sign in with the upstream image's built-in
-   default credentials — **`admin` / `admin123`** — the auto-generated
-   `CALIBRE_ADMIN_PASSWORD` secret in Secret Manager is **not** wired into the
-   container's login flow. Immediately after first sign-in, change the admin
-   password in the Calibre-Web UI (Admin → Edit User); optionally use the
-   generated secret's value as the new password:
+2. Open `$SERVICE_URL` in a browser. Sign in as `admin` with the
+   generated password from Secret Manager, then change it in the Calibre-Web UI if you like
+   (Admin → Edit User):
 
    ```bash
    SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~admin-password" \
@@ -112,9 +109,9 @@ export REGION="us-central1"          # the region you deploy into
    gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
-3. Point Calibre-Web at your ebook library: use the in-app setup wizard to set the
-   library location to `/books` (empty on first run — upload or sync ebooks into it
-   afterwards).
+3. Add books. The library is ready and empty. Switch on **Enable Uploads** under Admin →
+   Edit Basic Configuration → Feature Configuration, then use the **Upload** button. The
+   books are kept in `/config/books`.
 
 ---
 
@@ -153,7 +150,7 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~calibreweb"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # only user-supplied jobs, if any
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # the files backup job (…-files-export) and any jobs you supplied
    ```
 
 ---
@@ -189,10 +186,8 @@ platform-level diagnostics and do not change with Calibre-Web releases.
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Login fails with the built-in credentials:** confirm you are using
-  `admin` / `admin123` (the upstream default), not the `CALIBRE_ADMIN_PASSWORD`
-  Secret Manager value — that secret is provisioned but not applied to the
-  container's actual login flow.
+- **Login fails:** use `admin` with the `CALIBRE_ADMIN_PASSWORD` value from Secret Manager. The
+  password of the upstream image, `admin123`, does not work here.
 - **`/config` looks empty or reset after a redeploy:** confirm the shared NFS
   server is still discovered and still mounted at `/config` (`enable_nfs = true`,
   `nfs_mount_path = "/config"`); a newly provisioned NFS volume would explain an
@@ -212,9 +207,7 @@ See the Configuration Guide's *Configuration Pitfalls* section for setting-speci
 gotchas. Note two confirmed documentation-vs-source mismatches to be aware of
 while troubleshooting: the `liveness_probe` variable's description text mentions a
 `/health` endpoint that does not exist (the actual configured path is `/` —
-do not change it to `/health`), and the `calibreweb_url` output's description in
-`outputs.tf` is a stale copy-paste referencing a "REST API (port 6333)" from an
-unrelated module — the value is simply the normal Cloud Run service URL.
+do not change it to `/health`).
 
 ---
 
@@ -234,7 +227,7 @@ removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, a Secret Manager admin-password secret, an NFS-backed `/config` mount and a (separate, unmounted) GCS bucket; no database |
-| 2 — Access & verify | Manual | Health check passes; sign in with `admin`/`admin123` and change the password immediately |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect revisions, keep `max_instance_count=1`, update version, inspect the `/config` bucket |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics (uptime check optional, off by default) |
 | 5 — Troubleshoot | Manual | Diagnose revision, login, storage, and build issues; two known doc/source mismatches noted |

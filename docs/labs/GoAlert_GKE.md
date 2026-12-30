@@ -99,20 +99,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. GoAlert exposes a public, unauthenticated
    `/health` endpoint:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/health"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # expect 200
    ```
 
 3. Retrieve the bootstrapped admin credentials. GoAlert has **no first-visit setup
@@ -125,14 +128,11 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-4. Open `http://${EXTERNAL_IP}` in a browser and log in with the username
+4. Open `$URL` in a browser and log in with the username
    (`admin` by default) and the password retrieved above.
 
-5. **Set `public_url`** to the external IP or custom domain, then apply the change
-   via **Update**. Unlike the Cloud Run variant, this module does not
-   auto-compute a service URL — leaving it unset means `GOALERT_PUBLIC_URL` falls
-   back to GoAlert's own `http://localhost:8081`, which breaks OIDC callbacks and
-   links in outgoing notification emails. Reserving a static IP
+5. **`public_url`** can stay empty: the start script then uses the address of the site. Set it only for
+   your own domain. Reserving a static IP
    (`reserve_static_ip = true`, the default) keeps this address stable across
    redeploys.
 
@@ -170,11 +170,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. goalertdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^goalert" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
    Note the default database user on this variant is `admin`, not `goalert` — see
@@ -235,12 +242,12 @@ platform-level diagnostics and do not change with GoAlert releases.
   assuming apply-time sequencing protected you.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an assigned
-  IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including why `public_url` must be set manually on this variant, and why
+gotchas (including when `public_url` is needed, and why
 `min_instance_count` must stay at its default for GoAlert's escalation engine to
 function correctly).
 
@@ -266,7 +273,7 @@ SQL, registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 17), secrets, and runs the `db-init` → `db-migrate` → `admin-bootstrap` chain |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes on `/health`; retrieve bootstrapped admin credentials and log in; set `public_url` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes on `/health`; retrieve bootstrapped admin credentials and log in |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets, DB access, manage schedules/escalation policies |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, migration-ordering, scheduling, and image-pull issues |

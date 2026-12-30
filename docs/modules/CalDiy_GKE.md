@@ -443,6 +443,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -589,7 +591,7 @@ locate and explore the running resources.
 | `enable_cloudsql_volume` | `true` | Critical | Cal.diy connects to Cloud SQL via Unix socket; disabling removes the socket and all DB connections fail. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans existing data. |
 | `application_version` | pinned release | Critical | `calcom/cal.diy` has no `latest` tag; an invalid version fails the image pull. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job and may overwrite live data on subsequent applies. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. |
 | `NEXT_PUBLIC_WEBAPP_URL` | match public URL | Critical | Cal.diy embeds this in Next.js chunks; a mismatch breaks OAuth callbacks and booking links. |
 | `NEXTAUTH_URL` | match public URL | Critical | NextAuth validates OAuth redirect URIs against this; a mismatch blocks all logins. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes — blocks all pod scheduling. |

@@ -66,9 +66,9 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL) database with its Secret Manager secrets, optional GCS FUSE
-   storage and Redis, builds the container image, and runs a one-shot
-   database-initialisation job. First deploys take roughly **20–35 minutes** (Cloud
-   SQL creation dominates).
+   storage and Redis, builds the container image, and runs two one-shot jobs:
+   `db-init` (the database) and `create-admin` (the first administrator). First
+   deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
 
@@ -85,19 +85,32 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}/api/v4/system/ping"   # expect {"status":"OK",...}
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/api/v4/system/ping"   # expect {"status":"OK",...}
    ```
 
-2. Open `http://${EXTERNAL_IP}` in a browser. Mattermost prompts you to create the
-   first team and set up an admin account on first visit. The database password used
-   by the application is stored in Secret Manager and can be inspected if needed:
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+2. Read the administrator password. The `create-admin` job creates the user
+   `admin` with a generated password before the site starts, so no visitor can
+   claim it. The deployment's **Outputs** show `admin_password_secret`, the name
+   of the Secret Manager secret that holds the password:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+3. Open `$URL` in a browser, sign in as `admin` with that
+   password, and create the first team. You can then change the password in
+   Mattermost. To see all secrets of the deployment, including the database
+   password:
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~mattermost" \
@@ -133,11 +146,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. mattermostdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mattermost" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -177,8 +197,12 @@ platform-level diagnostics and do not change with Mattermost releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **The generated password does not sign in:** it is the *first* password. The
+  deployment never changes an existing account, and the secret does not follow a
+  password you choose in Mattermost.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 - **WebSocket disconnections:** Mattermost maintains persistent WebSocket connections;
@@ -203,8 +227,8 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL), secrets, GCS storage, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; Mattermost setup wizard accessible |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL), secrets, GCS storage, and runs `db-init` and `create-admin` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, scheduling, WebSocket, and image-pull issues |

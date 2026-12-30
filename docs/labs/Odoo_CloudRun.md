@@ -41,12 +41,12 @@ pick the feature labs you care about from the menu below.
 |---|---|---|---|---|---|
 | Task 1 | 1 | Deploy Odoo with defaults and find every resource it created | 30–40 min | Baseline | None |
 | [Lab 2](#lab-2--deployment-environment--isolation-group-2) | 2 | Add alert recipients and cost labels, and run Odoo as its own service account instead of the tenant-shared one | 20–25 min | No | Fence only: an organisation-level IAM role |
-| [Lab 3](#lab-3--application-identity--version-group-3) | 3 | Rename the service's display text and rebuild Odoo on a different release channel | 15–30 min | No | None |
+| [Lab 3](#lab-3--application-identity--version-group-3) | 3 | Rename the service's display text, and see how the Odoo version is chosen and why it stays on its release | 15 min | No | None |
 | [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Size CPU/memory, keep Odoo's scheduled actions running, remove cold starts, and split traffic between revisions | 30–40 min | Yes (always-on instance) | None |
 | [Lab 5](#lab-5--ingress-vpc--iap-group-5) | 5 | Control who can reach the `run.app` URL and put Google sign-in in front of Odoo | 15–30 min | No | IAP only: an OAuth consent screen |
 | [Lab 6](#lab-6--environment-variables--secrets-group-6) | 6 | Inject plain and Secret Manager-backed environment variables and see credential-named values moved into Secret Manager automatically | 20 min | Negligible | None |
-| [Lab 7](#lab-7--backup--maintenance-group-7) | 7 | Schedule nightly database + filestore backups, run one on demand, and (optionally) restore a dump | 20–30 min | Small (storage) | Import only: a staged backup file |
-| [Lab 8](#lab-8--cicd--binary-authorization-group-8) | 8 | Enforce Binary Authorization on the service; read how push-to-deploy and Cloud Deploy promotion are wired | 15 min (+30 with GitHub) | Small | CI/CD only: a GitHub repository and token or app installation |
+| [Lab 7](#lab-7--backup--maintenance-group-7) | 7 | Reschedule the database backup, take one on demand, and see how a restore works | 20–30 min | Small (storage) | None |
+| [Lab 8](#lab-8--cicd--binary-authorization-group-8) | 8 | Switch Binary Authorization on for the service and see what it does; read how push-to-deploy and Cloud Deploy promotion are wired | 15 min (+30 with GitHub) | Small | CI/CD only: a GitHub repository and token or app installation |
 | [Lab 9](#lab-9--custom-sql-scripts-group-9) | 9 | Run your own ordered SQL scripts against Odoo's database from a bucket | 20 min | Negligible | A bucket you create (steps included) |
 | [Lab 10](#lab-10--cloud-armor-domains--artifact-registry-group-10) | 10 | Front Odoo with a global HTTPS load balancer, a WAF and CDN, on a nip.io or custom domain | 30–45 min | Yes (load balancer, Cloud Armor) | Custom domain only: DNS you control |
 | [Lab 11](#lab-11--cloud-storage--nfs-group-11) | 11 | Add buckets and a GCS Fuse mount, and prove the filestore survives a restart | 25 min | Small | CMEK options: a KMS key ring (auto-created) |
@@ -108,6 +108,7 @@ an 8-character hash (for example `odoodemo1a2b3c4d`):
 | Backup job and schedule | `$SERVICE-db-export`, Cloud Scheduler `$SERVICE-backup-schedule` |
 | Buckets | `gcs-$SERVICE-addons`, `gcs-$SERVICE-data`, `gcs-$SERVICE-backups` |
 | Database and user | `$SERVICE` with hyphens replaced by underscores |
+| Odoo administrator password secret | `secret-<tenant><hash>-<application_name>-admin-password` |
 | Odoo master password secret | `secret-<tenant><hash>-<application_name>-master-password` |
 | DB password secret | `secret-<sql-instance>-$SERVICE` |
 | NFS subtree on the shared server | `/share/$SERVICE`, mounted at `/mnt` |
@@ -150,7 +151,7 @@ form; there is no separate feature lab for it. Keep the defaults for everything 
 project_id = "<your-project-id>"  # the only required input
 tenant_id  = "demo"               # 1–7 lowercase letters/digits; shared by every app in the tenant
 region     = "us-central1"        # must match the region Services_GCP uses
-# Defaults you get: application_name = "odoo", application_version = "18.0" (custom build),
+# Defaults you get: application_name = "odoo", application_version = "20.0" (custom build),
 # 1 vCPU / 2Gi, min 0 / max 1 instances (scale to zero), request-based CPU,
 # ingress "all", NFS on, addons bucket + "data" bucket, nightly backup at 02:00 UTC.
 ```
@@ -166,13 +167,13 @@ region     = "us-central1"        # must match the region Services_GCP uses
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Odoo_CloudRun)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
-2. The platform provisions (or discovers) the shared services, then builds the Odoo image from
-   the official nightly package with Cloud Build, creates the Cloud Run service (gen2), the
+2. The platform provisions (or discovers) the shared services, then builds the Odoo image on
+   top of the official `odoo:20.0` image with Cloud Build, creates the Cloud Run service (gen2), the
    database and its user on the shared Cloud SQL instance, the Secret Manager secrets (database
-   password and Odoo master password), the `addons` and `data` buckets and the backup bucket,
+   password, Odoo administrator password and Odoo master password), the `addons` and `data` buckets and the backup bucket,
    and runs the one-shot jobs: `nfs-init` (creates `/mnt/filestore`, `/mnt/sessions` and
    `/mnt/extra-addons`, owned by Odoo's uid 101) and `db-init` (creates or re-syncs the
-   PostgreSQL role and database; it runs on every apply and is idempotent). First deploys take
+   PostgreSQL role and database; it can be run again safely). First deploys take
    roughly **20–35 minutes** when Services_GCP is created in the same run (Cloud SQL dominates),
    and about 10–15 minutes into a project where it already exists.
 
@@ -182,12 +183,12 @@ region     = "us-central1"        # must match the region Services_GCP uses
    gcloud run services list --project="$PROJECT" --region="$REGION"
    gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
    gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
-   gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -E "$SERVICE|master-password"
+   gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -E "$SERVICE|(admin|master)-password"
    gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" | grep "$SERVICE"
    ```
 
    Expected: one service; jobs including `nfs-init`, `db-init`, `db-create`, `nfs-setup` and
-   `db-export`; three buckets (`addons`, `data`, `backups`); the two secrets; and the
+   `db-export`; three buckets (`addons`, `data`, `backups`); the three secrets; and the
    `$SERVICE-backup-schedule` scheduler job.
 
 ---
@@ -203,7 +204,8 @@ region     = "us-central1"        # must match the region Services_GCP uses
    ```
 
    > On first boot Odoo installs the `base` module into a brand-new database, which takes
-   > several minutes. The startup probe is a TCP check on port 8069 (60 s delay, 3 × 30 s), and
+   > a few minutes; Odoo opens its port only after that. The startup probe is a TCP check on
+   > port 8069 (every 5 s, 60 failures allowed, so about 5 minutes), and
    > the liveness probe calls `/web/health` after 120 s. With scale-to-zero, the first request
    > after an idle period also pays a 30–60 s cold start — retry before diagnosing.
 
@@ -217,15 +219,22 @@ region     = "us-central1"        # must match the region Services_GCP uses
    ```
 
 3. **First sign-in (Odoo's first run).** You do not create a database by hand on this module:
-   the start-up command runs Odoo with `-i base` against the database named in `odoo.conf`
-   (`DB_NAME`, which is `$SERVICE` with hyphens turned into underscores), so the database is
-   created and initialised on the first boot.
-   - Open `$SERVICE_URL/web/login` in a browser.
-   - Sign in as **`admin`**. A database initialised from the command line has Odoo's built-in
-     default administrator password, **`admin`**.
-   - **Change it immediately**: avatar (top right) → **My Profile / Preferences** →
-     **Account Security** → **Change Password**. Anyone who can reach the URL can otherwise sign
-     in as administrator — Lab 5 (IAP) and Lab 10 (WAF) show how to restrict that.
+   on the first start the module creates the database named in `odoo.conf` (`DB_NAME`, which is
+   `$SERVICE` with hyphens turned into underscores), without demo data, and gives the
+   administrator a generated password.
+   - Read the password from the secret `secret-<tenant><hash>-odoo-admin-password` (output
+     `admin_password_secret`):
+
+     ```bash
+     ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+       --filter="name~-admin-password$" --format="value(name)" | grep -i odoo | head -1)
+     gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+     ```
+
+   - Open `$SERVICE_URL/web/login` in a browser and sign in as **`admin`** with that password.
+   - You can change it under your avatar (top right) → **My Profile / Preferences** →
+     **Account Security** → **Change Password**. Your own password is kept across restarts; the secret
+     keeps the first password only.
    - Then set the company name, timezone and language under **Settings**, and install the apps
      you need from **Apps**.
 
@@ -249,7 +258,9 @@ region     = "us-central1"        # must match the region Services_GCP uses
      | grep -E "image:|cpu:|memory:|minScale|maxScale|execution-environment|mountPath|tcpSocket|path: /web" 
 
    # Database and user on the shared instance
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" | grep -i odoo
    gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" | grep -i odoo
 
@@ -370,12 +381,12 @@ account is removed by the apply.
 
 ### Lab 3 — Application Identity & Version (Group 3)
 
-> **Objective:** change what operators see for this service and rebuild Odoo on a different
-> release channel.
+> **Objective:** change what operators see for this service, and learn how the Odoo version is
+> chosen and why a deployment with data stays on it.
 
-**You will:** change the display name and description · move between Odoo release channels and
-watch Cloud Build produce a new image and revision.
-**Time:** 15–30 min (a version change rebuilds the image) · **Cost:** none · **Prerequisites:** none.
+**You will:** change the display name and description · check the deployed image and the
+Odoo version against `application_version`.
+**Time:** 15 min · **Cost:** none · **Prerequisites:** none.
 
 #### Settings in this group
 
@@ -384,20 +395,20 @@ watch Cloud Build produce a new image and revision.
 | `application_name` | `odoo` | Yes (but see *Watch out for*) | Base of every resource name (`$SERVICE` = name + tenant + hash). 1–20 chars, starts with a letter |
 | `application_display_name` | `Odoo ERP` | Yes | Friendly name shown in the platform and Console |
 | `application_description` | `Odoo ERP on Cloud Run` | Yes | Description on the Cloud Run service |
-| `application_version` | `18.0` | Yes | Odoo nightly channel built into the image (`18.0`, `17.0`, ...). `latest` builds 18.0 |
+| `application_version` | `"20.0"` | Yes | Odoo version for a new installation (`20.0`, `19.0`, `18.0`): the official `odoo:<version>` image the build starts from. `latest` builds 20.0. An existing database stays on the version that created it |
 
 #### Step 1 — Configure
 
 ```hcl
 application_display_name = "Odoo ERP (Lab)"
 application_description  = "Odoo on Cloud Run - feature lab instance"
-application_version      = "18.0"   # leave as-is first; see Explore further for a channel change
+# application_version stays as it is: an existing database keeps the version that created it
 ```
 
 #### Step 2 — Apply
 
-Text changes update the service in place. A version change triggers a Cloud Build image build
-(5–10 min) and a new revision. Expect 3–15 minutes.
+Text changes update the service in place. Expect 3–5 minutes. (On a deployment without data, a
+version change also triggers a Cloud Build image build of 5–10 minutes.)
 
 #### Step 3 — Verify
 
@@ -416,27 +427,31 @@ image tag ends in the version.
 #### Explore further
 
 - **Odoo version in the UI:** sign in, open **Settings** and scroll to the bottom — the server
-  version is shown there. It should match the channel you built.
-- Build a newer nightly of the same channel: the image re-pulls the channel's latest nightly on
-  each build, so a rebuild picks up fixes within a release.
+  version is shown there. It should match `application_version`.
+- Within a release, Odoo publishes the `odoo:<version>` image again with fixes. The module
+  picks these up the next time it builds the image.
 
 #### Watch out for
 
-- **Downgrading is not supported by Odoo.** Moving an existing database from 18.0 to 17.0 will
-  fail; a major upgrade (17.0 → 18.0) needs Odoo's upgrade process, which `-i base` does not
-  perform. Practise channel changes on a fresh lab deployment only.
+- **Do not change `application_version` to another major version on a deployment with data**, up or
+  down. Odoo cannot open a database from another major version. The `db-init` job compares the two
+  and stops the update before the app is replaced; the data and the running app are not changed. Set
+  the old version back, or migrate the database first with Odoo's upgrade service
+  (`https://upgrade.odoo.com`). A site installed with an earlier default, such as `18.0`, must keep
+  `application_version = "18.0"`. Practise version changes on a fresh lab deployment only.
 - **Do not change `application_name` on a running deployment.** Although the form allows it,
   every app-scoped name derives from it, so the next apply creates a new service, database,
   secrets and buckets and removes the old ones.
-- An invalid channel fails the Cloud Build step (the nightly package download returns 404).
+- A version that does not exist fails the Cloud Build step (there is no `odoo:<version>` image to start from).
 
 #### Revert
 
 ```hcl
 application_display_name = "Odoo ERP"
 application_description  = "Odoo ERP on Cloud Run"
-application_version      = "18.0"
 ```
+
+Leave `application_version` at the value the deployment was installed with (`"20.0"` by default).
 
 ---
 
@@ -739,20 +754,18 @@ Then delete the secret you created: `gcloud secrets delete odoo-lab-marker --pro
 ### Lab 7 — Backup & Maintenance (Group 7)
 
 > **Objective:** schedule backups that capture both Odoo's database and its filestore, run one on
-> demand, and understand the restore path.
+> demand, and know how to restore one.
 
-**You will:** change the schedule and retention · trigger a backup now and inspect the archive ·
-walk through (or run) a database import.
-**Time:** 20–30 min · **Cost:** small (backup storage) · **Prerequisites / external setup:** the
-import needs a staged backup file, and it **restores over the live database**.
+**You will:** change the schedule and retention · trigger a backup now and inspect the archive · see how a restore works.
+**Time:** 20–30 min · **Cost:** small (backup storage) · **Prerequisites / external setup:** none. A restore (Step 4) needs a second deployment.
 
 #### Settings in this group
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `backup_schedule` | `0 2 * * *` | Yes | Cron (UTC) for the `$SERVICE-db-export` job; empty disables scheduled backups |
-| `backup_retention_days` | `7` | Yes | Lifecycle rule on the backup bucket deletes older backups |
-| `enable_backup_import` | `false` | No | Run a one-time import job during the apply |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives: after a new backup is complete it removes older ones and keeps the newest three |
+| `enable_backup_import` | `false` | No | Runs the job `$SERVICE-backup-import` during the apply, restoring `backup_file` into an **empty** database. It refuses a database that already has tables. |
 | `backup_source` | `gcs` | No | `gcs` (the deployment's backup bucket) or `gdrive` (a Drive file ID) |
 | `backup_file` | `backup.sql` | No | Bare filename in the backup bucket, or a Drive file ID |
 | `backup_format` | `sql` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, or `auto` (`auto` not allowed with `gdrive`) |
@@ -762,20 +775,19 @@ import needs a staged backup file, and it **restores over the live database**.
 ```hcl
 backup_schedule       = "30 3 * * *"   # 03:30 UTC daily
 backup_retention_days = 14             # raise to 90+ for financial records
-enable_backup_import  = false          # see Explore further
 ```
 
 #### Step 2 — Apply
 
-Updates the Cloud Scheduler job and the bucket lifecycle rule in place; about 2 minutes.
+Updates the Cloud Scheduler job and the backup job's retention setting in place; about 2 minutes.
 
 #### Step 3 — Verify
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --location="$REGION" --project="$PROJECT" \
   --format="value(schedule,timeZone)"                      # expect 30 3 * * *  UTC
-gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"
-# expect a Delete rule with age: 14
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"   # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
+# backup_retention_days = 14 is applied by the backup job at its next run, not by this rule
 
 # Run a backup now and inspect the result
 gcloud run jobs execute "$SERVICE-db-export" --project="$PROJECT" --region="$REGION" --wait
@@ -783,35 +795,52 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"
 ```
 
 The archive contains `database.sql` and an `nfs_files/` copy of the NFS share, i.e. Odoo's
-filestore and `odoo.conf` — both halves you need to restore Odoo.
+filestore — both halves you need to restore Odoo. `odoo.conf` is left out, because it holds passwords: Odoo makes it again
+at its start. Lines you added to it by hand are not in the backup.
+
+#### Step 4 — A restore, if you need one
+
+A backup made by this module holds the database **and** the filestore. The backup job also copies the files of the buckets, such as the addons bucket, into the folder `files/` of the backups bucket. A backup can only be restored into an **empty** database; on a site that already has data the import stops and changes nothing. So restore into a new deployment, and keep the old one until you have checked the result.
+
+1. Find the newest backup file: `gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"`.
+2. Create a second deployment with **another `application_name`**, the `application_version` of the old
+   site and `deploy_application = false`. This makes the empty database and the backups bucket, but does
+   not start Odoo.
+3. Copy the file from bucket to bucket. `<NEW_SERVICE>` is the service name of the new
+   deployment:
+
+   ```bash
+   gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>.tar.gz" "gs://gcs-<NEW_SERVICE>-backups/"
+   gcloud storage rsync -r "gs://gcs-$SERVICE-backups/files" "gs://gcs-<NEW_SERVICE>-backups/files"   # the files from the buckets; leave this out if there is no folder files/
+   ```
+
+4. Update the new deployment. The job `<NEW_SERVICE>-backup-import` restores the backup before Odoo starts:
+
+   ```hcl
+   deploy_application   = true
+   enable_backup_import = true
+   backup_source        = "gcs"
+   backup_file          = "<file>.tar.gz"   # the file name only
+   backup_format        = "auto"            # taken from the file name
+   ```
+
+5. Sign in with an account of the **old** site, and open a record with an attachment. The old site's
+   passwords apply, the administrator's too; the password in the new site's secret does not.
+6. Set `enable_backup_import = false` and update once more. The restored data stays.
+
+Odoo keeps its files in a folder named after the database, and the new site's database has another name. The setup job of the new site links the restored files into the right folder.
+
+*A backup was restored into a new deployment: an uploaded file came back identical.*
 
 #### Explore further
 
-- **Restore (import) walkthrough.** To practise without outside files, download the archive you
-  just made, extract `database.sql`, and upload it to the root of the backup bucket:
-
-  ```bash
-  gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<archive-name>" .
-  tar -xzf <archive-name>        # look for database.sql inside
-  gcloud storage cp database.sql "gs://gcs-$SERVICE-backups/odoo-backup.sql"
-  ```
-
-  ```hcl
-  enable_backup_import = true
-  backup_source        = "gcs"
-  backup_file          = "odoo-backup.sql"   # bare filename; the module builds the gs:// URI
-  backup_format        = "sql"
-  ```
-
-  The apply runs `$SERVICE-backup-import` and fails loudly if the import fails. Because it writes
-  into the **live** database, only do this on a lab deployment, then set
-  `enable_backup_import = false` again. Remember Odoo's attachments live in the filestore, not
-  the database — a database-only restore needs the matching `nfs_files/filestore`.
+- Download the export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) and list what is inside (`tar tzf <file>`): `database.sql`, and the shared disk with the filestore under `nfs_files/`.
 - Google Drive import: `backup_source = "gdrive"`, `backup_file` = the Drive file ID, and a
   format of `sql`, `tar` or `zip`.
 
 #### Watch out for
 
+- An import never replaces the data of a running site: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Set `enable_backup_import = false` and update again.
 - A backup bucket lives inside the deployment and is deleted with it; copy anything you want to
   keep somewhere else before Task 6.
 - If an import fails with `password authentication failed`, the database password and secret
@@ -821,13 +850,10 @@ filestore and `odoo.conf` — both halves you need to restore Odoo.
 #### Revert
 
 ```hcl
+enable_backup_import  = false
 backup_schedule       = "0 2 * * *"
 backup_retention_days = 7
-enable_backup_import  = false
-backup_file           = "backup.sql"
 ```
-
-Delete the staged dump: `gcloud storage rm "gs://gcs-$SERVICE-backups/odoo-backup.sql"`.
 
 ---
 
@@ -851,9 +877,9 @@ personal access token or a Cloud Build GitHub App installation ID.
 | `github_token` | `""` | Yes | Personal access token (sensitive); or use the app installation |
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation ID |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | Branch/file filters, trigger name, substitutions |
-| `enable_cloud_deploy` | `false` | Yes | Route releases through a Cloud Deploy pipeline (requires the trigger) |
-| `cloud_deploy_stages` | dev → staging → prod (prod approval) | Yes | Promotion stages; each gets its own service |
-| `enable_binary_authorization` | `false` | No | Enforce the project's Binary Authorization policy on the service |
+| `enable_cloud_deploy` | `false` | **No** | Route releases through a Cloud Deploy pipeline (requires the trigger) |
+| `cloud_deploy_stages` | dev → staging → prod (prod approval) | **No** | Promotion stages; each gets its own service. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | No | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
 
 #### Step 1 — Configure
 
@@ -1117,10 +1143,10 @@ create a KMS key ring and keys; they were not exercised in the group test.
 | `create_cloud_storage` | `true` | No | Create the buckets (module's `addons` plus `storage_buckets`) |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | No | Your buckets, named `gcs-$SERVICE-<suffix>`; merged with the module's `addons` bucket by suffix (yours wins). **Removing an entry deletes that bucket** |
 | `enable_nfs` | `true` | No | Mount the shared NFS share — Odoo's filestore, sessions and `odoo.conf` live there; keep it on |
-| `nfs_mount_path` | `/mnt` | Yes | Mount point; Odoo's configuration expects `/mnt` — leave it |
-| `nfs_instance_name` | `""` | Yes | Use a specific NFS VM instead of discovery |
-| `nfs_instance_base_name` | `app-nfs` | Yes | Base name for an inline NFS VM (standalone deployments only) |
-| `gcs_volumes` | `[]` | Yes | GCS Fuse mounts. **Passing any entry replaces the module's default `addons` mount** at `/mnt/extra-addons`, so restate it |
+| `nfs_mount_path` | `/mnt` | **No** | Mount point; Odoo's configuration expects `/mnt` — leave it |
+| `nfs_instance_name` | `""` | **No** | Use a specific NFS VM instead of discovery |
+| `nfs_instance_base_name` | `app-nfs` | Yes | Base name for an inline NFS VM (standalone deployments only) Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
+| `gcs_volumes` | `[]` | **No** | GCS Fuse mounts. Your entries are added to the module's own `addons` mount at `/mnt/extra-addons`; only an entry named `addons` replaces it, so do not use that name |
 | `manage_storage_kms_iam` | `false` | No | Create a storage CMEK key and encrypt the buckets with it |
 | `enable_artifact_registry_cmek` | `false` | No | Create an Artifact Registry CMEK key |
 
@@ -1134,10 +1160,7 @@ storage_buckets = [
   { name_suffix = "media", storage_class = "STANDARD" },      # a new bucket for the extra mount
 ]
 gcs_volumes = [
-  # 1. Restate the module's default, or Odoo loses /mnt/extra-addons
-  { name = "addons", mount_path = "/mnt/extra-addons", readonly = false,
-    mount_options = ["implicit-dirs", "metadata-cache-ttl-secs=60"] },
-  # 2. A new mount; bucket_name empty = derived from storage_buckets entry "media"
+  # A new mount; bucket_name empty = derived from storage_buckets entry "media"
   { name = "media", bucket_name = "", mount_path = "/mnt/gcs-media", readonly = false },
 ]
 ```
@@ -1180,8 +1203,8 @@ next **Update** removes the `LAB_RESTART` variable again; that is harmless.)
 
 #### Watch out for
 
-- Leaving `addons` out of `gcs_volumes` silently drops `/mnt/extra-addons` from the revision;
-  custom modules disappear from Odoo.
+- Do not name a `gcs_volumes` entry `addons`: it replaces the module's `/mnt/extra-addons` mount. With
+  another path, custom modules disappear from Odoo.
 - Removing an entry from `storage_buckets` (including the default `data`) deletes that bucket and
   its contents (`force_destroy` defaults to true).
 - Do not turn `enable_nfs` off or move `nfs_mount_path`: the start-up script writes `odoo.conf`
@@ -1212,7 +1235,7 @@ revision and confirm Odoo reconciles its config · understand which database fie
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Yes | Fixed for Odoo: the Odoo configuration pins PostgreSQL, so this field does not change the engine (it only feeds plan-time checks). Odoo cannot run on MySQL |
+| `database_type` | `POSTGRES_15` | **No** | Fixed for Odoo: the Odoo configuration pins PostgreSQL, so this field does not change the engine (it only feeds plan-time checks). Odoo cannot run on MySQL |
 | `application_database_name` | `odoo` | Yes | Kept for compatibility and inert: the real database name is derived from `$SERVICE` |
 | `application_database_user` | `odoo` | Yes | Kept for compatibility and inert: the real user name is derived from `$SERVICE` |
 | `database_password_length` | `32` | No | Length of the generated password (16–64). Changing it on a running deployment replaces the password |
@@ -1271,9 +1294,9 @@ Expected: `Reconciled database connection settings in /mnt/odoo.conf.` and no
 #### Watch out for
 
 - **`database_password_length` is not update-safe.** Changing it writes a new password and
-  destroys the old secret version. On Odoo, `db-init` runs on every apply and re-sets the role's
-  password, so the database follows; the running instance still needs a fresh revision (as above).
-  If authentication fails afterwards, re-run `gcloud run jobs execute "$SERVICE-db-init" ... --wait`.
+  destroys the old secret version, while the database still holds the old one. Re-run
+  `gcloud run jobs execute "$SERVICE-db-init" ... --wait`, which sets the role's password from the
+  secret, and then roll a fresh revision (as above).
 - After every rotation, roll a fresh revision (or let scale-to-zero replace the instance) before
   the old version's connections are needed again.
 - Never set `database_type` to MySQL or `NONE` for Odoo.
@@ -1291,10 +1314,10 @@ The rotation resources are removed; the current password stays as it is.
 
 ### Lab 13 — Jobs & Scheduled Tasks (Group 13)
 
-> **Objective:** add your own one-time and recurring jobs around Odoo without losing the
-> module's essential `nfs-init` and `db-init` jobs.
+> **Objective:** add your own one-time and recurring jobs around Odoo while keeping the
+> module's own `nfs-init` and `db-init` jobs.
 
-**You will:** restate the default init jobs and chain a job after them · add a nightly job that
+**You will:** chain a job after the module's own init jobs · add a nightly job that
 reports filestore size · run the scheduled job on demand.
 **Time:** 25 min · **Cost:** small · **Prerequisites:** none.
 
@@ -1302,28 +1325,14 @@ reports filestore size · run the scheduled job on demand.
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `initialization_jobs` | `[]` | Yes | One-time jobs (`$SERVICE-<name>`). Empty = the module's `nfs-init` + `db-init`. **Any entry replaces those defaults**, so restate them |
+| `initialization_jobs` | `[]` | Yes | One-time jobs (`$SERVICE-<name>`). They are added to the module's `nfs-init` and `db-init`; a job with one of these names replaces it |
 | `cron_jobs` | `[]` | Yes | Recurring jobs: a Cloud Run job `$SERVICE-<name>` triggered by Cloud Scheduler `$SERVICE-<name>-trigger` (UTC) |
 
 #### Step 1 — Configure
 
 ```hcl
 initialization_jobs = [
-  { # restated default 1
-    name = "nfs-init", description = "Initialize NFS directories with correct UID for Odoo"
-    image = "alpine:3.19", mount_nfs = true, execute_on_apply = true
-    command = ["/bin/sh", "-c"]
-    args = ["mkdir -p /mnt/filestore /mnt/sessions /mnt/extra-addons && chown -R 101:101 /mnt/filestore /mnt/sessions /mnt/extra-addons && chmod -R 777 /mnt/filestore /mnt/sessions /mnt/extra-addons"]
-    cpu_limit = "1000m", memory_limit = "512Mi"
-  },
-  { # restated default 2
-    name = "db-init", description = "Create Odoo Database and User"
-    image = "postgres:15-alpine", script_path = "../Odoo_Common/scripts/db-init.sh"
-    depends_on_jobs = ["nfs-init"], execute_on_apply = true
-    secret_env_vars = { DB_PASSWORD = "DB_PASSWORD", ROOT_PASSWORD = "ROOT_PASSWORD" }
-    cpu_limit = "1000m", memory_limit = "512Mi", timeout_seconds = 600, max_retries = 1
-  },
-  { # your job, chained after db-init
+  { # your job, chained after the module's db-init
     name = "lab-marker", description = "Write a marker to the NFS share"
     image = "alpine:3.19", mount_nfs = true, depends_on_jobs = ["db-init"], execute_on_apply = true
     command = ["/bin/sh", "-c"]
@@ -1371,9 +1380,9 @@ scheduler is `ENABLED` with your cron, and the manual run logs the filestore siz
 
 #### Watch out for
 
-- Passing `initialization_jobs` with only your own job **drops `nfs-init` and `db-init`**: a
-  fresh deployment then has no database role and wrong NFS ownership. Always restate both.
-- `script_path` is relative to the module directory, as shown.
+- Do not name one of your jobs `nfs-init` or `db-init`: it would replace the module's job, and a
+  fresh deployment would then have wrong NFS ownership or no database role.
+- `script_path`, if you use it, is relative to the module directory.
 - Init jobs bypass Odoo's container entrypoint; they are plain containers with your command.
 - Cloud Run Jobs need at least 1 vCPU / 512Mi; smaller values are rejected.
 
@@ -1384,7 +1393,7 @@ initialization_jobs = []
 cron_jobs           = []
 ```
 
-The module's defaults come back; your jobs and the trigger are deleted. Remove the marker if you
+Your jobs and the trigger are deleted; the module's own jobs are unaffected. Remove the marker if you
 like by adding it to a later cron run, or leave it — it is a few bytes.
 
 ---
@@ -1404,7 +1413,7 @@ below) · **Prerequisites:** `min_instance_count >= 1` (Lab 4) for the uptime ch
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `startup_probe` | TCP, delay 60 s, period 30 s, 3 failures | Yes | Live startup probe on port 8069 |
+| `startup_probe` | TCP, no delay, period 5 s, 60 failures | Yes | Live startup probe on port 8069 |
 | `liveness_probe` | HTTP `/web/health`, delay 120 s, period 120 s, timeout 60 s, 3 failures | Yes | Live liveness probe |
 | `startup_probe_config` | HTTP `/web/health`, delay 180 s | Yes | Not used by this module — the Odoo configuration uses `startup_probe` |
 | `health_check_config` | HTTP `/web/health`, delay 30 s | Yes | Not used by this module — the Odoo configuration uses `liveness_probe` |
@@ -1498,7 +1507,7 @@ lines · understand when an explicit host or auth is needed.
 | `enable_redis` | `false` | No | Inject Redis settings and write `redis_host`/`redis_port` into `odoo.conf` at boot |
 | `redis_host` | `""` | Yes | Explicit host; empty = the NFS VM's IP (which runs Redis) |
 | `redis_port` | `6379` | Yes | Redis port |
-| `redis_auth` | `""` | Yes | Password (sensitive). Setting it injects `REDIS_AUTH` as a secret and stops injecting `REDIS_URL` |
+| `redis_auth` | `""` | Yes | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
 
 #### Step 1 — Configure
 
@@ -1522,7 +1531,8 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 ```
 
 Expected: `ENABLE_REDIS` is `true`; `REDIS_HOST` equals the NFS VM's internal IP (for example
-`10.0.0.2`); `REDIS_URL` is `redis://<ip>:6379`; and the boot log says
+`10.0.0.2`); `REDIS_URL` holds the address (as a secret reference, with `RAD_REDIS_PASSWORD`,
+`RAD_REDIS_USERNAME` and `RAD_REDIS_AUTH_REQUIRED`, when the tenant's Redis has a password); and the boot log says
 `Configured Redis: host=<ip> port=6379`.
 
 #### Explore further
@@ -1530,7 +1540,9 @@ Expected: `ENABLE_REDIS` is `true`; `REDIS_HOST` equals the NFS VM's internal IP
 - **What reads it.** Stock Odoo Community keeps its sessions under its data directory — here
   `/mnt/filestore/sessions` on the shared NFS share, which every instance already sees. The
   `redis_host`/`redis_port` lines in `odoo.conf` take effect only for an addon that reads those
-  keys (the image ships the Python `redis` client for that purpose). Decide on Redis for your
+  keys (the image ships the Python `redis` client for that purpose). The module does not write a Redis
+  password into `odoo.conf`; when the tenant's Redis asks for one, such an addon must take it from
+  `RAD_REDIS_PASSWORD`. Decide on Redis for your
   addons, not as a prerequisite for the share.
 - Point `redis_host` at a Memorystore instance in the same VPC and confirm the env var and the
   boot log follow it.
@@ -1647,12 +1659,12 @@ enable_audit_logging = false
    manual `gcloud` edit (a manual edit would be reverted on the next apply). See Lab 4 for the
    CPU-allocation choice that keeps Odoo's scheduled actions running.
 
-3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a new revision rolls out (Lab 3).
+3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a new revision rolls out. Stay within the release that created the database (Lab 3).
 
 4. **Manage secrets, backups, and jobs:**
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -E "$SERVICE|master-password"
+   gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -E "$SERVICE|(admin|master)-password"
    gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
    gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/" | tail -5    # latest backups
    ```
@@ -1660,14 +1672,18 @@ enable_audit_logging = false
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
    INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" \
-     --filter="databaseVersion~POSTGRES" --limit=1)
+     --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are named after the service (hyphens → underscores), e.g. odoodemo1a2b3c4d.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^odoo" --limit=1)
    DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" --filter="name~$SERVICE$" | head -1)
    gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"   # the password
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_USER" --project="$PROJECT"
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Restart Odoo cleanly** (for example after a secret change) by starting a fresh revision:
@@ -1729,11 +1745,11 @@ Durable techniques for the failure modes you are most likely to hit.
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
 - **First boot slow / health non-200:** Odoo is installing `base`; the startup probe is TCP on
-  8069 (60 s delay) and the liveness probe calls `/web/health` after 120 s. Wait for both init jobs
+  8069 (about 5 minutes in total) and the liveness probe calls `/web/health` after 120 s. Wait for both init jobs
   to succeed before expecting `/web/login` to answer.
 - **`ERROR: Cannot write to /mnt/filestore`:** the NFS share is missing or owned wrongly. Check
-  the last `$SERVICE-nfs-init` execution succeeded (and, if you passed `initialization_jobs`, that
-  you restated `nfs-init` — Lab 13).
+  the last `$SERVICE-nfs-init` execution succeeded (and that none of
+  your own `initialization_jobs` is named `nfs-init` — Lab 13).
 - **`password authentication failed`:** the database role and the secret disagree (a password
   length change, a rotation without a restart, or a restore). Re-run `db-init`, then roll a fresh
   revision:
@@ -1741,6 +1757,8 @@ Durable techniques for the failure modes you are most likely to hit.
   gcloud run jobs execute "$SERVICE-db-init" --project="$PROJECT" --region="$REGION" --wait
   gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" --update-env-vars=LAB_RESTART="$(date +%s)"
   ```
+- **`this deployment's data was created by Odoo …` in the `db-init` log:** `application_version` names
+  another major version than the database. Nothing was changed; set the old version back (Lab 3).
 - **Initialisation job failed:** list executions and read the failed one's logs:
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-nfs-init" \
@@ -1752,8 +1770,8 @@ Durable techniques for the failure modes you are most likely to hit.
   found` = ingress is `internal` or LB-only (Lab 5/10); Google's `Error 404 (Not Found)!!1` =
   the `allUsers` invoker binding is missing (`gcloud run services get-iam-policy`); Odoo's own 404
   page = wrong path.
-- **Custom modules vanished from Apps:** `gcs_volumes` was set without restating the `addons`
-  mount (Lab 11).
+- **Custom modules vanished from Apps:** a `gcs_volumes` entry of your own named `addons`
+  replaced the module's mount (Lab 11).
 - **Cloud Armor probes still return 200:** WAF rules need 5–10 minutes after the apply (Lab 10).
 - **Plan refused:** read the precondition message — it names the conflicting settings (min >
   max, CDN without Cloud Armor, IAP without users or consent screen, fence without
@@ -1763,7 +1781,7 @@ Durable techniques for the failure modes you are most likely to hit.
   minutes. Do not use `--scaling=0` to free quota — it pins a service at zero permanently.
 - **Image build failed:** review Cloud Build history for the failed build's log
   (`gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5`); an invalid
-  `application_version` fails the nightly package download.
+  `application_version` has no `odoo:<version>` image to start from.
 - **403 / permission errors:** verify the runtime service account's IAM roles — with a dedicated
   account (Lab 2), access is per secret and per bucket.
 
@@ -1811,7 +1829,7 @@ These are never shown on the form; the platform or the wrapper sets them.
 |---|---|
 | `module_description`, `module_documentation`, `module_dependency`, `module_services` | Catalogue text, docs link, dependency (`Services_GCP`) and service list |
 | `credit_cost`, `require_credit_purchases` | Module fee band (110 credits) and credit check |
-| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Catalogue visibility, purge permission and support routing |
+| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Catalogue visibility, a purge flag with no effect, and support routing |
 | `requires_services`, `require_services_gcp_module` | Shared services needed; fail the plan if Services_GCP is absent |
 | `resource_creator_identity`, `impersonation_service_account` | Identity Terraform and helper scripts run as |
 | `container_build_config` | Declared but unused — Odoo's build config comes from the Odoo configuration |
@@ -1834,17 +1852,17 @@ These are never shown on the form; the platform or the wrapper sets them.
 | Task 1 — Deploy | 1 | Automated | Module provisions Cloud Run, Cloud SQL database, NFS subtree, buckets, secrets, and runs nfs-init + db-init |
 | Task 2 — Access & verify | — | Manual | `/web/health` and `/web/login` 200; first sign-in as `admin` and password changed; master password located |
 | Lab 2 — Environment & isolation | 2 | Feature | Alerts and labels in place; Odoo runs as a dedicated least-privilege account; fence understood |
-| Lab 3 — Application identity & version | 3 | Feature | Service text changed; image rebuilt on a chosen Odoo channel |
+| Lab 3 — Application identity & version | 3 | Feature | Service text changed; Odoo version checked against `application_version` |
 | Lab 4 — Runtime & scaling | 4 | Feature | 2 vCPU / 4 GiB, always-on CPU, warm instance, traffic split verified on the revision |
 | Lab 5 — Ingress, VPC & IAP | 5 | Feature | Internal ingress 404 observed; IAP guardrails understood or IAP in front of Odoo |
 | Lab 6 — Env vars & secrets | 6 | Feature | Plain and secret env vars on the container; credential-named value moved to Secret Manager |
-| Lab 7 — Backup & maintenance | 7 | Feature | Schedule/retention changed; on-demand backup archive with database + filestore; import path understood |
-| Lab 8 — CI/CD & Binary Authorization | 8 | Feature | Binary Authorization enforced on the service; CI/CD wiring understood |
+| Lab 7 — Backup & maintenance | 7 | Feature | Schedule/retention changed; on-demand backup archive with database + filestore; way to restore into a new deployment understood |
+| Lab 8 — CI/CD & Binary Authorization | 8 | Feature | Binary Authorization switched on; CI/CD wiring understood |
 | Lab 9 — Custom SQL scripts | 9 | Feature | Two ordered scripts executed against Odoo's database |
 | Lab 10 — Cloud Armor & domains | 10 | Feature | HTTPS via load balancer and nip.io; XSS/SQLi blocked with 403; CDN on |
 | Lab 11 — Storage & NFS | 11 | Feature | Extra bucket and mount added with the addons mount kept; filestore survives a restart |
 | Lab 12 — Database backend | 12 | Feature | Password rotated; fresh revision reconciled `odoo.conf` with no auth failures |
-| Lab 13 — Jobs & scheduled tasks | 13 | Feature | Defaults restated, chained init job and filestore-size cron verified |
+| Lab 13 — Jobs & scheduled tasks | 13 | Feature | Chained init job and filestore-size cron verified |
 | Lab 14 — Observability & health | 14 | Feature | Probes tuned; uptime check and custom alert live |
 | Lab 21 — Redis | 21 | Feature | Redis host injected and written to `odoo.conf`; boot log confirms |
 | Lab 22 — VPC-SC & audit logging | 22 | Feature | Data-access audit logs flowing; VPC-SC outcome read from outputs |

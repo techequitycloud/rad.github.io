@@ -28,7 +28,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access the app, verify its health endpoint, and complete the first-run "Set Password" step.
+- Access the app, verify its health endpoint, and sign in with the generated password.
 - Perform day-2 operations — inspect the service, keep single-instance scaling, and update the version.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues, including the health-probe-path gotcha.
@@ -64,7 +64,7 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page
    with real-time logs.
 
-2. The platform builds a thin wrapper image over `triliumnext/notes` (via Cloud
+2. The platform builds a thin wrapper image over `triliumnext/trilium` (via Cloud
    Build), provisions a dedicated Cloud Storage data bucket mounted at
    `/home/node/trilium-data`, and deploys a single Cloud Run service (port 8080,
    1 vCPU / 1 GiB by default). There is **no Cloud SQL instance and no Redis** —
@@ -92,14 +92,20 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    curl -s "$SERVICE_URL/api/health-check"   # expect {"status":"ok"}
-   curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/"   # expect 302 (redirect to setup)
+   curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/"   # expect 302 (redirect to login)
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first visit Trilium presents a **"Set
-   Password"** screen — there is no pre-seeded admin credential in Secret Manager,
-   unlike apps with an auto-generated password. Choose a strong password and
-   complete the setup before sharing the URL with anyone else, especially if
-   `ingress_settings = "all"` (the default, public).
+2. Get the generated password. The module keeps it in Secret Manager and sets it
+   on a new site before the site can be reached. Trilium has one user and no
+   username:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~trilium.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Open `$SERVICE_URL` in a browser and sign in with that password. Then change
+   it in Trilium under **Options → Password**; the module never sets it again.
 
 3. Verify persistence: create a note, then reload the page and confirm it's still
    there — everything lives in the mounted Cloud Storage bucket:
@@ -187,17 +193,18 @@ platform-level diagnostics and do not change with Trilium releases.
   Trilium (running as uid 1000) cannot write to, and the app would fail to boot
   entirely rather than silently losing data — so this symptom instead points at a
   misconfigured or wrong bucket in `gcs_volumes`.
-- **"Set Password" screen reappears on every visit:** this means the SQLite
-  database itself isn't persisting — confirm the bucket mount survived a revision
+- **Notes are gone after a restart and the generated password works again:** this
+  means the SQLite database itself isn't persisting, so every start makes a new
+  site — confirm the bucket mount survived a revision
   update (check `gcloud storage ls gs://<bucket>/` for a `document.db` file).
 - **Image build failed:** review Cloud Build history for the failed build's log;
-  the image is a thin wrapper over `triliumnext/notes`.
+  the image is a thin wrapper over `triliumnext/trilium`.
 - **403 / permission errors:** verify the runtime service account's IAM roles on
   the data bucket.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including the critical rule to complete "Set Password" immediately for
-any publicly reachable deployment).
+gotchas (including the advice to change the generated password after the first
+sign-in).
 
 ---
 
@@ -222,7 +229,7 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the image and provisions the Cloud Run service and the data bucket (no DB, no Redis) |
-| 2 — Access & verify | Manual | Health check passes on `/api/health-check`; complete the first-run "Set Password" step; verify note persistence |
+| 2 — Access & verify | Manual | Health check passes on `/api/health-check`; sign in with the generated password; verify note persistence |
 | 3 — Operate | Manual | Inspect revisions, keep single-instance scaling, update version, back up notes |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose probe-path, storage-mount, persistence, and build issues |

@@ -236,7 +236,7 @@ Cloud Run uses Direct VPC Egress to reach Cloud SQL's internal IP. Because `enab
 
 ### E. Initialization & Bootstrap
 
-A `db-init` Cloud Run Job is automatically provisioned by `Umami Common` when `initialization_jobs` is left as the default empty list (`[]`). It uses a PostgreSQL client image and executes `Umami_Common/scripts/db-init.sh`, which performs the following idempotent operations:
+A `db-init` Cloud Run Job is automatically provisioned by `Umami Common`. It uses a PostgreSQL client image and executes `Umami_Common/scripts/db-init.sh`, which performs the following idempotent operations:
 
 1. Connects to Cloud SQL PostgreSQL via the native Cloud Run Cloud SQL Unix socket integration (no Auth Proxy sidecar on Cloud Run — see Section 3.D).
 2. Creates the `umami` database user with the password from Secret Manager.
@@ -247,7 +247,7 @@ Umami itself runs its own Prisma-based database migrations on first startup — 
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Umami Common` to supply the default `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Umami Common` supplies the default `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 | `additional_services` | 13 | `[]` | Additional Cloud Run services deployed alongside the main application. |
 
@@ -281,11 +281,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy and attestor pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -362,7 +362,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -633,7 +633,7 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `binauthz_evaluation_mode` | 8 | `'ALWAYS_ALLOW'` | Binary Authorization enforcement mode. Not referenced in this module. |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |
@@ -661,7 +661,7 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
 | `enable_postgres_extensions` | 12 | `false` | Enables installation of PostgreSQL extensions. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 | `postgres_extensions` | 12 | `[]` | PostgreSQL extensions to install. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Umami Common` to supply the default `db-init` job. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Umami Common` supplies the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring scheduled Cloud Run Jobs. |
 | `additional_services` | 13 | `[]` | Additional Cloud Run services deployed alongside Umami. |
 | `startup_probe` | 14 | `{ path="/api/heartbeat", initial_delay_seconds=30, failure_threshold=30 }` | Startup probe. |

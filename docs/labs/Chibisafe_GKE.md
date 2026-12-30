@@ -76,14 +76,14 @@ export REGION="us-central1"           # the region you deploy into
    status page with real-time logs.
 
 2. The platform builds and pushes the custom chibisafe-server image (pinned to
-   `v6.5.5` unless you set a specific version), and deploys it into the GKE
+   `v6.7.0` unless you set a specific version), and deploys it into the GKE
    Autopilot cluster. Because `stateful_pvc_enabled = true` by default, the
    workload type auto-resolves to a **StatefulSet** with a 20Gi
    `standard-rwo` block PVC mounted at `/data`. A `storage` Cloud Storage
    bucket is always provisioned too, but is left **unmounted** while the PVC
-   default is active (it only mounts at `/data` if you disable the PVC). If
-   `enable_api_key = true`, an admin-password secret is also created in Secret
-   Manager and delivered as a native Kubernetes Secret. `enable_custom_domain
+   default is active (it only mounts at `/data` if you disable the PVC). An
+   admin-password secret is also created in Secret Manager (`enable_api_key =
+   true`, the default) and delivered as a native Kubernetes Secret. `enable_custom_domain
    = true` by default, so a Kubernetes Gateway is provisioned even before you
    set a domain. No Cloud SQL instance is created — `database_type` is fixed
    to `NONE`. First deploys typically take **10–20 minutes** (the custom image
@@ -142,17 +142,19 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get pod -n "$NS" <pod-name> -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.path}'
    ```
 
-3. Once the pod is `Ready`, find the workload's external address. With the
-   default `enable_custom_domain = true` (Gateway) you need `application_domains`
-   populated for the managed certificate to attach; alternatively switch
-   `service_type` to `LoadBalancer` for a direct external IP:
+3. Once the pod is `Ready`, find the site's address. By default
+   (`enable_custom_domain = true`) a Gateway publishes it; without your own
+   `application_domains` the address is `https://<ip-with-dashes>.nip.io`:
 
    ```bash
    kubectl get svc,gateway,httproute -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 4. Verify the health endpoint (port 8000 is Caddy, which proxies `/api/*` to
    the backend) and the web UI, from within the cluster or once externally
@@ -161,17 +163,22 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl exec -n "$NS" <pod-name> -- wget -qO- http://localhost:8000/api/health
    # or, once externally reachable:
-   curl -s "http://${EXTERNAL_IP}/api/health"   # expect HTTP 200, {"status":"yes"}
-   curl -s -o /dev/null -w '%{http_code}\n' "http://${EXTERNAL_IP}/"   # expect 200 — the Chibisafe web UI
+   curl -s "$URL/api/health"   # expect HTTP 200, {"status":"yes"}
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/"   # expect 200 — the Chibisafe web UI
    ```
 
 5. Open the workload's address in a browser — the Chibisafe web UI loads
    (dashboard, login, uploads, albums). The REST API lives under `/api` (the
-   module's `api_url` output) and uploaded files are served by name. Log in as
-   `admin`: by default (`enable_api_key = false`) the first-run password is
-   Chibisafe's upstream default (`admin`) — change it immediately after first
-   login. Redeploy with `enable_api_key = true` to have the module generate a
-   random `ADMIN_PASSWORD` in Secret Manager instead.
+   module's `api_url` output) and uploaded files are served by name. The owner
+   account is `admin`. Its password is generated (`enable_api_key = true`, the
+   default). The deployment's **Outputs** show `chibisafe_api_key_secret_id`, the
+   name of the Secret Manager secret that holds it:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<chibisafe_api_key_secret_id> --project="$PROJECT"
+   ```
+
+   Sign in as `admin` with that password. You can then change it in the dashboard.
 
 ---
 
@@ -257,7 +264,7 @@ platform-level diagnostics and do not change with Chibisafe releases.
   ```
 - **PVC stuck `Pending` / `Quota 'SSD_TOTAL_GB' exceeded`:** the default
   `standard-rwo` StorageClass is SSD-backed and draws a tight regional quota.
-  Override `stateful_pvc_storage_class = "standard"` (HDD) — Chibisafe's
+  Override `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) — Chibisafe's
   SQLite/media write pattern does not need SSD IOPS. Reclaiming quota requires
   deleting the PVC/namespace; scaling to zero does not release it.
 - **Gateway / managed certificate never attaches:** confirm
@@ -280,7 +287,7 @@ variables).
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the StatefulSet workload
-and namespace, its PVC, the Cloud Storage bucket, and the optional
+and namespace, its PVC, the Cloud Storage bucket, and the
 admin-password secret. There is no Cloud SQL database to remove — none was
 ever created. Resources owned by **Services_GCP** (the VPC, GKE cluster,
 Artifact Registry) are managed separately and are not removed here.
@@ -291,8 +298,8 @@ Artifact Registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds the custom image and deploys a StatefulSet with a 20Gi block PVC at `/data`, an unmounted GCS bucket, and an optional admin secret — no Cloud SQL |
-| 2 — Access & verify | Manual | Connect to the cluster; confirm the `/api/health` probes let the pod reach Ready; the Chibisafe web UI loads at `/`; log in as `admin` and change the password |
+| 1 — Deploy | Automated | Module builds the custom image and deploys a StatefulSet with a 20Gi block PVC at `/data`, an unmounted GCS bucket, and an admin-password secret — no Cloud SQL |
+| 2 — Access & verify | Manual | Connect to the cluster; confirm the `/api/health` probes let the pod reach Ready; the Chibisafe web UI loads at `/`; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect the StatefulSet/PVC, update version, manage the admin secret, inspect SQLite/uploads/logs on the PVC; never scale past 1 replica |
 | 4 — Observe | Manual | Query Cloud Logging; review pod/PVC metrics and optional uptime check |
 | 5 — Troubleshoot | Manual | Diagnose probe-path regressions, PVC/SSD quota, Gateway/certificate, and image-pull issues |

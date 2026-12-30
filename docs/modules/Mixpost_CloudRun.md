@@ -461,7 +461,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 
 **Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the access tokens of the connected social accounts and the other encrypted values in Mixpost. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
@@ -472,6 +472,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — NFS Instance & Custom SQL
 
@@ -602,7 +604,7 @@ running resources.
 | `database_type` | `MYSQL_8_0` (fixed) | Critical | Not overridable to another engine; `Mixpost_Common` hardcodes MySQL regardless of this variable's face value. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating the Laravel key invalidates encrypted session/cookie data and any encrypted database fields. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `scheduler_schedule` | `*/5 * * * *`; empty only with `cpu_always_allocated = true` and `min_instance_count = 1` | High | If it is empty while the site scales to zero, scheduled posts go out only while somebody uses the site, with no error message. |
 | `enable_redis` + `redis_host` / `enable_nfs` | `true` + NFS on, or an explicit `redis_host` | High | Enabling Redis with no host source (no `redis_host`, no NFS) leaves the Redis connection blank and the app fails to queue/cache/session correctly. |
 | `enable_cloudsql_volume` | Match the app's DB connection expectations | High | This module defaults it `false` (TCP/private-IP); if `db-init` or the app cannot reach the DB, verify whether a socket (`true`) or TCP path is actually being used at the deployed revision. |

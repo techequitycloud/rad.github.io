@@ -43,7 +43,7 @@ By the end of this lab you will be able to:
 ## Prerequisites
 
 - **Services_GCP** (provides the VPC, GKE Autopilot cluster, Cloud SQL,
-  Filestore NFS/Redis, Artifact Registry, and shared service accounts this
+  shared NFS/Redis, Artifact Registry, and shared service accounts this
   module depends on). You do not need to deploy this yourself first — the
   platform automatically detects whether it already exists in the target project
   and provisions it before this module if not (see Task 1).
@@ -74,15 +74,17 @@ export REGION="us-central1"           # the region you deploy into
    status page with real-time logs.
 
 2. The platform builds a thin custom wrapper image `FROM
-   ghcr.io/maybe-finance/maybe:stable`, deploys the workload into the GKE
+   ghcr.io/maybe-finance/maybe:0.6.0`, deploys the workload into the GKE
    Autopilot cluster with a `cloud-sql-proxy` sidecar (`enable_cloudsql_volume
    = true` on GKE) listening on `127.0.0.1:5432`, provisions a Cloud SQL
-   (PostgreSQL 15) database, mounts the shared Filestore NFS volume at
+   (PostgreSQL 15) database, mounts the shared NFS volume at
    `/opt/maybefinance/storage` (also the default source of the Redis host),
-   creates the `SECRET_KEY_BASE` secret in Secret Manager, provisions a
-   `storage` data bucket, and runs two chained one-shot jobs — `db-init`
-   (creates the database/user/grants and pre-creates `pgcrypto`) followed by
-   `maybefinance-migrate` (`rails db:prepare`). First deploys take roughly
+   creates the `SECRET_KEY_BASE` and administrator-password secrets in Secret
+   Manager, provisions a `storage` data bucket, and runs three chained one-shot
+   jobs — `db-init` (creates the database/user/grants and pre-creates
+   `pgcrypto`), `maybefinance-migrate` (`rails db:prepare`) and
+   `maybefinance-prepare` (creates the administrator and makes sign-up
+   invite-only). First deploys take roughly
    **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -103,25 +105,35 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   The site is published through a Gateway with an HTTPS address on `nip.io`; its Service has no
+   external IP of its own. The Gateway can take 5–15 minutes after the deploy to answer, and its
+   certificate up to an hour. Meanwhile use `kubectl port-forward -n "$NS" svc/<service-name> 8080:80`
+   and `http://localhost:8080/up`.
 
 2. Confirm the service is healthy. Maybe's Rails app exposes a public,
    unauthenticated health endpoint that the platform's own startup/liveness
    probes also target:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/up"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/up"   # expect 200
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. Maybe runs with `SELF_HOSTED =
-   "true"`, so the **first visitor** to reach the deployment registers the
-   initial administrator account through the web UI — there is no pre-seeded
-   admin credential in Secret Manager. Register the admin account promptly;
-   anyone with the URL who gets there first claims that role.
+3. Open `$URL` in a browser. Sign in as `admin_email` (default
+   `admin@example.com`) with the password from the secret
+   `secret-<tenant><hash>-maybefinance-admin-password`. The `maybefinance-prepare` job
+   created this administrator before the site was public, and later accounts need an invite code:
+
+   ```bash
+   SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~maybefinance AND name~admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"; echo
+   ```
 
 4. Confirm the background worker is alive — Sidekiq runs in-process inside
    the same pod as Rails/Puma, started only if Redis was reachable at boot:
@@ -156,14 +168,15 @@ export REGION="us-central1"           # the region you deploy into
 3. **Update the application version** by changing the version input in the
    RAD platform and applying it via **Update**; a new image builds `FROM
    ghcr.io/maybe-finance/maybe:<tag>` (via the app-specific `MAYBE_VERSION`
-   build ARG) and a rolling update replaces the pods.
+   build ARG), the old pod stops and a new one starts (the site uses shared
+   NFS storage), so expect a short interruption.
 
 4. **Manage secrets, storage, and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~maybefinance"
-   kubectl get jobs -n "$NS"          # db-init and maybefinance-migrate
+   kubectl get jobs -n "$NS"          # db-init, maybefinance-migrate, maybefinance-prepare
    ```
 
    Never rotate the `SECRET_KEY_BASE` secret after first boot — it invalidates
@@ -173,11 +186,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. maybefinancedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^maybefinance" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -221,12 +241,14 @@ platform-level diagnostics and do not change with Maybe releases.
   `PGSSLMODE=disable` on that loopback connection — check the sidecar
   container's logs alongside the app container's.
 - **Initialisation/migration job failed:** inspect the job and its pod logs,
-  checking `db-init` before `maybefinance-migrate` (the latter depends on
-  the former):
+  in this order: `db-init`, `maybefinance-migrate`, `maybefinance-prepare`
+  (each depends on the one before). The site does not start while it has no
+  administrator:
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-init-job-name>
   kubectl logs -n "$NS" job/<maybefinance-migrate-job-name>
+  kubectl logs -n "$NS" job/<maybefinance-prepare-job-name>
   ```
 - **Background jobs (account sync, imports, notifications) not firing:**
   usually means Sidekiq never started — check `REDIS_URL` resolved
@@ -234,9 +256,9 @@ platform-level diagnostics and do not change with Maybe releases.
   ```bash
   kubectl exec -n "$NS" deploy/<service-name> -- env | grep -E 'REDIS_URL|REDIS_HOST'
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
+- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm with `kubectl get gateway -n "$NS"` that the Gateway has an
+  address and is `PROGRAMMED`.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it.
 
@@ -259,7 +281,7 @@ deployment from RAD's records **without** destroying the cloud resources (it
 makes RAD forget the deployment). This removes everything the module created —
 the Kubernetes workload and namespace, Cloud SQL database, Secret Manager
 secrets, and the `storage`/`data` GCS buckets. Resources owned by
-**Services_GCP** (the VPC, GKE cluster, the shared Filestore NFS/Redis VM,
+**Services_GCP** (the VPC, GKE cluster, the shared NFS/Redis VM,
 shared Cloud SQL host, Artifact Registry) are managed separately and are not
 removed here.
 
@@ -269,8 +291,8 @@ removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds a custom wrapper image, deploys the GKE workload with a Cloud SQL Auth Proxy sidecar, Cloud SQL (PostgreSQL 15), NFS/Redis wiring, secrets, storage buckets, and runs `db-init` + `maybefinance-migrate` |
-| 2 — Access & verify | Manual | Connect to the cluster; `/up` health check passes; register the initial admin account in the UI; confirm Sidekiq started |
+| 1 — Deploy | Automated | Module builds a custom wrapper image, deploys the GKE workload with a Cloud SQL Auth Proxy sidecar, Cloud SQL (PostgreSQL 15), NFS/Redis wiring, secrets, storage buckets, and runs `db-init`, `maybefinance-migrate` and `maybefinance-prepare` |
+| 2 — Access & verify | Manual | Connect to the cluster; `/up` health check passes; sign in with the generated administrator password; confirm Sidekiq started |
 | 3 — Operate | Manual | Inspect workload, scale (keep `min_instance_count ≥ 1` for Sidekiq), update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database (Auth Proxy sidecar), init/migration-job, background-job, scheduling, and image-pull issues |

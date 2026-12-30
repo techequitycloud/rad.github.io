@@ -351,6 +351,8 @@ specific to or notable for CloudBeaver are listed; every other input is inherite
 | `enable_nfs` | `false` | NFS is off — CloudBeaver's workspace is on GCS, not NFS. |
 | `gcs_volumes` | `[]` | Additional GCS FUSE volume mounts (the workspace mount is added automatically). |
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 ### Group 13 — Jobs & Scheduled Tasks
 
 | Variable | Default | Description |

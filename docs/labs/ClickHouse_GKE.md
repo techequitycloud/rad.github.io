@@ -95,34 +95,37 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get all,pvc -n "$NS"
    ```
 
-   Confirm the StatefulSet shows `1/1`, the PVC is `Bound`, and the LoadBalancer
-   Service has an external IP on port **8123**.
+   Confirm the StatefulSet shows `1/1`, the PVC is `Bound`, and the Gateway
+   has an address (`kubectl get gateway -n "$NS"`).
 
 ---
 
 ## Task 2 — Connect & query [Manual]
 
-1. Retrieve the connection pieces — the LoadBalancer IP and the auto-generated
+1. Retrieve the connection pieces — the address and the auto-generated
    password from Secret Manager:
 
    ```bash
-   CH_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
 
    gcloud secrets list --project "$PROJECT" --filter="name~clickhouse-password"
    CH_SECRET=$(gcloud secrets list --project "$PROJECT" \
      --filter="name~clickhouse-password" --format="value(name)" --limit=1)
    CH_PASS=$(gcloud secrets versions access latest --secret="$CH_SECRET" --project "$PROJECT")
-   echo "Endpoint: http://$CH_IP:8123"
+   echo "Endpoint: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Verify liveness and authentication over HTTP:
 
    ```bash
-   curl -s "http://$CH_IP:8123/ping"            # expect: Ok.
-   curl -s "http://$CH_IP:8123/ping" | wc -c    # expect: non-zero (a 200 with an empty body is a failure)
-   echo "SELECT version()" | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
-   echo "SHOW DATABASES" | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+   curl -s "$URL/ping"            # expect: Ok.
+   curl -s "$URL/ping" | wc -c    # expect: non-zero (a 200 with an empty body is a failure)
+   echo "SELECT version()" | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
+   echo "SHOW DATABASES" | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    ```
 
    Check the response **body**, not just the status code — `/ping` must return the
@@ -146,17 +149,17 @@ export REGION="us-central1"           # the region you deploy into
    sets `CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1`):
 
    ```bash
-   cat <<'SQL' | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+   cat <<'SQL' | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    CREATE TABLE IF NOT EXISTS plausible_events_db.lab_check
      (id UInt32, note String, ts DateTime DEFAULT now())
      ENGINE = MergeTree ORDER BY id
    SQL
 
    echo "INSERT INTO plausible_events_db.lab_check (id, note) VALUES (1, 'survives-restart')" \
-     | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+     | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
 
    echo "SELECT * FROM plausible_events_db.lab_check" \
-     | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+     | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    ```
 
 ---
@@ -179,7 +182,7 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get pods -n "$NS" -w        # wait for 1/1 Running (Ctrl-C to stop)
 
    echo "SELECT * FROM plausible_events_db.lab_check" \
-     | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+     | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    # expect: 1  survives-restart  <timestamp>
    ```
 
@@ -195,7 +198,7 @@ export REGION="us-central1"           # the region you deploy into
 3. **Version pin** — check what is actually running versus what was configured:
 
    ```bash
-   echo "SELECT version()" | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+   echo "SELECT version()" | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    kubectl get statefulset -n "$NS" -o jsonpath='{.items[0].spec.template.spec.containers[0].image}'; echo
    ```
 
@@ -217,7 +220,7 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    echo "DROP TABLE plausible_events_db.lab_check" \
-     | curl -s "http://$CH_IP:8123/" --user "plausible:$CH_PASS" --data-binary @-
+     | curl -s "$URL/" --user "plausible:$CH_PASS" --data-binary @-
    ```
 
 ---
@@ -242,7 +245,7 @@ registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Single-node ClickHouse StatefulSet with a 30 GiB PVC, LoadBalancer on 8123, and a Secret Manager-managed password |
+| 1 — Deploy | Automated | Single-node ClickHouse StatefulSet with a 30 GiB PVC, a Gateway with HTTPS in front, and a Secret Manager-managed password |
 | 2 — Connect & query | Manual | Ping, authenticate, and query via `curl` and `clickhouse-client` using the Secret Manager password; create a marker row |
 | 3 — Operate | Manual | Read logs, restart the pod, prove the marker row survives (PVC persistence), verify the 24.12-alpine version pin |
 | 4 — Tear down | Automated | Delete (Trash) removes all module resources including the PVC and its data |

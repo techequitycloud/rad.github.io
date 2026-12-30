@@ -29,8 +29,8 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Connect to the GKE cluster and access the running workload, and claim the
-  administrator account.
+- Connect to the GKE cluster and access the running workload, and sign in as the
+  administrator.
 - Perform day-2 operations — inspect the workload, scale correctly, update the
   version, and manage the optional API key and PVC storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
@@ -97,9 +97,9 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its public address. Because
-   `service_type` defaults to `ClusterIP`, the public entry point is the
-   Gateway/HTTPRoute, not the Kubernetes Service directly:
+1. Confirm the workload is running and find its public address. The
+   public entry point is the Gateway/HTTPRoute; the Kubernetes Service behind it
+   is `ClusterIP`:
 
    ```bash
    kubectl get pods,svc,statefulset,pvc -n "$NS"
@@ -117,10 +117,18 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "http://<reserved-ip>.nip.io/"   # expect 200
    ```
 
-3. Open `http://<reserved-ip>.nip.io` in a browser **immediately**. Gokapi has no
-   pre-seeded admin credential — on first visit it serves its own first-run setup
-   wizard, and whoever reaches it first claims the administrator account. Because
-   the Gateway is public by default, don't leave this step for later.
+3. Read the generated administrator password (the secret's name is also the deployment
+   output `admin_password_secret`):
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~gokapi AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Open `http://<reserved-ip>.nip.io/admin` in a browser, sign in as `admin` with this
+   password, and change it. The account was created before the service was reachable, so
+   there is no setup wizard to complete. The secret keeps the old value.
 
 4. Confirm data is actually landing on the PVC once you've used the UI to
    upload a file:
@@ -149,7 +157,7 @@ export REGION="us-central1"           # the region you deploy into
 
 3. **Update the application version** by changing the version input in the RAD
    platform and applying it via **Update**. Gokapi's Dockerfile resolves the
-   platform's `latest` default to a pinned, known-good tag (`v1.9.6`) via an
+   platform's `latest` default to a pinned, known-good tag (`v2.2.4`) via an
    app-specific build argument, so leaving the version at `latest` is safe and
    reproducible; pin explicitly if you need a different release. A new image
    builds and the StatefulSet's single pod is replaced.
@@ -211,7 +219,7 @@ platform-level diagnostics and do not change with Gokapi releases.
 - **PVC stuck `Pending` / `Quota 'SSD_TOTAL_GB' exceeded`:** the default
   `stateful_pvc_storage_class = "standard-rwo"` is SSD-backed and draws the
   (often tight) regional SSD quota. Gokapi's I/O pattern does not need SSD-level
-  IOPS — override to HDD with `-var stateful_pvc_storage_class=standard` if
+  IOPS — override to HDD with `-var stateful_pvc_storage_class=rad-hdd-rwo` if
   quota is scarce.
   ```bash
   kubectl get pvc -n "$NS"
@@ -224,10 +232,9 @@ platform-level diagnostics and do not change with Gokapi releases.
   kubectl get gateway,httproute -n "$NS"
   gcloud compute addresses list --project="$PROJECT"
   ```
-- **Someone else claimed the administrator account first:** because the
-  first-run setup wizard is public and unauthenticated by default, there is no
-  built-in recovery — plan to claim it immediately after the workload becomes
-  reachable.
+- **The password from Secret Manager does not work:** the secret holds only the first
+  password of `admin`. It does not change when the password is changed in Gokapi, and
+  a site that was set up earlier does not use it.
 - **Optional API key secret not found:** confirm `enable_api_key` was set to
   `true` at deploy time — it defaults to `false` and no secret is created
   otherwise.
@@ -244,8 +251,9 @@ section for setting-specific gotchas (including why `max_instance_count` and
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes
 StatefulSet, namespace, the PVC (and with it the SQLite database and every
-uploaded file — there is no separate backup of this data by default), the
-optional API key secret, and Artifact Registry images. Resources owned by
+uploaded file), the backups bucket with the scheduled backups of that disk (copy an
+archive out first if you want to keep one), the
+administrator password and optional API key secrets, and Artifact Registry images. Resources owned by
 **Services_GCP** (the VPC, GKE cluster, Artifact Registry) are managed
 separately and are not removed here.
 
@@ -256,8 +264,8 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys a single-pod StatefulSet with a 20Gi PVC, a public Gateway with a reserved static IP, and builds the pinned Gokapi image |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; claim the first-run admin account immediately (public by default) |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect workload, keep scaling at 1, update version, manage optional API key/PVC |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
-| 5 — Troubleshoot | Manual | Diagnose pod, PVC/SSD-quota, Gateway, admin-claim race, and image-pull issues |
+| 5 — Troubleshoot | Manual | Diagnose pod, PVC/SSD-quota, Gateway, sign-in, and image-pull issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources, including the SQLite DB and uploads |

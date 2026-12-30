@@ -58,8 +58,8 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform builds a thin wrapper image over `codercom/code-server` (mirrored
    into Artifact Registry via Cloud Build), provisions the Cloud Run service
-   (port 8080, 1 vCPU / 1 GiB, `gen2` execution environment), mounts a dedicated GCS
-   **workspace bucket** via GCS FUSE at `/home/coder`, and generates a random editor
+   (port 8080, 1 vCPU / 1 GiB, `gen2` execution environment), mounts the site's
+   folder on the shared **file server** (NFS) at `/home/coder`, and generates a random editor
    `PASSWORD` in Secret Manager. There is **no Cloud SQL instance and no Redis** —
    code-server has no database. First deploys typically take **10–20 minutes** (the
    container build dominates — there is no database to wait for).
@@ -114,14 +114,18 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 4. Verify persistence: create a file or install an extension in the editor, then
-   confirm it lands in the workspace bucket — everything under `/home/coder`
-   (settings, keybindings, extensions, open projects) lives on GCS FUSE:
+   start a new container and look for it again. Everything under `/home/coder` (settings, keybindings,
+   extensions, open projects) is on the shared file server:
 
    ```bash
-   WORKSPACE_BUCKET=$(gcloud storage buckets list --project="$PROJECT" \
-     --filter="name~codeserver" --format="value(name)" --limit=1)
-   gcloud storage ls "gs://$WORKSPACE_BUCKET/"
+   gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --format="yaml(spec.template.spec.volumes)"          # expect: nfs, with the site's own path
+   gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --update-labels=restarted=$(date +%s)
    ```
+
+   Reload the editor: the file is still there. The storage bucket whose name ends in `-storage` stays empty; it
+   holds the workspace only when `enable_nfs = false`, where installing an extension fails.
 
 ---
 
@@ -145,7 +149,7 @@ export REGION="us-central1"          # the region you deploy into
 
 3. **Update the application version** by changing the version input via **Update** on
    the deployment details page; a new image builds and a new revision rolls out.
-   There are no migrations — code-server has no schema. `latest` pins to `4.99.1` at
+   There are no migrations — code-server has no schema. `latest` pins to `4.151.0` at
    build time; pin a specific release in production.
 
 4. **Manage secrets and storage:**
@@ -153,13 +157,14 @@ export REGION="us-central1"          # the region you deploy into
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~codeserver"
    gcloud storage buckets list --project="$PROJECT" --filter="name~codeserver"
-   # One-off workspace backup:
-   gcloud storage cp -r "gs://$WORKSPACE_BUCKET" "gs://<your-backup-bucket>/codeserver-$(date +%F)"
+   # The nightly backups of the workspace:
+   gcloud storage ls -l "gs://$(gcloud storage buckets list --project="$PROJECT" \
+     --filter="name~codeserver AND name~backups" --format="value(name)" --limit=1)/**"
    ```
 
 5. **There is no database session to open.** `database_type = "NONE"` — no Cloud SQL
    instance, no db-init job, no database password. The only durable state is the
-   workspace bucket.
+   workspace on the shared file server.
 
 ---
 
@@ -202,8 +207,8 @@ platform-level diagnostics and do not change with code-server releases.
 - **Login rejected:** re-read the `PASSWORD` secret (Task 2, step 3) — the value is
   injected as the container's `PASSWORD` env var; a new secret version only takes
   effect on the next revision.
-- **Workspace state missing / extensions gone:** confirm the workspace bucket exists
-  and the execution environment is `gen2` (GCS FUSE cannot mount under `gen1` — the
+- **Workspace state missing / extensions gone:** confirm that `enable_nfs` is still `true`
+  and the execution environment is `gen2` (NFS cannot mount under `gen1` — the
   plan-time validation catches this, but verify if the module was overridden).
 - **Editor slow / OOM kills:** raise `memory_limit` (heavy language servers can OOM
   below 1 GiB) via the RAD **Update** flow and watch the memory chart in Monitoring.
@@ -227,9 +232,9 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds the image and provisions Cloud Run + the GCS workspace bucket + the `PASSWORD` secret (no DB, no Redis) |
+| 1 — Deploy | Automated | Module builds the image and provisions Cloud Run + the workspace on the shared file server + the `PASSWORD` secret (no DB, no Redis) |
 | 2 — Access & verify | Manual | Understand the default public (`all`) ingress; `/healthz` passes; retrieve the password and log in; verify workspace persistence |
-| 3 — Operate | Manual | Inspect revisions, keep single-instance scaling, update version, back up the workspace bucket |
+| 3 — Operate | Manual | Inspect revisions, keep single-instance scaling, update version, look at the backups |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics; understand when the uptime check exists |
 | 5 — Troubleshoot | Manual | Diagnose ingress, probe-path, password, workspace, memory, build, and IAM issues |
-| 6 — Tear down | Automated | Delete (Trash) removes all module resources including the workspace bucket |
+| 6 — Tear down | Automated | Delete (Trash) removes all module resources including the workspace and its backups |

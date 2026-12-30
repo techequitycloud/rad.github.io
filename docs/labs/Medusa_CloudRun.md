@@ -129,7 +129,7 @@ export REGION="us-central1"          # the region you deploy into
      --secret="$ADMIN_SECRET" --project="$PROJECT")
    echo "Admin password: $ADMIN_PASSWORD"
    # Admin email is whatever admin_email was set to at deploy time
-   # (default: admin@techequity.cloud)
+   # (default: admin@example.com)
    ```
 
 3. Open `$SERVICE_URL/app` in a browser — Medusa serves its built-in Admin UI
@@ -165,7 +165,7 @@ export REGION="us-central1"          # the region you deploy into
    there is no upstream image, this triggers a full Cloud Build rebuild
    (~10 minutes for the build step) from source. `application_version` itself
    doesn't even select what gets rebuilt (the Dockerfile has no `ARG`
-   consuming it); only `MEDUSA_STARTER_REF` (fixed to the `main` branch of
+   consuming it); only `MEDUSA_STARTER_REF` (a fixed commit of
    `dtc-starter`) determines what code is pulled.
 
 4. **Manage secrets:**
@@ -178,11 +178,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. medusademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^medusa" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -268,8 +275,8 @@ conflict with the Terraform state), use **Purge** instead (from the same **Delet
 deployment from RAD's records **without** destroying the cloud resources (it
 makes RAD forget the deployment). This removes everything the module created —
 the Cloud Run service, Cloud SQL database, Secret Manager secrets, and
-Artifact Registry images (plus any GCS bucket, if `enable_gcs_storage` was
-enabled). Resources owned by **Services_GCP** (the VPC, shared Cloud SQL,
+Artifact Registry images, and the storage bucket with every uploaded product
+picture in it. Copy the pictures out first if you want to keep them. Resources owned by **Services_GCP** (the VPC, shared Cloud SQL,
 registry) are managed separately and are not removed here.
 
 ---

@@ -264,13 +264,13 @@ Cloud Run uses Direct VPC Egress to reach Cloud SQL. Because `enable_cloudsql_vo
 
 ### E. Initialization & Bootstrap
 
-A `db-init` Cloud Run Job is automatically provisioned by `Formbricks Common` when `initialization_jobs` is left as the default empty list. It uses a PostgreSQL-compatible image and executes `Formbricks_Common/scripts/db-init.sh`, which performs idempotent database and user creation before the Formbricks service starts.
+A `db-init` Cloud Run Job is automatically provisioned by `Formbricks Common`. It uses a PostgreSQL-compatible image and executes `Formbricks_Common/scripts/db-init.sh`, which performs idempotent database and user creation before the Formbricks service starts.
 
 **Prisma migrations** are managed by Formbricks itself at container startup (`PRISMA_MIGRATE=false` is set to disable forced migration, as Formbricks runs its own Prisma migration logic on boot).
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Formbricks Common` to supply the default `db-init` job. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Formbricks Common` supplies the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 
 ---
@@ -301,11 +301,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -380,7 +380,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -444,7 +444,7 @@ Redis is **enabled by default** (`enable_redis = true`). Formbricks uses Redis f
 | `enable_redis` | 21 | `true` | Enables Redis for Formbricks caching and rate limiting. Recommended for all deployments. |
 | `redis_host` | 21 | `""` | Redis server hostname or IP. Leave blank to use the NFS server IP. |
 | `redis_port` | 21 | `'6379'` | Redis server TCP port (string). |
-| `redis_auth` | 21 | `""` | Redis AUTH password. Sensitive — never stored in state. |
+| `redis_auth` | 21 | `""` | Redis AUTH password. Hidden in plans and logs, but a copy can be stored in the Terraform state. |
 
 ### B. Email (SMTP)
 
@@ -724,7 +724,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |
 | `custom_sql_scripts_path` | 9 | `""` | Path prefix within the bucket. |
@@ -751,7 +751,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Formbricks Common` to supply the default `db-init` job. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Formbricks Common` supplies the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring scheduled Cloud Run Jobs. |
 | `startup_probe` | 14 | `{ type="TCP", initial_delay_seconds=0, period_seconds=1, failure_threshold=230 }` | Startup probe on the container port. |
 | `liveness_probe` | 14 | `{ path="/api/v2/health", initial_delay_seconds=15, failure_threshold=3 }` | Liveness probe. |

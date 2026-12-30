@@ -28,8 +28,8 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running service, including the self-service first-run
-  registration flow.
+- Access and verify the running service, including the first sign-in as
+  administrator.
 - Perform day-2 operations — inspect, scale (understanding why it's fixed at one
   instance), update, and manage storage.
 - Observe the service with Cloud Logging and Cloud Monitoring.
@@ -68,9 +68,10 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service (no Cloud SQL — LubeLogger's default
    mode uses an internal embedded LiteDB database file), two Cloud Storage buckets
-   (`storage` for app data, `dpkeys` for ASP.NET Core Data Protection keys), and
-   mirrors the official prebuilt image into Artifact Registry. There is no build
-   step and no database-initialisation job, so first deploys are fast — typically
+   (`storage` for app data, `dpkeys` for ASP.NET Core Data Protection keys), a Secret
+   Manager secret with the first administrator's password, and builds a thin wrapper
+   image from the official LubeLogger image with Cloud Build. There is no
+   database-initialisation job, so first deploys are fast — typically
    **5–10 minutes**.
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -96,12 +97,14 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/Login"   # expect 200
    ```
 
-2. Open `$SERVICE_URL/Login` in a browser. There is **no pre-seeded admin
-   credential** — click **Register** and create the first account (name, email,
-   password). Because `EnableAuth = "true"` is on by default, this is the ONLY way
-   to gain access; the app root `/` redirects unauthenticated visitors to `/Login`.
-   Complete this step immediately after deploy, since the Register form itself is
-   reachable by anyone with the URL until a first account exists.
+2. **Sign in** as `siteadmin` (the input `admin_username`) with the generated password, then change it in LubeLogger:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~lubelogger.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Strangers cannot create an account.
 
 3. After logging in, add a vehicle and a maintenance/fuel record to confirm the
    database write path (embedded LiteDB, persisted on the `storage` GCS volume) is
@@ -126,9 +129,8 @@ export REGION="us-central1"          # the region you deploy into
    to horizontally scale this module in its default (embedded LiteDB) configuration.
 
 3. **Update the application version tag** by changing `application_version` in the
-   RAD platform and applying it via **Update**; since the image is prebuilt (not
-   custom-built), this directly selects the corresponding
-   `ghcr.io/hargata/lubelogger` release tag and a new revision rolls out.
+   RAD platform and applying it via **Update**; the wrapper image is rebuilt from the
+   corresponding `ghcr.io/hargata/lubelogger` release tag and a new revision rolls out.
 
 4. **Inspect storage:**
 
@@ -181,8 +183,8 @@ platform-level diagnostics and do not change with LubeLogger releases.
 - **`/` returns a redirect/401 instead of the app:** expected behaviour when
   `EnableAuth = "true"` and you are not logged in — the app root is
   `[Authorize]`-gated. Go to `/Login` directly.
-- **Image build failed:** review Cloud Build history — the module mirrors the
-  official image; a failure here usually indicates a GHCR rate limit or transient
+- **Image build failed:** review Cloud Build history — the module builds its
+  wrapper from the official image; a failure here usually indicates a GHCR rate limit or transient
   network issue, not an application bug.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
@@ -201,8 +203,8 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, two Cloud Storage buckets, and mirrors the prebuilt image (no database, no build step) |
-| 2 — Access & verify | Manual | Health check passes; register the first account and confirm a record persists |
+| 1 — Deploy | Automated | Module provisions Cloud Run, two Cloud Storage buckets and the administrator password, and builds the wrapper image (no database) |
+| 2 — Access & verify | Manual | Health check passes; sign in as `siteadmin` and confirm a record persists |
 | 3 — Operate | Manual | Inspect revisions, understand the fixed single-instance constraint, update version, inspect storage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, storage/persistence, session, and build issues |

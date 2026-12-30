@@ -58,7 +58,7 @@ export PG_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~POSTGRES" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 # Discover the NFS/Redis VM (if created)
 export NFS_VM=$(gcloud compute instances list \
@@ -97,7 +97,7 @@ Variables are configured in the module configuration form in the RAD platform. T
 | `project_id` | _(required)_ | GCP project ID to deploy into |
 | `tenant_id` | `demo` | **Prefix of every resource name** (lowercase letters/numbers only, no hyphens — enforced). Application modules must use this same value to bind to this foundation. Never change after first deploy. |
 | `availability_regions` | `['us-central1']` | List of regions for subnets and resources; first entry is the primary region. A second region enables cross-region read replicas. |
-| `subnet_cidr_range` | `['10.0.0.0/24']` | CIDR ranges for VPC subnets, one per region (at least one per region is enforced). The VPC network name is derived automatically from the tenant — it is not a configurable variable. |
+| `subnet_cidr_range` | `['10.0.0.0/22']` | CIDR ranges for VPC subnets, one per region (at least one per region is enforced). The VPC network name is derived automatically from the tenant — it is not a configurable variable. |
 | `support_users` | `[]` | Extra recipients for **billing budget** alerts only, and only when `create_billing_budget = true` (merged with `budget_alert_emails`). Grants no IAM and does not feed Cloud Monitoring alerts — those come from `notification_alert_emails` plus `configure_email_notification`. Inert while `create_billing_budget = false`. |
 | `resource_labels` | `{}` | Labels applied to all provisioned resources |
 | `create_postgres` | `false` | Provision a Cloud SQL PostgreSQL instance. Off by default — the lab tfvars below sets it explicitly. |
@@ -115,7 +115,7 @@ Variables are configured in the module configuration form in the RAD platform. T
 | `create_google_kubernetes_engine` | `false` | Provision one or more GKE Autopilot/Standard clusters |
 | `enable_vulnerability_scanning` | `false` | Scan-on-push CVE scanning for Artifact Registry images (low cost, high value) |
 | `enable_cmek` | `false` | Encrypt resources with Customer-Managed Encryption Keys via Cloud KMS (decide at first deploy) |
-| `enable_binary_authorization` | `false` | Enable Binary Authorization image policy enforcement (start in `ALWAYS_ALLOW`) |
+| `enable_binary_authorization` | `false` | Prepare Binary Authorization: attestor, signing key and the image check on the GKE clusters. The default policy (`ALWAYS_ALLOW`) blocks nothing |
 | `enable_vpc_sc` | `false` | Create a VPC Service Controls perimeter around the project (start in `vpc_sc_dry_run = true`) |
 | `enable_security_command_center` | `false` | Enable Security Command Center for centralised security findings |
 | `configure_email_notification` | `false` | Create Cloud Monitoring alert policies for CPU, memory, and disk (supply `notification_alert_emails`) |
@@ -229,7 +229,7 @@ export PG_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~POSTGRES" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 export NFS_VM=$(gcloud compute instances list \
   --project=${PROJECT} \
@@ -320,7 +320,7 @@ gcloud iam service-accounts list \
   --format="table(displayName,email,disabled)"
 ```
 
-**Expected result:** Four service accounts are listed — `cloudbuild-sa-*`, `clouddeploy-sa-*`, `cloudrun-sa-*`, and `app-nfs-sa-*` — each with the naming suffix from the deployment ID.
+**Expected result:** Five service accounts are listed — `jobs-sa-*` (setup and backup jobs), `cloudbuild-sa-*`, `clouddeploy-sa-*`, `cloudrun-sa-*`, and `app-nfs-sa-*` — each with the naming suffix from the deployment ID.
 
 Inspect the IAM bindings for the Cloud Run service account:
 
@@ -337,7 +337,7 @@ gcloud projects get-iam-policy ${PROJECT} \
   --format="table(bindings.role)"
 ```
 
-**Expected result:** The Cloud Run SA holds roles including `run.admin`, `secretmanager.secretAccessor`, `storage.objectAdmin`, `cloudsql.client`, and `vpcaccess.user`.
+**Expected result:** The Cloud Run SA holds roles including `storage.objectAdmin`, `cloudsql.client`, and `vpcaccess.user`. It holds **no** project-level Secret Manager role: secrets are granted one by one. `gcloud secrets get-iam-policy secret-<instance>-root-password` lists only `jobs-sa-<tenant>` as `secretAccessor`: the jobs need the root password, a site does not.
 
 > **REST API equivalent:**
 > ```bash
@@ -453,7 +453,7 @@ export MY_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~MYSQL" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 gcloud sql instances describe ${MY_INSTANCE} \
   --project=${PROJECT} \
@@ -688,7 +688,7 @@ Applies when `enable_binary_authorization = true`:
 gcloud container binauthz policy export --project=${PROJECT}
 ```
 
-**Expected result:** A Binary Authorization policy is returned showing the configured `evaluationMode` (`ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, or `ALWAYS_DENY`).
+**Expected result:** A Binary Authorization policy is returned showing its `evaluationMode`. With `ALWAYS_ALLOW`, the default, every image runs; only `REQUIRE_ATTESTATION` protects.
 
 List configured attestors:
 

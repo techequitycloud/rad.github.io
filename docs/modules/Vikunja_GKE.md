@@ -473,6 +473,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `binauthz_evaluation_mode` is declared for convention parity and is **not
 referenced**.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |

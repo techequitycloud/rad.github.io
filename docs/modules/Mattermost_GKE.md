@@ -334,6 +334,8 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-12--cicd).
 
 The following CI/CD variables are available: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`, `binauthz_evaluation_mode` (default `"ALWAYS_ALLOW"`; options: `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY`).
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ---
 
 ## Group 8: Jobs & Scheduled Tasks
@@ -533,7 +535,7 @@ Available variables: `enable_pod_disruption_budget`, `pdb_min_available`, `enabl
 | `enable_redis` | `false` | `true` / `false` | Has no effect (see above). |
 | `redis_host` | `""` | Hostname or IP address | The hostname or IP address of the Redis server. Leave blank to use the automatically discovered NFS server IP (the platform's default co-hosted Redis). Override with an explicit IP or hostname when using a dedicated Redis instance such as Google Cloud Memorystore. Example: `"10.128.0.10"`. |
 | `redis_port` | `"6379"` | Port number string | TCP port for the Redis server. The default `6379` is the standard Redis port. Change only if your Redis instance is configured to listen on a non-standard port. |
-| `redis_auth` | `""` | String *(sensitive)* | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For Memorystore instances with AUTH enabled, set this to the instance's AUTH string. Treated as sensitive — not stored in Terraform state in plaintext. |
+| `redis_auth` | `""` | String *(sensitive)* | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For Memorystore instances with AUTH enabled, set this to the instance's AUTH string. Hidden in plans and logs, but a copy can be stored in the Terraform state. |
 
 ### Validating Group 15 Settings
 

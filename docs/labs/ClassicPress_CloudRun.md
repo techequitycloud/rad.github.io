@@ -70,12 +70,12 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform builds a thin custom image (`FROM classicpress/classicpress`) via
    Cloud Build, provisions the Cloud Run service, a Cloud SQL for MySQL 8.0 database
-   with its Secret Manager secrets (`CLASSICPRESS_SALT_SEED` and the database
-   password), a Filestore (NFS) instance (`enable_nfs = true` by default), two Cloud
-   Storage buckets (`data` and `classicpress-uploads`), and runs a one-shot
+   with its Secret Manager secrets (`CLASSICPRESS_SALT_SEED`, the setup password and the
+   database password), mounts the shared NFS server (`enable_nfs = true` by default),
+   creates two Cloud Storage buckets (`data` and `classicpress-uploads`), and runs a one-shot
    database-initialisation job (`db-init`) that creates the application database and
-   user. First deploys take roughly **15–30 minutes** (Cloud SQL and Filestore
-   creation dominate).
+   user. First deploys take roughly **15–30 minutes** (Cloud SQL creation
+   and the image build dominate).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -101,11 +101,20 @@ export REGION="us-central1"          # the region you deploy into
    # expect 200 (already installed) or 302 (redirect to the first-run installer)
    ```
 
-2. Open `$SERVICE_URL` in a browser. On a fresh database, ClassicPress redirects to
-   `/wp-admin/install.php` — complete the installer (site title, admin username,
-   password, and email) to create the schema and the admin account. There is
-   **no pre-seeded admin credential** in Secret Manager; the installer is the only
-   way to set one.
+2. Open `$SERVICE_URL` in a browser. On a fresh database, ClassicPress leads to its installer,
+   `/wp-admin/install.php`. The installer first asks for a **setup password**, so that
+   only you can set the site up. It is in the secret named by the output
+   `setup_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~classicpress-setup-password" --format="value(name)" | head -1)"
+   ```
+
+   Enter it, then complete the installer (site title, admin username, password, and
+   email) to create the schema and the admin account. You choose the administrator's
+   name and password yourself; the module does not store them in Secret Manager. A site
+   that is already set up does not ask for the setup password.
 
 3. Log in at `$SERVICE_URL/wp-login.php` with the account you just created and
    confirm the dashboard loads.
@@ -145,16 +154,23 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. classicpressdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^classicpress" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Uploaded media, plugins, and themes persist across cold starts by default.**
    This module defaults to `min_instance_count = 0` (scale-to-zero) and
-   `enable_nfs = true`, which mounts Filestore at `/var/www/html/wp-content` — the
+   `enable_nfs = true`, which mounts the NFS share at `/var/www/html/wp-content` — the
    directory where ClassicPress (a WordPress fork) reads and writes uploaded media,
    installed plugins, and themes. The upstream entrypoint's first-boot copy logic
    explicitly skips an existing `wp-content` directory rather than overwriting it,
@@ -205,11 +221,11 @@ platform-level diagnostics and do not change with ClassicPress releases.
 
 - **Uploaded files or installed plugins appear to disappear after an idle
   period:** with the default `enable_nfs = true`, `wp-content` (uploads, plugins,
-  themes) is mounted on Filestore at `/var/www/html/wp-content` and should survive
+  themes) is on the NFS share at `/var/www/html/wp-content` and should survive
   scale-to-zero cold starts — the upstream entrypoint's copy logic skips that
   directory rather than overwriting it. If content genuinely disappears, first
-  confirm `enable_nfs` wasn't disabled and that the Filestore instance is
-  `READY` (`gcloud filestore instances list --project="$PROJECT"`) rather than
+  confirm `enable_nfs` wasn't disabled and that the file server is
+  running (`gcloud compute instances list --project="$PROJECT" --filter="name~nfs"`) rather than
   assuming persistence is broken by design. Compare `wp-content/uploads` file counts
   before and after an idle period long enough to trigger scale-to-zero, or check
   that revision/instance identity changed:
@@ -218,8 +234,8 @@ platform-level diagnostics and do not change with ClassicPress releases.
   ```
 - **Revision unhealthy / service won't serve:** inspect the latest revision and its
   logs for startup errors, and confirm env vars and secrets resolved. The startup
-  probe is TCP on port 80 with a generous `failure_threshold = 20`, giving the
-  upstream entrypoint time to populate `/var/www/html` on first boot.
+  probe is TCP on port 80 and allows about five and a half minutes
+  (`failure_threshold = 330`, one try a second), giving the upstream entrypoint time to populate `/var/www/html` on first boot.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
@@ -230,9 +246,10 @@ platform-level diagnostics and do not change with ClassicPress releases.
   `wp-content` (via NFS) persist. If the installer appears to run again, check that
   the database schema was actually written on the prior attempt — `db-init` only
   creates the empty database and user; the installer itself must complete
-  successfully to create the schema and admin account. Re-running the installer
+  successfully to create the schema and admin account. The installer asks for the setup
+  password again (Task 2, step 2). Re-running the installer
   against an already-populated database is not safe; verify the schema state first
-  with `gcloud sql connect` before retrying.
+  in Cloud SQL Studio before retrying.
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE` and
   the `db-init` job completed successfully. MySQL is reached over private-IP TCP by
   default (`enable_cloudsql_volume = false`); no SSL configuration is required.
@@ -254,9 +271,9 @@ NFS-backed persistence mechanism above).
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
-Cloud SQL database, Secret Manager secrets, Filestore instance, GCS buckets, and
+Cloud SQL database, Secret Manager secrets, GCS buckets, and
 Artifact Registry images. Resources owned by **Services_GCP** (the VPC, shared Cloud
-SQL, registry) are managed separately and are not removed here.
+SQL, NFS server, registry) are managed separately and are not removed here.
 
 ---
 
@@ -264,8 +281,8 @@ SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), Filestore, secrets, storage buckets, and runs `db-init` |
-| 2 — Access & verify | Manual | Reachability check passes; complete the first-run installer to create the admin account |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), NFS mount, secrets, storage buckets, and runs `db-init` |
+| 2 — Access & verify | Manual | Reachability check passes; enter the setup password and complete the installer to create the admin account |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access; confirm NFS-backed upload/plugin/theme persistence across cold starts |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues; verify NFS-backed uploads/plugins persistence across cold starts |

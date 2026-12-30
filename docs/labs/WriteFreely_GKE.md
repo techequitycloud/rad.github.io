@@ -9,31 +9,84 @@ description: "Hands-on lab: deploy WriteFreely on GKE Autopilot in your own Goog
 
 ## Overview
 
-**Estimated time:** 45–90 minutes
+**Estimated time:** core path (Tasks 1–2) about 40–55 minutes, most of it waiting for the first
+deploy and the Gateway certificate; each feature lab 15–40 minutes; every lab end to end about
+9 hours.
 
-WriteFreely is an open-source, minimalist, federated blogging platform written in
-Go — a lightweight Medium alternative for publishing clean, distraction-free
-writing. This lab takes you through the full operational lifecycle of the
-**WriteFreely on GKE Autopilot** module on Google Cloud: deploy it, access and
-verify it, run it day-to-day, observe it, diagnose common problems, and tear it
-down.
+WriteFreely is an open-source, minimalist blogging platform written in Go. The **WriteFreely on
+GKE Autopilot** module runs it as a Kubernetes Deployment on the shared GKE Autopilot cluster,
+listening on port 8080. It reaches a MySQL 8.0 database on Cloud SQL through a Cloud SQL Auth Proxy
+sidecar in the same pod (`DB_HOST = 127.0.0.1`), and is published through a Gateway with a
+Google-managed certificate on a `<a-b-c-d>.nip.io` hostname. It is a thin wrapper: the
+WriteFreely-specific pieces come from the shared WriteFreely application configuration — a small
+custom image built `FROM writeas/writefreely` (a `latest` version is pinned to the `0.12.0` base)
+whose start-up script renders `config.ini` from the injected `DB_*` variables and the public URL,
+writes the three AES-256 key files from Secret Manager, runs `writefreely db init` (retried up to
+five times) and then serves behind nginx; the three key secrets; the `db-init` job that creates
+the MySQL database and user; the `writefreely-first-admin` job that creates the administrator;
+and a `writefreely-uploads` bucket. Everything else — networking, secrets,
+jobs, backups, security and monitoring — comes from the App_GKE foundation. WriteFreely keeps all
+of its content in MySQL; it uses no shared filesystem and no Redis, so both are off by default.
 
-The lab focuses on operating the **GKE module and the Google Cloud platform**,
-not on WriteFreely product features. For the complete list of provisioned
-services and every configuration input (organised by group), see the
-[Configuration Guide](https://docs.radmodules.dev/docs/modules/WriteFreely_GKE) —
-this lab deliberately does not duplicate that detail so it stays accurate over time.
+This lab is about operating the **GKE module and the Google Cloud platform**, not WriteFreely's
+writing features. It is many labs in one: everyone deploys and verifies a baseline, then you pick
+the feature labs you care about from the menu below.
+
+### How this lab is organised
+
+- **Part 1 — Core (Tasks 1–2).** Deploy a baseline with the defaults and verify it, including
+  creating the first WriteFreely account safely. Everyone does this.
+- **Part 2 — Feature labs.** One lab per variable group on the deployment form, numbered by
+  group (Lab 4 = Group 4). After the baseline they are independent of each other and can be run
+  in any order. Each states its objective, time, cost and prerequisites, then walks you through
+  configure → apply → verify → explore → revert.
+- **Part 3 — Operate, observe, troubleshoot, tear down (Tasks 3–6).**
+
+### What was tested, and how
+
+This lab was put together from tests of the shared Foundation code and earlier deployments of this
+catalogue. Not every step was run again on this module. Each *Verify* step says what it rests on:
+
+- *Verified on* another module: the step was run there, and this module uses the same Foundation
+  code.
+- *Code only*: the step describes what the code does and has not been run.
+
+### Lab menu
+
+| Lab | Group | Objective (what you will be able to do) | Time | Adds cost? | External setup |
+|---|---|---|---|---|---|
+| Task 1 | 1 | Deploy WriteFreely with defaults, sign in as the administrator the module created, and find every resource it created | 40–55 min | Baseline | None |
+| [Lab 2](#lab-2--deployment-identity-group-2) | 2 | Route monitoring alerts to people and stamp cost-attribution labels on every resource, then see the dashboard and alerts that appear | 15 min | No (alert/dashboard only) | None |
+| [Lab 3](#lab-3--application-identity-group-3) | 3 | Rename what operators see (dashboard, descriptions) without touching resource names, and understand which identity fields are immutable | 10 min | No | None |
+| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Size and scale the workload with the HPA, choose VPA vs HPA, and learn which runtime settings take effect only at creation | 30 min | Yes (more pods) | None |
+| [Lab 5](#lab-5--environment-variables--secrets-group-5) | 5 | Inject plain configuration and Secret Manager secrets into the pod, and watch credential-looking values get moved into a Kubernetes Secret automatically | 20 min | Negligible | None (you create one secret) |
+| [Lab 6](#lab-6--gke-backend--cluster-group-6) | 6 | Lock the namespace down with a NetworkPolicy, prove WriteFreely still reaches MySQL, and tune shutdown and rollout timing | 25 min | No | Service mesh / multi-cluster need platform features (optional) |
+| [Lab 7](#lab-7--statefulset--pvc-group-7) | 7 | Convert the workload to a StatefulSet with a per-pod persistent disk and **prove** persistence with a write–restart–read | 35 min | Yes (a 10 GiB disk per pod) | None |
+| [Lab 8](#lab-8--resource-quota-group-8) | 8 | Cap what the namespace may consume with a ResourceQuota sized so rolling updates still work | 15 min | No | None |
+| [Lab 9](#lab-9--reliability-group-9) | 9 | Keep the app available during node upgrades with a PodDisruptionBudget and spread replicas across zones | 20 min | Yes (a second pod) | None |
+| [Lab 10](#lab-10--observability-group-10) | 10 | Tune startup/liveness/readiness probes (which also drive the Gateway health check), and add an uptime check and a custom alert | 25 min | Small (uptime check) | None |
+| [Lab 11](#lab-11--workload-automation-group-11) | 11 | Run ordered initialization Jobs, a scheduled CronJob and a sibling service the app reaches by injected URL | 30 min | Small (one extra pod) | None |
+| [Lab 12](#lab-12--cicd-group-12) | 12 | Sign the image for Binary Authorization and read the policy; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline | 20 min (BinAuthz) | No | **CI/CD and Cloud Deploy need a GitHub repo + token** |
+| [Lab 13](#lab-13--nfs-storage-group-13) | 13 | Move the shared NFS mount, prove files survive a restart, and see why NFS is also what provides Redis | 20 min | No | None |
+| [Lab 14](#lab-14--cloud-storage-group-14) | 14 | Provision a bucket, mount it into the pod with GCS Fuse, write to it as the non-root app user, and encrypt it with CMEK | 30 min | Small (bucket, KMS key) | None |
+| [Lab 15](#lab-15--redis-cache-group-15) | 15 | Point the app at a Redis host/port and see how setting a password changes what is injected | 15 min | No | None |
+| [Lab 16](#lab-16--database-backend-group-16) | 16 | Find WriteFreely's real MySQL identity, add host/port aliases, and rotate the database password with a planned restart | 35 min | Small (rotation job) | None |
+| [Lab 17](#lab-17--backup--maintenance-group-17) | 17 | Schedule the database export CronJob, run a backup on demand, and restore the bundled sample backup | 25 min | Small (backup bucket) | None (a sample `backup.sql` is staged for you) |
+| [Lab 18](#lab-18--custom-sql-scripts-group-18) | 18 | Run your own ordered SQL scripts from a GCS bucket against the app database | 20 min | Negligible | You stage one bucket |
+| [Lab 19](#lab-19--access--networking-group-19) | 19 | Put the app behind the Gateway API load balancer with a zero-config `nip.io` HTTPS certificate (or your own domain) and control its static IP | 40 min | Yes (global LB + IP) | Own domain optional (DNS record) |
+| [Lab 20](#lab-20--identity-aware-proxy-group-20) | 20 | Require Google sign-in in front of the app with IAP | 30 min | Small | **OAuth consent screen + OAuth client** |
+| [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attach a Cloud Armor WAF that blocks SQLi/XSS and rate-limits, and see what `enable_cdn` does and does not do | 35 min | Yes (Armor policy, LB) | None |
+| [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Turn on project audit logging; read through a VPC Service Controls perimeter in dry-run | 15 min | Yes (log volume) | **VPC-SC needs an organisation** |
 
 ## Objectives
 
 By the end of this lab you will be able to:
 
-- Deploy the module from the RAD platform and locate the resources it provisions.
-- Connect to the GKE cluster and access the running blog.
-- Perform day-2 operations — inspect, scale, update, and manage secrets and the database.
-- Observe the workload with Cloud Logging and Cloud Monitoring.
-- Diagnose and resolve the most common deployment and runtime issues.
-- Tear the deployment down cleanly.
+- Deploy WriteFreely from the RAD platform, sign in as the administrator the module created, and
+  locate every resource it provisions in the cluster and the project.
+- Change any group of settings on a running deployment, and prove each change took effect by
+  reading the deployed workload, job, bucket, secret or policy back.
+- Operate, observe, troubleshoot and tear down the deployment.
 
 ## Prerequisites
 
@@ -43,230 +96,2143 @@ By the end of this lab you will be able to:
   already exists in the target project and provisions it before this module if
   not (see Task 1).
 - A Google Cloud project with **billing enabled**.
-- **gcloud CLI** and **kubectl** installed; `gcloud auth login` and
+- **gcloud CLI** and **kubectl** installed, plus the `gke-gcloud-auth-plugin`
+  (`gcloud components install gke-gcloud-auth-plugin`); `gcloud auth login` and
   `gcloud auth application-default login` completed.
-- **Project Owner** (or equivalent) IAM on the project.
+- **Project Owner** (or equivalent) IAM on the project, so you can read the cluster, Cloud SQL,
+  Secret Manager and Monitoring. `kubectl` needs at least **Kubernetes Engine Developer**.
 - **Bringing your own project?** Before the first deploy into it, the deployment confirmation dialog asks you to prove you control it (**Get verification code**, run the commands it shows as a project Owner, then **Verify**) and to give the RAD deployment service account the **Owner** role. A project RAD creates for you needs neither.
-- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input in the Configuration Guide — including the scaling and version inputs in the Day-2 tasks — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
+- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input — including every setting in the feature labs below — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
 - **RAD platform access** with permission to deploy modules into the project.
+- `curl` and `python3` on your workstation.
 
-Set these shell variables once; every task below reuses them:
+Set these shell variables once; every task and lab below reuses them:
 
 ```bash
-export PROJECT="<your-gcp-project-id>"
-export REGION="us-central1"           # the region you deploy into
+export PROJECT="<your-project-id>"
+export REGION="us-central1"     # the region you deploy into
+export APP="writefreely"        # application_name (Group 3) — change if you chose another
+export TENANT="demo"            # tenant_id (Group 1)
+
+# Connect to the GKE cluster provided by Services_GCP
+export CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
+export LOCATION=$(gcloud container clusters list --project="$PROJECT" --format="value(location)" --limit=1)
+gcloud container clusters get-credentials "$CLUSTER" --location="$LOCATION" --project="$PROJECT"
+
+# Derived names. The module names everything after the SERVICE NAME:
+#   service_name = application_name + tenant_id + an 8-character hash
+# and, unless you set namespace_name, the namespace has the same name.
+export NS=$(kubectl get ns -o name | cut -d/ -f2 | grep -E "^${APP}${TENANT}[0-9a-f]{8}$" | head -1)
+export SERVICE="$NS"                       # Deployment / Service / job prefix
+export PREFIX="${SERVICE#${APP}}"          # tenant prefix, e.g. demo1a2b3c4d (Gateway, PDB, NetworkPolicy)
+export WL="deploy/$SERVICE"                # becomes sts/$SERVICE in Lab 7
+# If the project has several database servers, this takes the first: compare it with
+# the site's output database_instance_name.
+export INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
+echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  SQL=$INSTANCE"
+```
+
+Run the derived-name block again after Task 1, once the namespace exists. Two more variables come
+from the running deployment and are set in Task 1: `HOST` (the public HTTPS hostname) and `URL`.
+
+## How to change settings in the feature labs
+
+- **The Update flow.** Open the deployment from the **Deployments** page, click **Update**, tick **Enable advanced mode** so every group is shown, change only the settings the lab names, then submit. The platform re-plans and applies the module against the same deployment. The HCL snippets in each lab show the values to enter; each line maps to one form field with the same name.
+- **Update-safe vs not.** Each lab's settings table has an **Update-safe** column taken from the module's own metadata. A field flagged update-safe can be changed on a running deployment. A field **without** the flag shows a warning before you change it, because the change may destroy or replace a resource (a bucket, the workload, an IP address). When the deployment is set to **Enforce Update Safe**, unflagged fields are read-only — that is the platform protecting a production deployment, not a bug. In a lab project, read the warning, understand what will be replaced, then proceed.
+- **Some fields are hidden in RAD-managed projects.** A few settings (VPC-SC, service mesh, `protect_sensitive_environment_variables`) are removed from the form when the project is RAD-managed and are reverted server-side on update. They are still documented below; run those parts in a bring-your-own project.
+- **Plan-time validation is part of the lesson.** If a combination is invalid, the update fails at **plan** with an error naming the variables, and nothing is changed. Several labs deliberately show you one.
+- **One lab at a time.** Apply one lab, verify it, then **Revert** (or keep it if a later lab says it builds on it). Mixing labs makes it hard to tell which change caused what.
+- **Verify by reading back the deployed resource.** Every Verify step reads the live object — `kubectl get … -o jsonpath`, `gcloud … describe`, an env var inside the pod, a `curl` of the endpoint, or a write–restart–read for storage. When this module was tested group by group, several settings applied green while changing nothing (they are called out in each lab's *Watch out for*). A green apply is not proof.
+
+---
+
+## Task 1 — Deploy the baseline [Automated]
+
+The baseline is the module's defaults. Group 1 (`project_id`, `tenant_id`, `region`) is the only
+group you must set, so it is covered here rather than in its own lab.
+
+What the defaults give you: one WriteFreely pod (1 vCPU / 2 GiB) with a Cloud SQL Auth Proxy
+sidecar, and exactly one replica (`min_instance_count = max_instance_count = 1`); a Deployment
+with the `RollingUpdate` strategy (no NFS share is mounted); a Gateway with a reserved global IP, a
+Google-managed certificate and a `<ip-with-dashes>.nip.io` HTTPS hostname
+(`enable_custom_domain = true`); a MySQL 8.0 database and user named after the service; NFS and
+Redis off; the three key secrets and the database password in Secret Manager; buckets
+`gcs-<service>-data`, `gcs-<service>-writefreely-uploads` (added by the WriteFreely configuration;
+WriteFreely has no upload feature and nothing mounts it) and `gcs-<service>-backups`; and a nightly
+database-export CronJob.
+
+1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **WriteFreely (GKE)** from the **Platform Modules** list, and choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator). Set `project_id`, keep every other default, and click **Deploy Module**. Review the estimated cost in the **Deployment Confirmation** dialog and click **Submit** (if the dialog adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**). The deployment status page opens with real-time logs.
+
+2. The platform deploys Services_GCP first if the project does not have it, then builds the thin
+   WriteFreely image with Cloud Build, creates the secrets, the namespace, the Kubernetes Secrets
+   synced from Secret Manager and the buckets, and runs the one-shot jobs: the foundation's
+   `db-create`, then WriteFreely's `db-init` (it creates the MySQL database and user and retries up
+   to three times) and `writefreely-first-admin` (it creates the administrator). Finally it creates the Deployment, whose start-up script runs
+   `writefreely db init` to create the tables, and the Gateway. A first deploy takes roughly
+   **25–40 minutes**.
+
+   > On a brand-new cluster the first apply can finish before Kubernetes custom resources (such as
+   > the Secret Manager sync) are registered. The platform's create pipeline runs a second,
+   > Kubernetes-aware apply automatically; expect two apply phases in the log.
+
+3. When the deployment shows success, re-run the derived-name block from **Prerequisites** so
+   `NS`, `SERVICE` and `PREFIX` are populated, then list what is in the namespace:
+
+   ```bash
+   kubectl get deploy,pods,svc,hpa,jobs,cronjobs -n "$NS"
+   kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
+   ```
+
+   Expect a Deployment `$SERVICE` with one pod `2/2` Ready (WriteFreely plus `cloud-sql-proxy`),
+   completed jobs `…-db-create`, `…-db-init` and `…-writefreely-first-admin`, a CronJob `…-db-export`, and a Gateway
+   `${PREFIX}-gateway`.
+
+4. Find the public address. The deployment's **Outputs** show `service_url`; you can also derive
+   it from the Gateway's address:
+
+   ```bash
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   export HOST="$(echo "$GW_IP" | tr . -).nip.io"     # the dashed form is the one the certificate covers
+   export URL="https://${HOST}"
+   echo "$URL"
+   ```
+
+   The Gateway is the only public entry point: with it on, the WriteFreely Service is created as
+   `ClusterIP` even though `service_type` defaults to `LoadBalancer`, so nothing can bypass IAP
+   (Lab 20) or Cloud Armor (Lab 21).
+
+Group 1 settings (shown on the form, set at deploy time):
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `project_id` | *(required)* | **No** | The project ID of a Google Cloud project into which the GCP_Services module has been deployed. All resource names, IAM bindings, and API enablement are scoped to this project. (e.g., 'my-project-123') |
+| `region` | `"us-central1"` | **No** | GCP region for resource deployment (e.g., 'us-central1'). Used as fallback when network discovery cannot determine the region from existing VPC subnets. |
+| `tenant_id` | `"demo"` | **No** | Tenant identifier used in resource naming. Shared by every module deployed to the same tenant in this project — reuse it to share that tenant's cloud resources, or change it to create a separate namespace. Must be 1-7 lowercase alphanumeric characters, no hyphens (e.g. prod, dev, t1) -- the cap is set by GCP's 30-character service-account ID limit. |
+
+## Task 2 — Access & verify the baseline [Manual]
+
+1. **Health.** WriteFreely has no separate health endpoint; `/` and `/login` answer 200 without
+   a session. `/` is the path of the liveness and readiness probes and of the Gateway health check,
+   which needs a literal `200`:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/"         # 200
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/login"    # 200
+   ```
+
+   > A brand-new Google-managed certificate and Gateway can take **5–15 minutes** after the deploy
+   > finishes before HTTPS answers, and the certificate up to an hour. Meanwhile reach the pod
+   > through a port-forward: `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:8080`, then
+   > `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/`.
+
+2. **Check what WriteFreely was told** (names only for secrets):
+
+   ```bash
+   kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c \
+     'for v in DB_HOST DB_PORT DB_NAME DB_USER GKE_SERVICE_URL WF_OPEN_REGISTRATION; do echo "$v=$(printenv $v)"; done; printenv | cut -d= -f1 | grep -E "^(DB_PASSWORD|WF_KEY_)"'
+   kubectl logs -n "$NS" "$WL" -c "$APP" | grep "WriteFreely:"
+   WFDIR=$(kubectl logs -n "$NS" "$WL" -c "$APP" | sed -n 's/.*workdir=//p' | head -1)
+   kubectl exec -n "$NS" "$WL" -c "$APP" -- grep -E "^(host|type|open_registration|federation)" "$WFDIR/config.ini"
+   ```
+
+   Expected: `DB_HOST=127.0.0.1` (the proxy sidecar), `DB_PORT=3306`, `DB_NAME` and `DB_USER`
+   equal to the tenant-prefixed names the foundation created (not `writefreely`),
+   `GKE_SERVICE_URL` = your `https://<a-b-c-d>.nip.io` URL, `WF_OPEN_REGISTRATION` empty, and
+   `DB_PASSWORD` plus the three `WF_KEY_*` names present. In `config.ini` (never print the whole
+   file: it holds the database password): one `host` is `127.0.0.1` (the database), the other the
+   same public URL, `type = mysql`, `open_registration = false`, `federation = false`. The log shows
+   `rendered config.ini`, `seeded stable encryption keys from Secret Manager`,
+   `registration is closed; the sign-up form is refused` and
+   `starting server on 127.0.0.1:8081, public port 8080` (nginx listens on 8080 in front of
+   WriteFreely). *`DB_HOST`, the public `host` and the 200s were verified in
+   the 2026-09-13 baseline; the Gateway path is the
+   Foundation's, verified on `App_GKE`.*
+
+3. **Sign in as the administrator.** You do not create the first account. The job
+   `writefreely-first-admin` created the administrator during the deployment, before the blog
+   was public. Its user name is `admin_username` (default `siteadmin`; WriteFreely reserves
+   `admin` and `administrator`, and the module refuses them). Its password was generated and is
+   stored in Secret Manager; the output `admin_password_secret` names the secret. A site that
+   has an administrator is not changed by the job.
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~writefreely AND name~admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   Open `${URL}/login` and sign in with that user name and password. Then write and publish a
+   short post to confirm writes reach the database. You can change the password in WriteFreely
+   afterwards; the secret then no longer matches.
+
+   **Registration is closed, and the module enforces it.** The module renders
+   `open_registration = false`. WriteFreely itself (all releases up to 0.16.0) still accepts the
+   web sign-up form when registration is closed, so the module's image puts nginx in front of
+   WriteFreely and refuses that request:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST "${URL}/auth/signup"   # 403 while registration is closed
+   ```
+
+   To let other people register, **Update** with
+   `environment_variables = { WF_OPEN_REGISTRATION = "true" }` (the pod rolls). While it is `true`, **anyone
+   who can reach the URL can register**; put Google sign-in in front first (Lab 20) if
+   that is not what you want.
+
+4. **Never rotate the three key secrets** (`…-cookies-auth`, `…-cookies-enc`, `…-email-key`).
+   WriteFreely signs session cookies and encrypts stored email addresses with them; new keys log
+   every user out and make those addresses unreadable.
+
+5. **See what the baseline provisioned:**
+
+   ```bash
+   kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}{"\n"}'   # RollingUpdate
+   kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[*]}{.name}{"\n"}{end}'
+   # the WriteFreely container plus cloud-sql-proxy
+   gcloud storage buckets list --project="$PROJECT" --filter="name~${SERVICE}" --format="value(name)"
+   gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE} OR name~writefreely" --format="value(name)"
+   ```
+
+   Expect the three buckets listed in Task 1, the three key secrets
+   (`secret-<tenant><hash>-writefreely-cookies-auth`, `…-cookies-enc`, `…-email-key`), the
+   administrator's password secret (`…-admin-password`) and the database password secret.
+
+---
+
+## Part 2 — Feature labs
+
+### Lab 2 — Deployment Identity (Group 2)
+
+> **Objective:** Send monitoring alerts to named people and apply cost-attribution labels to every resource the module creates.
+
+**You will:** add `support_users` and see the notification channels, default alerts and GKE dashboard appear · add `resource_labels` and confirm they land on an **already existing** namespace, Deployment and bucket.
+**Time:** 15 min · **Cost:** none beyond alert/dashboard objects · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `support_users` | `[]` | Yes | Email recipients of Cloud Monitoring alerts. A non-empty list also switches monitoring on: one email notification channel per address, CPU and memory utilisation alerts, and a GKE dashboard. Grants no IAM access. |
+| `resource_labels` | `{}` | Yes | Key-value labels applied to all resources created by this module. Use to enforce organisational tagging policies such as cost centre, environment, or team ownership. (e.g., &#123; environment = "dev", team = "platform" }) |
+
+#### Step 1 — Configure
+
+```hcl
+support_users = ["<your-email>"]          # receives alert notifications
+resource_labels = {
+  env       = "lab"                       # overrides the default env = "dev"
+  cost-team = "platform"                  # any lowercase key/value pair
+}
+```
+
+#### Step 2 — Apply
+
+Click **Update**. Expect notification channels, two alert policies and a dashboard to be **created**, and labels to be **updated in place** on the namespace, Deployment, Service account objects and buckets. Nothing is replaced. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+# Labels reached the live Kubernetes objects (they existed before this update)
+kubectl get ns "$NS" --show-labels | tr ',' '\n' | grep -E "env=|cost-team="
+kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.labels}{"\n"}'          # contains cost-team: platform
+
+# ...and a GCS bucket
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(labels)"
+
+# Monitoring objects created by support_users
+gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,type,labels.email_address)"
+gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,enabled)"                                      # cpu- and memory-utilization-alert
+gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "GKE Dashboard"
+```
+
+Expected: both labels present on all three; a channel `$SERVICE-notification-0` with your address; `$SERVICE-cpu-utilization-alert` and `$SERVICE-memory-utilization-alert`; a dashboard `App_GKE Application - GKE Dashboard (…)`. Google sends a verification email to new notification addresses.
+
+#### Explore further
+
+- Add a second address and confirm a second channel `…-notification-1` appears.
+- Open the dashboard in **Monitoring → Dashboards** and generate traffic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) to see request and CPU panels move.
+
+#### Watch out for
+
+- Labels must be lowercase keys/values (GCP label rules). An invalid label fails the apply on the first GCP resource that rejects it.
+- `support_users` is for alerting only. Access to the app is controlled by IAP (Lab 20), not by this list.
+
+#### Revert
+
+```hcl
+support_users   = []
+resource_labels = {}
+```
+
+Reverting deletes the channels, alerts and dashboard (unless another monitoring feature — an uptime check or `alert_policies` — keeps monitoring switched on).
+
+---
+
+### Lab 3 — Application Identity (Group 3)
+
+> **Objective:** Change what operators see about the application without disturbing any resource name, and know which identity field must never change.
+
+**You will:** set a display name and description and find where they surface · understand why `application_name` is fixed · see what `application_version` does on a custom build.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** Lab 2's `support_users` makes the dashboard exist, which is where the display name shows.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `application_name` | `"writefreely"` | **No** | Internal identifier for the application. Used as a base name for the Kubernetes deployment, Artifact Registry repository, and Secret Manager secrets. Must be lowercase, start with a letter, and contain no spaces. (e.g., 'writefreely', 'writefreely-prod') |
+| `application_display_name` | `"WriteFreely"` | Yes | Human-readable name for the application. Shown in the platform UI and monitoring dashboards. (e.g., 'WriteFreely', 'WriteFreely Production') |
+| `application_description` | see `variables.tf` | Yes | Brief description of the application's purpose. Populates Kubernetes deployment annotations and platform documentation. (e.g., 'WriteFreely federated blogging on GKE') |
+| `application_version` | `"latest"` | Yes | Image tag for the official writeas/writefreely image and deployment-tracking version. Change to deploy a different release. (e.g., 'v8-latest', 'v8.6.3', 'latest') |
+| `admin_username` | `"siteadmin"` | **No** | User name of the site's administrator. On a site that has no administrator the module creates this one with a generated password (Secret Manager, output admin_password_secret). Lower-case letters, digits and hyphens, at least 3 characters; WriteFreely reserves some names, among them 'admin' and 'administrator'. (e.g., 'siteadmin') |
+
+#### Step 1 — Configure
+
+```hcl
+application_display_name = "WriteFreely (lab)"                 # shows up in the dashboard title
+application_description  = "WriteFreely lab deployment"        # inert on this module — see below
+```
+
+#### Step 2 — Apply
+
+**Update**. Only the dashboard is updated in place; no workload change. ~3 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "WriteFreely (lab)"
+kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
+```
+
+Expected: the dashboard title contains `WriteFreely (lab)`; the workload is still `$SERVICE`. *Verified on `App_GKE`; not re-run on WriteFreely.*
+
+#### Explore further
+
+- **Version pin:** set `application_version` to an exact tag from Docker Hub's `writeas/writefreely` page (the default `latest` is pinned to `0.12.0` by the WriteFreely configuration, so it does not drift). The tag is the base of the custom build, so Cloud Build rebuilds the thin image and the pod is replaced; confirm with `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. The start-up script runs `writefreely db init`, not a migration command — check the upstream release notes for manual migration steps, and take a backup first (Lab 17). The form's examples (`v8-latest`, `v8.6.3`) are not WriteFreely tags.
+- **`application_description` is inert here.** The WriteFreely application configuration carries no description, so the foundation receives an empty one whatever you type. `application_display_name` is live for the dashboard but does **not** change the blog's title: that comes from `WF_SITE_NAME`, which the module never sets — add `WF_SITE_NAME = "My blog"` with `environment_variables` (Lab 5).
+
+#### Watch out for
+
+- A tag that does not exist fails the build step; the workload keeps the previous image.
+- The baseline uses the **RollingUpdate** strategy (no NFS), so the new pod becomes Ready before the old one stops.
+
+#### Revert
+
+```hcl
+application_display_name = "WriteFreely"
+application_description  = ""
+application_version      = "latest"     # only if you pinned a tag; rebuilds
 ```
 
 ---
 
-## Task 1 — Deploy the module [Automated]
+### Lab 4 — Runtime & Scaling (Group 4)
 
-1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **WriteFreely
-   (GKE)** from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set
-   `project_id`, and review the inputs. Configure only what you need — the
-   [Configuration Guide](https://docs.radmodules.dev/docs/modules/WriteFreely_GKE)
-   documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status
-   page with real-time logs.
+> **Objective:** Control how many pods run and how big they are, choose between horizontal (HPA) and vertical (VPA) autoscaling, and learn which runtime settings are applied only when the workload is created.
 
-2. The platform deploys the workload into the GKE Autopilot cluster,
-   provisions a Cloud SQL (MySQL 8.0) database with its Secret Manager secrets
-   (three AES-256 keys — `cookies-auth`, `cookies-enc`, `email-key` — plus the
-   database password), a dedicated `writefreely-uploads` Cloud Storage bucket,
-   builds the custom config-gen container image, an NFS filesystem (enabled by
-   default), and runs a one-shot database-initialisation job. First deploys
-   take roughly **15–25 minutes** (Cloud SQL creation dominates).
+**You will:** raise the HPA floor and ceiling and watch a second pod appear · lengthen the load-balancer timeout · change the size of the pod and see it replaced · see the plan refuse VPA with a minimum above 1.
+**Time:** 30 min · **Cost:** each extra pod is billed for its requested CPU/memory (Autopilot bills requests) · **Prerequisites / external setup:** none.
 
-3. Connect to the cluster and discover the namespace with name-agnostic
-   filters:
+#### Settings in this group
 
-   ```bash
-   CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
-   gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --project="$PROJECT"
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `deploy_application` | `true` | **No** | `false` provisions the supporting infrastructure (database, storage, namespace) without the workload. |
+| `enable_vertical_pod_autoscaling` | `false` | **No** | Enables Vertical Pod Autoscaling (VPA), which automatically adjusts CPU and memory requests for pods based on observed usage. Recommended for GKE Autopilot clusters, which bill by actual resource consumption — correct requests reduce cost. Leave false to manage resource requests manually via container_resources. |
+| `container_image_source` | `"custom"` | **No** | Determines how the container image is sourced. WriteFreely builds a thin 'custom' wrapper on top of writeas/writefreely so a config-gen entrypoint can render config.ini and seed encryption keys — leave this as 'custom'. Use 'prebuilt' only if you point container_image at an image that already embeds that entrypoint. (e.g., 'custom' or 'prebuilt') |
+| `min_instance_count` | `1` | Yes | HPA `minReplicas`. The HPA floor is never below 1 — `0` is treated as 1 on GKE. |
+| `max_instance_count` | `1` | Yes | HPA `maxReplicas`; also the cost ceiling. Must be ≥ min (plan-time check). |
+| `container_image` | `""` | Yes | Container image URI override. Leave empty to use the official writeas/writefreely image at the application_version tag. Override only if you build your own image. (e.g., 'writeas/writefreely:v8-latest') |
+| `container_port` | `8080` | Yes | TCP port that the application listens on inside the container. The Kubernetes Service routes incoming traffic to this port. WriteFreely's web server binds port 8080. (e.g., 8080) |
+| `container_resources` | `null` | Yes | CPU, memory, and optional ephemeral storage resource requests and limits for the container. Limits cap the maximum resources a container can consume; requests inform GKE Autopilot scheduling and billing. Overrides application defaults. Example: &#123; cpu_limit = "1000m", memory_limit = "2Gi", cpu_request = "500m", mem_request = "1Gi" }. |
+| `timeout_seconds` | `300` | Yes | Backend timeout written to the Gateway's `GCPBackendPolicy` (`timeoutSec`). Takes effect once the Gateway exists (Labs 19–21). |
+| `container_protocol` | `"http1"` | Yes | HTTP protocol version used by the Kubernetes Service backend. Use 'http1' for standard HTTP/1.1 (default for most applications), or 'h2c' for HTTP/2 cleartext (required for gRPC services). |
+| `container_build_config` | see `variables.tf` | Yes | Cloud Build settings: `dockerfile_path`, `dockerfile_content`, `context_path`, `build_args`, `artifact_repo_name`, `base_image`. |
+| `enable_image_mirroring` | `true` | **No** | Copies an external image into Artifact Registry before deploying (avoids Docker Hub rate limits). |
+| `enable_cloudsql_volume` | `true` | Yes | Adds the Cloud SQL Auth Proxy sidecar; the app reaches the DB on `127.0.0.1`. Must be `false` when `database_type = "NONE"` (plan-time check). |
+| `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Socket path setting. On GKE the proxy listens on TCP loopback and this path is not mounted into the app container, so it has no visible effect. |
+| `service_annotations` | `{}` | Yes | Custom annotations applied to the Kubernetes Service resource. Use for advanced GKE or load balancer configuration not exposed as a first-class Terraform attribute. (e.g., &#123; "cloud.google.com/neg" = "&#123;\\"ingress\\": true}" }) |
+| `service_labels` | `{}` | Yes | Custom labels applied specifically to the Kubernetes Service resource. These are in addition to resource_labels and can be used for service-level cost attribution or operational grouping. (e.g., &#123; category = "production", tier = "frontend" }) |
+| `cpu_limit` | `"1000m"` | Yes | CPU limit allocated to each WriteFreely container instance. Specified in millicores (e.g., '1000m' = 1 vCPU) or whole numbers (e.g., '2'). Increase for high-traffic deployments. (e.g., '1000m', '2000m') |
+| `memory_limit` | `"2Gi"` | Yes | Memory limit allocated to each WriteFreely container instance. Specified in Mi or Gi (e.g., '512Mi', '2Gi'). WriteFreely typically requires at least 512Mi; increase for high-concurrency deployments. (e.g., '2Gi', '4Gi') |
+| `php_memory_limit` | `"512M"` | Yes | PHP memory limit (convention mirror). WriteFreely is a Go binary, so this setting has no effect. Must be less than or equal to memory_limit. (e.g., '256M', '512M') |
+| `upload_max_filesize` | `"64M"` | Yes | Maximum size of a single file that can be uploaded through the application. Must be equal to or less than post_max_size. (e.g., '64M', '256M') Not shown in the form: this setting has no effect; the app is not written in PHP. |
+| `post_max_size` | `"64M"` | Yes | Maximum size of a complete HTTP POST request body accepted by PHP. Must be greater than or equal to upload_max_filesize to allow media uploads of the configured size. (e.g., '64M', '256M') Not shown in the form: this setting has no effect; the app is not written in PHP. |
 
-   NS=$(kubectl get ns -o name | grep writefreely | head -1 | cut -d/ -f2)
-   echo "Cluster: $CLUSTER   Namespace: $NS"
-   kubectl get all -n "$NS"
-   ```
+#### Step 1 — Configure
+
+```hcl
+min_instance_count = 2          # HPA floor: a second pod starts
+max_instance_count = 5          # HPA ceiling / cost cap
+timeout_seconds    = 600        # LB backend timeout (visible from Lab 19 on)
+container_resources = {
+  cpu_limit    = "2000m"        # the pod is replaced with this size (see Verify)
+  memory_limit = "1Gi"
+  cpu_request  = "500m"
+  mem_request  = "512Mi"        # mem_request — a misspelt key is silently dropped
+}
+```
+
+#### Step 2 — Apply
+
+**Update**. The HPA is updated in place and scales the Deployment to 2 pods within a minute or two. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
+kubectl get pods -n "$NS" -l app="$APP"                               # two pods, 2/2 Running
+
+# The size of the running pods
+kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
+"NAME:.metadata.name,CPU_REQ:.spec.containers[0].resources.requests.cpu,MEM_REQ:.spec.containers[0].resources.requests.memory,CPU_LIM:.spec.containers[0].resources.limits.cpu,MEM_LIM:.spec.containers[0].resources.limits.memory"
+```
+
+Expected: the HPA shows `2/5` and two pods run. The resource columns show the sizes you set (Autopilot can round a size up to one it allows): the pods are replaced with the new size. *Read from the code (`App_GKE/container_sizes.tf`); the linked record is older.* *Verified on `App_GKE`, Group 4; not re-run on WriteFreely.*
+
+#### Explore further
+
+- **Prove the plan guard:** set `enable_vertical_pod_autoscaling = true` while `min_instance_count = 2`. The update fails at plan with *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Then try `min_instance_count = 1` with VPA on: it applies, `kubectl get vpa -n "$NS"` shows `$SERVICE-vpa`, and `kubectl get hpa -n "$NS"` shows **No resources found**.
+- **Prebuilt image:** `container_image_source = "prebuilt"` with the plain `writeas/writefreely` image skips the start-up script that renders `config.ini` and writes the keys, so the pod cannot start. Leave it `custom` unless your own image embeds that script.
+
+#### Watch out for
+
+- `service_annotations` and `service_labels` are **create-time only** on a running deployment: green apply, no diff, no change.
+- On Autopilot you pay for **requests**. Leaving requests unset makes them equal to the limits.
+- `max_instance_count` × the DB connections per pod must stay under Cloud SQL's `max_connections`.
+- **Two pods share logins.** The session keys are the same Secret Manager values in every pod,
+  and content is in MySQL, so a second replica should be safe; the test record checked that a cookie
+  survived a pod replacement, not two pods serving at once.
+
+**The WriteFreely-only fields in this group:**
+
+- `cpu_limit` (default `1000m`) and `memory_limit` (default `2Gi`) size the WriteFreely container
+  when `container_resources` is left `null`; set `container_resources` and they are ignored. As with
+  `container_resources`, a change replaces the pod. Their form text
+  mentions PHP and plugins; WriteFreely is a small Go program.
+- `php_memory_limit`, `upload_max_filesize` and `post_max_size` are **inert**. WriteFreely is not
+  PHP; the WriteFreely configuration declares the three values and never uses them. The only effect
+  is a plan-time check that `upload_max_filesize` is not larger than `post_max_size`.
+
+#### Revert
+
+```hcl
+min_instance_count = 1
+max_instance_count = 1
+timeout_seconds    = 300
+container_resources = null
+enable_vertical_pod_autoscaling = false     # if you tried it — this recreates the HPA
+```
+
+The HPA scales back to one pod.
 
 ---
 
-## Task 2 — Access & verify [Manual]
+### Lab 5 — Environment Variables & Secrets (Group 5)
 
-1. Confirm the workload is running and find its external address:
+> **Objective:** Deliver configuration and secrets to the pod safely — plain values as env vars, Secret Manager secrets through the GKE Secret Manager sync, and credential-looking plain values moved out of the pod spec automatically.
 
-   ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   ```
+**You will:** create a Secret Manager secret and inject it as an env var · add plain env vars · watch a value named like a token become a `secretKeyRef` · read the rotation schedule.
+**Time:** 20 min · **Cost:** negligible (one secret) · **Prerequisites / external setup:** none — you create the secret in Step 1.
 
-2. Confirm the service is up. WriteFreely has no dedicated `/health` endpoint —
-   the liveness probe is an HTTP `GET /` that expects a `200` from the home page:
+#### Settings in this group
 
-   ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
-   ```
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `environment_variables` | `{}` | Yes | Plain env vars on the app container. `$(GKE_SERVICE_URL)` inside a value is replaced with the service URL. |
+| `secret_environment_variables` | `{}` | Yes | Env var name → Secret Manager **secret name**. The value is synced into the namespace Secret `<PREFIX>-secrets` and injected with `secretKeyRef`; the workload SA is granted access to each named secret. |
+| `protect_sensitive_environment_variables` | `true` | Yes | Moves any `environment_variables` entry whose name ends in `PASSWORD`, `PASS`, `SECRET`, `TOKEN`, `API_KEY`, `PRIVATE_KEY`, `ACCESS_KEY`, `CLIENT_SECRET`, `CREDENTIALS`… into the Kubernetes Secret `<PREFIX>-explicit-secrets`, injected under the same name. |
+| `secret_rotation_period` | `"2592000s"` | Yes | Rotation-notification period on module-managed secrets (the `s` suffix is required). Publishes a notification; it rotates nothing by itself — see Lab 16 for real DB password rotation. |
+| `secret_propagation_delay` | `30` | Yes | Seconds to wait after creating/updating a secret before dependent steps run. |
 
-3. Open `http://${EXTERNAL_IP}` in a browser to confirm the blog's home page
-   renders. Registration is **closed by default** (`open_registration = false`)
-   and no admin account is seeded, so create the first account now, either:
+#### Step 1 — Configure
 
-   - Temporarily set `WF_OPEN_REGISTRATION = "true"` in `environment_variables`
-     and apply via **Update**, register through the UI, then set it back to
-     `"false"` and apply again; **or**
-   - `exec` WriteFreely's built-in admin creation command inside a running pod:
+Create the secret first (a reference to a missing secret fails the deployment). Pin the replica to your region — RAD-managed projects refuse globally replicated secrets:
 
-     ```bash
-     SERVICE=$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')
-     kubectl exec -n "$NS" deploy/"$SERVICE" -- \
-       /usr/local/bin/writefreely --create-admin <user>:<password>
-     ```
+```bash
+printf 'lab-secret-value' | gcloud secrets create lab-gke-api-key --project="$PROJECT" \
+  --replication-policy=user-managed --locations="$REGION" --data-file=-
+```
 
-4. **Do not rotate the AES-256 keys** (`cookies-auth`, `cookies-enc`,
-   `email-key`) after this first boot — doing so logs out every user and makes
-   previously encrypted email addresses undecryptable.
+Then in **Update**:
 
-5. After the LoadBalancer IP is assigned, set `WF_PUBLIC_URL` (via
-   `environment_variables`) to `http://<external-ip>` or a custom domain, so
-   generated links and federation use the reachable host.
+```hcl
+environment_variables = {
+  LAB_GROUP     = "5"                       # plain config, visible in the pod spec
+  LAB_SELF_URL  = "$(GKE_SERVICE_URL)/login"    # placeholder replaced with the service URL
+  LAB_API_TOKEN = "not-really-secret"       # name ends in _TOKEN -> moved to a Secret
+}
+secret_environment_variables = {
+  LAB_API_KEY = "lab-gke-api-key"           # env name -> Secret Manager secret name
+}                                           # use single underscores: the sync rejects "__"
+secret_propagation_delay = 45
+```
+
+#### Step 2 — Apply
+
+**Update**. The secret is added to the SecretSync, the Kubernetes Secrets are updated and the pod is rolled. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+# Values the app sees
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'printenv LAB_GROUP LAB_SELF_URL LAB_API_KEY LAB_API_TOKEN'
+# -> 5 / https://<a-b-c-d>.nip.io/login / lab-secret-value / not-really-secret
+
+# How each one is delivered in the pod spec
+kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' \
+  | grep -E "^LAB_"
+# LAB_GROUP      5
+# LAB_SELF_URL   https://<a-b-c-d>.nip.io/login
+# LAB_API_KEY    <PREFIX>-secrets            (synced from Secret Manager)
+# LAB_API_TOKEN  <PREFIX>-explicit-secrets   (moved out of plain text)
+
+kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data}' | tr ',' '\n' | grep -o '"LAB_API_KEY"'
+gcloud secrets get-iam-policy lab-gke-api-key --project="$PROJECT" \
+  --format="table(bindings.role,bindings.members)"                    # gke-sa-... has secretAccessor
+DB_SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-${SERVICE}$" --format="value(name)" --limit=1)
+gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation)"
+```
+
+A pod that is `2/2 Running` is itself evidence here: an unresolvable `secretKeyRef` keeps a pod from starting. WriteFreely ignores the `LAB_*` variables; it reads only what its start-up script maps into `config.ini` — `WF_SITE_NAME`, `WF_SITE_DESCRIPTION` and `WF_OPEN_REGISTRATION` are the useful ones. *Verified on `App_GKE`, Group 5; not re-run on WriteFreely.*
+
+#### Explore further
+
+- Add a new version to the secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). The Secret Manager → Kubernetes sync rotates about every **120 s**, so within ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` shows `v2`. The **running** process keeps the old value — env vars are read at start — until you restart it: `kubectl rollout restart "$WL" -n "$NS"`.
+- Try a name with a double underscore (`LAB__KEY`) and observe the sync rejecting it.
+
+#### Watch out for
+
+- The referenced secret must exist before the update; otherwise the plan or the pod start fails.
+- `secret_rotation_period` does not rotate anything — it only schedules notifications.
+- Rotated values reach the Kubernetes Secret in ~2 minutes but reach the **pod** only on restart.
+
+#### Revert
+
+```hcl
+environment_variables        = {}
+secret_environment_variables = {}
+secret_propagation_delay     = 30
+```
+
+Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$PROJECT" --quiet`.
+
+---
+
+### Lab 6 — GKE Backend & Cluster (Group 6)
+
+> **Objective:** isolate the WriteFreely namespace with a NetworkPolicy and tune shutdown and rollout timing, while keeping the load balancer path working.
+
+**You will:** enable network segmentation; prove WriteFreely still reaches Cloud SQL and the public path still works; tune grace period and rollout timeout.
+**Time:** 25 min · **Cost:** none · **Prerequisites / external setup:** Multi-Cluster Services needs a registered fleet; service mesh needs Cloud Service Mesh — both optional and not required for this lab.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_multi_cluster_service` | `false` | Yes | Enables Multi-Cluster Services (MCS) by creating a ServiceExport for the application. Allows the service to be consumed from other GKE clusters in the same fleet. Requires the GKE Hub Multi-Cluster Services feature to be enabled on the cluster. Not shown in the form: this setting has no effect; the app runs in one cluster. |
+| `configure_service_mesh` | `false` | **No** | Enables Istio service mesh injection for the application namespace. When true, the module adds the 'istio-injection: enabled' label to the namespace, causing Istio to inject an Envoy sidecar into every pod. Requires Cloud Service Mesh or Anthos Service Mesh to be installed on the cluster. |
+| `service_type` | `"LoadBalancer"` | **No** | `LoadBalancer` (external L4 IP), `ClusterIP` (internal), `NodePort`. While a Gateway is in use (Lab 19, CDN or Cloud Armor), `LoadBalancer` is created as `ClusterIP`, so the Gateway is the only public entry. |
+| `workload_type` | `null` | **No** | `Deployment` or `StatefulSet`. See Lab 7. |
+| `termination_grace_period_seconds` | `30` | Yes | SIGTERM → SIGKILL grace period (0–3600). |
+| `enable_network_segmentation` | `false` | **No** | Creates the NetworkPolicy `<PREFIX>-namespace-isolation` restricting ingress and egress. |
+| `gke_cluster_name` | `""` | **No** | Target cluster; empty = discover the Services_GCP cluster. |
+| `namespace_name` | `""` | **No** | Explicit namespace; empty = `SERVICE`. Changing it on a running app moves every Kubernetes object to a new namespace — treat it as create-time. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `session_affinity` | `"ClientIP"` | Yes | `ClientIP` (sticky per client IP) or `None`. |
+| `deployment_timeout` | `1800` | Yes | How long the apply waits for the rollout to finish. |
+| `deployment_strategy` | `null` | **No** | Kubernetes Deployment update strategy: 'RollingUpdate' (zero-downtime, two Pods briefly overlap) or 'Recreate' (stop the old Pod fully before starting the new one). Leave null to infer: Recreate for NFS-backed apps, RollingUpdate otherwise. Not referenced — setting this variable has no effect on deployment in this application module. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_network_segmentation      = true    # default-deny with explicit allow rules
+termination_grace_period_seconds = 60      # let in-flight requests finish
+deployment_timeout               = 2400    # first boots and big images take time
+session_affinity                 = "ClientIP"
+service_type                     = "LoadBalancer"
+```
+
+#### Step 2 — Apply
+
+Creates one NetworkPolicy; the pod template changes (grace period), so WriteFreely restarts. 5–10 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get networkpolicy -n "$NS"
+kubectl describe networkpolicy "${PREFIX}-namespace-isolation" -n "$NS" | sed -n '/Allowing egress/,$p' | head -40
+
+# WriteFreely can still reach the database through the proxy, and the public path still works
+curl -s -o /dev/null -w "%{http_code}\n" "${URL}/"                                   # 200
+curl -s -o /dev/null -w "%{http_code}\n" "<the URL of a post you published>"           # 200 (read from MySQL)
+kubectl logs -n "$NS" "$WL" -c "$APP" | grep -E "schema init|db init" | tail -3        # no connection errors
+kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationGracePeriodSeconds}{"\n"}'  # 60
+```
+
+The policy allows traffic inside the namespace, from Google's load-balancer and health-check
+ranges, DNS, the Cloud SQL instance's private IP, the NFS server and Redis.
+
+#### Explore further
+
+- Start a throwaway pod in another namespace and try to reach WriteFreely directly — it should time out:
+  `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local:8080/`.
+- Read the egress rules and note the Cloud SQL rule targets the instance's real private IP.
+
+#### Watch out for
+
+- `gke_cluster_name` and `namespace_name` are not update-safe: changing them relocates the
+  app (and recreates the Gateway and its reserved IP). If you ever pin them, pin them to the
+  derived values you see today (`$CLUSTER`, `$NS`).
+- `deployment_strategy` is live, although its form text says *"Not referenced"*: `main.tf` passes it to the foundation, which uses it in place of its own inference. Left `null` it infers `RollingUpdate` because NFS is off — the right choice for WriteFreely. `Recreate` would add a gap on every update. Check with `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}'`.
+- Turning on `configure_service_mesh` or `enable_multi_cluster_service` without the platform
+  feature behind it fails the apply or does nothing useful.
+
+#### Revert
+
+`enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
+
+*NetworkPolicy and grace period verified on `Odoo_GKE`, Group 6; not re-run on WriteFreely.*
+
+---
+
+### Lab 7 — StatefulSet / PVC (Group 7)
+
+> **Objective:** Give each replica its own persistent block disk by switching the workload to a StatefulSet, and prove the data survives a pod replacement.
+
+**You will:** convert the Deployment to a StatefulSet with a 10 GiB HDD PVC · add a headless Service · write a marker file, delete the pod, and read the marker back from the replacement.
+**Time:** 35 min · **Cost:** one 10 GiB standard persistent disk per replica (kept until you delete it) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `stateful_pvc_enabled` | `null` | **No** | `true` adds a per-pod PVC template and auto-selects `StatefulSet` (plan fails if `workload_type = "Deployment"`). |
+| `stateful_pvc_size` | `"10Gi"` | Yes | PVC size, e.g. `"10Gi"` — required when enabled (plan-time check). |
+| `stateful_pvc_mount_path` | `"/data"` | **No** | Where the PVC is mounted — required when enabled; must differ from `nfs_mount_path` and any GCS mount (plan-time check). |
+| `stateful_pvc_storage_class` | `"standard-rwo"` | **No** | Kubernetes StorageClass used to provision the StatefulSet PVCs. Determines the disk type and access mode. Leave null to use the cluster's default StorageClass. For GKE Autopilot, 'standard-rwo' (Balanced PD, ReadWriteOnce) is the default. (e.g., 'standard-rwo', 'premium-rwo') |
+| `stateful_headless_service` | `null` | **No** | Creates `<SERVICE>-headless` (`clusterIP: None`) for stable per-pod DNS. |
+| `stateful_pod_management_policy` | `null` | Yes | `OrderedReady` or `Parallel`. |
+| `stateful_update_strategy` | `null` | Yes | `RollingUpdate` or `OnDelete`. |
+| `stateful_fs_group` | `0` | Yes | Pod `fsGroup`: Kubernetes makes the volume group-writable for this GID and adds it to every container's groups, so a non-root app can write. |
+
+#### Step 1 — Configure
+
+```hcl
+workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
+stateful_pvc_enabled           = true
+stateful_pvc_size              = "10Gi"
+stateful_pvc_mount_path        = "/srv/appdata"  # NOT /mnt/nfs — one path, one volume
+stateful_pvc_storage_class     = "rad-hdd-rwo"      # HDD: keeps SSD_TOTAL_GB quota free
+stateful_headless_service      = true
+stateful_pod_management_policy = "OrderedReady"
+stateful_update_strategy       = "RollingUpdate"
+stateful_fs_group              = 1000            # any non-zero GID makes the PVC group-writable
+```
+
+#### Step 2 — Apply
+
+The form warns: `workload_type` and `stateful_pvc_enabled` are not update-safe. The Deployment `$SERVICE` is **destroyed** and a StatefulSet `$SERVICE` is created, so expect a short outage. ~10 minutes. Then:
+
+```bash
+export WL="sts/$SERVICE"
+```
+
+#### Step 3 — Verify
+
+```bash
+kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
+kubectl get svc "$SERVICE-headless" -n "$NS" -o jsonpath='{.spec.clusterIP}{"\n"}'   # None
+kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{.spec.securityContext.fsGroup}{"\n"}'   # 1000
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- df -h /srv/appdata   # a real block device
+
+# Persistence: write, replace the pod, read back
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'echo lab7-marker > /srv/appdata/marker.txt'
+kubectl delete pod "$SERVICE-0" -n "$NS"
+kubectl wait --for=condition=Ready pod/"$SERVICE-0" -n "$NS" --timeout=300s
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # lab7-marker
+curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # 200 once the pod is Ready again
+```
+
+*Verified on `App_GKE`, Group 7 — persistence proven by write–restart–read; not re-run on WriteFreely.*
+
+#### Explore further
+
+- Turn NFS on (Lab 13) and set `stateful_pvc_mount_path` to the same path as `nfs_mount_path`: the plan fails — *"A container cannot mount two volumes at one path."*
+- Set `stateful_pvc_enabled = true` with `workload_type = "Deployment"`: the plan fails along with the size/path companions if they are missing.
+- Raise `min_instance_count` to 2: a second pod `$SERVICE-1` starts only after `-0` is Ready (`OrderedReady`) and gets its **own** PVC `data-$SERVICE-1` — per-pod storage is not shared storage (use NFS, Lab 13, for that).
+
+#### Watch out for
+
+- `stateful_fs_group` is create-time only on a StatefulSet: changing it later applies green and changes nothing.
+- **WriteFreely does not need this.** Its content is in MySQL and its keys come from Secret Manager on every start; nothing it writes under `/go` needs to survive a pod. A marker under `/srv/appdata` proves the disk, nothing more.
+- Changing `stateful_pvc_storage_class` later affects only new PVCs; existing disks keep their class with no plan diff.
+- The default class is SSD-backed and the regional `SSD_TOTAL_GB` quota is small on lab projects; scaling to zero **keeps** PVCs.
+- A StatefulSet update occasionally fails with *"Missing Resource Identity After Update"* (a provider bug). The change has usually landed: run **Update** again unchanged; it completes.
+
+#### Revert
+
+```hcl
+workload_type                  = null       # back to Deployment
+stateful_pvc_enabled           = null
+stateful_pvc_size              = "10Gi"
+stateful_pvc_mount_path        = "/data"
+stateful_pvc_storage_class     = "standard-rwo"
+stateful_headless_service      = null
+stateful_pod_management_policy = null
+stateful_update_strategy       = null
+stateful_fs_group              = 0
+```
+
+The StatefulSet is replaced by a Deployment (`export WL="deploy/$SERVICE"`). **PVCs are not deleted with the StatefulSet** — remove them to stop paying: `kubectl delete pvc -n "$NS" -l app="$APP"` (or `kubectl delete pvc data-$SERVICE-0 -n "$NS"`).
+
+---
+
+### Lab 8 — Resource Quota (Group 8)
+
+> **Objective:** Cap the total CPU, memory and object counts the namespace may use, sized so normal rollouts still fit.
+
+**You will:** create a ResourceQuota with headroom · read live usage against it · see the plan reject a bare-integer memory value.
+**Time:** 15 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_resource_quota` | `false` | **No** | Creates the ResourceQuota `app-quota` in the namespace. |
+| `quota_cpu_requests` | `""` | Yes | Total CPU requests across all pods (empty = no limit). |
+| `quota_cpu_limits` | `""` | Yes | Total CPU limits; ≥ requests. |
+| `quota_memory_requests` | `""` | Yes | Total memory requests. **Binary suffix required** — a bare integer means bytes and is rejected at plan time. |
+| `quota_memory_limits` | `""` | Yes | Total memory limits; ≥ requests. Binary suffix required. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_resource_quota = true
+quota_cpu_requests    = "4"       # >= 2x what the app + sidecar + jobs request,
+quota_cpu_limits      = "8"       # so a surge pod or a Job can still be admitted
+quota_memory_requests = "8Gi"     # binary suffix: "8Gi", never "8"
+quota_memory_limits   = "16Gi"
+```
+
+The foundation also supports object-count limits (`quota_max_pods`, `quota_max_services`,
+`quota_max_pvcs`); this wrapper declares them but never passes them on, so they are inert here and
+the quota caps CPU and memory only.
+
+#### Step 2 — Apply
+
+**Update**. One ResourceQuota object is created; pods are unaffected. ~3 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl describe resourcequota app-quota -n "$NS"
+# Used vs Hard for requests.cpu, requests.memory, limits.cpu, limits.memory
+```
+
+Expected: `Used` shows the running pod(s) — app plus proxy sidecar — well under `Hard`. *Verified on `App_GKE`, Group 8; not re-run on WriteFreely.*
+
+#### Explore further
+
+- Set `quota_memory_requests = "8"`: the plan fails on variable validation before anything changes.
+- Squeeze the quota to just above current usage (e.g. `quota_cpu_requests` equal to the used value) and do a version bump or `kubectl rollout restart "$WL" -n "$NS"`. With a RollingUpdate strategy the surge pod is refused (`kubectl get events -n "$NS" | grep -i quota` shows `exceeded quota`); this is why the lab sizes the quota at about twice the steady state.
+
+#### Watch out for
+
+- The quota counts **every** pod in the namespace, including init Jobs, the backup CronJob, and additional services (Lab 11). Size for the peak, not the steady state.
+- A quota that fits exactly the running set deadlocks rolling updates.
+
+#### Revert
+
+```hcl
+enable_resource_quota = false
+```
+
+---
+
+### Lab 9 — Reliability (Group 9)
+
+> **Objective:** Keep the app serving through voluntary disruptions such as Autopilot node upgrades, and spread replicas across failure domains.
+
+**You will:** run two replicas with a PDB that allows exactly one eviction · add topology spread constraints and see them on the pod spec · learn which PDB values block drains forever.
+**Time:** 20 min · **Cost:** a second pod · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_pod_disruption_budget` | `false` | Yes | Creates a Kubernetes PodDisruptionBudget (PDB) that limits how many pods can be simultaneously unavailable during voluntary disruptions such as node upgrades or cluster maintenance. Prevents the application from becoming fully offline during rolling operations. Disabled by default because the default max_instance_count is 1, and a PDB with min_available equal to the replica count permanently blocks node drains. |
+| `pdb_min_available` | `"1"` | Yes | Count or percentage that must stay up. A number must be strictly below `max_instance_count` (plan-time check). |
+| `enable_topology_spread` | `false` | Yes | Adds zone and node `topologySpreadConstraints` to the pod spec. |
+| `topology_spread_strict` | `false` | Yes | `true` = `DoNotSchedule` (pods can stay Pending); `false` = `ScheduleAnyway`. |
+
+#### Step 1 — Configure
+
+```hcl
+min_instance_count           = 2      # Group 4: two replicas so one can be evicted
+max_instance_count           = 5
+enable_pod_disruption_budget = true
+pdb_min_available            = "1"    # 1 of 2 must stay up -> 1 disruption allowed
+enable_topology_spread       = true
+topology_spread_strict       = false  # safe with few replicas/zones
+```
+
+#### Step 2 — Apply
+
+**Update**. The PDB is updated, the pod template gains the spread constraints (a rollout), and the HPA scales to 2. ~5–10 minutes. On a StatefulSet (if you kept Lab 7) you may see the provider's "Missing Resource Identity" error — re-run **Update**.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 1
+kubectl get pods -n "$NS" -l app="$APP" -o wide            # two pods; note the NODE column
+kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySpreadConstraints[*]}{.topologyKey}{"  "}{.whenUnsatisfiable}{"\n"}{end}'
+# topology.kubernetes.io/zone  ScheduleAnyway
+# kubernetes.io/hostname       ScheduleAnyway
+```
+
+*Verified on `App_GKE`, Group 9 (after a provider-bug retry); not re-run on WriteFreely.*
+
+#### Explore further
+
+- Set `pdb_min_available = "50%"` with `min_instance_count = 1`: `ALLOWED DISRUPTIONS` is `0` — 50% of one replica rounds up to one, so a single pod can never be evicted voluntarily.
+- Set `pdb_min_available = "5"` with `max_instance_count = 5`: the plan fails — a PDB requiring every replica would block node drains permanently.
+- `topology_spread_strict = true` with two replicas usually still schedules on Autopilot; with more replicas than zones, watch for `FailedScheduling` events.
+
+#### Watch out for
+
+- A PDB whose minimum equals the replica count blocks every drain and GKE upgrade. Keep a margin.
+- `pdb_min_available = "1"` on a single replica allows zero disruptions; that is why the module skips the PDB when `max_instance_count` is 1.
+
+#### Revert
+
+```hcl
+min_instance_count     = 1
+max_instance_count     = 1
+pdb_min_available      = "1"
+enable_topology_spread = false
+```
+
+---
+
+### Lab 10 — Observability (Group 10)
+
+> **Objective:** Tune the probes that decide when a pod is started, alive and ready, and add synthetic and metric-based monitoring.
+
+**You will:** set probe timings and see them on the live pod · create an uptime check against the default `nip.io` host · add a custom alert policy.
+**Time:** 25 min · **Cost:** small (uptime check executions) · **Prerequisites / external setup:** Lab 2's `support_users` if you want the alerts to notify someone.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `health_check_config` | see `variables.tf` | Yes | Liveness **and** readiness probes (same fields; defaults 15/5/30/3). When the Gateway is active (Labs 19–21) it also drives the load balancer's `HealthCheckPolicy`. When App_GKE is deployed directly this is the live variable. |
+| `startup_probe_config` | see `variables.tf` | Yes | Startup probe: `type` (`HTTP`/`TCP`), `path`, `initial_delay_seconds` (10), `timeout_seconds` (5), `period_seconds` (10), `failure_threshold` (3). |
+| `uptime_check_config` | see `variables.tf` | **No** | Cloud Monitoring uptime check: `enabled`, `path`, `check_interval` (`"60s"`), `timeout` (`"10s"`). Created only when there is a stable public host (see Watch out). |
+| `alert_policies` | `[]` | Yes | Custom alerts: `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (default `ALIGN_MEAN`; use `ALIGN_RATE` for counters). |
+| `startup_probe` | see `variables.tf` | Yes | Configuration for the Kubernetes startup probe, which determines when the WriteFreely container is ready to receive traffic after starting. Kubernetes will not route requests to the pod until this probe succeeds. WriteFreely requires a generous failure_threshold to allow time for the database connection and initial setup on first boot. Example: &#123; enabled = true, type = "TCP", path = "/", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 15, failure_threshold = 20 }. |
+| `liveness_probe` | see `variables.tf` | Yes | HTTP liveness/readiness probe. App_GKE mirrors this into the kubelet readiness AND liveness probes and into the Gateway/LB health check, so it is the single probe setting that matters. initial_delay_seconds is 30, not 300. Measured 2026-09-13: the container logged 'Serving on http://0.0.0.0:8080' THREE SECONDS after start and returned 200 at the pod IP immediately, yet a 300-second delay kept the pod 1/2 and the LoadBalancer with no healthy backend for five minutes. Because NFS-backed deployments use the Recreate strategy - the old pod is fully stopped before the new one starts - that delay was hard downtime on every update, not merely a slow readiness signal. A startup_probe already covers slow boots (TCP, 30s delay plus 20 attempts at 15s = over five minutes of grace) and Kubernetes suppresses readiness and liveness until it passes, so the long delay was redundant as well as costly. |
+
+#### Step 1 — Configure
+
+**Which probe fields are live on this module.** WriteFreely's probes come from `startup_probe`
+and `liveness_probe`, which the WriteFreely application configuration hands to the foundation.
+`liveness_probe` drives the liveness **and** readiness probes, and the Gateway's
+`HealthCheckPolicy` mirrors it. `startup_probe_config` and `health_check_config` are declared and
+forwarded but the foundation does not read them while the application configuration supplies
+probes, so changing them applies green and changes nothing on the pod. The defaults:
+
+- `startup_probe` — **TCP** on port 8080, 30 s initial delay, every 15 s, 20 failures allowed
+  (about five minutes). The port opens only after `writefreely db init` has run.
+- `liveness_probe` — **HTTP** `GET /`, 30 s initial delay, 60 s timeout, every 60 s, 3 failures.
+  The test record measured the old 300 s delay keeping a healthy pod out of the load balancer
+  for five minutes; at 30 s a new pod was Ready in 44 s.
+
+Tighten the liveness probe and add monitoring:
+
+```hcl
+liveness_probe = {
+  enabled               = true
+  type                  = "HTTP"
+  path                  = "/login"    # public, returns a literal 200
+  initial_delay_seconds = 30
+  timeout_seconds       = 10
+  period_seconds        = 30
+  failure_threshold     = 5
+}
+uptime_check_config = {
+  enabled        = true
+  path           = "/"           # the blog front page, unauthenticated
+  check_interval = "60s"         # note the field name: check_interval
+  timeout        = "10s"
+}
+alert_policies = [{
+  name               = "lab-cpu-limit"
+  metric_type        = "kubernetes.io/container/cpu/limit_utilization"   # a GAUGE metric
+  comparison         = "COMPARISON_GT"
+  threshold_value    = 0.85
+  duration_seconds   = 300
+  aggregation_period = "60s"
+}]
+```
+
+#### Step 2 — Apply
+
+**Update**. The pod template changes (a rollout), an uptime check and an alert policy are created. ~5–8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
+# liveness/readiness: httpGet /login, initialDelaySeconds 30, timeoutSeconds 10, periodSeconds 30, failureThreshold 5
+# startup:            tcpSocket 8080, initialDelaySeconds 30, periodSeconds 15, failureThreshold 20
+kubectl get healthcheckpolicy "$PREFIX-health-check-policy" -n "$NS" -o jsonpath='{.spec.default.config}{"\n"}'   # requestPath /login
+
+gcloud monitoring uptime list-configs --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,monitoredResource.labels.host,httpCheck.path,period)"
+# <SERVICE>-uptime-check   <a-b-c-d>.nip.io   /   60s
+gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName~lab-cpu-limit" \
+  --format="table(displayName,enabled)"
+```
+
+After a few minutes, **Monitoring → Uptime checks** shows the check passing from several regions. *Verified on `App_GKE`, Group 10 — the module-level `liveness_probe` wiring is the Foundation's default path; not re-run on WriteFreely.*
+
+#### Explore further
+
+- Change `health_check_config.path` to `/nope` and apply: the pod's probes do not change — read them back as above. That is the inert field, demonstrated.
+- Break the liveness probe on purpose (`liveness_probe.path = "/nope"`): WriteFreely returns 404, kubelet restarts the container every `failure_threshold × period_seconds`, and `kubectl get pods` shows restarts climbing. Revert promptly.
+
+#### Watch out for
+
+- An uptime check is only created when the endpoint has a stable public host: a LoadBalancer Service with `reserve_static_ip = true` (probed as `<ip>.nip.io` over HTTP), a custom domain, or the Gateway with `enable_custom_domain = true`. On an ephemeral IP or a ClusterIP service the check is silently skipped.
+- Keys not declared on the object (for example `period` instead of `check_interval`) are dropped without an error and the default is used. Check spelling.
+- A probe path that returns 3xx or 204 keeps kubelet happy but fails the Gateway health check (which needs a literal 200). WriteFreely's `/` and `/login` both return 200, so either is safe.
+- An uptime check on a slow-booting app alerts during every restart while the pod waits out its readiness delay.
+
+#### Revert
+
+```hcl
+liveness_probe = {
+  enabled               = true
+  type                  = "HTTP"
+  path                  = "/"
+  initial_delay_seconds = 30
+  timeout_seconds       = 60
+  period_seconds        = 60
+  failure_threshold     = 3
+}
+uptime_check_config = { enabled = false, path = "/" }
+alert_policies      = []
+```
+
+---
+
+### Lab 11 — Workload Automation (Group 11)
+
+> **Objective:** Run one-off setup Jobs in a controlled order, a scheduled CronJob, and a sibling service that the app reaches by an injected URL.
+
+**You will:** add an ordered chain of init jobs (with an equal replacement of the default `db-init`) · add a CronJob and run it on demand · add an `nginx` sibling and call it from inside the app container.
+**Time:** 30 min · **Cost:** one small extra pod · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `initialization_jobs` | `[]` | Yes | Kubernetes Jobs `<SERVICE>-<name>`. Fields: `name`, `image`, `command`, `args`, `script_path`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `needs_db` (default true), `needs_secrets` (default true). Your jobs run alongside the built-in ones; the same name replaces one. |
+| `cron_jobs` | `[]` | Yes | CronJobs `<SERVICE>-<name>`: `schedule` (UTC), `image`, `command`, `args`, resources, `concurrency_policy` (`Forbid`), history limits, `suspend`, `mount_nfs`, `mount_gcs_volumes`, `script_path`. |
+| `additional_services` | `[]` | **No** | Extra Deployments + Services `<SERVICE>-<name>` in the namespace. The app gets `<NAME>_URL = http://<SERVICE>-<name>:<port>` (or `output_env_var_name`). Fields include `image`, `port`, `env_vars`, `secret_env_vars`, resources, scaling, `persistent_volume`, probes. Removing an entry that has a persistent_volume deletes that disk with its data. |
+
+#### Step 1 — Configure
+
+```hcl
+initialization_jobs = [
+  {                                   # optional: replaces the built-in db-init with an equal job
+    name             = "db-init"
+    description      = "Create WriteFreely Database and User"
+    image            = "mysql:8.0-debian"
+    script_path      = "../WriteFreely_Common/scripts/db-init.sh"
+    execute_on_apply = true
+    max_retries      = 3
+  },
+  {
+    name             = "lab-base"
+    image            = "curlimages/curl:8.11.1"
+    command          = ["sh", "-c"]
+    args             = ["echo base start; sleep 45; echo base done"]
+    execute_on_apply = true           # Terraform WAITS for it -> dependents start after it COMPLETES
+    needs_db         = false          # no Cloud SQL proxy / DB env needed
+    needs_secrets    = false
+  },
+  {
+    name            = "lab-dependent"
+    image           = "curlimages/curl:8.11.1"
+    command         = ["sh", "-c"]
+    args            = ["echo dependent start"]
+    depends_on_jobs = ["lab-base"]
+    needs_db        = false
+    needs_secrets   = false
+  }
+]
+cron_jobs = [{
+  name     = "lab-cron"
+  schedule = "0 3 * * *"              # daily 03:00 UTC
+  image    = "curlimages/curl:8.11.1"
+  command  = ["sh", "-c"]
+  args     = ["echo gke cron ran"]
+}]
+additional_services = [{
+  name  = "nginx"                     # -> Service <SERVICE>-nginx, env NGINX_URL
+  image = "nginx:alpine"
+  port  = 80
+}]
+```
+
+#### Step 2 — Apply
+
+**Update**. New Jobs, a CronJob, a Deployment + Service for `nginx`, and a rollout of the app (it gains `NGINX_URL`). The apply waits ~45 s for `lab-base`. ~8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
+# <SERVICE>-lab-dependent START is after <SERVICE>-lab-base DONE
+kubectl logs -n "$NS" job/"$SERVICE"-lab-base --all-containers
+
+kubectl get cronjob "$SERVICE-lab-cron" -n "$NS"                         # SCHEDULE 0 3 * * *
+kubectl create job lab-cron-manual --from=cronjob/"$SERVICE"-lab-cron -n "$NS"
+kubectl wait --for=condition=complete job/lab-cron-manual -n "$NS" --timeout=180s
+kubectl logs -n "$NS" job/lab-cron-manual                                # gke cron ran
+
+kubectl get deploy,svc -n "$NS" | grep nginx                             # <SERVICE>-nginx
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $NGINX_URL'         # http://<SERVICE>-nginx:80
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_code}\n" "$NGINX_URL"'
+# 200
+```
+
+*Verified on `App_GKE`, Group 11; `needs_db` / `needs_secrets` reach the foundation on this wrapper; not re-run on WriteFreely.*
+
+#### Explore further
+
+- Remove `execute_on_apply = true` from `lab-base` and re-run (change its `args` so the Job is re-created). Both Jobs now start in the same second: `depends_on_jobs` orders job **creation**; only `execute_on_apply = true` makes Terraform wait for **completion**.
+- Chains are supported four levels deep (base → dependent → chained → deep). A fifth level or a cycle fails the plan naming the unplaced jobs.
+- Set `suspend = true` on the CronJob and confirm `kubectl get cronjob` shows `SUSPEND True`.
+
+#### Watch out for
+
+- Jobs you list in `initialization_jobs` run **alongside** the built-in `db-init` and `writefreely-first-admin`. A job with the same name **replaces** the built-in one, so it must do the same work. `script_path` is resolved relative to the foundation's directory, hence `../WriteFreely_Common/…`.
+- WriteFreely ignores `NGINX_URL`; the sibling only demonstrates the injected URL.
+- Jobs are re-created only when their definition or mounted script changes; an unchanged apply leaves completed Jobs alone.
+- Sibling pods count towards a ResourceQuota (Lab 8) and are billed like any pod.
+- Delete manual test Jobs you create (`kubectl delete job lab-cron-manual -n "$NS"`); the module does not manage them.
+
+#### Revert
+
+```hcl
+initialization_jobs = []          # the module's own db-init comes back
+cron_jobs           = []
+additional_services = []
+```
+
+---
+
+### Lab 12 — CI/CD (Group 12)
+
+> **Objective:** Switch Binary Authorization on for this app, see what it does and does not do, and understand how the GitHub-triggered Cloud Build pipeline and the Cloud Deploy promotion pipeline are configured.
+
+**You will:** enable Binary Authorization and read back the cluster setting and the project policy · see that the default policy blocks nothing · walk through the CI/CD and Cloud Deploy settings.
+**Time:** 20 min for Binary Authorization; +40 min for CI/CD if you have a repo · **Cost:** none for BinAuthz; Cloud Build minutes for CI/CD · **Prerequisites / external setup:** **[External setup required for CI/CD]** a GitHub repository containing a Dockerfile, plus a GitHub Personal Access Token (`repo`, `admin:repo_hook`) or a Cloud Build GitHub App installation. Binary Authorization needs nothing external.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cicd_trigger` | `false` | Yes | Creates a Cloud Build GitHub connection and a trigger that builds and deploys on push. Requires `github_repository_url` (plan-time check). |
+| `github_repository_url` | `""` | Yes | `https://github.com/ORG/REPO`. |
+| `github_token` | `""` | Yes | PAT used to create the connection on the first apply; stored in Secret Manager (`secret-<SERVICE>-github-token`) and reused. |
+| `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation (preferred for organisations). |
+| `cicd_trigger_config` | see `variables.tf` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
+| `enable_cloud_deploy` | `false` | **No** | Replaces direct deploys with a Cloud Deploy pipeline. Requires `enable_cicd_trigger` (plan-time check). |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
+
+#### Step 1 — Configure
+
+```hcl
+enable_binary_authorization = true
+```
+
+The enforcement mode (`binauthz_evaluation_mode`) is a hidden field this wrapper never passes on,
+so the foundation's default, `ALWAYS_ALLOW` (every image runs), always applies.
+
+#### Step 2 — Apply
+
+**Update** (the form warns: not update-safe). Expect the attestor, note and KMS signing key to be created or reused, and the image to be signed. The project policy stays as it is. ~5–8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
+  --format="value(binaryAuthorization.evaluationMode)"         # PROJECT_SINGLETON_POLICY_ENFORCE only if Services_GCP switched the check on
+gcloud container binauthz policy export --project="$PROJECT" | grep -A2 defaultAdmissionRule
+# evaluationMode: ALWAYS_ALLOW
+gcloud container binauthz attestors list --project="$PROJECT" --format="value(name)"
+kubectl get pods -n "$NS"                                      # app (and any sibling) still Running
+```
+
+*Verified on `App_GKE`, Group 12; not re-run on WriteFreely.*
+
+**This blocks nothing by itself.** With the default policy, `ALWAYS_ALLOW`, every image runs. Images are refused only when the project's policy requires attestations **and** the cluster checks images. Both are set in `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), and then they count for every pod in the cluster.
+
+#### CI/CD walkthrough (read-only unless you have a repository)
+
+WriteFreely is a custom build, so a CI/CD trigger fits naturally: keep the module's `Dockerfile` and `entrypoint.sh` (from the WriteFreely application configuration's `scripts` directory) in your own repository, and every push rebuilds and rolls out the image. With a repository and token you would set:
+
+```hcl
+enable_cicd_trigger   = true
+github_repository_url = "https://github.com/<your-org>/<your-repo>"
+github_token          = "<your-github-pat>"           # first apply only
+cicd_trigger_config   = { branch_pattern = "^main$" }
+```
+
+Verify with `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, push a commit, and watch **Cloud Build → History** build and roll out a new image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). Adding `enable_cloud_deploy = true` creates a delivery pipeline (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) and one namespace per stage; promotions to `prod` wait for approval.
+
+#### Explore further
+
+- On this module you cannot switch to `REQUIRE_ATTESTATION` or `ALWAYS_DENY` from the form: `binauthz_evaluation_mode` is inert here. The policy is a project-wide singleton, so another module in the project may already have tightened it — read it back as above.
+
+#### Watch out for
+
+- The Binary Authorization policy is a **project-wide singleton**: tightening it affects every workload in every namespace of the project, not just this app.
+- Cloud Deploy without the CI/CD trigger is refused at plan time — releases come only from the pipeline.
+- Under Cloud Deploy the base-namespace Service is not created; workloads run in per-stage namespaces.
+
+#### Revert
+
+```hcl
+enable_binary_authorization = false
+```
+
+---
+
+### Lab 13 — NFS Storage (Group 13)
+
+> **Objective:** Mount the shared NFS share at a path you choose, prove files survive a pod replacement, and see why WriteFreely runs without it.
+
+**You will:** turn the share on at a new path and volume name · write, restart, read · confirm WriteFreely writes nothing there · set the Job deadline.
+**Time:** 20 min · **Cost:** none (shared NFS server) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_nfs` | `false` | **No** | Provisions a shared network folder (NFS) and mounts it at nfs_mount_path. Defaults FALSE: WriteFreely needs NO shared filesystem. Measured on both variants 2026-09-13 with the share mounted: it held ZERO files. The app runs from its own workdir - the entrypoint cd's to whichever directory under /go contains templates/, renders config.ini there, and WriteFreely resolves keys/ relative to that CWD - so config.ini landed at /go/config.ini and the three AES keys at /go/keys/*.aes256, never under the mount. All content lives in MySQL, and the keys are seeded from Secret Manager on every boot, which is what makes ephemeral storage safe: after DELETING the pod, the new one had byte-identical keys, a session cookie issued BEFORE the restart still authenticated, and the published post read back intact. Turn this on only if you add something that genuinely writes to disk. |
+| `nfs_mount_path` | `"/var/lib/writefreely"` | **No** | Filesystem path inside the container where the NFS volume is mounted, when enable_nfs is true. NOTE: WriteFreely does NOT write here. It has no media-upload feature, its content lives in MySQL, and its runtime files (config.ini and keys/) are resolved relative to the process working directory, which is /go in this image - verified in the running container. This default is kept only as a conventional location for an operator who mounts a share deliberately; it is not where the application stores anything. |
+| `nfs_volume_name` | `"nfs-data-volume"` | Yes | Kubernetes volume name for the mount. |
+| `nfs_instance_name` | `""` | **No** | Use a specific NFS VM instead of discovering one. |
+| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone deployments only). Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_nfs                  = true
+nfs_mount_path              = "/srv/shared"        # where this app should write shared files
+nfs_volume_name             = "lab-nfs-vol"
+job_active_deadline_seconds = 1800
+```
+
+#### Step 2 — Apply
+
+**Update**. The pod template changes; with NFS on, the inferred strategy becomes `Recreate`, so the old pod stops before the new one starts. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
+# /srv/shared   lab-nfs-vol
+kubectl exec -n "$NS" "$WL" -c "$APP" -- df -h /srv/shared        # an NFS filesystem (server:/share/<SERVICE>)
+
+# Persistence across a pod replacement
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo lab13-marker > /srv/shared/marker.txt'
+kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" --timeout=300s
+kubectl exec -n "$NS" "$WL" -c "$APP" -- cat /srv/shared/marker.txt   # lab13-marker
+
+# Does WriteFreely write here? (only your marker)
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'ls -la /srv/shared'
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$REDIS_HOST'   # REDIS empty: Redis is off by default
+gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
+```
+
+*Verified on `App_GKE`, Group 13 — mount moved and write–restart–read proven; not re-run on WriteFreely.*
+
+**WriteFreely does not use the share.** `config.ini` and the key files are written under `/go`, the image's working directory, and content is in MySQL; nothing points WriteFreely at `nfs_mount_path`. The test record measured the mounted share at **zero files** before the default was turned off. Turning it on only adds a dependency on the shared NFS server.
+
+#### Explore further
+
+- Set `enable_nfs = false` while `enable_redis = true` and no `redis_host`: the plan fails, because the default Redis host **is** the NFS server. Equal `NFS_SERVER_IP` and `REDIS_HOST` values mean NFS is load-bearing even if the share is empty.
+- With `enable_nfs = false` (and Redis off or pointed elsewhere) the inferred strategy becomes `RollingUpdate` — check `.spec.strategy.type`.
+
+#### Watch out for
+
+- Mount the share where the app **actually writes** — for WriteFreely, nowhere. A mount at the wrong path gives you a healthy, empty share while the data stays on the pod's ephemeral disk — only a write–restart–read proves it.
+- Lock-based stores (SQLite, LevelDB, bbolt, LMDB) misbehave on NFS; use a per-pod disk (Lab 7) for those.
+
+#### Revert
+
+```hcl
+enable_nfs                  = false
+nfs_mount_path              = "/var/lib/writefreely"
+nfs_volume_name             = "nfs-data-volume"
+job_active_deadline_seconds = 3600
+```
+
+The marker file stays on the share (`/share/<SERVICE>`); it is removed when the deployment is deleted.
+
+---
+
+### Lab 14 — Cloud Storage (Group 14)
+
+> **Objective:** Provision an application bucket, mount it into the pod with the GCS Fuse CSI driver, write to it as the non-root app user, and encrypt it with a customer-managed key.
+
+**You will:** create an `assets` bucket with versioning · mount it at `/srv/gcs` with ownership mount options · write a file from the pod and find it in the bucket · enable CMEK on the buckets.
+**Time:** 30 min · **Cost:** small (bucket storage, one KMS key version) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `create_cloud_storage` | `true` | **No** | Master switch for the buckets in `storage_buckets`. |
+| `storage_buckets` | see `variables.tf` | **No** | Buckets named `gcs-<SERVICE>-<name_suffix>`: `location`, `storage_class`, `force_destroy` (default **true**), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention`, `uniform_bucket_level_access`, `cors`. **Removing an entry destroys that bucket and its objects.** |
+| `gcs_volumes` | `[]` | **No** | GCS Fuse mounts: `name`, `bucket_name` (empty = the `storage_buckets` entry whose `name_suffix` equals `name`), `mount_path`, `readonly`, `mount_options` (default `implicit-dirs`, `stat-cache-ttl=60s`, `type-cache-ttl=60s`). |
+| `manage_storage_kms_iam` | `false` | **No** | Creates (or reuses) a KMS keyring and `storage-key`, grants the GCS service agent access, and sets CMEK as the buckets' default key. |
+| `enable_artifact_registry_cmek` | `false` | **No** | Creates an Artifact Registry key; it is applied only to a registry this module creates itself, which it does not do on a Services_GCP foundation. |
+| `max_images_to_retain` | `7` | Yes | Image retention guard — only for a module-created registry; no effect on the shared Services_GCP registry. |
+| `delete_untagged_images` | `true` | Yes | Same scope as above. |
+| `image_retention_days` | `30` | Yes | Same scope as above. |
+
+#### Step 1 — Configure
+
+```hcl
+create_cloud_storage = true
+storage_buckets = [{
+  name_suffix        = "assets"        # -> gs://gcs-<SERVICE>-assets
+  versioning_enabled = true
+}]
+gcs_volumes = [{
+  name       = "assets"                # matches name_suffix, so bucket_name is derived
+  mount_path = "/srv/gcs"
+  readonly   = false
+  # mount_options REPLACES the defaults, so restate them; uid/gid make the mount
+  # writable by a non-root user; WriteFreely runs as root, so they are optional here
+  mount_options = ["implicit-dirs", "stat-cache-ttl=60s", "type-cache-ttl=60s",
+                   "uid=<uid>", "gid=<gid>", "file-mode=0664", "dir-mode=0775"]
+}]
+manage_storage_kms_iam = true          # CMEK on the module's buckets
+```
+
+#### Step 2 — Apply
+
+WriteFreely's image runs as `root` (the thin build switches to `USER root` for its start-up script), so it can write to the mount even without the `uid`/`gid` options; replace `<uid>` / `<gid>` with `0` or drop those four options. Check with `kubectl exec -n "$NS" "$WL" -c "$APP" -- id`.
+
+**Update** (warning: `storage_buckets` and `manage_storage_kms_iam` are not update-safe). A bucket and possibly a KMS key are created, and the pod is recreated with the Fuse sidecar. ~8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
+  --format="yaml(versioning,default_kms_key,iamConfiguration.publicAccessPrevention)"
+# versioning enabled, a default_kms_key ending /cryptoKeys/storage-key, enforced
+
+kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.volumes[*].csi.driver}{"\n"}'   # gcsfuse.csi.storage.gke.io
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'id; ls -ld /srv/gcs; echo hello-gcs > /srv/gcs/probe.txt && echo WRITE-OK'
+gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                                    # hello-gcs
+```
+
+The write must reach the **bucket**, not just succeed in the container — the last command proves it. *Verified on `App_GKE`, Group 14 (as uid 999); not re-run on WriteFreely.*
+
+The `storage_buckets` list above **replaces** the default `data` bucket entry; restate `{ name_suffix = "data" }` if you want to keep it. The WriteFreely configuration's own `writefreely-uploads` bucket is added separately and stays; nothing uses it.
+
+#### Explore further
+
+- Remove the `uid`/`gid`/mode options and write again. On a Deployment the mount is then owned by root and a non-root process typically gets `Permission denied` — the GKE Fuse driver does not default to a writable owner for non-root users. (On a StatefulSet with `stateful_fs_group` set, the fsGroup makes it group-writable instead — that is how it worked in testing.)
+- Upload a file from your shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) and list it from the pod after the stat cache expires (60 s).
+- Note the backup bucket `gcs-$SERVICE-backups` (Lab 17) is created regardless of `storage_buckets`.
+
+#### Watch out for
+
+- `storage_buckets` is **not** update-safe and `force_destroy` defaults to `true`: removing an entry deletes the bucket **with its contents**.
+- `mount_options` replaces the default list — always restate `implicit-dirs` and the cache TTLs.
+- The registry-retention settings and `enable_artifact_registry_cmek` change nothing on a Services_GCP foundation, whose shared registry owns its own policy.
+- A GCS mount path must not equal the PVC mount path (plan-time check).
+
+#### Revert
+
+```hcl
+gcs_volumes            = []
+storage_buckets        = [{ name_suffix = "data" }]   # DELETES gs://gcs-<SERVICE>-assets and its objects
+manage_storage_kms_iam = false
+```
+
+KMS keyrings and keys cannot be deleted in GCP; the key stays (unused) in the project.
+
+---
+
+### Lab 15 — Redis Cache (Group 15)
+
+> **Objective:** Point the app at a Redis server and understand exactly which variables the module injects, with and without a password.
+
+**You will:** change the Redis port · set `redis_auth` and see `REDIS_URL` disappear and `REDIS_AUTH` appear as a secret.
+**Time:** 15 min · **Cost:** none · **Prerequisites / external setup:** none. Redis is **off** by default for WriteFreely, and this lab inspects only what the module injects. With `redis_host` empty the host is the shared NFS server; if the plan says there is none, also set `enable_nfs = true` (Lab 13).
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_redis` | `false` | Yes | Requests the platform Redis (co-hosted on the NFS VM) and injects REDIS_HOST. Defaults FALSE: WriteFreely CANNOT USE REDIS AT ALL - it is a MySQL/SQLite application. The config.ini the entrypoint renders has exactly three sections, [server], [database] and [app], with no cache or Redis stanza anywhere, and the entrypoint contains zero Redis references; verified in the deployed container. It used to default true, which injected REDIS_HOST for the app to ignore. That mattered because enable_redis with an empty redis_host is what makes enable_nfs load-bearing (the NFS VM co-hosts Redis), so a useless Redis was the only thing justifying an empty NFS share - the two propped each other up. |
+| `redis_host` | `""` | Yes | Hostname or IP address of the Redis server used by the application for caching. Required when enable_redis is true. Leave empty to use the default Redis configuration. Override with an external Redis host such as a Memorystore instance. (e.g., '10.0.0.5', 'redis.example.internal') |
+| `redis_port` | `"6379"` | Yes | TCP port on which the Redis server is listening. Must match the port configured on the Redis instance. The application uses this to connect for cache operations. (e.g., '6379') |
+| `redis_auth` | `""` | Yes | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_redis = true                        # off by default for WriteFreely
+redis_port   = "6380"                      # visible change in the pod env
+redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
+```
+
+#### Step 2 — Apply
+
+**Update**. The explicit-secrets Secret is updated and the pod rolls. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
+# REDIS_HOST  10.x.x.x
+# REDIS_PORT  6380
+# REDIS_AUTH  <PREFIX>-explicit-secrets
+# (no REDIS_URL)
+```
+
+With `enable_redis = true` and no password, `REDIS_URL=redis://<nfs-ip>:<port>` is present and `REDIS_AUTH` absent; the baseline has none of these. *Verified on `App_GKE`, Group 15; not re-run on WriteFreely.*
+
+**Does WriteFreely use it?** No. Its `config.ini` has only `[server]`, `[database]` and `[app]`
+sections and the start-up script reads no Redis variable; the test record checked this in the
+running container before turning Redis off.
+
+#### Explore further
+
+- Set `enable_redis = false`: all `REDIS_*` variables disappear. That is WriteFreely's default.
+- Point `redis_host` at a Memorystore instance's private IP (`gcloud redis instances list --region="$REGION"`) for a managed Redis.
+
+#### Watch out for
+
+- An app that reads `REDIS_URL` must build it itself once `redis_auth` is set, because the module stops composing a URL rather than embed the password in it.
+- Pointing `redis_host` at a non-existent address deploys fine and fails only inside the app. With network segmentation (Lab 6) on, the NetworkPolicy allows egress to the configured Redis host.
+
+#### Revert
+
+```hcl
+enable_redis = false
+redis_port   = "6379"
+redis_auth   = ""
+```
+
+---
+
+### Lab 16 — Database Backend (Group 16)
+
+> **Objective:** find WriteFreely's real MySQL identity, expose its connection under extra env-var
+> names, and rotate its password with a planned restart.
+
+**You will:** confirm which variables really name the database · add host/port aliases · enable
+automatic rotation and run one rotation end to end.
+**Time:** 35 min · **Cost:** small (a Cloud Run rotation job, dispatcher and Eventarc trigger) ·
+**Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `database_type` | `"MYSQL_8_0"` | **No** | Cloud SQL database engine to provision. WriteFreely uses MySQL. Use 'MYSQL' or 'MYSQL_8_0' for version-pinned deployments, or 'NONE' to skip database provisioning. |
+| `application_database_name` | `"writefreely"` | Yes | Name of the database to create within the Cloud SQL instance. Injected into WriteFreely as the DB_DATABASE environment variable. Only used when database_type is not 'NONE'. (e.g., 'writefreely', 'writefreely_production') NOTE: this value does NOT name the database. Both Foundations derive the real database name from the SERVICE NAME alone (database_name_full, with hyphens replaced by underscores), so the database is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no database and renames nothing. |
+| `application_database_user` | `"writefreely"` | Yes | Username of the database user created for the WriteFreely application. Injected into the application as the DB_USERNAME environment variable. Only used when database_type is not 'NONE'. (e.g., 'writefreely', 'writefreely_svc') NOTE: this value does NOT name the database user. Both Foundations derive the real user from the SERVICE NAME alone (database_user_full, with hyphens replaced by underscores), so the user is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no user and renames nothing. |
+| `database_password_length` | `32` | **No** | Length of the generated password (16–64). **Changing it on a running deployment breaks DB authentication** until the `db-create` job is re-run. |
+| `enable_postgres_extensions` | `false` | Yes | Enables installation of PostgreSQL extensions listed in postgres_extensions after the database is provisioned. Only applies when database_type is a PostgreSQL variant (e.g., 'POSTGRES', 'POSTGRES_15'). |
+| `postgres_extensions` | `[]` | Yes | List of PostgreSQL extensions to install in the application database. Only used when enable_postgres_extensions is true and database_type is a PostgreSQL variant. (e.g., ['postgis', 'uuid-ossp', 'pg_trgm']) |
+| `enable_mysql_plugins` | `false` | Yes | Enables installation of MySQL plugins listed in mysql_plugins after the database is provisioned. Only applies when database_type is a MySQL variant (e.g., 'MYSQL', 'MYSQL_8_0'). |
+| `mysql_plugins` | `[]` | Yes | List of MySQL plugins to install in the application database. Only used when enable_mysql_plugins is true and database_type is a MySQL variant. (e.g., ['audit_log', 'validate_password']) |
+| `enable_auto_password_rotation` | `false` | Yes | Deploys a rotator Cloud Run Job `<SERVICE>-pw-rotator`, a dispatcher service and an Eventarc trigger fired by the secret's rotation schedule (`secret_rotation_period`). |
+| `rotation_propagation_delay_sec` | `90` | Yes | Time in seconds to wait after a new database password is written to Secret Manager before restarting the GKE pods. Allows Secret Manager global replication to complete so the new password is available to all pods before the old one is invalidated. Only used when enable_auto_password_rotation is true. (e.g., 90) |
+| `db_host_env_var_name` | `""` | Yes | Extra env name carrying the DB host (`127.0.0.1` on GKE with the proxy). |
+| `db_port_env_var_name` | `""` | Yes | Extra env name carrying the DB port. |
+
+**Fields that do not apply to WriteFreely.** `application_database_name` and
+`application_database_user` (default `writefreely`) do not name anything: the foundation always
+names the database and user after the service, and `printenv DB_NAME` in the pod shows the real
+name. The `postgres_extensions` pair is for PostgreSQL only. `mysql_plugins` installs MySQL server
+plugins; WriteFreely needs none. `database_type` must stay MySQL: the start-up script always
+writes `type = mysql`. The database, user and password env-var names (`DB_NAME`, `DB_USER`,
+`DB_PASSWORD`) are fixed by this module; only the host and port aliases are on the form.
+
+#### Step 1 — Configure
+
+```hcl
+db_host_env_var_name           = "WFLAB_DB_HOST"
+db_port_env_var_name           = "WFLAB_DB_PORT"
+enable_auto_password_rotation  = true
+rotation_propagation_delay_sec = 120
+```
+
+#### Step 2 — Apply
+
+**Update**. Adds the aliases (a rollout of the pod),
+and creates the rotation job `<service>-pw-rotator`, a dispatcher service, an Eventarc trigger and
+a dedicated rotator service account. About 8–15 minutes.
+
+#### Step 3 — Verify
+
+```bash
+# The real database identity, and the aliases (both point at the proxy sidecar)
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo "$DB_NAME $DB_USER $DB_HOST=$WFLAB_DB_HOST $DB_PORT=$WFLAB_DB_PORT"'
+# <service-derived name> <service-derived name> 127.0.0.1=127.0.0.1 3306=3306
+# Rotation plumbing
+gcloud run jobs list --region="$REGION" --project="$PROJECT" --filter="metadata.name~${SERVICE}-pw-rotator"
+gcloud eventarc triggers list --location="$REGION" --project="$PROJECT" --filter="name~${SERVICE}"
+```
+
+On GKE the host is `127.0.0.1`, the Cloud SQL Auth Proxy sidecar in the pod. *The aliases were
+verified on `Odoo_GKE` (Group 16) and `App_GKE` (Group 16).*
+
+Now run one rotation, then restart WriteFreely yourself:
+
+```bash
+DB_SECRET=$(gcloud secrets list --project="$PROJECT" \
+  --filter="name~cloudsql.*-${SERVICE}$" --format="value(name)" --limit=1)
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3
+gcloud run jobs execute "${SERVICE}-pw-rotator" --region="$REGION" --project="$PROJECT" --wait
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3     # a new ENABLED version, the old one DISABLED
+
+sleep 150    # the Kubernetes Secret follows Secret Manager within ~2 minutes
+kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" --timeout=900s
+curl -s -o /dev/null -w "%{http_code}\n" "<the URL of a post you published>"   # 200: read from MySQL with the new password
+```
+
+The rotation itself was verified on PostgreSQL (`Odoo_GKE`, Group 16, after fixes). On
+Cloud SQL for MySQL the rotation has not been tested; the [WordPress lab](Wordpress_GKE.md)
+describes the same path. Treat the MySQL rotation as *code only* for WriteFreely, and sign in
+afterwards to prove the database accepts the new password.
+
+#### Explore further
+
+- Compare fingerprints, not values, to see the Kubernetes Secret follow Secret Manager:
+  `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT" | sha256sum`
+  against the `DB_PASSWORD` key of the synced Secret (`kubectl get secret -n "$NS"`).
+- Set `application_database_name = "labwritefreely"` and confirm `printenv DB_NAME` does not
+  change and no such database appears (`gcloud sql databases list --instance="$INSTANCE"`).
+
+#### Watch out for
+
+- **Restart after a rotation.** The start-up script writes the password into `config.ini` once,
+  at start; once the old password is disabled, new database connections fail until the pod
+  restarts.
+- **Do not change `database_password_length` on a running deployment.** It writes a new password to
+  Secret Manager while the database keeps the old one, and the old secret version is destroyed —
+  connections fail until the database setup job is re-run (Task 3). Rotation is the supported way
+  to change the password.
+- Rotation never touches WriteFreely's three key secrets, and you should never rotate those (Task 6 notes).
+
+#### Revert
+
+Set both `*_env_var_name` fields back to `""` and `enable_auto_password_rotation = false`, then
+apply. The rotation job, dispatcher, trigger and rotator account are removed; the database keeps
+the most recent password, which matches the latest secret version.
+
+---
+
+### Lab 17 — Backup & Maintenance (Group 17)
+
+> **Objective:** Schedule the database export, take a backup on demand, and know how to restore it.
+
+**You will:** move the backup CronJob schedule and retention · run an export now and find the file in the backup bucket · walk through (or run) a restore of that export.
+**Time:** 25 min · **Cost:** small (backup bucket storage) · **Prerequisites / external setup:** none for the export. WriteFreely ships **no** sample `backup.sql` (its scripts directory holds only `db-init.sh`, the Dockerfile and the start-up script), so a restore uses an export you take here, and it **restores over the live database**.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `backup_schedule` | `"0 2 * * *"` | Yes | Cron (UTC) of the export CronJob `<SERVICE>-db-export`. |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives in `gcs-<SERVICE>-backups`: after a new backup is complete it removes older ones and keeps the newest three. Not a bucket lifecycle rule. |
+| `enable_backup_import` | `false` | **No** | Runs the import Job `<SERVICE>-db-import`, restoring `backup_file` **over the live database**. Requires a database and a `backup_file` (plan-time checks). |
+| `backup_source` | `"gcs"` | Yes | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_file` | `"backup.sql"` | Yes | A bare **filename** in the backup bucket — the module builds the `gs://` URI itself. |
+| `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
+
+#### Step 1 — Configure
+
+```hcl
+backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
+backup_retention_days = 21
+```
+
+#### Step 2 — Apply
+
+**Update**. The CronJob schedule and the backup job's retention setting are updated in
+place; the workload is not touched. ~3 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"   # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
+
+# Take a backup now
+kubectl create job lab-export-now --from=cronjob/"$SERVICE"-db-export -n "$NS"
+kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
+kubectl logs -n "$NS" job/lab-export-now --all-containers | tail -5
+gcloud storage ls -r -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
+```
+
+*The schedule, retention and export were verified on `App_GKE` (Group 17) against
+PostgreSQL. The MySQL export on GKE has not been tested — code only for
+WriteFreely.* Download the file and check it contains WriteFreely's tables (`users`,
+`collections`, `posts`) before you rely on it.
+
+**Restore (optional, lab deployments only).** Copy the export's name (its path inside the bucket)
+and apply a second update:
+
+```hcl
+enable_backup_import = true            # restore once during this apply
+backup_source        = "gcs"
+backup_file          = "<path-inside-the-backups-bucket>"   # not a gs:// URI
+backup_format        = "sql"           # match the file: sql, gz, tar, tgz …
+```
+
+Then confirm with `kubectl logs -n "$NS" job/"$SERVICE"-db-import --all-containers`, and set `enable_backup_import = false`. The same file is not restored twice: a note in the backups bucket stops it. The import path was verified on
+`App_GKE` with PostgreSQL; on MySQL it is *code only*.
+
+#### Explore further
+
+- Try `enable_backup_import = true` with `backup_file = ""`: the plan fails.
+- Move a blog in: upload a `mysqldump` of another WriteFreely instance to the backups bucket and restore it as above. Users' encrypted email addresses come across readable only if you also carry that instance's `email.aes256` key; this module generates its own keys, so expect those addresses to be lost.
+
+#### Watch out for
+
+- An import never replaces the data of a running site by itself: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Restore into a new site. To replace the data on purpose, make the one-time permission that the error names; everything saved since the backup is then lost. The same file is not restored twice: a note in the backups bucket stops it. Set `enable_backup_import = false` once the restore has run.
+- An import **restores over the live database**. Take an export first.
+- The export holds the database, which is all of WriteFreely's content. The three keys are in Secret Manager, not the dump.
+- `backup_file` is a filename, not a `gs://` URI.
+- Delete your manual Job afterwards: `kubectl delete job lab-export-now -n "$NS"`.
+
+#### Revert
+
+```hcl
+backup_schedule       = "0 2 * * *"
+backup_retention_days = 7
+enable_backup_import  = false
+```
+
+---
+
+### Lab 18 — Custom SQL Scripts (Group 18)
+
+> **Objective:** Run your own SQL scripts, in a guaranteed order, against the app database during deployment.
+
+**You will:** stage two scripts whose order matters · run them as the app user · read the Job log proving the order.
+**Time:** 20 min · **Cost:** negligible · **Prerequisites / external setup:** a GCS bucket you create (Step 1). The module grants the workload service account read access to it.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_custom_sql_scripts` | `false` | **No** | Runs the Job `<SERVICE>-custom-sql-scripts`, executing every `.sql` file under the prefix in lexicographic order. Requires a database, a bucket and a path (plan-time checks). |
+| `custom_sql_scripts_bucket` | `""` | Yes | Bucket holding the scripts; the module grants `roles/storage.objectViewer` on it to the workload SA. |
+| `custom_sql_scripts_path` | `""` | Yes | Prefix inside the bucket; an empty value is refused because it would silently run nothing. |
+| `custom_sql_scripts_use_root` | `false` | Yes | Run as the root DB user (for `CREATE EXTENSION`, roles…) instead of the app user. |
+
+#### Step 1 — Configure
+
+Stage two scripts where `02` fails if it runs before `01`:
+
+```bash
+export SQL_BUCKET="<your-bucket>"            # globally unique, e.g. $PROJECT-lab-sql
+gcloud storage buckets create "gs://$SQL_BUCKET" --project="$PROJECT" --location="$REGION" --uniform-bucket-level-access
+printf 'CREATE TABLE IF NOT EXISTS lab_order_check (id int);\n' > 01-create.sql
+printf 'INSERT INTO lab_order_check VALUES (1);\n' > 02-insert.sql
+gcloud storage cp 01-create.sql 02-insert.sql "gs://$SQL_BUCKET/sql/"
+```
+
+```hcl
+enable_custom_sql_scripts   = true
+custom_sql_scripts_bucket   = "<your-bucket>"   # the bucket you just created
+custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, sorted by name
+custom_sql_scripts_use_root = false             # run as the app's own DB user
+```
+
+#### Step 2 — Apply
+
+**Update** (warning on `enable_custom_sql_scripts`). A bucket IAM grant and the scripts Job are created. ~5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
+kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
+# Found 2 SQL script(s) / 01-create.sql -> CREATE TABLE / 02-insert.sql -> INSERT 0 1
+# Executing scripts as application user / Cloud SQL Proxy shutdown signal sent
+kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
+```
+
+*The ordering and log lines above were verified on `App_GKE` (Group 18) against PostgreSQL; the MySQL custom-SQL path has not been tested — code only for WriteFreely.* The two scripts are plain SQL that MySQL accepts. The WriteFreely image has no MySQL client, so check the table in **Cloud SQL → your instance → Cloud SQL Studio**, signed in to the service-named database: `SELECT count(*) FROM lab_order_check;` returns 1.
+
+#### Explore further
+
+- Add `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) and change any script so the Job is re-created; the count grows on each run because `02` is not idempotent — design real scripts to be safe to re-run.
+- `custom_sql_scripts_use_root = true` runs as the instance's root user — needed only for server-level statements, never for WriteFreely's own tables.
+- Do not use custom SQL to change WriteFreely's schema; `writefreely db init` creates it on every start and expects its own tables.
+
+#### Watch out for
+
+- Scripts run in **filename** order; prefix them `01-`, `02-`…
+- Scripts must exist before the update; a missing prefix makes the Job find nothing.
+
+#### Revert
+
+```hcl
+enable_custom_sql_scripts = false
+custom_sql_scripts_bucket = ""
+custom_sql_scripts_path   = ""
+```
+
+Then delete the staged bucket (Task 6 lists it too): `gcloud storage rm -r "gs://$SQL_BUCKET"`.
+
+---
+
+### Lab 19 — Access & Networking (Group 19)
+
+> **Objective:** Understand the Gateway API global load balancer WriteFreely is published through by default — its `nip.io` certificate, health check and static IP — and move it to your own domain.
+
+**You will:** read back the Gateway the baseline already created · see its health check mirror WriteFreely's liveness probe · add your own domain · learn what renaming the static IP does.
+**Time:** 40 min (certificate issuance is most of it) · **Cost:** a global external Application Load Balancer and a global static IP · **Prerequisites / external setup:** none for `nip.io`; a domain and the ability to create a DNS `A` record if you use your own.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `network_tags` | `["nfsserver"]` | Yes | Network tags applied to GKE nodes and pods. Used to target VPC firewall rules. The default tag 'nfsserver' is required for NFS connectivity when enable_nfs is true. Add additional tags as needed for custom firewall rules. (e.g., ['allow-ingress', 'nfsserver']) Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
+| `enable_custom_domain` | `true` | **No** | Activates the Gateway (`gke-l7-global-external-managed`) with HTTP and HTTPS listeners and a Certificate Manager certificate. With no `application_domains`, the host is the dashed `<a-b-c-d>.nip.io` of the Gateway IP. |
+| `application_domains` | `[]` | **No** | Your hostnames; each needs a DNS `A` record to the Gateway IP before the certificate can be issued. |
+| `reserve_static_ip` | `true` | Yes | Reserves a static IP: `<SERVICE>-lb-ip` (regional) for a plain LoadBalancer, `<SERVICE>-gateway-ip` (global) for the Gateway. |
+| `static_ip_name` | `""` | **No** | Overrides the IP resource name. Renaming releases the old address and reserves a **new** one — the IP and `nip.io` host change. |
+
+#### Step 1 — Configure
+
+The baseline already has the Gateway on (`enable_custom_domain = true`, `application_domains = []`,
+`reserve_static_ip = true`), so start with Step 3 to read it back. To add your own domain:
+
+```hcl
+enable_custom_domain = true
+application_domains  = ["blog.example.com"]   # your domain
+reserve_static_ip    = true
+```
+
+#### Step 2 — Apply
+
+**Update**. A Certificate Manager certificate for your domain is added to the Gateway's
+certificate map; the Gateway IP does not change. After the apply, create an `A` record for the
+domain pointing at the Gateway IP (`$GW_IP`). **The `[app] host` follows the service URL**, which
+becomes `https://blog.example.com`, so the pod restarts and WriteFreely builds post links from the
+new host — browse the new host once DNS resolves.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
+export GW_IP=$(kubectl get gateway "$PREFIX-gateway" -n "$NS" -o jsonpath='{.status.addresses[0].value}')
+export HOST="${GW_IP//./-}.nip.io"
+echo "https://$HOST"
+
+gcloud certificate-manager certificates list --project="$PROJECT" --filter="name~$SERVICE" \
+  --format="table(name,managed.domains,managed.state)"        # ACTIVE for the nip.io name; PROVISIONING -> ACTIVE for yours
+
+# The Gateway health check mirrors liveness_probe
+kubectl get healthcheckpolicy "$PREFIX-health-check-policy" -n "$NS" -o jsonpath='{.spec.default.config}{"\n"}'   # requestPath /
+
+# Once the certificate is ACTIVE (and edge propagation has finished):
+curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/login"   # 200
+kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL'   # https://<a-b-c-d>.nip.io (or your domain)
+```
+
+A fresh Gateway can return `404`/`502` or refuse TLS for 5–15 minutes after it reports `PROGRAMMED`, and the certificate typically takes 10–60 minutes. Do not diagnose the module during that window. *Verified on `App_GKE`, Group 19; not re-run on WriteFreely.* The 2026-09-13 WriteFreely baseline recorded the public `host` in `config.ini` but did not record which front end served it.
+
+#### Explore further
+
+- **Confirm there is no second door.** `kubectl get svc "$SERVICE" -n "$NS"` now shows `ClusterIP` with `EXTERNAL-IP <none>`: while the Gateway is active, a `LoadBalancer` setting is created as `ClusterIP`, so nothing reaches the pods around IAP or Cloud Armor. The old L4 IP is released when you switch the Gateway on, and a new one is assigned if you switch it off again. `NodePort` is not converted and its node ports are not behind the Gateway — avoid it with IAP or Cloud Armor.
+- **Turn the Gateway off** (`enable_custom_domain = false`, the setting the test record used): the Gateway, certificate and global IP are deleted, a regional `$SERVICE-lb-ip` is reserved, the Service becomes a `LoadBalancer`, and the `[app] host` becomes `http://<ip>.nip.io` (dotted, plain HTTP). Read the new address with `kubectl get svc "$SERVICE" -n "$NS"`. Turn it back on afterwards.
+- **Static IP rename (not update-safe):** `static_ip_name = "lab-gke-ip"` re-addresses the Gateway — new IP, new `nip.io` host, new certificate. Verify with `gcloud compute addresses list --filter="name=lab-gke-ip"`.
+- Set `network_tags = ["lab-tag", "nfsserver"]` and confirm nothing changes (`kubectl get nodes -o wide` shows no new tags, NFS still mounted).
+
+#### Watch out for
+
+- Switching the Gateway on or off changes the public address: on, the regional LB IP is released; off, a new regional IP is reserved. Update DNS records and bookmarks accordingly.
+- Use the **dashed** `nip.io` form (`1-2-3-4.nip.io`); the dotted form resolves too but has no certificate.
+- A Google-managed certificate for your own domain stays `PROVISIONING` until DNS points at the Gateway IP.
+
+#### Revert
+
+```hcl
+enable_custom_domain = true
+application_domains  = []          # back to the nip.io host; [app] host follows
+static_ip_name       = ""
+network_tags         = ["nfsserver"]
+```
+
+If you renamed the static IP, reverting re-addresses the Gateway again (new IP, new `nip.io` host,
+new certificate) — re-read `HOST` and `URL` (Task 1, step 4). Remove any DNS record you created.
+
+---
+
+### Lab 20 — Identity-Aware Proxy (Group 20)
+
+> **Objective:** Require a Google sign-in, limited to named users or groups, before anyone reaches the app.
+
+**You will:** create an OAuth client · enable IAP on the Gateway backend · see an anonymous request redirected to Google sign-in and an authorised browser session succeed.
+**Time:** 30 min · **Cost:** small · **Prerequisites / external setup:** **[External setup required]** an OAuth consent screen and an OAuth 2.0 client (Console only — programmatic creation is deprecated); the Gateway active (the baseline default, `enable_custom_domain = true`); `enable_cdn = false`. You can read this lab without the external setup — Step 2's plan-time guards fire without it.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_iap` | `false` | Yes | Adds `iap` to the `GCPBackendPolicy` and grants `roles/iap.httpsResourceAccessor` at **project** level to the listed identities (plus the deploying identity). |
+| `iap_authorized_users` | `[]` | Yes | `user:…` or `serviceAccount:…` (a bare email gets `user:` added). |
+| `iap_authorized_groups` | `[]` | Yes | `group:…`. At least one user or group is required (plan-time check). |
+| `iap_oauth_client_id` | `""` | Yes | OAuth client ID. Required (plan-time check). |
+| `iap_oauth_client_secret` | `""` | Yes | Stored as the Kubernetes Secret `<SERVICE>-iap-oauth`. Required (plan-time check). |
+| `iap_support_email` | `""` | Yes | Support email address displayed on the OAuth consent screen when users are redirected to authenticate through IAP. Required when enable_iap is true. Must be a valid email or Google Group address. (e.g., 'help@example.com') Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+#### Step 1 — External setup (Console)
+
+1. **APIs & Services → OAuth consent screen**: configure it (type *Internal* if your project is in an organisation, else *External*), with your support email.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Create it, then edit it and add the authorised redirect URI `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (substituting the new client ID).
+3. Copy the client ID and secret.
+
+#### Step 2 — Configure
+
+```hcl
+enable_custom_domain    = true                       # Gateway with HTTPS (the default)
+enable_cdn              = false                      # IAP and CDN are mutually exclusive
+enable_iap              = true
+iap_authorized_users    = ["user:<your-email>"]
+iap_authorized_groups   = []
+iap_oauth_client_id     = "<client-id>.apps.googleusercontent.com"
+iap_oauth_client_secret = "<client-secret>"
+iap_support_email       = "<your-email>"
+```
+
+Try it first **without** the client ID/secret: the plan fails with *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — and the companion check for an authorised identity. Then fill them in and **Update**. ~5–10 minutes.
+
+#### Step 3 — Verify
+
+```bash
+kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
+gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
+  --filter="bindings.role=roles/iap.httpsResourceAccessor" --format="value(bindings.members)"
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
+# 302 https://accounts.google.com/...      (anonymous request -> Google sign-in)
+```
+
+Open `https://$HOST/` in a browser signed in as an authorised user: after the Google sign-in you reach WriteFreely — IAP is a second gate, not a replacement for WriteFreely accounts. A user not on the list sees an IAP access-denied page. *The plan-time guards were verified on `App_GKE` (Group 20) and the 302 to Google sign-in on `Odoo_GKE` (Group 20); not re-run on WriteFreely.*
+
+#### Explore further
+
+- Try `enable_cdn = true` with IAP on: the plan fails — *"Cloud CDN and IAP cannot be enabled together."*
+
+#### Watch out for
+
+- IAP protects only the **Gateway** path. With the Gateway on, a `LoadBalancer` Service is created as `ClusterIP`, so there is no second address (see Lab 19 *Explore further*); `service_type = "NodePort"` is not converted and is not behind IAP — don't combine them.
+- The IAP accessor role is granted at **project** level, so it also opens other IAP-protected apps in the same project to the same people.
+- An empty allowlist is refused at plan time rather than locking everyone out.
+- The Gateway health check bypasses IAP, so `/` keeps the backend healthy while users must sign in. With IAP on, readers need a Google identity on the allowlist — fine for a private blog, wrong for a public one.
+
+#### Revert
+
+```hcl
+enable_iap              = false
+iap_authorized_users    = []
+iap_oauth_client_id     = ""
+iap_oauth_client_secret = ""
+iap_support_email       = ""
+```
+
+`curl` to `https://$HOST/` returns 200 again. Delete the OAuth client in the Console if you no longer need it.
+
+---
+
+### Lab 21 — Cloud Armor & CDN (Group 21)
+
+> **Objective:** Put a Cloud Armor WAF in front of the app that blocks common attacks and rate-limits clients, and see precisely what `enable_cdn` does on GKE.
+
+**You will:** enable Cloud Armor on the Gateway the baseline already has · find the policy attached to the Gateway's backend service · watch SQLi/XSS probes turn from 200 to 403 · enable CDN out-of-band.
+**Time:** 35 min (rule propagation ~5–10 min) · **Cost:** a Cloud Armor policy (monthly + per-rule charges) and the global load balancer · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cloud_armor` | `false` | **No** | Creates the policy `<SERVICE>-waf-policy` (SQLi, XSS, LFI, RCE at priorities 1000–1003; 500 req/min per IP rate-based ban at 2000; default allow) and attaches it via the `GCPBackendPolicy`. Activates the Gateway. Requires `service_type = "LoadBalancer"` or `enable_custom_domain` (plan-time check). |
+| `admin_ip_ranges` | `[]` | Yes | CIDRs allowed at priority 100, ahead of the WAF rules. Also used as the VPC-SC admin access level (Lab 22). |
+| `cloud_armor_policy_name` | `"default-waf-policy"` | Yes | **Not applied.** With Armor on, the module always creates and attaches its own `<SERVICE>-waf-policy`; with Armor off, no policy is attached. |
+| `enable_cdn` | `false` | Yes | Activates the Gateway path only. The `GCPBackendPolicy` has no CDN field, so the backend service keeps `enableCDN: false` until you enable CDN yourself. Mutually exclusive with IAP. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_cloud_armor = true
+admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your office CIDR in real life
+enable_cdn         = true                   # only if IAP (Lab 20) is OFF
+```
+
+#### Step 2 — Apply
+
+**Update** (warning: `enable_cloud_armor` is not update-safe). The policy is created and attached to the existing Gateway backend; the address does not change. ~10 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
+  --format="table(rules.priority,rules.action,rules.description)"
+# 100 allow (admin), 1000-1003 deny(403), 2000 rate_based_ban, 2147483647 allow
+
+BS=$(gcloud compute backend-services list --project="$PROJECT" --global \
+  --filter="securityPolicy~$SERVICE-waf-policy" --format="value(name)")
+echo "Backend service: $BS"
+gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="yaml(securityPolicy,enableCDN)"
+# securityPolicy: .../<SERVICE>-waf-policy   enableCDN: false
+
+export GW_IP=$(kubectl get gateway "$PREFIX-gateway" -n "$NS" -o jsonpath='{.status.addresses[0].value}')
+export HOST="${GW_IP//./-}.nip.io"
+curl -s -o /dev/null -w "normal: %{http_code}\n" "https://$HOST/login"
+curl -s -o /dev/null -w "xss:    %{http_code}\n" "https://$HOST/?q=%3Cscript%3Ealert(1)%3C/script%3E"
+curl -s -o /dev/null -w "sqli:   %{http_code}\n" "https://$HOST/?id=1%27%20OR%20%271%27=%271"
+# normal 200; xss 403; sqli 403  (allow ~5-10 minutes after the apply for the rules to take effect)
+# (the probes use "/", which WriteFreely answers with 200 — a 200 means the WAF let it through)
+```
+
+*Verified on `Odoo_GKE`, Group 21 — XSS/SQLi 403 after ~7 min; not re-run on WriteFreely.*
+
+Enable CDN yourself (the module cannot), then confirm:
+
+```bash
+gcloud compute backend-services update "$BS" --global --project="$PROJECT" --enable-cdn
+gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
+```
+
+#### Explore further
+
+- Send 600 requests in under a minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/"; done | sort | uniq -c`) — once the rate-based rule trips, responses switch to `429`.
+- Add your own public IP (`curl -s https://ifconfig.me`) as `admin_ip_ranges = ["<your-ip>/32"]`; the XSS probe then returns 200, because priority 100 allows you before the WAF rules.
+
+#### Watch out for
+
+- Rules take **5–10 minutes** to propagate; an immediate 200 on an attack probe is not a failure.
+- `cloud_armor_policy_name` does not select a policy — only the module's own policy is ever attached.
+- Armor protects only the Gateway. A remaining external L4 IP on the Service (Lab 19 *Explore further*) is not protected.
+- CDN caching in front of a blog can serve a signed-in author's page to readers if WriteFreely's responses are cacheable; leave CDN off unless you have checked the cache headers.
+- A CDN setting you add out-of-band is managed by GKE's Gateway controller, which may reset it when it reconciles the backend — re-check `enableCDN` after later updates.
+
+#### Revert
+
+```hcl
+enable_cloud_armor = false
+admin_ip_ranges    = []
+enable_cdn         = false
+```
+
+The policy is detached and deleted. The Gateway stays, because `enable_custom_domain` is still `true`.
+
+---
+
+### Lab 22 — VPC Service Controls & Audit Logging (Group 22)
+
+> **Objective:** Turn on detailed Cloud Audit Logs for the project, and understand how the module builds — or honestly declines to build — a VPC Service Controls perimeter.
+
+**You will:** enable data-access audit logs and read them back · request a VPC-SC perimeter in dry-run and read the module's own report of whether it was created.
+**Time:** 15 min · **Cost:** increased Cloud Logging volume · **Prerequisites / external setup:** **[External setup required for VPC-SC]** the project must belong to an **organisation**, the deployer needs Access Context Manager admin at organisation scope, `admin_ip_ranges` must be non-empty, and a folder-nested project needs `organization_id`. In a RAD-managed project the VPC-SC fields are hidden. Audit logging needs nothing external.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_vpc_sc` | `false` | Yes | Creates a regular perimeter with access levels for the VPC, admin IPs, IAP and CI/CD. Skips with a warning (and reports `vpc_sc_enabled = false`) when no organisation can be found, `admin_ip_ranges` is empty, or the deployer lacks permission. |
+| `vpc_cidr_ranges` | `[]` | Yes | VPC CIDRs for the network access level; empty = discovered (fallback `10.0.0.0/8`). |
+| `vpc_sc_dry_run` | `true` | Yes | Log violations without blocking. Keep `true` until the logs are clean. |
+| `organization_id` | `""` | Yes | Needed for folder-nested projects; auto-discovered otherwise. |
+| `enable_audit_logging` | `false` | **No** | Enables detailed Cloud Audit Logs for all supported GCP services in the project. Captures DATA_READ, DATA_WRITE, and ADMIN_READ events in addition to the default ADMIN_WRITE. Recommended for compliance-sensitive environments. Increases log volume and associated Cloud Logging storage costs. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_audit_logging = true
+# Only in a bring-your-own project inside an organisation:
+# enable_vpc_sc    = true
+# vpc_sc_dry_run   = true
+# admin_ip_ranges  = ["<your-ip>/32"]     # Group 21 field; required for VPC-SC
+# organization_id  = "<your-org-id>"      # if the project sits under a folder
+```
+
+#### Step 2 — Apply
+
+**Update** (warning on `enable_audit_logging`). ~3 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
+# allServices, secretmanager.googleapis.com, cloudkms.googleapis.com with DATA_READ / DATA_WRITE / ADMIN_READ
+
+kubectl rollout restart "$WL" -n "$NS"   # a pod start reads secrets; or wait a few minutes
+gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --project="$PROJECT" --limit=5 \
+  --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
+```
+
+*Verified on `App_GKE`, Group 22; not re-run on WriteFreely.*
+
+If you also requested VPC-SC, the apply log contains a warning when the perimeter is skipped, and the platform's outputs report `vpc_sc_enabled = false` with no perimeter name — the module states what happened rather than what you asked for. Where it is created: `gcloud access-context-manager perimeters list --policy=<policy-id>` and dry-run violations under `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
+
+#### Explore further
+
+- In **IAM & Admin → Audit Logs**, see the per-service checkboxes the module set.
+- With a perimeter in dry-run, review a day of violation logs before ever setting `vpc_sc_dry_run = false`.
+
+#### Watch out for
+
+- Audit configs are **project-wide**: they affect logging (and cost) for every service in the project, and another app that also manages them can overwrite or remove them.
+- Enforcing VPC-SC without reviewing dry-run logs can break image pulls, the Cloud SQL proxy and Secret Manager reads at once.
+
+#### Revert
+
+```hcl
+enable_audit_logging = false
+enable_vpc_sc        = false
+```
 
 ---
 
 ## Task 3 — Operate & keep it running (Day-2) [Manual]
 
-1. **Inspect the workload** — deployment, pods, and the horizontal autoscaler:
+1. **Inspect the workload** — controller, pods, autoscaler, disruption budget and volumes:
 
    ```bash
-   kubectl get deploy,pods,hpa -n "$NS"
-   kubectl describe deploy -n "$NS"
+   kubectl get deploy,sts,pods,hpa,pdb,pvc -n "$NS"
+   kubectl describe "$WL" -n "$NS"
+   kubectl top pods -n "$NS" --containers            # live CPU/memory per container
    ```
 
-2. **Scale** by changing the min/max instance inputs and clicking **Update** on
-   the deployment details page — the module owns the workload spec, so scaling
-   is a configuration change, not a manual `kubectl scale` (a manual edit would
-   be reverted on the next apply). WriteFreely defaults to `min_instance_count
-   = 1` and `max_instance_count = 1` (GKE does not support scale-to-zero).
-   Session affinity (`ClientIP`) is set by default to keep requests from the
-   same client sticking to the same pod.
+2. **Scale** by changing `min_instance_count` / `max_instance_count` and clicking **Update** on the deployment details page — the module owns the workload spec and the HPA, so scaling is a configuration change, not a manual `kubectl scale` (a manual edit is overridden by the HPA or the next apply). The HPA never scales below 1 replica, so `min_instance_count = 0` does not park the app; to free cluster capacity on a lab project, delete the deployment when you are done (Task 6).
 
-3. **Update the application version** by changing the version input in the RAD
-   platform and applying it via **Update**; a new image builds and a rolling
-   update replaces the pods. Pin a specific release rather than leaving
-   `application_version = "latest"` in production, so rebuilds stay
-   reproducible.
+3. **Update the application version** by changing `application_version` via **Update** on the deployment details page; Cloud Build rebuilds the thin image on the new `writeas/writefreely` tag and the pod rolls (RollingUpdate, so no gap). The start-up script runs `writefreely db init`, not a migration — read the upstream release notes first, and back up (Lab 17).
 
-4. **Manage secrets and storage:**
+4. **Restart pods** to pick up rotated secrets or a re-pushed image:
+
+   ```bash
+   kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" --timeout=300s
+   ```
+
+5. **Manage secrets, storage and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
-   gcloud secrets list --project="$PROJECT" \
-     --filter="name~cookies-auth OR name~cookies-enc OR name~email-key"
-   kubectl get jobs -n "$NS"          # db-init job
+   gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE"
+   kubectl get jobs,cronjobs -n "$NS"                       # init jobs, db-export, your cron jobs
+   gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"
    ```
 
-5. **Open a database session** for inspection or maintenance:
+6. **Re-run a database setup job** (for example after a manual password change) by re-creating it from its definition:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
-   # Role and database are tenant-prefixed (e.g. writefreelydemo426161cf) — not the bare app name.
-   DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
-     --format="value(name)" --filter="name~^writefreely" --limit=1)
-   DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
-     --format="value(name)" --filter="name~^writefreely" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   kubectl get job "$SERVICE-db-create" -n "$NS" -o json \
+     | python3 -c "import json,sys; j=json.load(sys.stdin); m=j['metadata']; [m.pop(k,None) for k in ('uid','resourceVersion','creationTimestamp','managedFields','ownerReferences')]; m['name']+='-rerun'; s=j['spec']; s.pop('selector',None); s['template']['metadata'].get('labels',{}).pop('controller-uid',None); s['template']['metadata'].get('labels',{}).pop('batch.kubernetes.io/controller-uid',None); j.pop('status',None); print(json.dumps(j))" \
+     | kubectl apply -f -
+   kubectl logs -n "$NS" job/"$SERVICE"-db-create-rerun --all-containers | tail -5
+   kubectl delete job "$SERVICE-db-create-rerun" -n "$NS"
    ```
 
-6. **Confirm the injected DB host in the running pod** (should be
-   `127.0.0.1` — the Cloud SQL Auth Proxy sidecar — not the private IP):
+7. **Inspect the database** — the shared instance uses private IP, so check it from the app's own view rather than connecting from your workstation:
 
    ```bash
-   kubectl exec -n "$NS" deploy/"$SERVICE" -- env | grep -E 'DB_HOST|WF_'
+   curl -s -o /dev/null -w "HTTP %{http_code}\n" "<the URL of a post you published>"   # 200: the post is read from MySQL
+   gcloud sql instances describe "$INSTANCE" --project="$PROJECT" --format="yaml(state,databaseVersion,settings.tier)"
    ```
 
 ---
 
 ## Task 4 — Observe: Logging & Monitoring [Manual]
 
-1. **Logs** — from `kubectl` or the Logs Explorer. On first boot look for the
-   entrypoint's progress lines (`WriteFreely: rendered config.ini …`, `… seeded
-   stable encryption keys …`, `… starting server …`):
+1. **Logs** — from `kubectl` or the Logs Explorer:
 
    ```bash
-   kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" --tail=50
+   kubectl logs -n "$NS" "$WL" -c "$APP" --tail=50            # config.ini render, key seeding, schema init, serve
+   kubectl logs -n "$NS" "$WL" -c cloud-sql-proxy --tail=20     # proxy connections
+   kubectl get events -n "$NS" --sort-by=.lastTimestamp | tail -20
    ```
 
-   Logs Explorer filter:
-   `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
+   Logs Explorer filter (replace the namespace):
 
-2. **Monitoring** — open the GKE / Kubernetes dashboards and review pod CPU and
-   memory utilisation, restart counts, and request metrics. The module can
-   provision an **uptime check** (when enabled); review Monitoring → Uptime
-   checks and Alerting → Policies.
+   ```
+   resource.type="k8s_container"
+   resource.labels.namespace_name="<your-namespace>"
+   ```
+
+   Add `resource.labels.container_name="writefreely"` for the app only, or `severity>=ERROR` for failures.
+
+2. **Monitoring** — with `support_users` set (Lab 2), open **Monitoring → Dashboards → App_GKE Application - GKE Dashboard**, and review **Alerting → Policies** (CPU and memory utilisation, plus your Lab 10 alert) and **Uptime checks** (Lab 10). The **Kubernetes Engine → Workloads** page shows CPU, memory and restart counts per pod.
+
+3. **Load-balancer view** — once the Gateway is active (Labs 19–21), **Network services → Load balancing** shows request rate, latency and backend health, and Cloud Armor decisions appear in the load balancer's request logs (`resource.type="http_load_balancer"`, field `jsonPayload.enforcedSecurityPolicy`).
 
 ---
 
 ## Task 5 — Troubleshoot & debug [Manual]
 
-Durable techniques for the failure modes you are most likely to hit. These are
-platform-level diagnostics and do not change with WriteFreely releases.
+Durable techniques, plus the failure modes observed when the App_GKE foundation was tested group by group on a live project, and WriteFreely's own.
 
-- **Pod not Ready / CrashLoopBackOff:** inspect events and logs. The startup
-  probe is TCP (Ready as soon as port 8080 is bound); the liveness probe is
-  HTTP `GET /`. A connection failure to MySQL via the Auth Proxy sidecar will
-  keep the pod from becoming Ready.
-  ```bash
-  kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
-  kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
-  ```
-- **Database connection errors:** confirm the Cloud SQL instance is
-  `RUNNABLE`, the DB password secret materialised into the namespace, and the
-  init job completed. WriteFreely on GKE reaches MySQL through the **Cloud SQL
-  Auth Proxy sidecar on `127.0.0.1:3306`** (`enable_cloudsql_volume = true`) —
-  do not confuse this with the Cloud Run variant's private-IP TCP path.
-- **Initialisation job failed:** inspect the job and its pod logs:
-  ```bash
-  kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/<job-name>
-  ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
-- **Image pull errors:** confirm the image exists in Artifact Registry and the
-  node service account can pull it — `container_image_source` must stay
-  `custom` since the config-gen entrypoint is not present in any prebuilt
-  upstream image.
+- **The apply succeeded but there is no workload (no namespace, no pods).** The module discovers the cluster and reads its status by impersonating `resource_creator_identity`; if that impersonation is denied, the status read fails. Older versions treated that as "no cluster" and skipped every Kubernetes resource while reporting success. The module now **fails the plan** with *"Cluster '…' was discovered … but its status could not be read"* and the exact `gcloud … --impersonate-service-account` command to reproduce it. Fix the impersonation grant, or (outside the platform) use the caller identity.
+- **Pod not Ready / CrashLoopBackOff:** inspect events and logs:
 
-See the Configuration Guide's *Configuration Pitfalls* section for
-setting-specific gotchas (including the critical rule never to rotate the
-AES-256 keys after first boot, and why `application_database_name`/
-`application_database_user` are immutable after first deploy).
+  ```bash
+  kubectl describe pod -n "$NS" <pod>          # Events: scheduling, probe, mount, image errors
+  kubectl logs -n "$NS" <pod> -c "$APP" --previous
+  ```
+
+  `exitCode 137` with `reason: Error` is a **probe kill**, not out-of-memory (which reports `OOMKilled`). Check the probe path returns a literal 200 at the pod (Task 2, step 3).
+- **WriteFreely exits at start, or the log repeats `schema init attempt … did not report success`:** confirm the `cloud-sql-proxy` sidecar is running (`kubectl get pod … -o jsonpath='{.status.containerStatuses[*].name}'`), the `db-create`/`db-init` Jobs succeeded, and `$PREFIX-secrets` exists. Five failed attempts are logged and the server starts anyway, so a pod can be Ready against a database it cannot reach. With network segmentation on (Lab 6), check the NetworkPolicy's Cloud SQL rule. After a password rotation, restart the pods (Lab 16).
+- **Init job failed or never ran:** `kubectl get jobs -n "$NS"` and `kubectl logs -n "$NS" job/<name> --all-containers`. A Job that hits `job_active_deadline_seconds` reports `DeadlineExceeded` — on a cold Autopilot cluster, node provisioning counts against the budget. A dependency chain deeper than four levels fails the plan rather than silently not running.
+- **Pending pod:** `kubectl describe pod` events show the reason — `exceeded quota` (Lab 8; raise the quota or use binary memory suffixes), `Insufficient cpu/memory` while Autopilot adds a node (wait), or `FailedScaleUp` (project CPU quota — scale down other apps). A PVC `Pending` on SSD often means the regional `SSD_TOTAL_GB` quota is exhausted; use `stateful_pvc_storage_class = "rad-hdd-rwo"`.
+- **No external IP / `<pending>`:** `kubectl describe svc "$SERVICE" -n "$NS"`; an address quota (`IN_USE_ADDRESSES`, `STATIC_ADDRESSES`) is exhausted — free unused addresses (`gcloud compute addresses list --filter="status=RESERVED"`).
+- **Gateway returns 503 / 404 / no TLS:** wait 5–15 minutes after `PROGRAMMED` and up to an hour for the certificate. If it persists, test the health path at the pod — the Gateway health check needs a literal `200`, while kubelet accepts redirects. `gcloud compute backend-services get-health` showing `EMPTY` is uninformative; trust the HTTP response through the LB.
+- **A setting "applied" but nothing changed:** check the lab's *Watch out for* — `stateful_fs_group`, `service_annotations`/`service_labels` (create-time only), `network_tags`, `application_database_name`/`user`, `cloud_armor_policy_name`, the registry retention settings (inert on a foundation), and misspelt object keys (dropped silently).
+- **StatefulSet update fails with "Missing Resource Identity After Update":** a provider bug. Run **Update** again unchanged; in testing the second run completed both times.
+- **Image build failed:** review **Cloud Build → History** (a non-existent `application_version` tag is the usual cause); the workload keeps its previous image.
+- **Post links point somewhere unreachable:** read the `[app] host` in `config.ini` (Task 2). It must be the public address; `http://localhost:8080` means no service URL reached the pod, and a `svc.cluster.local` host means the placeholder was not resolved.
+- **Everyone was logged out after a change:** the three key secrets were replaced, or the log says `WF_KEY_* not set; generating ephemeral keys` — the secrets did not reach the pod. Check `kubectl get secret -n "$NS"` and the `WF_KEY_*` names in the pod (Task 2).
+- **403 / permission errors from the app:** the pod runs as the Kubernetes SA bound by Workload Identity to `gke-sa-<PREFIX>`; each secret the app reads must grant that SA `secretAccessor` (the module does this for secrets it knows about — check with `gcloud secrets get-iam-policy`).
+
+See the Configuration Guide's *Configuration Pitfalls* section for setting-specific gotchas.
 
 ---
 
 ## Task 6 — Tear down [Automated]
 
-On the **Deployments** page, open the deployment and click the **Trash** icon
-(**Delete**). Delete runs `terraform destroy` and is irreversible (the
-deployment record is retained for history). If a deployment is stuck and the RAD
-platform can no longer manage it (for example after manual changes that
-conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the
-deployment from RAD's records **without** destroying the cloud resources (it
-makes RAD forget the deployment). This removes everything the module created — the
-Kubernetes workload and namespace, Cloud SQL database, Secret Manager secrets,
-GCS buckets, and Artifact Registry images. Resources owned by **Services_GCP**
-(the VPC, GKE cluster, shared Cloud SQL, registry) are managed separately and
-are not removed here.
+On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload
+and namespace, the database and user, Secret Manager secrets, GCS buckets,
+Kubernetes Jobs, the Gateway and static IPs, the Cloud Armor policy, and monitoring objects. Resources owned by **Services_GCP**
+(the VPC, GKE cluster, shared Cloud SQL, NFS server, registry) are managed separately and are
+not removed here.
+
+**What the feature labs leave behind — remove these yourself:**
+
+| Left by | What | How to remove |
+|---|---|---|
+| Lab 5 | Secret `lab-gke-api-key` (created outside the module) | `gcloud secrets delete lab-gke-api-key --project="$PROJECT"` |
+| Lab 7 / Lab 9 | PersistentVolumeClaims (and their disks) if you reverted the StatefulSet before deleting | `kubectl get pvc -A \| grep "$SERVICE"`; delete them, then check `gcloud compute disks list --filter="name~pvc"` |
+| Lab 11 / Lab 17 | Manual Jobs (`lab-cron-manual`, `lab-export-now`) | Removed with the namespace; delete earlier with `kubectl delete job … -n "$NS"` |
+| Lab 14 | KMS keyring and `storage-key` (GCP never deletes keys) | Nothing to do; disabled/unused keys cost little. Destroy key versions in **Security → Key Management** if required |
+| Lab 18 | Your staged SQL bucket | `gcloud storage rm -r "gs://$SQL_BUCKET"` |
+| Lab 19 | DNS `A` records for your own domain | Delete them at your DNS provider |
+| Lab 20 | OAuth client and consent screen | **APIs & Services → Credentials** |
+| Lab 21 | CDN enabled out-of-band | Removed with the backend service when the Gateway is deleted |
+| Lab 12 | Binary Authorization attestor, note and signing key; project policy | Shared with other apps — leave unless the project is yours alone |
+
+After deletion, confirm:
+
+```bash
+kubectl get ns "$NS"                                                     # NotFound
+gcloud compute addresses list --project="$PROJECT" --filter="name~$SERVICE"   # empty
+gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"   # empty
+```
+
+A static IP or VPC address can take 20–30 minutes to be released after its load balancer is deleted; if a delete fails on an address still in use, wait and retry.
 
 ---
 
+### WriteFreely-specific notes for Tasks 3–6
+
+- **Never rotate the three key secrets** (`…-cookies-auth`, `…-cookies-enc`, `…-email-key`).
+  They sign sessions and encrypt stored email addresses; new keys log everyone out and make those
+  addresses unreadable. Password rotation (Lab 16) never touches them.
+- **Administrator and registration.** The module creates the administrator (`admin_username`,
+  password in Secret Manager) and closes registration; the sign-up form is refused with 403 while
+  registration is closed (Task 2). While `WF_OPEN_REGISTRATION = "true"` anyone who can reach the
+  URL can create an account.
+- **First boot.** The start-up script retries `writefreely db init` five times, three seconds
+  apart, and starts the server even if none reported success. A pod that is Ready but returns 500
+  on every page usually means the tables were never created — read the log for `schema init`.
+- **No uploads, no shared storage.** Everything is in MySQL; the `writefreely-uploads` bucket and
+  the NFS share (when enabled) stay empty.
+- **Tear-down.** Deleting the deployment deletes the database and the buckets (`force_destroy`).
+  Export first (Lab 17) if you need the posts.
+
+## Appendix — Group 0 platform-wiring variables
+
+These are never shown on the form; the platform sets them.
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `module_description` | see `variables.tf` | **No** | Describes the module's purpose and capabilities. Used for documentation and UI display. Modify only when customising the module for your organisation. |
+| `module_documentation` | see `variables.tf` | **No** | URL linking to the external documentation for this module. Displayed in the platform UI as a help reference. Metadata only. |
+| `module_dependency` | `["Services_GCP"]` | **No** | Lists other platform modules that must be deployed before this one. Used by the platform to enforce deployment ordering. Metadata only. |
+| `requires_services` | see `variables.tf` | **No** | Explicit map of the Services_GCP-provisioned resources this module needs, independent of whatever Services_GCP's own variable defaults currently are. The platform reads this map (not module_services, which is a human-readable list for the deployment-confirmation UI) to decide which Services_GCP create_* toggles must be enabled when auto-provisioning or updating the shared Services_GCP deployment for the destination project. Keys mirror Services_GCP's own boolean variable names 1:1. create_redis and create_filestore_nfs should stay false for the automated deployment path: the free Compute Engine NFS+Redis VM (create_network_filesystem) is what every automated deployment gets; switching to managed Cloud Memorystore/Filestore is a manual post-deployment optimisation, never something an automated dependency chain should request on its own. |
+| `module_services` | see `variables.tf` | **No** | Lists the GCP services enabled or consumed by this module. Used for documentation and platform service visibility. Metadata only. |
+| `credit_cost` | `175` | **No** | Number of platform credits consumed when this module is deployed. Used by the platform billing system. Metadata only. (e.g., 100) |
+| `require_credit_purchases` | `false` | **No** | Enforces a credit balance check before deployment. If true, users must have sufficient credits to deploy this module. Metadata only. |
+| `enable_purge` | `true` | **No** | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
+| `public_access` | `true` | **No** | Controls whether this module is visible to all platform users. Set to true to make it publicly listed in the catalogue; false restricts it to authorised users only. Metadata only. |
+| `require_services_gcp_module` | `true` | **No** | Enforces that the Services_GCP module is deployed before this module. When true, the deployment fails at plan time with a clear error if no Services_GCP-managed VPC network is detected in the project. Set to false to allow standalone deployment with inline prerequisite resources. |
+| `shared_users` | `[]` | **No** | List of users who can view and deploy this module regardless of the public_access setting. Enter one or more user email addresses. Metadata only. |
+| `technical_support_users` | `[]` | **No** | List of users responsible for providing technical support for this module. Enter one or more user email addresses. The deployment portal routes support requests for this module to these users. Metadata only. |
+| `resource_creator_identity` | see `variables.tf` | Yes | Service account email used by Terraform to create and manage resources. Must have the necessary IAM permissions in the target project. Override this with a project-specific service account for production deployments. (e.g., 'deployer@my-project.iam.gserviceaccount.com') |
+| `impersonation_service_account` | `""` | Yes | Service account email to impersonate when calling GCP APIs from shell scripts (discovery scripts, image mirroring, NFS setup, etc.). Required for cross-project deployments where the Terraform runner does not have direct project permissions. Leave empty to use the runner's own credentials. (e.g., 'deployer@my-project.iam.gserviceaccount.com') |
+| `explicit_secret_values` | `{}` | Yes | Raw sensitive values to inject directly into Kubernetes Secrets, bypassing Secret Manager data source reads. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `scripts_dir` | `""` | Yes | Path to the directory containing initialisation and utility scripts. Defaults to the module's built-in scripts directory when left blank. Override when providing custom scripts from a wrapper module. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `network_name` | `""` | Yes | Name of the VPC network to use for this deployment. Leave empty to auto-discover a single Services_GCP-managed network. Required when more than one Services_GCP-managed network exists in the project. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `gke_cluster_selection_mode` | `"primary"` | Yes | Cluster Selection. Strategy for choosing target cluster. (e.g., 'explicit', 'round-robin', or 'primary') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_pods` | `""` | Yes | Maximum number of pods allowed in the namespace. Leave empty to apply no pod count quota. Only used when enable_resource_quota is true. (e.g., '20') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_services` | `""` | Yes | Maximum number of Kubernetes Services allowed in the namespace. Leave empty to apply no service count quota. Only used when enable_resource_quota is true. (e.g., '10') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_pvcs` | `""` | Yes | Maximum number of PersistentVolumeClaims allowed in the namespace. Leave empty to apply no PVC count quota. Only used when enable_resource_quota is true and workload_type is 'StatefulSet'. (e.g., '5') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `sql_instance_name` | `""` | **No** | Name of an existing Cloud SQL instance to use. When set, the deployment targets this instance directly instead of auto-discovering one. Leave empty to auto-discover a Services_GCP-managed instance or use the inline instance created by this deployment. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `sql_instance_base_name` | `"app-sql"` | Yes | Base name for the inline Cloud SQL instance created when no existing instance is found. The deployment ID is appended to ensure uniqueness across deployments. (e.g., 'app-sql') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `prereq_gke_subnet_cidr` | `"10.201.0.0/24"` | **No** | CIDR range for the inline GKE subnet created when a Services_GCP VPC exists but no GKE cluster is present. Must not overlap with other subnets in the VPC. Each App_GKE deployment sharing the same VPC must use a distinct CIDR. (e.g., '10.201.0.0/24') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | Enforcement mode for the Binary Authorization policy. Use 'ALWAYS_ALLOW' (default) for initial setup, 'REQUIRE_ATTESTATION' to enforce signed images, or 'ALWAYS_DENY' for lockdown. Only used when enable_binary_authorization is true and Services_GCP has not pre-configured the policy. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `db_name_env_var_name` | `""` | Yes | Extra env name carrying the DB name. |
+| `db_password_env_var_name` | `""` | Yes | Extra env name carrying the DB password. |
+| `db_user_env_var_name` | `""` | Yes | Extra env name carrying the DB user. |
+| `job_execution_wait_timeout` | `900` | Yes | Maximum seconds a deployment waits for the database setup (db-create) job to complete before it aborts, so a stuck job fails the apply quickly instead of hanging until the build's outer timeout. Set it to at least the job's own runtime plus a margin. |
+| `prereq_subnet_cidr_override` | `""` | **No** | Inline VPC subnet override. Inline only. |
+| `extra_service_ports` | `[]` | Yes | Additional ports to expose on the Kubernetes Service, for a workload that speaks more than one protocol on the same pod. Mirrors the App_GKE variable to satisfy convention checks; declared but NOT forwarded by this module, so setting it has no effect here. Defaults to an empty list, which renders exactly the Service this module rendered before. |
+| `prereq_gke_master_cidr_override` | `""` | **No** | Inline cluster control-plane `/28`. Inline only. |
+| `job_active_deadline_seconds` | `3600` | Yes | Wall-clock budget for a Kubernetes Job, measured from JOB CREATION - not from pod start. On Autopilot that distinction matters: the cluster scales to zero, so the first job after an idle period waits for a node to be provisioned and that wait is deducted from this budget before any work begins. It is also a single budget shared across all backoff_limit retries. Declared here to mirror the Foundation; main.tf does not forward it, so App_GKE's own default applies - the same inert pattern as job_execution_wait_timeout. |
+
 ## Summary
 
-| Task | Type | Outcome |
-|---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), 3 AES-256 key secrets, storage bucket, NFS, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; home page returns 200; create the initial account |
-| 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
-| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, scheduling, and image-pull issues |
-| 6 — Tear down | Automated | Delete (Trash) removes all module resources |
+| Part | What you did |
+|---|---|
+| Lab 2 — Deployment Identity | Route monitoring alerts to people and stamp cost-attribution labels on every resource, then see the dashboard and alerts that appear |
+| Lab 3 — Application Identity | Rename what operators see (dashboard, descriptions) without touching resource names, and understand which identity fields are immutable |
+| Lab 4 — Runtime & Scaling | Size and scale the workload with the HPA, choose VPA vs HPA, and learn which runtime settings take effect only at creation |
+| Lab 5 — Environment Variables & Secrets | Inject plain configuration and Secret Manager secrets into the pod, and watch credential-looking values get moved into a Kubernetes Secret automatically |
+| Lab 6 — GKE Backend & Cluster | Lock the namespace down with a NetworkPolicy, prove WriteFreely still reaches MySQL, and tune shutdown and rollout timing |
+| Lab 7 — StatefulSet / PVC | Convert the workload to a StatefulSet with a per-pod persistent disk and **prove** persistence with a write–restart–read |
+| Lab 8 — Resource Quota | Cap what the namespace may consume with a ResourceQuota sized so rolling updates still work |
+| Lab 9 — Reliability | Keep the app available during node upgrades with a PodDisruptionBudget and spread replicas across zones |
+| Lab 10 — Observability | Tune startup/liveness/readiness probes (which also drive the Gateway health check), and add an uptime check and a custom alert |
+| Lab 11 — Workload Automation | Run ordered initialization Jobs, a scheduled CronJob and a sibling service the app reaches by injected URL |
+| Lab 12 — CI/CD | Sign the image for Binary Authorization and read the policy; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline |
+| Lab 13 — NFS Storage | Move the shared NFS mount, prove files survive a restart, and see why NFS is also what provides Redis |
+| Lab 14 — Cloud Storage | Provision a bucket, mount it into the pod with GCS Fuse, write to it as the non-root app user, and encrypt it with CMEK |
+| Lab 15 — Redis Cache | Point the app at a Redis host/port and see how setting a password changes what is injected |
+| Lab 16 — Database Backend | Find WriteFreely's real MySQL identity, add host/port aliases, and rotate the database password with a planned restart |
+| Lab 17 — Backup & Maintenance | Schedule the database export CronJob, run a backup on demand, and restore the bundled sample backup |
+| Lab 18 — Custom SQL Scripts | Run your own ordered SQL scripts from a GCS bucket against the app database |
+| Lab 19 — Access & Networking | Put the app behind the Gateway API load balancer with a zero-config `nip.io` HTTPS certificate (or your own domain) and control its static IP |
+| Lab 20 — Identity-Aware Proxy | Require Google sign-in in front of the app with IAP |
+| Lab 21 — Cloud Armor & CDN | Attach a Cloud Armor WAF that blocks SQLi/XSS and rate-limits, and see what `enable_cdn` does and does not do |
+| Lab 22 — VPC Service Controls & Audit Logging | Turn on project audit logging; read through a VPC Service Controls perimeter in dry-run |

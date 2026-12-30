@@ -12,7 +12,7 @@ description: "Hands-on lab: deploy Emby on GKE Autopilot in your own Google Clou
 **Estimated time:** 45–90 minutes
 
 Emby is a self-hosted media server for streaming your own movies, TV shows,
-music, and photos to any device. Core playback and the setup wizard are free —
+music, and photos to any device. Core playback is free —
 no license key or emby.media account required — while Emby Premiere (a separate,
 optional paid tier) gates hardware transcoding, the full mobile/TV apps,
 DVR/live-TV, and offline sync. This lab takes you through the full operational
@@ -32,7 +32,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload.
-- Complete the Emby first-run setup wizard and add a media library on the PVC.
+- Sign in as the administrator and add a media library on the PVC.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -77,8 +77,8 @@ export REGION="us-central1"           # the region you deploy into
    The platform builds the container image (`emby/embyserver`, pinned to `4.10.0.15`
    when `application_version = "latest"`). Emby needs **no external database** —
    it uses an embedded SQLite store under `/config`, so there is no Cloud SQL
-   instance and no database-initialisation job. The Service defaults to
-   `LoadBalancer` (Emby is a browser/client-facing app). First deploys take
+   instance and no database-initialisation job. A Gateway publishes
+   the site over HTTPS. First deploys take
    roughly **8–15 minutes** (image build dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -100,9 +100,9 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get statefulset,pods,pvc,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 2. Confirm the service is up. Unlike Jellyfin, Emby has **no confirmed,
@@ -112,37 +112,31 @@ export REGION="us-central1"           # the region you deploy into
    listening and serving:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' "http://${EXTERNAL_IP}/"   # expect 302 (redirect to /web)
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/"   # expect 302 (redirect to /web)
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. Emby serves its web UI at `/web`
-   (and at `/`). On first visit you are taken straight into the **setup wizard** —
-   there are **no default credentials**; the administrator account is created during
-   the wizard (Task 3).
+3. Open `$URL` in a browser. Emby serves its web UI at `/web`
+   (and at `/`). You see the login page: the
+   administrator `admin` already exists, and you sign in as it in Task 3.
 
 ---
 
-## Task 3 — Worked example: complete the wizard and add a media library [Manual]
+## Task 3 — Worked example: sign in and add a media library [Manual]
 
-This is the core Emby workflow. You will finish first-run setup, create the
-initial admin, add a media library backed by the persistent `/config` PVC, and
-confirm you can browse it.
+This is the core Emby workflow. You will sign in, add a media library backed by the
+persistent `/config` PVC, and confirm you can browse it.
 
-1. **Complete the setup wizard.** With `http://${EXTERNAL_IP}` open in the browser:
-   - **Preferred display language** — choose your language and click **Next**.
-   - **Create your admin account** — enter a username and a strong password. This
-     becomes the Emby owner; it is the only administrator until you add more.
-     There is no pre-seeded credential in Secret Manager.
-   - **Setup Media Libraries** — you can skip this here and add one in the next
-     step from the Dashboard, or add your first library inline.
-   - **Preferred metadata language / country** — set the language Emby uses when
-     it fetches artwork, descriptions, and other metadata, then **Next**.
-   - **Remote access** — leave *Allow remote connections to this server* enabled (the
-     LoadBalancer Service already exposes it); you can leave automatic port mapping
-     off. Click **Next**, then **Finish**. Emby restarts into the login screen —
-     sign in with the admin account you just created. (This step is where Emby
-     would offer an optional Emby Connect sign-in — it is informational only and
-     can be skipped entirely.)
+1. **Sign in.** The module already created the administrator `admin`, so nobody else can
+   claim the server. Read its password (the secret's name is also the deployment output
+   `admin_password_secret`):
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~emby AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Sign in at `$URL` and change the password in your user settings.
 
 2. **Add a media library.** From the web UI, go to the user menu →
    **Dashboard** → **Libraries** → **Add Media Library**:
@@ -220,7 +214,8 @@ confirm you can browse it.
    ```
 
    The state that matters is the `/config` PVC — the SQLite databases plus metadata,
-   plugins, and user settings. If you enabled the optional API key
+   plugins, and user settings. The generated administrator password is the secret ending in
+   `-emby-admin-password`. If you enabled the optional API key
    (`enable_api_key = true`), its 32-character value is stored in Secret Manager as
    `secret-<prefix>-<app>-api-key` and injected as `EMBY_API_KEY`; note that Emby's
    own application API keys are created separately in **Dashboard → API Keys**.
@@ -273,7 +268,7 @@ platform-level diagnostics and do not change with Emby releases.
   limit. Prefer direct-play media, or raise `cpu_limit`/`memory_limit`. Hardware
   transcoding requires Emby Premiere and is not available on Autopilot regardless.
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -298,8 +293,8 @@ shared service accounts) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the StatefulSet with a `/config` block PVC and builds the image (no external DB) |
-| 2 — Access & verify | Manual | Connect to the cluster; `/` returns a 302 to the setup wizard at the LoadBalancer IP |
-| 3 — Worked example | Manual | Complete the wizard, create the admin, add a media library on the `/config` PVC, scan and browse |
+| 2 — Access & verify | Manual | Connect to the cluster; `/` returns a 302 to the web UI at the Gateway address |
+| 3 — Worked example | Manual | Sign in as the administrator, add a media library on the `/config` PVC, scan and browse |
 | 4 — Operate | Manual | Inspect the StatefulSet/PVC, keep single-replica, size CPU, update version, manage secrets/storage |
 | 5 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 6 — Troubleshoot | Manual | Diagnose pod, PVC, persistence, transcoding, scheduling, and image-pull issues |

@@ -352,6 +352,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -465,7 +467,7 @@ resources.
 | `enable_cloudsql_volume` | `false` (default) | High | If Private Service Access is not configured, direct TCP connection to Cloud SQL private IP fails; db-init and app startup both fail. |
 | `min_instance_count` | `1` | High | `0` (scale-to-zero) adds 45–120 s JVM cold starts; banking transactions time out. |
 | `execution_environment` | `gen2` | High | Gen1 can have routing issues with Cloud SQL private IP via VPC. Always use gen2 for Cyclos. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the restore on every apply, overwriting live financial data. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | Mail server (in Cyclos itself) | a real server and sender | High | Without it no mail is sent; password resets and transaction notices are lost. |
 | `enable_iap` / `enable_cloud_armor` | enable for admin-facing | Medium | The Cyclos admin interface is otherwise publicly reachable. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention of financial records. |

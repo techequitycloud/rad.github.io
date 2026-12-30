@@ -84,19 +84,18 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the pod is Ready and check the Service type — **the module defaults to
-   `ClusterIP`**, so the editor is reachable only from inside the cluster/VPC out of
-   the box:
+1. Confirm the pod is Ready and check the Service type — **the site is public by
+   default**, through a Gateway with HTTPS on `<reserved-ip>.nip.io`; the Service behind it is
+   `ClusterIP`:
 
    ```bash
    kubectl get pods,svc -n "$NS"
    kubectl get svc -n "$NS" -o jsonpath='{.items[0].spec.type}'; echo
    ```
 
-   For external browser access set `service_type = LoadBalancer` (or rely on the
-   default `enable_custom_domain = true` Gateway path) via **Update** on the
-   deployment details page, and **keep `enable_password = true`** whenever you do — a
-   public, unauthenticated IDE includes a public terminal.
+   **Keep `enable_password = true`** on a public site: the editor includes a terminal. For an internal
+   site set `enable_custom_domain = false` and `service_type = "ClusterIP"` via **Update** on the
+   deployment details page, and use `kubectl port-forward`.
 
 2. **Check the health-probe path against the password setting before assuming a
    restart loop is something else.** The GKE variant's startup/liveness probes
@@ -132,26 +131,26 @@ export REGION="us-central1"           # the region you deploy into
 
 5. Verify persistence: create a file or install an extension in the editor, then
    confirm it lands in the workspace storage — everything under `/home/coder`
-   (settings, keybindings, extensions, open projects) persists on the GCS FUSE bucket
-   or the block PVC, whichever mode is active:
+   (settings, keybindings, extensions, open projects) is on the block PVC, unless
+   you turned that off:
 
    ```bash
-   # GCS FUSE mode (default):
-   gcloud storage buckets list --project="$PROJECT" --filter="name~codeserver"
-   # Block PVC mode (stateful_pvc_enabled = true):
+   # Block PVC (stateful_pvc_enabled = true, the default):
    kubectl get pvc -n "$NS"
+   # Bucket (only with stateful_pvc_enabled = false):
+   gcloud storage buckets list --project="$PROJECT" --filter="name~codeserver"
    ```
 
 ---
 
 ## Task 3 — Operate & keep it running (Day-2) [Manual]
 
-1. **Inspect the workload** — a Deployment by default, or a StatefulSet when
-   `stateful_pvc_enabled = true`:
+1. **Inspect the workload** — a StatefulSet by default, or a Deployment when
+   `stateful_pvc_enabled = false`:
 
    ```bash
    kubectl get deploy,statefulset,pods,pvc -n "$NS"
-   kubectl describe deploy -n "$NS"          # or: kubectl describe statefulset -n "$NS"
+   kubectl describe statefulset -n "$NS"     # or: kubectl describe deploy -n "$NS"
    ```
 
 2. **Do not scale out.** The module deliberately pins
@@ -173,14 +172,14 @@ export REGION="us-central1"           # the region you deploy into
 4. **Update the application version** by changing the version input via **Update**
    on the deployment details page; a new image builds and a rolling update replaces
    the pod. There are no migrations — code-server has no schema. `latest` pins to
-   `4.99.1` at build time; pin a specific release in production.
+   `4.151.0` at build time; pin a specific release in production.
 
 5. **Manage secrets and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~codeserver"
-   kubectl get jobs -n "$NS"          # none by default — no init/migration job is needed
+   kubectl get jobs -n "$NS"          # no init/migration job; the last runs of the scheduled backup (…-files-export) appear here
    ```
 
 6. **There is no database session to open.** `database_type = "NONE"` — no Cloud SQL
@@ -216,9 +215,8 @@ export REGION="us-central1"           # the region you deploy into
 2. **Monitoring** — open the GKE / Kubernetes dashboards and review pod CPU and
    memory utilisation (language servers and extensions are the usual memory
    drivers) and restart counts. The module's **uptime check** is disabled by default
-   (`uptime_check_config.enabled = false`) and needs a publicly reachable endpoint —
-   with the default `ClusterIP` Service, Monitoring → Uptime checks legitimately
-   stays empty until you expose the editor externally.
+   (`uptime_check_config.enabled = false`) and needs a publicly reachable endpoint, which
+   the default Gateway provides.
 
 ---
 
@@ -235,12 +233,12 @@ platform-level diagnostics and do not change with code-server releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows probe/scheduling/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Editor unreachable from your machine:** almost always the default `ClusterIP`
-  Service, not an outage — confirm the Service type and switch to `LoadBalancer` (or
-  a custom domain) if external access is required (Task 2, step 1).
+- **Editor unreachable from your machine:** the Gateway's certificate can take up to an hour
+  after the first deploy. With `enable_custom_domain = false` and `ClusterIP`, only
+  `kubectl port-forward` reaches it (Task 2, step 1).
 - **PVC stuck Pending (block PVC mode):** check for `SSD_TOTAL_GB` quota exhaustion —
   the default `standard-rwo` StorageClass is SSD-backed. If the quota is tight,
-  consider `stateful_pvc_storage_class = "standard"` (HDD) as an override.
+  consider `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) as an override.
   ```bash
   kubectl get pvc -n "$NS"
   kubectl describe pvc -n "$NS" <pvc-name>     # Events show the quota/provisioning error
@@ -282,7 +280,7 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the image and provisions the GKE pod, the workspace storage (GCS FUSE or block PVC), and the `PASSWORD` secret (no DB, no Redis) |
-| 2 — Access & verify | Manual | Understand the default `ClusterIP` Service and the probe-path/password interaction; retrieve the password and log in; verify workspace persistence |
+| 2 — Access & verify | Manual | Find the public address and understand the probe-path/password interaction; retrieve the password and log in; verify workspace persistence |
 | 3 — Operate | Manual | Inspect the workload, keep single-instance scaling, choose GCS FUSE vs block PVC, update version, back up the workspace |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics; understand when the uptime check exists |
 | 5 — Troubleshoot | Manual | Diagnose probe-path, ingress, PVC-quota, permission, password, workspace, and build/pull issues |

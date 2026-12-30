@@ -423,6 +423,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -543,7 +545,7 @@ locate and explore the running resources.
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `startup_probe` path | `/healthz` (no redirect) | Critical | Cloud Run probe traffic is plain HTTP; a redirect returns 301, Cloud Run never sees 200, service never starts. |
 | `SECURE_SSL_REDIRECT` in `settings.py` | `False` or exempt `/healthz` | Critical | `True` redirects every HTTP request including the startup probe; service stuck in `STARTING`. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the import on every apply, overwriting live data with stale backup. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | `enable_nfs` | `true` (default) | High | Disabling with `max_instance_count > 1` means each instance has isolated ephemeral storage; uploads are lost on instance teardown. |
 | `execution_environment` | `gen2` (default when NFS enabled) | High | `gen1` does not support NFS volume mounts; service fails to start. |
 | `nfs_mount_path` | `/mnt/nfs` — must match `MEDIA_ROOT` | High | Mismatch causes Django to write media to ephemeral storage; files lost on instance teardown. |

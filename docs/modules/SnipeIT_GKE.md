@@ -443,6 +443,7 @@ to locate and explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `database_type` | `null` (→ `MYSQL_8_0`) | Critical | Snipe-IT requires MySQL; other engines are not supported by `SnipeIT_Common`. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
 | `APP_KEY` (auto-generated) | Never change | Critical | Regenerating the Laravel key after first boot invalidates sessions and any data encrypted with the old key (e.g., stored LDAP credentials). |

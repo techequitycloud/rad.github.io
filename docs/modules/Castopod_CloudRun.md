@@ -509,6 +509,7 @@ resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `database_type` | `MYSQL_8_0` | Critical | Castopod is MySQL-only; any other engine breaks startup and migrations. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | With NFS off, uploaded episode audio and artwork live on ephemeral disk and are lost on every restart/redeploy. |

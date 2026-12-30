@@ -180,6 +180,8 @@ database, and the library index) lives on disk under `/kavita/config`.
   the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
   after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 ---
 
 ## 2. Google Cloud Services & How to Explore Them
@@ -411,6 +413,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Discovery
 

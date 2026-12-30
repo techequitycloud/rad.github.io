@@ -20,7 +20,7 @@ The lab focuses on operating the **Cloud Run module and the Google Cloud platfor
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running hub, and complete the first-run admin setup.
+- Access and verify the running hub, and sign in as the administrator.
 - Perform day-2 operations — inspect, update, and manage the FUSE-mounted data bucket.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -86,12 +86,20 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first boot Beszel presents PocketBase's
-   first-run **superuser (admin) setup** — enter an admin email and password to
-   complete it. No admin credential is stored in Secret Manager; the account you
-   create here lives in the SQLite database on the data bucket.
+2. Read the generated administrator password (the secret's name is also the deployment
+   output `admin_password_secret`):
 
-3. After creating the admin, add a system to monitor: the hub shows the agent
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~beszel AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Open `$SERVICE_URL` in a browser and sign in with the email from `admin_email` (default
+   `admin@example.com`) and this password, then change the password. The account lives in
+   the SQLite database on the data bucket; the secret keeps the old value.
+
+3. After signing in, add a system to monitor: the hub shows the agent
    install command and its public key. Install the Beszel agent on a machine you
    want to watch and confirm it starts reporting to the hub URL. Note that
    `ingress_settings = "all"` (the default) is what lets remote agents reach the
@@ -205,7 +213,7 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run (port 8090), a GCS FUSE data bucket, and mirrors the image — no DB, no Redis |
-| 2 — Access & verify | Manual | `/api/health` returns 200; complete the PocketBase superuser setup and connect an agent |
+| 2 — Access & verify | Manual | `/api/health` returns 200; sign in with `admin_email` and the password from Secret Manager, and connect an agent |
 | 3 — Operate | Manual | Inspect revisions, respect the single-instance pin, update version, inspect the data bucket |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, FUSE persistence, agent-ingress, SQLite-lock, mirror, and IAM issues |

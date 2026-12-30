@@ -413,6 +413,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — Custom SQL Scripts
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -530,7 +532,7 @@ running resources.
 | `application_version` | pinned release | Critical | `calcom/cal.diy` has no `latest` tag; an invalid version fails the image pull. |
 | `NEXT_PUBLIC_WEBAPP_URL` | match public URL | Critical | Cal.diy embeds this in Next.js static chunks via `replace-placeholder.sh`; a mismatch breaks OAuth callbacks and booking links. |
 | `NEXTAUTH_URL` | match public URL | Critical | NextAuth validates OAuth redirect URIs against this; a mismatch blocks all logins. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job and may overwrite live data on subsequent applies. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. |
 | `startup_probe.initial_delay_seconds` | `180` (via CalDiy_Common) | High | Cal.diy `start.sh` runs URL rewrite (~2.5 min) + Prisma migrations + seed before serving requests; too short a window causes a restart loop. |
 | `startup_probe.failure_threshold` | `18` at `period=10s` | High | Gives ~6 minutes total; reducing below 12 kills the container before initialization completes. |
 | `container_image_source` | `custom` | High | Cloud Run requires the wrapper image that assembles `DATABASE_URL`; using `prebuilt` without the wrapper entrypoint leaves `DATABASE_URL` unset and all DB queries fail. |

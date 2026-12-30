@@ -65,10 +65,9 @@ export REGION="us-central1"           # the region you deploy into
    from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and
    review the inputs. Configure only what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Audiobookshelf_GKE)
-   documents every input by group, with defaults. `service_type` now defaults to
-   `LoadBalancer`, so a directly reachable external IP is provisioned out of the box
-   (a custom domain is also enabled by default and provides its own external path).
-   Set `service_type = "ClusterIP"` only if you deliberately want it cluster-internal. Click **Deploy Module**,
+   documents every input by group, with defaults. By default a Gateway publishes the site
+   with HTTPS (`enable_custom_domain = true`). Set `enable_custom_domain = false` and
+   `service_type = "ClusterIP"` only if you want it inside the cluster alone. Click **Deploy Module**,
    review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment
    status page with real-time logs.
 
@@ -117,27 +116,32 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/healthcheck   # expect 200
    ```
 
-3. Find the external address. If `service_type = LoadBalancer`, read the Service's
-   IP; if you kept the default custom domain / static IP path, read the reserved
-   address instead:
+3. Find the public address:
 
    ```bash
-   kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}'
-   gcloud compute addresses list --project="$PROJECT" --filter="name~audiobookshelf"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-4. Open the address (or configured custom domain) in a browser. On first boot
-   Audiobookshelf presents its **first-run setup wizard** — create the initial
-   **root** (admin) user with a strong password. There is no generated credential to
-   retrieve: this module creates **no application secrets** (no database password,
-   no master key). API tokens for the mobile apps or automation are minted later in
-   the web UI.
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
-5. Immediate hardening: because the admin account is created by whoever reaches the
-   wizard first, complete step 4 right after deploying — or restrict reachability
-   (set `service_type = ClusterIP` — it defaults to `LoadBalancer`, so this is an explicit change, not the status quo — or gate the custom domain behind IAP) until you
-   have.
+4. Open `$URL` (or your own domain) in a browser. The module already created
+   the administrator (the **root** user) `admin`, so nobody else can claim the server. Read its
+   password (the secret's name is also the deployment output `admin_password_secret`) and
+   sign in:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~audiobookshelf AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   API tokens for the mobile apps or automation are minted later in the web UI.
+
+5. Change the generated password in the web UI. To limit who can reach the sign-in page, put
+   IAP in front of the Gateway (`enable_iap`).
 
 ---
 
@@ -160,7 +164,7 @@ export REGION="us-central1"           # the region you deploy into
    via **Update** on the deployment details page; Cloud Build produces a new image
    (using the app-specific `AUDIOBOOKSHELF_VERSION` build ARG) and the StatefulSet's
    `OrderedReady` rolling update replaces the single pod. Note `latest` resolves to a
-   pinned version (`2.17.0` at the time of writing) — pin an explicit tag to control
+   pinned version (`2.39.0` at the time of writing) — pin an explicit tag to control
    upgrades deliberately.
 
 4. **Manage the persistent volume and jobs:**
@@ -169,8 +173,8 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get pvc -n "$NS"
    kubectl describe pvc -n "$NS" -l app="$SERVICE"
    gcloud compute disks list --project="$PROJECT" --filter="name~audiobookshelf"
-   kubectl get jobs -n "$NS"          # none by default; only present if you added custom jobs
-   gcloud secrets list --project="$PROJECT" --filter="name~audiobookshelf"   # expect none — no app secrets
+   kubectl get jobs -n "$NS"          # your own jobs, and the last runs of the scheduled backup ("$SERVICE"-files-export)
+   gcloud secrets list --project="$PROJECT" --filter="name~audiobookshelf"   # the administrator's password
    ```
 
 5. **Back up the state** on demand by copying off the mounted volume (the module
@@ -223,14 +227,11 @@ platform-level diagnostics and do not change with Audiobookshelf releases.
   kubectl get pvc -n "$NS"
   ```
   If you hit this, redeploy (or update, where supported) with
-  `-var stateful_pvc_storage_class=standard` (HDD `pd-standard`) — Audiobookshelf's
+  `-var stateful_pvc_storage_class=rad-hdd-rwo` (HDD `pd-standard`) — Audiobookshelf's
   SQLite/media workload does not need SSD IOPS. Reclaiming already-consumed SSD
   quota requires deleting the PVC, not just scaling to zero.
-- **No external reachability:** `service_type` defaults to `LoadBalancer`, so an
-  external IP should be assigned (it can take a minute or two); an in-cluster-only
-  Service means it was explicitly set to `ClusterIP`. Confirm the Service type and,
-  if using the custom-domain path,
-  that the Gateway/managed certificate has provisioned:
+- **No external reachability:** confirm that the Gateway has an address
+  and that its certificate is active (a new one can take up to an hour):
   ```bash
   kubectl get svc,gateway -n "$NS"
   kubectl describe managedcertificate -n "$NS"
@@ -267,8 +268,8 @@ cluster, shared registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys a single-pod StatefulSet with a block PVC at `/data`, builds the image, and reserves a static IP — no database, no secrets |
-| 2 — Access & verify | Manual | Connect to the cluster; `/healthcheck` returns 200; create the root user in the first-run wizard |
+| 1 — Deploy | Automated | Module deploys a single-pod StatefulSet with a block PVC at `/data`, builds the image, and reserves a static IP — no database; the only secret is the administrator's password |
+| 2 — Access & verify | Manual | Connect to the cluster; `/healthcheck` returns 200; sign in as `admin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect the StatefulSet/PVC, keep replicas at 1 (single-writer SQLite), update version, back up `/data` |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, PVC/SSD-quota, ingress, and image-pull issues |

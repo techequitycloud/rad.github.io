@@ -87,13 +87,10 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the StatefulSet is running and locate the service endpoint:
+1. Confirm the StatefulSet is running and see its Service (inside the cluster only, port 27017):
 
    ```bash
    kubectl get statefulset,pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
    ```
 
    > **Note:** MongoDB uses its own binary wire protocol on port 27017 — HTTP health
@@ -147,7 +144,7 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~mongo-root-password"
-   kubectl get cronjobs -n "$NS"    # scheduled mongodump backup job (if configured)
+   kubectl get cronjobs -n "$NS"    # …-files-export on a site with a data disk: it archives a snapshot of the disk, not a mongodump
    ```
 
 5. **Open a database session** for inspection or maintenance (via port-forward as
@@ -211,8 +208,9 @@ platform-level diagnostics and do not change with MongoDB releases.
 - **PVC full:** a full disk causes `mongod` to crash with `No space left on device`.
   Check disk usage; increase `stateful_pvc_size` and apply it via **Update** (PVC size can only be
   increased, not decreased).
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the `mongo` image was mirrored into Artifact
   Registry and the node service account can pull it.
 

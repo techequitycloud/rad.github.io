@@ -91,10 +91,28 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/health"   # expect {"status":"ok"}
    ```
 
-2. Crawl4AI has no admin login and no auto-generated credentials. The service is
-   ready when the health check above returns `{"status":"ok"}`. An interactive
-   playground is available at `${SERVICE_URL}/playground` in a browser —
-   no sign-in is required by default.
+2. Crawl4AI has no user accounts. Every request that crawls needs the site's key,
+   which the module generates and keeps in Secret Manager:
+
+   ```bash
+   TOKEN=$(gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" \
+       --filter="name~crawl4ai AND name~api-token" --format="value(name.basename())" --limit=1)")
+   ```
+
+3. Do what the application is for: crawl a page. Without the key the answer is **401**;
+   with it, the page comes back as text:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST "$SERVICE_URL/crawl" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}'      # expect 401
+   curl -s -X POST "$SERVICE_URL/crawl" -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}' \
+     | grep -o "Example Domain" | head -1                                            # expect: Example Domain
+   ```
+
+   The page at `${SERVICE_URL}/playground/` opens without a sign-in, but its requests
+   need the same key.
 
 ---
 
@@ -111,7 +129,10 @@ export REGION="us-central1"          # the region you deploy into
 2. **Scale** by changing the min/max instance inputs in the RAD platform and
    applying it via **Update** — the module owns the service spec, so scaling is a configuration
    change, not a manual `gcloud` edit (a manual edit would be reverted on the
-   next apply).
+   next apply). The default is one instance (`max_instance_count = 1`): the job
+   queue (Redis) lives inside each container, so with more than one instance a job
+   started on one cannot be found on another. Raise the maximum only if you accept
+   that.
 
 3. **Update the application version** by changing the version input in the RAD
    UI and applying it via **Update**; a new image is mirrored and a new revision rolls out.

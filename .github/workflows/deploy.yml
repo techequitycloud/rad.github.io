@@ -45,6 +45,9 @@ jobs:
         run: npm ci
         
       - name: Build website
+        env:
+          # The labs need more than Node's default of about 4 GB.
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run build
         
       - name: Setup Pages

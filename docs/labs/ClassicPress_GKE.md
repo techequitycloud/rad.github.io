@@ -74,9 +74,9 @@ export REGION="us-central1"           # the region you deploy into
    Cloud Build, deploys the workload into the GKE Autopilot cluster as a
    **StatefulSet** with a per-pod 10Gi `standard-rwo` block PVC mounted at
    `/var/www/html`, provisions a Cloud SQL for MySQL 8.0 database with its Secret
-   Manager secrets (`CLASSICPRESS_SALT_SEED` and the database password), a
-   Filestore (NFS) instance (`enable_nfs = true` by default), a `classicpress-uploads`
-   Cloud Storage bucket, and runs a one-shot database-initialisation job (`db-init`)
+   Manager secrets (`CLASSICPRESS_SALT_SEED`, the setup password and the database
+   password), mounts the shared NFS server (`enable_nfs = true` by default), creates two
+   Cloud Storage buckets (`data` and `classicpress-uploads`), and runs a one-shot database-initialisation job (`db-init`)
    that creates the application database and user. First deploys take roughly
    **20–35 minutes** (Cloud SQL creation dominates).
 
@@ -98,27 +98,42 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get statefulset,pods,svc,pvc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get statefulset,pods,svc,pvc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   With the default settings the site is reached through a Gateway with a Google-managed
+   certificate. The certificate typically takes 10–60 minutes to become active; until then
+   HTTPS does not answer. If you set `application_domains`, use your own domain as `URL`.
 
 2. Confirm the service is reachable:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"
    # expect 200 (already installed) or 302 (redirect to the first-run installer)
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. On a fresh database, ClassicPress
-   redirects to `/wp-admin/install.php` — complete the installer (site title, admin
-   username, password, and email) to create the schema and the admin account. There
-   is **no pre-seeded admin credential** in Secret Manager; the installer is the only
-   way to set one. Because the install lives on the StatefulSet PVC (not ephemeral
+3. Open `$URL` in a browser. On a fresh database, ClassicPress leads to its installer,
+   `/wp-admin/install.php`. The installer first asks for a **setup password**, so that
+   only you can set the site up. It is in the secret named by the output
+   `setup_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~classicpress-setup-password" --format="value(name)" | head -1)"
+   ```
+
+   Enter it, then complete the installer (site title, admin username, password, and
+   email) to create the schema and the admin account. You choose the administrator's
+   name and password yourself; the module does not store them in Secret Manager. A site
+   that is already set up does not ask for the setup password.
+
+   Because the install lives on the StatefulSet PVC (not ephemeral
    container storage), it persists across pod restarts once created.
 
-4. Log in at `http://${EXTERNAL_IP}/wp-login.php` with the account you just created
+4. Log in at `$URL/wp-login.php` with the account you just created
    and confirm the dashboard loads.
 
 ---
@@ -160,11 +175,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. classicpressdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^classicpress" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **How this variant persists uploads, plugins, and themes.** On **GKE**, the
@@ -173,7 +195,7 @@ export REGION="us-central1"           # the region you deploy into
    entrypoint writes `wp-config.php` into and copies the whole application onto — so
    the entire install (code, plugins, themes, and uploads) persists across pod
    restarts and rescheduling on a per-pod block PVC. `enable_nfs = true` is also the
-   default here, mounting Filestore at `/var/www/html/wp-content` — a subdirectory
+   default here, mounting the NFS share at `/var/www/html/wp-content` — a subdirectory
    of the PVC mount above. ClassicPress (a WordPress fork) reads/writes uploaded
    media, plugins, and themes under `wp-content`, and the upstream entrypoint's
    first-boot copy logic explicitly skips an existing `wp-content` directory, so
@@ -215,7 +237,9 @@ platform-level diagnostics and do not change with ClassicPress releases.
 - **Pod not Ready / CrashLoopBackOff:** inspect events and logs. The startup probe
   is TCP on port 80 with a generous `failure_threshold = 20`, allowing time for the
   upstream entrypoint to populate an empty PVC on first boot; the liveness probe is
-  HTTP `GET /` with a 300-second initial delay.
+  HTTP `GET /wp-admin/install.php` with a 300-second initial delay. Keep that path: it
+  also drives the Gateway's health check, which needs a plain 200, and `/` redirects on a
+  site that is not set up yet.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
@@ -223,8 +247,9 @@ platform-level diagnostics and do not change with ClassicPress releases.
 - **Site re-shows the first-run installer unexpectedly:** on this variant, the
   install lives on the StatefulSet PVC, so this should not happen from ordinary pod
   restarts — if it does, check whether the PVC was recreated (a deleted/replaced PVC
-  loses the whole install, including `wp-config.php`) rather than assuming it is the
-  same cold-start bug documented for Cloud Run:
+  loses the ClassicPress files, including `wp-config.php`), and that the pod still uses the same
+  database, which holds the site's content and accounts. The installer asks for the
+  setup password again (Task 2, step 3):
   ```bash
   kubectl get pvc -n "$NS"
   kubectl describe pvc -n "$NS" <pvc-name>
@@ -236,11 +261,12 @@ platform-level diagnostics and do not change with ClassicPress releases.
 - **Initialisation job failed:** inspect the job and its pod logs:
   ```bash
   kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/<job-name>
+  kubectl logs -n "$NS" job/<job-name> --all-containers
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
+- **Pending pod / no external address:** check `kubectl describe pod` events for resource
   or quota issues (including the `SSD_TOTAL_GB` quota the default `standard-rwo` PVC
-  draws from), and confirm the LoadBalancer Service has an assigned IP.
+  draws from), and confirm the Gateway has an
+  address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -254,9 +280,9 @@ SSD-vs-HDD quota trade-off).
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload,
-namespace, and PVC, Cloud SQL database, Secret Manager secrets, Filestore instance,
-GCS bucket, and Artifact Registry images. Resources owned by **Services_GCP** (the
-VPC, GKE cluster, shared Cloud SQL, registry) are managed separately and are not
+namespace, and PVC, Cloud SQL database, Secret Manager secrets,
+GCS buckets, and Artifact Registry images. Resources owned by **Services_GCP** (the
+VPC, GKE cluster, shared Cloud SQL, NFS server, registry) are managed separately and are not
 removed here.
 
 ---
@@ -265,8 +291,8 @@ removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE StatefulSet + PVC, Cloud SQL (MySQL 8.0), Filestore, secrets, storage bucket, and runs `db-init` |
-| 2 — Access & verify | Manual | Connect to the cluster; reachability check passes; complete the first-run installer to create the admin account |
+| 1 — Deploy | Automated | Module deploys the GKE StatefulSet + PVC, Cloud SQL (MySQL 8.0), NFS mount, secrets, storage buckets, and runs `db-init` |
+| 2 — Access & verify | Manual | Connect to the cluster; reachability check passes; enter the setup password and complete the installer to create the admin account |
 | 3 — Operate | Manual | Inspect the StatefulSet/PVC, scale, update version, manage secrets/storage, DB access; understand how the PVC and NFS `wp-content` mount together provide persistence |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and PVC usage |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, scheduling, and image-pull issues |

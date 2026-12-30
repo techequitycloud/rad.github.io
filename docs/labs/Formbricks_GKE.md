@@ -67,7 +67,7 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL 15) database with its Secret Manager secrets, an NFS volume,
-   a GCS uploads bucket, Redis caching, builds the container image, and runs a
+   Redis caching, builds the container image, and runs a
    one-shot database-initialisation job. First deploys take roughly **20–35 minutes**
    (Cloud SQL creation dominates).
 
@@ -86,21 +86,30 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}/api/v2/health"   # expect {"status":"ok"} or HTTP 200
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/api/v2/health"   # expect {"status":"ok"} or HTTP 200
    ```
 
-2. Open `http://${EXTERNAL_IP}` in a browser. On first visit Formbricks displays a
-   sign-up screen — create the initial admin account and workspace directly in the UI.
-   The admin credential you set here is managed by Formbricks itself; application-level
-   secrets (NextAuth key, encryption key, GCS HMAC credentials, etc.) are auto-generated
-   and stored in Secret Manager:
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+2. Open `$URL` in a browser and sign in as `admin@example.com` (or your `admin_email`) with
+   the generated password, then change it. Nobody else can register: Formbricks accepts only
+   invited people.
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~formbricks.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   The other application secrets (NextAuth key, encryption key, storage keys and so on) are generated
+   too:
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~formbricks"
@@ -135,11 +144,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. formbricksdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^formbricks" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -185,8 +201,9 @@ platform-level diagnostics and do not change with Formbricks releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -208,8 +225,8 @@ cluster, shared Cloud SQL, registry) are managed separately and are not removed 
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), NFS, GCS uploads bucket, Redis, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes at `/api/v2/health`; create admin account via the UI |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), NFS, Redis, secrets, and runs DB init |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes at `/api/v2/health`; sign in with the generated password |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, health probe, database, init-job, scheduling, and image-pull issues |

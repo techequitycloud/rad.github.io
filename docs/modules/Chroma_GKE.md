@@ -469,9 +469,9 @@ All other inputs in this group follow standard App_GKE behaviour.
 | `github_token` | `` | GitHub Personal Access Token (PAT). Required when enable_cicd_trigger is true. |
 | `github_app_installation_id` | `` | GitHub App installation ID. |
 | `cicd_trigger_config` | _(set)_ | Cloud Build trigger configuration for automated CI/CD pipeline. Example: `{ branch_pattern = "^main$", included_files = [], ignored_files = [], trigger_name = null, description = "Automated build and deployment trigger", substitutions = { } }`. |
-| `enable_cloud_deploy` | `false` | Enable Google Cloud Deploy for a managed Dev → Staging → Prod promotion pipeline. Requires enable_cicd_trigger = true. |
+| `enable_cloud_deploy` | `false` | Enable Google Cloud Deploy for a managed Dev → Staging → Prod promotion pipeline. Requires enable_cicd_trigger = true. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | _(set)_ | Ordered list of Cloud Deploy pipeline stages. |
-| `enable_binary_authorization` | `false` | Enable Binary Authorization for this deployment. (e.g., false) |
+| `enable_binary_authorization` | `false` | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in `Services_GCP` (`enable_binary_authorization`, `binauthz_evaluation_mode`). |
 | `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Binary Authorization enforcement mode. Not referenced — setting this variable has no effect on deployment in this application module. |
 
 All other inputs in this group follow standard App_GKE behaviour.

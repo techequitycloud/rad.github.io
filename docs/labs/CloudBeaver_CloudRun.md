@@ -21,7 +21,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Access the service through its default `all` (public) ingress and verify it is healthy.
-- Claim the administrator account via the first-run setup wizard and understand why timing matters.
+- Sign in as the administrator that the module created and read its password from Secret Manager.
 - Perform day-2 operations — inspect revisions, manage the GCS-backed workspace, and update the version.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -104,11 +104,15 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
    ```
 
-3. Open `$SERVICE_URL` in a browser. On first access CloudBeaver presents its
-   **setup wizard** — there is no seeded admin account, so **whoever completes the
-   wizard first becomes the administrator**. Complete it immediately: set the server
-   name and create the admin username and password. Keep ingress restricted until you
-   have done this.
+3. Open `$SERVICE_URL` in a browser. The module already created the administrator
+   `cbadmin`, so nobody else can claim the site. Read its password (the secret's name is also the
+   deployment output `admin_password_secret`), sign in, and change it in your user profile:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~cloudbeaver AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
 
 4. After logging in as admin, add a database connection (New Connection → choose the
    driver → supply host/port/credentials). To reach private databases on the VPC
@@ -142,8 +146,8 @@ export REGION="us-central1"          # the region you deploy into
 
 3. **Update the application version** by changing the version input via **Update** on
    the deployment details page; a new image builds from `dbeaver/cloudbeaver:<version>`
-   and a new revision rolls out. Pin a specific tag rather than `latest` for
-   reproducible deployments.
+   and a new revision rolls out. `latest` means the tested release `26.3.1`; to
+   move to a newer release, set its exact tag.
 
 4. **Manage the workspace and storage** — the GCS workspace bucket is the durable
    heart of the deployment (saved connections, users, settings, the embedded metadata
@@ -233,7 +237,7 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the image and provisions Cloud Run + the GCS workspace bucket (no DB, no Redis, no secrets) |
-| 2 — Access & verify | Manual | Understand the default `all` (public) ingress; health check passes; claim the admin account via the setup wizard |
+| 2 — Access & verify | Manual | Understand the default `all` (public) ingress; health check passes; sign in as `cbadmin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect revisions, keep single-instance scaling, update version, back up the workspace bucket |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics; understand when the uptime check exists |
 | 5 — Troubleshoot | Manual | Diagnose ingress, revision, workspace, VPC-egress, build, and IAM issues |

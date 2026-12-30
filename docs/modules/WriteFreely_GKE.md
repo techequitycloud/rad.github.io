@@ -465,7 +465,7 @@ and explore the running resources.
 | AES-256 keys (`WF_KEY_*`, auto-generated) | Never rotate after first boot | Critical | Rotating logs out every user and makes encrypted email data undecryptable. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `enable_cloudsql_volume` | `true` | Critical | On GKE the Auth Proxy sidecar is required; disabling it removes the `127.0.0.1:3306` listener and breaks MySQL connectivity. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `container_image_source` | `custom` | High | Setting `prebuilt` without an image that embeds the config-gen entrypoint yields a pod that cannot render `config.ini` and fails to start. |
 | `WF_PUBLIC_URL` | External LoadBalancer URL / domain | High | An incorrect public host breaks generated links, federation, and redirects. |

@@ -471,6 +471,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -485,7 +487,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `create_cloud_storage` | `true` | Create additional GCS buckets beyond the auto-provisioned media bucket. |
 | `storage_buckets` | `[]` | Additional buckets to provision. |
-| `gcs_volumes` | `[]` | GCS Fuse CSI mounts. When empty, a default media volume is auto-mounted at `/etc/netbox/media` with explicit `uid=0`/`gid=0` options — load-bearing on GKE, unlike Cloud Run. |
+| `gcs_volumes` | `[]` | GCS Fuse CSI mounts. A default media volume is auto-mounted at `/etc/netbox/media` with explicit `uid=0`/`gid=0` options — load-bearing on GKE, unlike Cloud Run. Your own entries are added to it. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Artifact Registry cleanup policy. |
 

@@ -452,7 +452,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 
 **Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `MAUTIC_SECRET_KEY`: the credentials of plugins and integrations saved in Mautic. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { MAUTIC_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
@@ -463,6 +463,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — NFS Instance & Custom SQL
 
@@ -587,7 +589,7 @@ running resources.
 | Built-in scheduled commands (§3) | leave in place | Critical | No campaigns fire without them. Email is sent at once, not queued, unless you configure a queue yourself. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploads are lost between instances/restarts. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `startup_probe` | TCP, not HTTP (module default) | High | An HTTP probe against `/index.php/s/login` fails: Apache 301-redirects Cloud Run's plain-HTTP health checks once `HTTPS=on` is set, so the probe never sees a 200. The module overrides `startup_probe` to TCP and `liveness_probe` to HTTP `/healthz` to avoid this. |
 | `enable_redis` | `true` | High | Multiple instances with isolated caches cause inconsistency. |
 | `memory_limit` | ≥ `2Gi` | High | Too little memory causes PHP OOM during imports/sends. |

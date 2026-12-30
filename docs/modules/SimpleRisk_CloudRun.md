@@ -375,7 +375,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated database backup cron (UTC), run by Cloud Scheduler. |
 | `backup_retention_days` | `7` | Days the backup job keeps its archives: after a new backup is complete it removes older ones and keeps the newest three. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -383,6 +383,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL Scripts & NFS Instance
 
@@ -501,7 +503,7 @@ running resources.
 | `application_version` | An exact dated tag | **High** | A rebuild under an unchanged tag produces no Terraform diff and no new revision — the running service keeps the old image. |
 | `initialization_jobs` | `[]` | **High** | A job of yours named `db-init` or `schema-load` replaces the built-in one; without `schema-load` a fresh database has no schema. |
 | `db_host_env_var_name` | `DB_IP` | **High** | The entrypoint requires `DB_IP`; without it the container exits at start. |
-| `enable_backup_import` | `false` unless restoring | **Critical** | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | **Critical** | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero adds cold-start latency, and no uptime check is created while it is `0`. |
 | `enable_cloud_armor` | enable for production | Medium | The service is publicly reachable without WAF protection by default. |
 | `service_annotations` | custom-namespace keys only | Low | `run.googleapis.com/*` keys pass the plan and fail at apply ("system annotations are not supported"). |

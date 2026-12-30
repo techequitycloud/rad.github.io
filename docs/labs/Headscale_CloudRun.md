@@ -119,23 +119,26 @@ export REGION="us-central1"          # the region you deploy into
 
 3. **Create the first user and a pre-auth key.** Headscale has no web-based
    signup flow — the CLI is the only way to create a user and register
-   clients. Run a one-off execution of the same binary the service uses
-   (adjust to how the platform names its job/execute resource for this
-   deployment — check `gcloud run jobs list` if the exact job name below
-   doesn't match):
+   clients. It needs the running server, so open a shell in the container:
 
    ```bash
-   JOB=$(gcloud run jobs list --project="$PROJECT" --region="$REGION" \
-     --filter="metadata.name~headscale" --format="value(metadata.name)" --limit=1)
+   # Allow a shell in the running container (once; creates no new version):
+   gcloud beta run services update "$SERVICE" --project="$PROJECT" --region "$REGION" --ssh
 
-   gcloud run jobs execute "$JOB" --project="$PROJECT" --region="$REGION" \
-     --command="/ko-app/headscale" --args="users,create,myuser" --wait
-
-   gcloud run jobs execute "$JOB" --project="$PROJECT" --region="$REGION" \
-     --command="/ko-app/headscale" --args="preauthkeys,create,--user,myuser,--reusable,--expiration,1h" --wait
+   # Open the shell:
+   gcloud beta run services ssh "$SERVICE" --project="$PROJECT" --region "$REGION"
    ```
 
-   Read the pre-auth key from the job execution's logs.
+   In that shell:
+
+   ```bash
+   /ko-app/headscale users create myuser
+   /ko-app/headscale users list          # shows the ID of the user
+   /ko-app/headscale preauthkeys create --user 1 --reusable --expiration 1h   # 1 = the ID
+   exit
+   ```
+
+   Copy the printed pre-auth key.
 
 4. **Register a real Tailscale client** (optional, requires the Tailscale
    client installed):
@@ -173,8 +176,9 @@ export REGION="us-central1"          # the region you deploy into
 4. **List registered nodes:**
 
    ```bash
-   gcloud run jobs execute "$JOB" --project="$PROJECT" --region="$REGION" \
-     --command="/ko-app/headscale" --args="nodes,list" --wait
+   gcloud beta run services ssh "$SERVICE" --project="$PROJECT" --region="$REGION"
+   # then, in the shell:
+   /ko-app/headscale nodes list
    ```
 
 ---

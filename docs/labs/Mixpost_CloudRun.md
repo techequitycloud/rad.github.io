@@ -31,8 +31,8 @@ By the end of this lab you will be able to:
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Access and verify the running service.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and backups.
-- Understand the cold-start trade-off for scheduled post publishing and how to
-  restore continuous operation.
+- Understand how scheduled posts are published while the site is scaled to zero,
+  and how to change the interval.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
 - Tear the deployment down cleanly.
@@ -69,9 +69,12 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service (the prebuilt `inovector/mixpost`
    image — no custom build), a Cloud SQL (MySQL 8.0) database with its Secret
-   Manager secrets (the Laravel `APP_KEY` and the database password), a Cloud
-   Storage bucket, mirrors the prebuilt image into Artifact Registry, and runs a
-   one-shot `db-init` job that creates the application database and user. First
+   Manager secrets (the Laravel `APP_KEY`, the first account's password and the database
+   password), a Cloud Storage bucket, mirrors the prebuilt image into Artifact
+   Registry, and runs two one-shot jobs: `db-init` creates the application database
+   and user, and `first-account` creates the first account. It also
+   creates a timed job, `<service>-mixpost-publish`, which publishes the posts that
+   are due every 5 minutes. First
    deploys take roughly **15–30 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -90,19 +93,23 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the service is reachable. The startup probe is TCP on port 80, and the
-   liveness probe is HTTP on `/`, which Mixpost/nginx answers with `200`:
+1. Confirm the service is reachable. The startup and the liveness probe ask for
+   `/`, which Mixpost answers with a redirect to its login page:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 302
    ```
 
-2. Open `$SERVICE_URL` in a browser and sign in. Mixpost's admin account is
-   **seeded by the image itself** and is not configurable through this module —
-   the `mixpost_admin_email` input is declared but not currently injected into
-   the running container. Use the image's documented default first-login
-   credentials (`admin@example.com` / `changeme`) and **change the password
-   immediately** after first login.
+2. Open `$SERVICE_URL` in a browser and sign in. The job `first-account` created
+   the only account before the site was public: the email is the input
+   `mixpost_admin_email` (default `admin@example.com`) and the password is
+   generated. Read it (the output `admin_password_secret` names the secret), and
+   change it after the first sign-in:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~mixpost.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
 
 ---
 
@@ -119,21 +126,30 @@ export REGION="us-central1"          # the region you deploy into
 2. **Scale** by changing the min/max instance inputs and clicking **Update** on the deployment details page —
    the module owns the service spec, so scaling is a configuration change, not a
    manual `gcloud` edit (a manual edit would be reverted on the next apply).
+   The maximum is 1 by default: every container runs Mixpost's scheduler and
+   queue workers, so with more than one a scheduled post can be handled more
+   than once. Raise `max_instance_count` only if you accept that.
 
-3. **Understand the scheduled-publishing trade-off.** This module defaults to
+3. **Understand how scheduled posts are published.** This module defaults to
    `min_instance_count = 0` and `cpu_always_allocated = false` (cold-start,
    request-based billing). Mixpost's queue worker and Laravel scheduler run
-   inside the same container under supervisord, so they only execute while an
-   instance happens to be warm or serving a request — **scheduled social posts
-   do not reliably publish on their own out of the box**, because Cloud Run does
-   not wire up any Cloud Scheduler job automatically. To make scheduled
-   publishing reliable, either:
-   - point a Cloud Scheduler job at a cron/health endpoint on `$SERVICE_URL`
-     every minute to keep an instance warm and trigger `schedule:run` (use the
-     generic `cron_jobs` foundation variable or an external scheduler), or
-   - set `cpu_always_allocated = true` **and** `min_instance_count >= 1` on the
-     module and apply via **Update**, to keep the scheduler running continuously
-     (mirrors the repository's always-on convention for background-work apps).
+   inside the web container, so they stop while the site is scaled to zero. The
+   timed job `<service>-mixpost-publish` publishes the posts that are due
+   instead, at most about 5 minutes late. Look at its runs:
+
+   ```bash
+   gcloud run jobs executions list --job="${SERVICE}-mixpost-publish" \
+     --project="$PROJECT" --region="$REGION"
+   ```
+
+   - Change the interval with `scheduler_schedule` and apply via **Update**. The
+     default (`*/5 * * * *`) costs about US$10 a month by list price, because
+     each run is billed for at least one minute; every 15 minutes costs a third.
+   - The job only publishes. Mixpost refreshes the statistics of connected
+     accounts only while the site is in use.
+   - To have everything on time, set `cpu_always_allocated = true` **and**
+     `min_instance_count = 1`, and turn the job off with
+     `scheduler_schedule = ""`. One instance is then billed all the time.
 
 4. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image is pulled and a new revision rolls
@@ -144,17 +160,24 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~mixpost"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + any scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, the publishing job + any scheduled backup jobs
    ```
 
 6. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. mixpostdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mixpost" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -185,8 +208,8 @@ platform-level diagnostics and do not change with Mixpost releases.
 
 - **Revision unhealthy / service won't serve:** inspect the latest revision and its
   logs for startup errors, and confirm env vars and secrets resolved. The startup
-  probe is TCP on port 80 (90s initial delay, high failure threshold for first
-  boot); the liveness probe is HTTP on `/`.
+  probe (60s initial delay, high failure threshold for first boot) and the liveness
+  probe are HTTP on `/`.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
@@ -200,12 +223,15 @@ platform-level diagnostics and do not change with Mixpost releases.
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **Scheduled posts not publishing:** this is expected under the cold-start
-  default — see Task 3, step 3 for the fix (Cloud Scheduler cron hit, or
-  `cpu_always_allocated = true` + `min_instance_count >= 1`).
-- **Login credentials unknown / "admin account not configured":** the admin
-  account is seeded by the image itself, not by this module's
-  `mixpost_admin_email` variable — use the image's documented default credentials.
+- **Scheduled posts not publishing:** wait at least 5 minutes after the due time.
+  Then check that `scheduler_schedule` is not empty, and look at the runs of the
+  job `<service>-mixpost-publish` (see Task 3, step 3).
+- **Login credentials unknown:** the job `first-account` creates the account
+  `mixpost_admin_email` with the generated password (Task 2). It does nothing on a
+  site that already has an account, and the secret does not follow a password you
+  change in Mixpost.
+- **The site does not start and its log says it has no account:** the job
+  `first-account` failed. Read its log, then run **Update** again.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls & Sensible Defaults*
@@ -228,9 +254,9 @@ host, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), secrets, storage bucket, and runs `db-init` |
-| 2 — Access & verify | Manual | Health check passes; sign in with the image's default admin credentials and change the password |
-| 3 — Operate | Manual | Inspect revisions, scale, update version, manage the scheduled-publishing trade-off, secrets/backups, DB access |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), secrets, storage bucket, the timed publishing job, and runs `db-init` |
+| 2 — Access & verify | Manual | Health check passes; sign in as `mixpost_admin_email` with the generated password and change it |
+| 3 — Operate | Manual | Inspect revisions, scale, update version, check the timed publishing job, secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, scheduling, and IAM issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

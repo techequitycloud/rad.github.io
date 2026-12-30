@@ -95,21 +95,24 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the workload is serving its login page (EspoCRM's health endpoint is the
    unauthenticated login screen at `/`, `200` once the install/migrate step has
    finished):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
    On a slow first boot the startup (TCP, 30s initial delay) and liveness (`HTTP GET
@@ -125,7 +128,7 @@ export REGION="us-central1"           # the region you deploy into
      --secret="secret-<resource_prefix>-espocrm-admin-password" --project="$PROJECT"
    ```
 
-4. Open `http://${EXTERNAL_IP}` in a browser and log in as `admin` with the retrieved
+4. Open `$URL` in a browser and log in as `admin` with the retrieved
    password. Change the password immediately under **Administration → Users** — the
    auto-generated value only seeds the **first** install; losing it later requires a
    database-level reset.
@@ -166,11 +169,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. espocrmdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^espocrm" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Enable Redis (optional)** to offload EspoCRM's object cache from MySQL: set
@@ -229,8 +239,9 @@ platform-level diagnostics and do not change with EspoCRM releases.
   `RollingUpdate` — a surge pod would otherwise deadlock on the shared NFS volume and
   the database. If you see "Waiting for rollout to finish: old replicas are pending
   termination", confirm the strategy has not been overridden.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

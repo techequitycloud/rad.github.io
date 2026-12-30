@@ -30,7 +30,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload, including the
-  default admin login.
+  administrator sign-in.
 - Perform day-2 operations — inspect the workload, choose GCS FUSE vs. block PVC
   storage, and manage ingress.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
@@ -76,8 +76,8 @@ export REGION="us-central1"           # the region you deploy into
 2. The platform deploys the workload into the GKE Autopilot cluster and
    provisions either a Cloud Storage bucket (GCS FUSE, default) or a block PVC
    (StatefulSet mode) mounted at `/database`, then builds the container image.
-   There is no Cloud SQL instance, no Secret Manager application secret, and no
-   database-initialisation job — Filebrowser is self-contained. First deploys
+   One Secret Manager secret holds the first administrator password. There is no
+   Cloud SQL instance and no database-initialisation job — Filebrowser is self-contained. First deploys
    typically complete in **10–15 minutes**.
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -106,8 +106,8 @@ export REGION="us-central1"           # the region you deploy into
    echo "External IP: $EXTERNAL_IP"
    ```
 
-   The Service defaults to `ClusterIP`; without a custom domain or reserved
-   static IP, reach the workload in-cluster or via `kubectl port-forward`.
+   The Service defaults to `ClusterIP`, so the external IP is empty. Reach the
+   workload with `kubectl port-forward`, as in step 3.
 
 2. Confirm the service is healthy. Filebrowser exposes an unauthenticated health
    endpoint that returns `200` as soon as the server is listening:
@@ -117,17 +117,23 @@ export REGION="us-central1"           # the region you deploy into
      -- wget -qO- http://localhost:80/health
    ```
 
-3. Open the workload in a browser — via the reserved static IP/custom domain
-   (`enable_custom_domain = true` is the default) or a port-forward:
+3. Open the workload in a browser with a port-forward. It has no public address
+   by default, because its makers give no more security fixes:
 
    ```bash
    kubectl port-forward -n "$NS" svc/<service-name> 8080:80
    # then browse to http://localhost:8080
    ```
 
-   Log in with the seeded default credential **`admin` / `admin`**. Immediately
-   change the password (and ideally the username) under **Settings → Profile** —
-   this credential is well-known and grants full control of the file tree.
+   Sign in as **`admin`**. The first password is replaced with
+   a generated one before the site opens. The deployment's **Outputs** show
+   `admin_password_secret`, the name of the Secret Manager secret that holds it:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   You can then change the password (and the username) under **Settings → Profile**.
 
 ---
 
@@ -211,17 +217,17 @@ platform-level diagnostics and do not change with Filebrowser releases.
 - **State not persisting across restarts:** confirm `stateful_pvc_mount_path`
   matches `FB_DATABASE`'s directory (`/database` by default); a mismatch stores
   the DB on ephemeral disk and loses state on restart.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the Service/Ingress has an assigned IP if
+- **Pending pod:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an assigned IP if
   `enable_custom_domain = true`.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it; custom/mirrored images use
   `imagePullPolicy = Always`, so a stale local cache is not the cause — check the
   registry and IAM instead.
-- **Login shows `admin`/`admin` still active after redeploy:** expected if no
-  prior SQLite DB existed at `/database`. If a fresh admin/admin prompt appears
-  unexpectedly on a previously-configured deployment, check whether the GCS
-  bucket or PVC was replaced/emptied.
+- **The generated password does not work:** it is the *first* password. A password
+  chosen in File Browser is never changed by the deployment, and the secret does
+  not follow it. If the GCS bucket or PVC at `/database` was replaced or emptied,
+  the next container start sets the generated password again.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
 gotchas (including the critical rule to keep `max_instance_count = 1`, never
@@ -240,7 +246,7 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload and `/database` storage (GCS FUSE or block PVC); no Cloud SQL, no init job |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; log in with seeded `admin`/`admin` and change the password immediately |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect workload, keep replicas at 1, update version, switch storage backend/ingress, inspect persistent state |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, mount, scheduling, and image-pull issues |

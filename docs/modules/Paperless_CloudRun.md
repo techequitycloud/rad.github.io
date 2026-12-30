@@ -254,13 +254,13 @@ Paperless-ngx requires **PostgreSQL**. `Paperless Common` fixes `database_type =
 
 **GCS Fuse is the primary persistent storage mechanism.** Unlike Ghost (which relies on NFS for content), Paperless-ngx stores all processed documents, thumbnails, and originals in a GCS FUSE-mounted bucket at `/usr/src/paperless/media`. This design makes Paperless-ngx well-suited for Cloud Run — documents survive instance recycling and scale-to-zero because they are in GCS, not on local disk.
 
-**Default GCS Fuse volume:** When `gcs_volumes = []` (the default), `Paperless Common` auto-provisions a `paperless-media` GCS bucket and mounts it at `/usr/src/paperless/media` with `implicit-dirs`, `stat-cache-ttl=60s`, and `type-cache-ttl=60s` options. GCS Fuse requires `execution_environment = 'gen2'`.
+**Default GCS Fuse volume:** `Paperless Common` auto-provisions a `paperless-media` GCS bucket and mounts it at `/usr/src/paperless/media` with `implicit-dirs`, `stat-cache-ttl=60s`, and `type-cache-ttl=60s` options. GCS Fuse requires `execution_environment = 'gen2'`.
 
 **NFS is also enabled by default** (`enable_nfs = true`). The NFS server IP is used as the Redis host when no `redis_host` is explicitly configured. NFS also provides a local-filesystem fallback for the consumption directory when needed. Requires `execution_environment = 'gen2'`.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `gcs_volumes` | 11 | `[]` | GCS buckets to mount via GCS Fuse. When empty, `Paperless Common` auto-mounts the `paperless-media` bucket at `/usr/src/paperless/media`. Requires `gen2`. |
+| `gcs_volumes` | 11 | `[]` | GCS buckets to mount via GCS Fuse. `Paperless Common` auto-mounts the `paperless-media` bucket at `/usr/src/paperless/media`. Requires `gen2`. Your own entries are added to it. |
 | `create_cloud_storage` | 11 | `true` | Set `false` to skip additional GCS bucket creation. |
 | `storage_buckets` | 11 | `[]` | Additional GCS buckets beyond the auto-provisioned media bucket. |
 | `enable_nfs` | 11 | `true` | Provisions NFS server. Used as the Redis host when `redis_host` is blank. Requires `gen2`. |
@@ -279,7 +279,7 @@ Paperless-ngx requires **PostgreSQL**. `Paperless Common` fixes `database_type =
 
 ### E. Initialization & Bootstrap
 
-A `db-init` Cloud Run Job is automatically provisioned by `Paperless Common` when `initialization_jobs` is left as the default empty list (`[]`). It uses a PostgreSQL client image and executes `Paperless_Common/scripts/db-init.sh`, which performs the following idempotent operations:
+A `db-init` Cloud Run Job is automatically provisioned by `Paperless Common`. It uses a PostgreSQL client image and executes `Paperless_Common/scripts/db-init.sh`, which performs the following idempotent operations:
 
 1. Connects to Cloud SQL PostgreSQL via the Auth Proxy Unix socket.
 2. Creates the `paperless` database user with the password from Secret Manager.
@@ -292,7 +292,7 @@ Additional recurring cron jobs and additional sidecar Cloud Run services (e.g., 
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Paperless Common` to supply the default `db-init` job. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Paperless Common` supplies the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 | `additional_services` | 13 | `[]` | Additional Cloud Run services deployed alongside Paperless-ngx. Use to add Gotenberg or Tika. |
 
@@ -324,11 +324,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy and attestor pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -403,7 +403,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -711,7 +711,7 @@ The following behaviours are applied automatically by `Paperless CloudRun` regar
 | **PostgreSQL 15 required** | `database_type = "POSTGRES_15"` set by `Paperless Common` | Paperless-ngx requires PostgreSQL. MySQL and SQLite are not supported. |
 | **Admin password auto-generated** | `PAPERLESS_ADMIN_PASSWORD` secret provisioned by `Paperless Common` | The initial admin password is stored in Secret Manager. Retrieve it via `gcloud secrets versions access latest --secret=paperless-admin-password-<id>`. |
 | **Django secret key auto-generated** | `PAPERLESS_SECRET_KEY` secret provisioned by `Paperless Common` | Required for Django session signing. Regenerating this key invalidates all existing user sessions. |
-| **GCS Fuse auto-mounted** | `paperless-media` bucket mounted at `/usr/src/paperless/media` | When `gcs_volumes = []`, `Paperless Common` automatically provisions and mounts the media bucket. Requires `gen2`. |
+| **GCS Fuse auto-mounted** | `paperless-media` bucket mounted at `/usr/src/paperless/media` | `Paperless Common` automatically provisions and mounts the media bucket. Requires `gen2`. |
 | **Redis required** | `enable_redis = true` default | Paperless-ngx will not start without Redis. When `redis_host = ""`, the NFS server IP is used. |
 | **min_instance_count = 1, cpu_always_allocated = true** | Default in `variables.tf` (one container always on, instance-based billing) | Keeps the consumption pipeline, OCR and scheduled tasks running on an idle site. Set **both** `min_instance_count = 0` and `cpu_always_allocated = false` to pay only while the site is used; that work then waits for the next visit. |
 | **Image mirroring enabled** | `enable_image_mirroring = true` default | GHCR images are mirrored to Artifact Registry to avoid rate limits and to satisfy Binary Authorization requirements. |
@@ -774,7 +774,7 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |
 | `custom_sql_scripts_path` | 9 | `""` | Path prefix within the bucket. |
@@ -792,7 +792,7 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `nfs_mount_path` | 11 | `'/mnt/nfs'` | Container path for NFS mount. |
 | `nfs_instance_name` | 11 | `""` | Existing NFS GCE VM name. Leave empty to auto-discover. |
 | `nfs_instance_base_name` | 11 | `'app-nfs'` | Base name for inline NFS VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
-| `gcs_volumes` | 11 | `[]` | GCS Fuse volume mounts. Empty auto-mounts paperless-media at /usr/src/paperless/media. |
+| `gcs_volumes` | 11 | `[]` | GCS Fuse volume mounts. Your own entries are added to the default paperless-media mount at /usr/src/paperless/media. |
 | `manage_storage_kms_iam` | 11 | `false` | Creates CMEK KMS key for storage buckets. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Creates Artifact Registry KMS key. |
 | `database_type` | 12 | `'POSTGRES_15'` | PostgreSQL version. Do not change — Paperless-ngx requires PostgreSQL. |
@@ -858,8 +858,8 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `enable_redis` | `true` | **Critical** | Redis is mandatory. Without Redis, Paperless-ngx cannot start its Celery workers — the consumption pipeline, OCR processing, and document classification are all inoperable. Documents uploaded via the web UI will queue indefinitely. |
 | `redis_host` | `""` (auto-resolves to NFS IP) | **High** | Relies on NFS server IP when blank. If `enable_nfs = false` and `redis_host` remains empty with `enable_redis = true`, Paperless-ngx will fail to connect to Redis at startup. |
 | `enable_nfs` | `true` | **High** | The NFS server IP is used as the default Redis host. Disabling NFS without providing an explicit `redis_host` causes Redis connection failures at startup. |
-| `execution_environment` | `'gen2'` | **Critical** | GCS Fuse requires Gen2. Switching to `'gen1'` while GCS volumes are mounted causes Cloud Run revisions to fail to start. The `paperless-media` GCS Fuse volume is always mounted when `gcs_volumes = []`. |
-| `gcs_volumes` | `[]` (auto-mounts paperless-media) | **Critical** | The `paperless-media` bucket is the sole persistent storage for all Paperless-ngx documents. If the auto-mount is overridden incorrectly, documents are written to the ephemeral container filesystem and lost on the next revision deployment or instance restart. |
+| `execution_environment` | `'gen2'` | **Critical** | GCS Fuse requires Gen2. Switching to `'gen1'` while GCS volumes are mounted causes Cloud Run revisions to fail to start. The `paperless-media` GCS Fuse volume is always mounted. |
+| `gcs_volumes` | `[]` (auto-mounts paperless-media) | **Critical** | The `paperless-media` bucket is the sole persistent storage for all Paperless-ngx documents. If the auto-mount is overridden incorrectly, documents are written to the ephemeral container filesystem and lost on the next revision deployment or instance restart. Your own entries are added to it. |
 | `min_instance_count` | `1` (default) | **High** | With `0`, uploaded documents are not consumed while the instance is stopped, until the next request starts it. For unattended consumption directory workflows, this can result in hours of unprocessed documents. Use `0` only if that is acceptable. |
 | `cpu_always_allocated` | `true` (default) | **High** | With `false`, request-based billing throttles CPU to near-zero between requests even with `min_instance_count >= 1`, so the document consumer + OCR worker effectively stall. Use `false` only together with `min_instance_count = 0`, to let the site sleep. |
 | `db_name` | `"paperless"` | **Critical** | ment — changing this causes Terraform to recreate the database, destroying all document metadata, tags, correspondents, and settings. Physical document files in GCS survive but become unreferenced. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |

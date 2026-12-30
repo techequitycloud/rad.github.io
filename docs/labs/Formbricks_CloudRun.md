@@ -65,7 +65,7 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15) database
-   with its Secret Manager secrets, an NFS volume, a GCS uploads bucket, Redis
+   with its Secret Manager secrets, an NFS volume, Redis
    caching, builds the container image, and runs a one-shot database-initialisation
    job. First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
@@ -92,11 +92,17 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/api/v2/health"   # expect {"status":"ok"} or HTTP 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first visit Formbricks displays a sign-up
-   screen — create the initial admin account and workspace directly in the UI. The
-   admin credential you set here is managed by Formbricks itself; application-level
-   secrets (NextAuth key, encryption key, GCS HMAC credentials, etc.) are auto-generated
-   and stored in Secret Manager:
+2. Open `$SERVICE_URL` in a browser and sign in as `admin@example.com` (or your `admin_email`) with
+   the generated password, then change it. Nobody else can register: Formbricks accepts only
+   invited people.
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~formbricks.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   The other application secrets (NextAuth key, encryption key, storage keys and so on) are generated
+   too:
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~formbricks"
@@ -131,11 +137,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. formbricksdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^formbricks" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -202,8 +215,8 @@ registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), NFS, GCS uploads bucket, Redis, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes at `/api/v2/health`; create admin account via the UI |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), NFS, Redis, secrets, and runs DB init |
+| 2 — Access & verify | Manual | Health check passes at `/api/v2/health`; sign in with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, health probe, database, init-job, build, and IAM issues |

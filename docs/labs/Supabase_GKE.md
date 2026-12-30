@@ -14,7 +14,7 @@ description: "Hands-on lab: deploy Supabase on GKE Autopilot in your own Google 
 Supabase is an open-source Firebase alternative that provides PostgreSQL 15, a Kong
 API gateway, GoTrue authentication, PostgREST REST APIs, real-time subscriptions,
 and an S3-compatible storage service — all deployed as Kubernetes workloads behind a
-single external LoadBalancer IP. This lab takes you through the full operational
+single external address. This lab takes you through the full operational
 lifecycle of the **Supabase on GKE Autopilot** module on Google Cloud: deploy it,
 access and verify it, run it day-to-day, observe it, diagnose common problems, and
 tear it down.
@@ -35,7 +35,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload.
-- Retrieve the JWT signing secret and replace the placeholder API keys.
+- Read the API keys that the module made.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -76,7 +76,7 @@ export REGION="us-central1"           # the region you deploy into
    deploys the Supabase backend services — including an **in-namespace
    `supabase/postgres` database** (`database_type` is `NONE`,
    so no Cloud SQL instance is provisioned for it) —
-   creates six Secret Manager secrets (JWT secret, anon key, service role key, and others),
+   creates seven Secret Manager secrets (JWT secret, anon key, service role key, Studio password, and others),
    provisions a Cloud Storage bucket for file uploads, builds the container image,
    and runs a one-shot database-initialisation job. First deploys take roughly
    **20–35 minutes**.
@@ -100,15 +100,15 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-   If the IP shows `<pending>`, wait until the LoadBalancer is provisioned:
+   If the address is empty, wait until the Gateway has one:
 
    ```bash
-   kubectl get svc -n "$NS" --watch
+   kubectl get gateway -n "$NS" --watch
    ```
 
 2. Confirm the Kong gateway is routing requests. `kong.yml` is a DB-less
@@ -117,41 +117,24 @@ export REGION="us-central1"           # the region you deploy into
    `/health` returns 404 — use the Studio root route instead:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}" "http://${EXTERNAL_IP}:8000/"
-   # expect 200 (Studio dashboard, no auth required on this route)
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"
+   # expect 401: Studio asks for a name and a password
+   DASHBOARD_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~supabase.*dashboard-password" --format="value(name)" --limit=1)
+   DASHBOARD_PASSWORD=$(gcloud secrets versions access latest --secret="$DASHBOARD_SECRET" --project="$PROJECT")
+   curl -s -o /dev/null -w "%{http_code}\n" -L -u "supabase:$DASHBOARD_PASSWORD" "$URL/"   # expect 200
    ```
 
-3. Retrieve the JWT signing secret from Secret Manager. The anon key and service role
-   key are stored as placeholders on first deploy — they **must be replaced** with
-   valid JWTs signed by this secret before Supabase clients can authenticate:
+   To open Studio, enter the user name `supabase` and this password in the browser
+   (`echo "$DASHBOARD_PASSWORD"` shows it).
 
-   ```bash
-   JWT_SECRET_NAME=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~supabase.*jwt-secret" --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$JWT_SECRET_NAME" --project="$PROJECT"
-   ```
-
-   Use the returned value with [jwt.io](https://jwt.io) or the
-   [Supabase JWT generator](https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys)
-   to generate a signed anon JWT and a signed service role JWT, then upload them:
+3. Read the key for apps and browsers from Secret Manager. The module made it, together with the signing secret
+   and the key for servers:
 
    ```bash
    ANON_SECRET=$(gcloud secrets list --project="$PROJECT" \
      --filter="name~supabase.*anon-key" --format="value(name)" --limit=1)
-   SERVICE_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~supabase.*service-role-key" --format="value(name)" --limit=1)
-
-   echo -n "<signed-anon-jwt>" | gcloud secrets versions add "$ANON_SECRET" \
-     --data-file=- --project="$PROJECT"
-   echo -n "<signed-service-role-jwt>" | gcloud secrets versions add "$SERVICE_SECRET" \
-     --data-file=- --project="$PROJECT"
-   ```
-
-   Restart the Kong pod to pick up the updated secrets:
-
-   ```bash
-   kubectl rollout restart deployment -n "$NS"
-   kubectl rollout status deployment -n "$NS"
+   ANON_KEY=$(gcloud secrets versions access latest --secret="$ANON_SECRET" --project="$PROJECT")
    ```
 
 ---
@@ -182,11 +165,11 @@ export REGION="us-central1"           # the region you deploy into
    ```
 
 5. **Open a database session** for inspection or maintenance. The database is the
-   in-namespace `supabase/postgres` Deployment (`<service-name>-postgres`), not
+   in-namespace `supabase/postgres` Deployment (`<service-name>-db`), not
    Cloud SQL, so connect through the pod:
 
    ```bash
-   kubectl exec -n "$NS" -it deploy/<service-name>-postgres -- \
+   kubectl exec -n "$NS" -it deploy/<service-name>-db -- \
      psql -U supabase_admin -d postgres
    ```
 
@@ -207,8 +190,8 @@ export REGION="us-central1"           # the region you deploy into
    utilisation, restart counts, and request metrics. `uptime_check_config` is
    disabled by default (`enabled = false`), and its default `path` is `/health` —
    `kong.yml` defines no such route, so enabling the uptime check without also
-   overriding `path` (e.g. to `/`, the Studio route) will produce a permanently
-   failing check. If you enable it, review Monitoring → Uptime checks and
+   overriding `path` will produce a permanently failing check. `/` is not a
+   good choice either: without the Studio password it answers 401. If you enable it, review Monitoring → Uptime checks and
    Alerting → Policies to confirm it is actually passing.
 
 ---
@@ -223,10 +206,10 @@ platform-level diagnostics and do not change with Supabase releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Kong startup failure (401 on all requests):** the anon key or service role key
-  secrets still contain placeholder values. Replace them with valid signed JWTs
-  (see Task 2, step 3) and restart the deployment.
-- **Database connection errors:** confirm the in-namespace `<service-name>-postgres`
+- **401 on all requests:** the key in the call is not signed with the site's `jwt_secret`. Leave all three inputs empty,
+  so that the module makes them, or set all three together; a changed value in Secret Manager alone does not reach
+  the services.
+- **Database connection errors:** confirm the in-namespace `<service-name>-db`
   pod is `Running`, and that the `db-init` job (which sets the passwords on the
   Supabase service login roles) completed successfully.
 - **Initialisation job failed:** inspect the job and its pod logs:
@@ -235,7 +218,7 @@ platform-level diagnostics and do not change with Supabase releases.
   kubectl logs -n "$NS" job/<service-name>-db-init
   ```
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the Kong image exists in Artifact Registry (image
   mirroring is always enabled) and the node service account can pull it.
 
@@ -259,7 +242,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys Kong gateway, the in-namespace `supabase/postgres` database, secrets, storage bucket, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; JWT placeholders replaced with signed keys |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; the API keys are read |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, JWT/auth, database, init-job, scheduling, and image-pull issues |

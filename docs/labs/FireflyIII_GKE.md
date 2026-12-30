@@ -28,7 +28,7 @@ lab deliberately does not duplicate that detail so it stays accurate over time.
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running workload, set `APP_URL`, and create the first admin account.
+- Access and verify the running workload, set `APP_URL`, and sign in as the owner the deployment created.
 - Perform day-2 operations — inspect pods, scale, update, manage secrets and backups, and wire the cron endpoint.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -66,12 +66,13 @@ export NAMESPACE="<workload-namespace>"   # from the deployment Outputs
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/FireflyIII_GKE)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
-2. The platform provisions the GKE Autopilot workload (Deployment + LoadBalancer
-   Service), a Cloud SQL (PostgreSQL 15) database with its Secret Manager secrets (the
-   Laravel `APP_KEY`, the `STATIC_CRON_TOKEN`, and the database password), a Cloud
-   Storage uploads bucket, an NFS/Filestore volume for attachments, and runs a one-shot
-   `db-init` job. First deploys take roughly **20–35 minutes**. The schema is created on
-   the container's first boot, not by a separate migrate job.
+2. The platform provisions the GKE Autopilot workload (Deployment, Service
+   and Gateway), a Cloud SQL (PostgreSQL 15) database with its Secret Manager secrets (the
+   Laravel `APP_KEY`, the `STATIC_CRON_TOKEN`, the owner's password, and the database
+   password), a Cloud Storage uploads bucket, an NFS/Filestore volume for attachments, and
+   runs two one-shot jobs: `db-init` (create role + database) and then `firefly-prepare`,
+   which on a new site creates the schema and the owner account before the site is public.
+   First deploys take roughly **20–35 minutes**.
 
 3. Get cluster credentials and discover the resources:
 
@@ -79,15 +80,16 @@ export NAMESPACE="<workload-namespace>"   # from the deployment Outputs
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
    gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --project="$PROJECT"
    kubectl get pods,svc -n "$NAMESPACE"
-   EXTERNAL_IP=$(kubectl get svc -n "$NAMESPACE" -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 ---
 
 ## Task 2 — Access & verify [Manual]
 
-1. Once the LoadBalancer IP is assigned, **set `APP_URL`** to the external host so
+1. Once the Gateway has an address, **set `APP_URL`** to the external host so
    Firefly III builds correct absolute links. Do it via `application_domains` /
    `environment_variables` and **Update**, or patch the Deployment:
 
@@ -95,19 +97,24 @@ export NAMESPACE="<workload-namespace>"   # from the deployment Outputs
    SVC=$(kubectl get deploy -n "$NAMESPACE" -o jsonpath='{.items[0].metadata.name}')
    kubectl patch deploy "$SVC" -n "$NAMESPACE" \
      -p '{"spec":{"template":{"spec":{"containers":[{"name":"fireflyiii","env":[
-       {"name":"APP_URL","value":"http://'"$EXTERNAL_IP"'"}
+       {"name":"APP_URL","value":"'"$URL"'"}
      ]}]}}}}'
    ```
 
 2. Confirm the workload is healthy via the unauthenticated `/status` endpoint:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://$EXTERNAL_IP/status"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/status"   # expect 200
    ```
 
-3. Open the URL in a browser. Firefly III shows the **`/register`** page — the **first
-   account created becomes the site owner/administrator**. After creating it, open
-   **Administration → Settings** and disable further registration.
+3. **Sign in as the owner.** The deployment created the account with the email in `admin_email`
+   (`admin@example.com` by default), and public registration is closed. Read its password, then
+   open `/login` on that address:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~fireflyiii-admin-password" --format="value(name)" | head -1)"
+   ```
 
 ---
 
@@ -136,17 +143,24 @@ export NAMESPACE="<workload-namespace>"   # from the deployment Outputs
    CRON_SECRET=$(gcloud secrets list --project="$PROJECT" \
      --filter="name~cron-token" --format="value(name)" --limit=1)
    TOKEN=$(gcloud secrets versions access latest --secret="$CRON_SECRET" --project="$PROJECT")
-   curl -s "http://$EXTERNAL_IP/api/v1/cron/$TOKEN"
+   curl -s "$URL/api/v1/cron/$TOKEN"
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. fireflyiiidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^fireflyiii" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -182,6 +196,9 @@ platform-level diagnostics and do not change with Firefly III releases.
   SQL Auth Proxy sidecar (`DB_HOST = 127.0.0.1`, `PGSQL_SSL_MODE = prefer`). Forcing
   `require` fails with "SSL is not enabled on the server". Confirm the sidecar is
   running and `db-init` completed.
+- **`Firefly III was not started: the site has no users yet`:** the `firefly-prepare` job
+  has not created the owner, and the site refuses to run without one. Read that job's logs,
+  then deploy again with **Update**.
 - **Initialisation job failed:** `kubectl get jobs -n "$NAMESPACE"` then read the failed
   job's pod logs.
 - **Absolute links / redirects wrong:** confirm `APP_URL` is set to the external host.
@@ -208,8 +225,8 @@ shared Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions the GKE workload, Cloud SQL (PostgreSQL 15), secrets, uploads bucket, NFS, and runs DB init |
-| 2 — Access & verify | Manual | Set `APP_URL`; `/status` returns 200; create the owner account at `/register` |
+| 1 — Deploy | Automated | Module provisions the GKE workload, Cloud SQL (PostgreSQL 15), secrets, uploads bucket, NFS, and runs the `db-init` and `firefly-prepare` jobs |
+| 2 — Access & verify | Manual | Set `APP_URL`; `/status` returns 200; sign in as the owner |
 | 3 — Operate | Manual | Inspect pods, scale, update version, wire cron, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, URL, cron, and NFS issues |

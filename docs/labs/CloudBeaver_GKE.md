@@ -21,7 +21,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload behind its default `ClusterIP` Service.
-- Claim the administrator account via the first-run setup wizard and understand why timing matters.
+- Sign in as the administrator that the module created and read its password from Secret Manager.
 - Perform day-2 operations — inspect the StatefulSet and its block PVC, and update the version.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -100,26 +100,32 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8978/"   # expect 200
    ```
 
-   For durable browser access from outside the cluster, set `service_type =
-   "LoadBalancer"` via **Update** on the deployment details page (or add a custom
-   domain with IAP), then locate the external address:
+   For access from outside the cluster, use the Gateway, which is on by default
+   (`enable_custom_domain = true`):
 
    ```bash
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 3. Confirm the service is healthy. CloudBeaver's health path is `/`, which returns
    HTTP 200 once the JVM has finished starting (the startup probe allows a 15-second
    initial delay).
 
-4. Open the reachable address (port-forward URL or, once exposed, `http://${EXTERNAL_IP}`)
-   in a browser. On first access CloudBeaver presents its **setup wizard** — there is
-   no seeded admin account, so **whoever completes the wizard first becomes the
-   administrator**. Complete it immediately: set the server name and create the admin
-   username and password. Keep the Service `ClusterIP` (or behind IAP) until you have
-   done this.
+4. Open the reachable address (the port-forward URL or `$URL`)
+   in a browser. The module already created the administrator
+   `cbadmin`, so nobody else can claim the site. Read its password (the secret's name is also the
+   deployment output `admin_password_secret`), sign in, and change it in your user profile:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~cloudbeaver AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
 
 5. After logging in as admin, add a database connection (New Connection → choose the
    driver → supply host/port/credentials). To reach a private database on the VPC
@@ -150,8 +156,8 @@ export REGION="us-central1"           # the region you deploy into
 
 3. **Update the application version** by changing the version input via **Update** on
    the deployment details page; a new image builds from `dbeaver/cloudbeaver:<version>`
-   and a rolling update replaces the pod. Pin a specific tag rather than `latest` for
-   reproducible deployments.
+   and a rolling update replaces the pod. `latest` means the tested release `26.3.1`;
+   to move to a newer release, set its exact tag.
 
 4. **Manage storage and jobs** — the block PVC is the durable heart of the deployment
    (saved connections, users, settings, the embedded metadata DB). There is no
@@ -160,7 +166,7 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get pvc -n "$NS"
    kubectl exec -n "$NS" statefulset/<service-name> -- ls -la /opt/cloudbeaver/workspace
-   kubectl get jobs -n "$NS"                          # expect none — CloudBeaver has no db-init job
+   kubectl get jobs -n "$NS"                          # no db-init job; the last runs of the scheduled backup (…-files-export) appear here
    gcloud secrets list --project="$PROJECT" --filter="name~cloudbeaver"   # expect none
    ```
 
@@ -183,10 +189,8 @@ export REGION="us-central1"           # the region you deploy into
 
 2. **Monitoring** — open the GKE / Kubernetes dashboards and review pod CPU and
    memory utilisation (watch memory — CloudBeaver is JVM-based), restart counts, and
-   PVC usage. The module can provision an **uptime check**, but only when the
-   endpoint is publicly reachable (e.g. `service_type = "LoadBalancer"`) — with the
-   default `ClusterIP` there is no public endpoint to probe, so Monitoring → Uptime
-   checks may legitimately be empty.
+   PVC usage. The module can create an **uptime check** for the public address;
+   it exists only when `uptime_check_config` turns it on.
 
 ---
 
@@ -195,9 +199,8 @@ export REGION="us-central1"           # the region you deploy into
 Durable techniques for the failure modes you are most likely to hit. These are
 platform-level diagnostics and do not change with CloudBeaver releases.
 
-- **Can't reach the Service from your machine:** almost always the default
-  `ClusterIP` Service type, not an outage. Use `kubectl port-forward` (Task 2) or
-  switch to `LoadBalancer` before assuming a failure.
+- **Can't reach the Service from your machine:** the Service is `ClusterIP`, so it
+  has no address of its own. Use the Gateway's address or `kubectl port-forward` (Task 2).
 - **Pod not Ready / CrashLoopBackOff:** inspect events and logs. The startup and
   liveness probes target `/` (the CloudBeaver web UI); a slow JVM boot or a mount
   failure on the workspace PVC will keep the pod from becoming Ready.
@@ -215,9 +218,8 @@ platform-level diagnostics and do not change with CloudBeaver releases.
 - **Corrupted workspace / odd metadata errors:** check whether `max_instance_count`
   was raised above 1 — two concurrent pods writing the embedded H2 store corrupt it.
   Restore from a PVC snapshot if one exists.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and (if using `LoadBalancer`) confirm the Service has an assigned
-  external IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address.
 - **Can't reach a private database from the UI:** verify the target database is
   reachable on the VPC from the pod (Task 2, step 5).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
@@ -240,7 +242,7 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the image and provisions a single-replica StatefulSet with a block PVC workspace (no DB, no Redis, no secrets) |
-| 2 — Access & verify | Manual | Understand the default `ClusterIP` Service; health check passes; claim the admin account via the setup wizard |
+| 2 — Access & verify | Manual | Understand the default `ClusterIP` Service; health check passes; sign in as `cbadmin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect the StatefulSet and PVC, keep single-instance scaling, update version |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics; understand when the uptime check exists |
 | 5 — Troubleshoot | Manual | Diagnose Service reachability, pod, workspace-PVC, scheduling, and image-pull issues |

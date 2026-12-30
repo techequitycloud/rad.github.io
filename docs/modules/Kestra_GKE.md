@@ -434,6 +434,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `enable_binary_authorization`. `binauthz_evaluation_mode` is declared for convention parity
 but not referenced — only `enable_binary_authorization` is forwarded.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |

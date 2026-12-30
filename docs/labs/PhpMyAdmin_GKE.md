@@ -83,10 +83,10 @@ export REGION="us-central1"           # the region you deploy into
 2. The platform builds the thin custom container image (`FROM phpmyadmin/phpmyadmin`),
    mirrors it into Artifact Registry, and deploys the workload into the GKE Autopilot
    cluster as a stateless `Deployment` (no StatefulSet — phpMyAdmin keeps no per-pod
-   state) behind an external `LoadBalancer` Service. There is **no Cloud SQL instance,
+   state) behind a Gateway. There is **no Cloud SQL instance,
    no Secret Manager secret, and no database-initialisation job** — phpMyAdmin
    provisions no data store of its own. First deploys typically take only
-   **5–10 minutes** (image build plus scheduling and LoadBalancer provisioning — none
+   **5–10 minutes** (image build plus scheduling and Gateway provisioning — none
    of the Cloud SQL provisioning time other application modules incur).
 
 3. Connect to the cluster and discover the namespace with a name-agnostic filter:
@@ -104,21 +104,24 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the workload is up. phpMyAdmin serves its login page at `/` with a `200`
    as soon as Apache/PHP is ready — there is no database-connectivity dependency to
    wait on, since phpMyAdmin holds no database of its own:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
 3. Confirm which MySQL/MariaDB server phpMyAdmin is configured to target by
@@ -129,7 +132,7 @@ export REGION="us-central1"           # the region you deploy into
      -- env | grep PMA_
    ```
 
-4. Open `http://${EXTERNAL_IP}` in a browser.
+4. Open `$URL` in a browser.
    - If `PMA_ARBITRARY = "1"` (default), the login page shows a server-input box —
      type the MySQL/MariaDB host, then your username and password for that server.
    - If a fixed `pma_host` is set (`PMA_ARBITRARY = "0"`), only username and password
@@ -184,8 +187,8 @@ export REGION="us-central1"           # the region you deploy into
 
 5. **Manage ingress and access control** — because phpMyAdmin grants full database
    administration to anyone who reaches it with valid MySQL credentials, review
-   `service_type` (external `LoadBalancer` by default) and consider `ClusterIP` behind
-   an IAP-gated Ingress before leaving it running:
+   who can reach the public address (a Gateway publishes it by default) and consider
+   IAP in front of it (`enable_iap`) before leaving it running:
 
    ```bash
    kubectl get svc,ingress -n "$NS"
@@ -238,13 +241,14 @@ platform-level diagnostics and do not change with phpMyAdmin releases.
   ```bash
   kubectl exec -n "$NS" deploy/<service-name> -- env | grep PMA_
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
 See the Configuration Guide's *Configuration Pitfalls & Sensible Defaults* section for
-setting-specific gotchas (including why an unauthenticated external `LoadBalancer`
+setting-specific gotchas (including why an unauthenticated public address
 without IAP is a **Critical**-risk misconfiguration for a database-admin tool, why
 `database_type` other than `NONE` is blocked by a plan-time validation guard, and why
 `PMA_ARBITRARY = "1"` widens the blast radius of a compromised session).
@@ -260,7 +264,7 @@ longer manage it (for example after manual changes that conflict with the Terraf
 state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records
 **without** destroying the cloud resources (it makes RAD forget the deployment). This
 removes everything the module created — the Kubernetes workload and namespace, the
-LoadBalancer Service, and the Artifact Registry image. Because phpMyAdmin provisions
+Gateway, and the Artifact Registry image. Because phpMyAdmin provisions
 no database, no Secret Manager secrets, and no storage bucket of its own, there is
 nothing else for this module to clean up — the MySQL/MariaDB server it was pointed at
 is **not** touched (it is owned elsewhere, typically by Services_GCP or another
@@ -273,7 +277,7 @@ shared Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds/mirrors the image and deploys the GKE workload + LoadBalancer only — no database, secrets, or storage bucket are created |
+| 1 — Deploy | Automated | Module builds/mirrors the image and deploys the GKE workload + Gateway only — no database, secrets, or storage bucket are created |
 | 2 — Access & verify | Manual | Connect to the cluster; login page returns 200; confirm the configured MySQL target; authenticate with that server's own credentials |
 | 3 — Operate | Manual | Inspect workload, scale (min 1, no scale-to-zero on GKE), update version, re-point the MySQL target, review ingress/IAP |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

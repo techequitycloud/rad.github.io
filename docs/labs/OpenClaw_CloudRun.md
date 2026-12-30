@@ -116,6 +116,19 @@ export REGION="us-central1"          # the region you deploy into
    Anthropic API key can similarly be retrieved from its Secret Manager secret if needed
    (filter on `~openclaw~anthropic-api-key`).
 
+4. Open the service's address in a browser and enter the gateway token. OpenClaw then asks
+   for a one-time approval of this browser and shows the command to run. Allow a shell once,
+   reload the page, enter the token again, and paste the page's command into the shell:
+
+   ```bash
+   gcloud beta run services update "$SERVICE" --project="$PROJECT" --region="$REGION" --ssh
+   gcloud beta run services ssh "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --container=<application_name>
+   openclaw devices approve <id>
+   ```
+
+   The page connects by itself. The approval survives restarts.
+
 ---
 
 ## Task 3 — Operate & keep it running (Day-2) [Manual]
@@ -143,7 +156,7 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run jobs list --project="$PROJECT" --region="$REGION"   # scheduled backup jobs
    ```
 
-5. **Inspect the GCS workspace** that backs all agent state:
+5. **Inspect the GCS workspace** that holds the agent's files:
 
    ```bash
    BUCKET=$(gcloud storage buckets list --project="$PROJECT" \

@@ -68,24 +68,14 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 1 — Deploy the module [Automated]
 
-1. **(Recommended) Create the administrator secret first.** Stalwart's bootstrap
-   administrator is read from `STALWART_RECOVERY_ADMIN` as `username:password`.
-   Without it, Stalwart prints a random password to the container log once.
-
-   ```bash
-   printf 'admin:%s' "$(openssl rand -base64 24)" | \
-     gcloud secrets create stalwart-recovery-admin --data-file=- --project="$PROJECT"
-   ```
-
-   You will map this secret into the deployment in step 2 (the input is in the
-   *Environment Variables & Secrets* group; if it is not on the create form, add
-   it afterwards with **Update** in advanced mode).
+1. The module creates the administrator (`admin` with a random password) in Secret Manager; you read it
+   in Task 2. To choose your own instead, create a secret with the value `username:password` and map it
+   as shown in the [Configuration Guide](https://docs.radmodules.dev/docs/modules/Stalwart_GKE).
 
 2. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **Stalwart (GKE)** from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and review the inputs.
    Configure only what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Stalwart_GKE)
    documents every input by group, with defaults. Recommended for this module:
-   `secret_environment_variables = { STALWART_RECOVERY_ADMIN = "stalwart-recovery-admin" }`,
    `max_instance_count = 1` and `application_display_name = "Stalwart Mail Server"`.
    Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
@@ -122,8 +112,12 @@ export REGION="us-central1"           # the region you deploy into
    # [startup] recovery_admin=<set>
    ```
 
-   If you did not set `STALWART_RECOVERY_ADMIN`, the random administrator password
-   is printed in this log on the first start — copy it now.
+   Read the administrator from Secret Manager (the value is `username:password`):
+
+   ```bash
+   SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~recovery-admin" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
+   ```
 
 2. Check health from inside the pod. Port 443 must answer; port 8080 answering
    means Stalwart is still on its bootstrap/recovery surface (expected until the
@@ -197,18 +191,32 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~stalwart"
-   kubectl get secrets,jobs,cronjobs -n "$NS"     # db-create, backup CronJob
+   kubectl get secrets,jobs,cronjobs -n "$NS"     # db-create; …-files-export, …-db-export (SUSPEND True)
    ```
+
+   The scheduled backup is the CronJob `…-files-export`: it backs up the database first and
+   then the PVC. `…-db-export` is kept, suspended; a job made from it by hand backs up the
+   database only. To back up now:
+   `kubectl create job backup-now --from=cronjob/NAME-files-export -n "$NS"`, with the name
+   the listing above shows.
+   See the Configuration Guide, Group 17. *Not run on Stalwart.*
 
 6. **Open a database session** for inspection (Stalwart owns its tables — look,
    don't change):
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. stalwartdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^stalwart" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---

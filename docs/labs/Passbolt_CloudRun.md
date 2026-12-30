@@ -87,7 +87,9 @@ export REGION="us-central1"          # the region you deploy into
    the 2-stage initialization job chain in order (`db-init` →
    `admin-bootstrap`). The `admin-bootstrap` job is the slower of the two — it
    replicates the vendor's own boot sequence (GPG key generation, schema
-   install) before registering the admin account. First deploys typically take
+   install) before registering the admin account. It also creates a timed job,
+   `<service>-passbolt-mail`, which sends the waiting mails every 5 minutes.
+   First deploys typically take
    roughly **10–20 minutes**.
 
 3. When it completes, discover the resources with name-agnostic filters (so
@@ -177,7 +179,13 @@ locally, and registers them with the server via that URL.
    is a configuration change, not a manual `gcloud` edit (a manual edit would
    be reverted on the next apply). The default `min_instance_count = 0` means
    Passbolt cold-starts after inactivity; set `min_instance_count = 1` for a
-   team relying on it during working hours.
+   team relying on it during working hours. While the site is scaled to zero,
+   the timed job `<service>-passbolt-mail` sends the waiting mails, at most
+   about 5 minutes late (`scheduler_schedule`; about US$10 a month at the
+   default interval). The daily notice about expired passwords is not part of
+   the job: Passbolt creates it at 08:00 UTC, only if the site is running then.
+   To have everything on time, set `min_instance_count = 1`,
+   `cpu_always_allocated = true` and `scheduler_schedule = ""`.
 
 3. **Update the application version tag** by changing `application_version` in
    the RAD platform and applying it via **Update**. The `db-init` and
@@ -196,18 +204,26 @@ locally, and registers them with the server via that URL.
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. passboltdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^passbolt" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Manage users, groups, and folders** — Passbolt-specific day-2 operations
    performed in the web UI (or via its REST API/CLI once you have a session)
    rather than via Terraform; these are Passbolt application data, not
    infrastructure. Invite additional team members from the admin UI — each new
-   user goes through the same browser-extension setup flow as Task 2.
+   user goes through the same browser-extension setup flow as Task 2. The
+   invitation mail can take about 5 minutes to leave.
 
 ---
 
@@ -266,6 +282,13 @@ platform-level diagnostics and do not change with Passbolt releases.
   gcloud run jobs execute "${SERVICE}-admin-bootstrap" --project="$PROJECT" --region="$REGION" --wait
   ```
 
+- **Invitations or recovery mails do not leave:** check that
+  `scheduler_schedule` is not empty, then look at the runs of the mail job:
+  ```bash
+  gcloud run jobs executions list --job="${SERVICE}-passbolt-mail" \
+    --project="$PROJECT" --region="$REGION"
+  ```
+
 - **Database connection errors:** confirm the Cloud SQL instance is
   `RUNNABLE`. Passbolt reads discrete `DATASOURCES_DEFAULT_*` env vars (not a
   single DSN) — check the revision's injected values match the instance's
@@ -307,7 +330,7 @@ managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the GPG/JWT GCS buckets, and runs the `db-init` → `admin-bootstrap` chain |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), the GPG/JWT GCS buckets, the timed mail job, and runs the `db-init` → `admin-bootstrap` chain |
 | 2 — Access & verify | Manual | Health check passes on `/healthcheck/status.json`; retrieve the one-time setup URL from Cloud Logging and complete registration via a browser extension |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, inspect the keypair volumes, DB access, manage users/groups |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

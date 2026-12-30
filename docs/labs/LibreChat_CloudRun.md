@@ -99,10 +99,14 @@ export REGION="us-central1"          # the region you deploy into
    and connected to MongoDB. If you receive 502 or 503, the service may still be starting
    up — wait 30 seconds and retry.
 
-2. Open `$SERVICE_URL` in a browser. The LibreChat login and registration page appears.
-   Register the initial admin account. After registration, navigate back to the RAD platform and
-   set `allow_registration = false`, then apply it via **Update** to prevent unauthorised self-sign-ups on
-   public deployments.
+2. Open `$SERVICE_URL` in a browser and sign in as `admin@example.com` (or your
+   `admin_email`) with the generated password. Nobody else can register; to let people register, set
+   `registration = "open"`.
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~librechat.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
 
 3. Confirm the auto-generated application secrets are in place:
 
@@ -237,7 +241,7 @@ deployment, since no Firestore database was created. Resources owned by **Servic
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run (with an in-pod `mongo:7` sidecar), secrets, and GCS uploads bucket |
-| 2 — Access & verify | Manual | Health check passes; register initial admin account; confirm secrets |
+| 2 — Access & verify | Manual | Health check passes; sign in as administrator; confirm secrets |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/storage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, MongoDB sidecar, image-mirror, startup, and IAM issues |

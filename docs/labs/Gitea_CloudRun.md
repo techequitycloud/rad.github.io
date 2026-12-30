@@ -20,7 +20,7 @@ The lab focuses on operating the **Cloud Run module and the Google Cloud platfor
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access the forge, claim the first-registrant admin account, and verify health.
+- Access the forge, sign in as administrator, and verify health.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and backups.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -88,14 +88,18 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 2. Open `$SERVICE_URL` in a browser. The first-run web installer is skipped
-   (`INSTALL_LOCK=true` — configuration is env-driven), and **the first user to
-   register becomes the administrator**. Click **Register**, create your admin
-   account immediately, and sign in.
+   (`INSTALL_LOCK=true`: the settings are environment variables). Sign in as `siteadmin` with the generated password:
 
-3. **Immediate hardening:** self-registration is enabled by default. For a private
-   forge, disable it right after claiming the admin account by adding
-   `GITEA__service__DISABLE_REGISTRATION = "true"` to `environment_variables` via
-   the RAD **Update** flow. Also set `public_domain` / `public_url` to the service's
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~gitea.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Change the password in the user settings. Registration is closed, so strangers cannot create an
+   account; you add people under **Site Administration → Accounts**. To let everybody register, set
+   `registration = "open"`.
+
+3. Set `public_domain` / `public_url` to the service's
    real host so clone URLs are correct (the `localhost` default breaks them).
 
 4. Create a test repository in the UI and clone it over **HTTPS** (Cloud Run routes
@@ -142,10 +146,17 @@ export REGION="us-central1"          # the region you deploy into
    env rather than assuming `gitea`:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    DB_USER=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
      --format="json" | grep -A1 '"name": "DB_USER"' | grep value | cut -d'"' -f4)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -224,7 +235,7 @@ are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), NFS, GCS, secrets, builds the image, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; first registrant claims the admin account; registration hardened |
+| 2 — Access & verify | Manual | Health check passes; signed in as administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, image-source, clone-URL, NFS, build, and IAM issues |

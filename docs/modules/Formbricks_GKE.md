@@ -412,13 +412,15 @@ The remaining secrets variables (`secret_rotation_period`, `secret_propagation_d
 
 Identical to `App_GKE`. Available variables: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ---
 
 ## Group 8: Jobs & Scheduled Tasks
 
 **Formbricks default `db-init` job:**
 
-When `initialization_jobs` is left as the default empty list, `Formbricks Common` automatically supplies a `db-init` job:
+`Formbricks Common` automatically supplies a `db-init` job:
 
 | Field | Value |
 |---|---|

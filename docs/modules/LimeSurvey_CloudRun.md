@@ -466,7 +466,7 @@ running resources.
 | `database_type` | `MYSQL_8_0` | Critical | LimeSurvey requires MySQL; changing to Postgres/None breaks startup. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager | Critical | The container exits 1 without it; after the installation, change the password in LimeSurvey itself. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `enable_nfs` | `true` | High | Without NFS, uploaded assets under `/var/www/html/upload` are lost when the instance recycles. |
 | `max_instance_count` | `1` | High | Multiple instances without confirmed shared NFS + session handling cause inconsistent upload state. |

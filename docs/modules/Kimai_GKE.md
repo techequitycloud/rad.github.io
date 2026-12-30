@@ -467,6 +467,7 @@ the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `container_image_source` | `custom` | **Critical** | Switching to `prebuilt` deploys the stock `kimai/kimai2` image with no wrapper entrypoint — `DATABASE_URL` is never composed, so the pod cannot reach MySQL at all. |
 | `enable_cloudsql_volume` | `true` on GKE | **Critical** | Setting `false` removes the Auth Proxy sidecar the wrapper entrypoint's `DB_IP` alias depends on to reach Cloud SQL — the pod cannot connect. |
 | `container_port` | `8001` | Critical | The image listens on 8001, not 80 — pointing the platform at the wrong port makes the service unreachable even though the container is healthy. |

@@ -123,8 +123,8 @@ gcloud config set project "$PROJECT"
    deploy — until then HTTPS may warn or fail. Check its status with:
 
    ```bash
-   kubectl --context cluster1 get managedcertificate -n "$NS" \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.certificateStatus}{"\n"}{end}'
+   gcloud compute ssl-certificates describe bank-of-anthos --global --project "$PROJECT" \
+     --format="value(managed.status)"
    ```
 
    Log in with the demo credentials shown on the Bank of Anthos sign-in page.
@@ -234,7 +234,7 @@ platform-level diagnostics and do not change with application releases.
   kubectl --context cluster1 get statefulset,pods -n "$NS" -l 'app in (accounts-db,ledger-db)'
   ```
 - **HTTPS warnings / no certificate:** the managed certificate is still provisioning (10–60 min).
-  Check `status.certificateStatus` on the `ManagedCertificate`; `Provisioning` is normal early on.
+  Check it with `gcloud compute ssl-certificates describe bank-of-anthos --global`; `PROVISIONING` is normal early on.
 - **Fleet membership not `READY` / mesh not configuring:** inspect membership and feature state:
   ```bash
   gcloud container fleet memberships list --project "$PROJECT"

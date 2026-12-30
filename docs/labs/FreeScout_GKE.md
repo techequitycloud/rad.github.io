@@ -72,9 +72,9 @@ export REGION="us-central1"           # the region you deploy into
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions
    a Cloud SQL for **MySQL 8.0** database with its Secret Manager secrets (the
    Laravel `APP_KEY`, the seeded `ADMIN_PASS`, and the database password), a
-   Filestore NFS mount for attachments (enabled by default), a Cloud Storage
+   shared NFS mount for attachments (enabled by default), a Cloud Storage
    uploads bucket, builds the thin custom container image
-   (`FROM tiredofit/freescout`), and runs a one-shot database initialisation
+   (`FROM nfrastack/freescout`), and runs a one-shot database initialisation
    job. First deploys take roughly **20–35 minutes** (Cloud SQL creation
    dominates).
 
@@ -96,32 +96,37 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   The site is published through a Gateway with an HTTPS address on `nip.io`; its Service has no
+   external IP of its own. The Gateway can take 5–15 minutes after the deploy to answer, and its
+   certificate up to an hour. Meanwhile use `kubectl port-forward -n "$NS" svc/<service-name> 8080:80`
+   and `http://localhost:8080/`.
 
 2. Confirm the service is responding. FreeScout has no dedicated JSON health
    endpoint — a healthy pod returns the login page (HTTP 200) or a redirect to
    it on `GET /`:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200 (or 302 to login)
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/"   # expect 200 (or 302 to login)
    ```
 
 3. FreeScout seeds a first-run administrator automatically — there is no manual
-   sign-up step. Retrieve the generated admin password from Secret Manager and
-   sign in with the default `ADMIN_EMAIL` (`admin@techequity.cloud` unless
-   overridden):
+   sign-up step. The password is in the secret
+   `secret-<tenant><hash>-freescout-admin-password`. Retrieve it and sign in as
+   `admin@example.com`:
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~freescout AND name~admin" --format="value(name)" --limit=1)
+     --filter="name~freescout AND name~admin-password" --format="value(name)" --limit=1)
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-   Open `http://${EXTERNAL_IP}` in a browser and log in with that email/password.
+   Open `$URL` in a browser and log in with that email/password.
    **Change the password in the UI immediately** — the generated value only
    lives in Secret Manager and this app-side change gives you a human-owned
    credential.
@@ -152,7 +157,7 @@ export REGION="us-central1"           # the region you deploy into
    the foundation uses a `Recreate` rollout strategy — the old pod is fully
    stopped before the new one starts (avoiding two pods contending on the same
    NFS volume and database), so expect a short outage during an update rather
-   than a zero-downtime rolling replacement. The `tiredofit/freescout` image
+   than a zero-downtime rolling replacement. The `nfrastack/freescout` image
    runs `php artisan migrate --force` on every container start, so schema
    changes apply automatically on boot.
 
@@ -171,11 +176,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~freescout" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~MYSQL" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. freescoutdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^freescout" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -232,9 +244,9 @@ platform-level diagnostics and do not change with FreeScout releases.
 - **Attachments/uploads disappearing:** confirm `enable_nfs = true` (the
   default) and check `kubectl get pvc,pv -n "$NS"` — without NFS, uploaded
   files are not shared across pods or rescheduling.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
+- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm with `kubectl get gateway -n "$NS"` that the Gateway has an
+  address and is `PROGRAMMED`.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the
   node service account can pull it.
 
@@ -257,7 +269,7 @@ cluster, shared Cloud SQL, registry) are managed separately and are not removed 
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), Filestore NFS, secrets, storage bucket, and runs DB init |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), shared NFS storage, secrets, storage bucket, and runs DB init |
 | 2 — Access & verify | Manual | Connect to the cluster; health check passes; log in with the seeded admin account and change the password |
 | 3 — Operate | Manual | Inspect workload, scale, update version (Recreate rollout), manage secrets/storage (never rotate `APP_KEY`), DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

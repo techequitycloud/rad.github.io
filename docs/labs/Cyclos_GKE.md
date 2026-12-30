@@ -91,23 +91,34 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 2. Confirm the service is healthy and fully initialised (the `/api` endpoint returns
    HTTP 200 only once the Cyclos Spring context and database schema are ready):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}" "http://${EXTERNAL_IP}:8080/api"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}" "$URL/api"   # expect 200
    ```
 
-3. Open the Cyclos web UI at `http://${EXTERNAL_IP}:8080/cyclos` in a browser. Sign in
-   with the default Cyclos administrator credentials (`admin` / `1234`) and change the
-   password immediately after the setup wizard completes.
+3. Read the setup password (the secret's name is also the deployment output
+   `setup_password_secret`):
 
-   The database password and PostgreSQL superuser secret are available in Secret Manager
+   ```bash
+   SETUP_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~cyclos AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$SETUP_SECRET" --project="$PROJECT"
+   ```
+
+   Open the Cyclos web UI at `$URL` in a browser. When the
+   browser asks, enter the user name `setup` and this password. Then complete the Cyclos
+   setup and create the administrator. The setup needs an account at the Cyclos license
+   server. After that the browser no longer asks for the setup password, and you sign in
+   with the administrator you created.
+
+   The database password and PostgreSQL superuser secret are also in Secret Manager
    for infrastructure operations (they are not the Cyclos admin login):
 
    ```bash
@@ -145,13 +156,20 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. cyclosdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^cyclos" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^cyclos" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -196,7 +214,7 @@ platform-level diagnostics and do not change with Cyclos releases.
   kubectl logs -n "$NS" job/<job-name>
   ```
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -219,7 +237,7 @@ registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), GCS, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes on `/api`; sign in to Cyclos at `/cyclos` |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes on `/api`; enter the setup password; create the administrator |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, schema init, database, scheduling, and image-pull issues |

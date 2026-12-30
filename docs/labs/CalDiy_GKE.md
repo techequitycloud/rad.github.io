@@ -66,10 +66,12 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
-   Cloud SQL (PostgreSQL) database with its Secret Manager secrets (`NEXTAUTH_SECRET`
-   and `CALENDSO_ENCRYPTION_KEY`), builds the container image, and runs three
-   one-shot database-initialisation jobs (`db-init`, `db-migrate`, `seed-app-store`).
-   First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
+   Cloud SQL (PostgreSQL) database with its Secret Manager secrets (`NEXTAUTH_SECRET`,
+   `CALENDSO_ENCRYPTION_KEY`, the first administrator's password and a key for the
+   scheduled jobs), builds the container image, and runs four one-shot initialisation
+   jobs (`db-init`, `db-migrate`, `seed-app-store`, and `cal-prepare`, which creates the
+   first administrator). It also creates two CronJobs (`caldiy-cron`,
+   `caldiy-cron-daily`) for Cal.diy's reminders and clean-up. First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
 
@@ -89,17 +91,31 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/api/auth/session"
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/auth/session"
    # expect 200
    ```
 
-2. Open `http://${EXTERNAL_IP}` in a browser. Cal.diy presents an account-creation
-   form on first visit — create your admin account there. There is no pre-provisioned
-   admin password secret; the account credentials are set by the first user who signs up.
+   With the default settings the site is reached through a Gateway with a Google-managed
+   certificate. The certificate typically takes 10–60 minutes to become active; until then
+   HTTPS does not answer. If you set `application_domains`, use your own domain as `URL`.
+
+2. **Sign in as the administrator.** Open `$URL` in a browser. The job `cal-prepare`
+   created the first administrator before the site became public: the email is the
+   `admin_email` setting (`admin@example.com` unless you changed it) and the password is
+   in the secret named by the output `admin_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~caldiy-admin-password" --format="value(name)" | head -1)"
+   ```
+
+   Visitors cannot register themselves. Cal.diy opens its admin pages only after you turn
+   on two-factor authentication (**Settings → Security**) and sign in again. A site that
+   already had users keeps them and their passwords.
 
 3. Confirm the app-specific secrets were created automatically:
 
@@ -108,7 +124,8 @@ export REGION="us-central1"           # the region you deploy into
      --format="table(name,createTime)"
    ```
 
-   You should see secrets matching `*-nextauth-secret` and `*-encryption-key`.
+   You should see secrets matching `*-nextauth-secret`, `*-encryption-key`,
+   `*-admin-password` and `*-cron-api-key`.
 
 ---
 
@@ -133,17 +150,24 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~cal"
-   kubectl get jobs -n "$NS"          # db-init, db-migrate, seed-app-store, backup jobs
+   kubectl get jobs,cronjobs -n "$NS"   # init jobs (removed a day after they finish), scheduled and backup jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. caldiydemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^caldiy" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -183,17 +207,22 @@ platform-level diagnostics and do not change with Cal.diy releases.
   confirm `container_resources.memory_limit` is at least `2Gi` — OOM kills before
   migrations complete.
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
-  DB password secret materialised into the namespace, and all three init jobs
+  DB password secret materialised into the namespace, and all four init jobs
   completed successfully.
 - **Initialisation job failed:** inspect the jobs and their pod logs:
   ```bash
   kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/db-init
-  kubectl logs -n "$NS" job/db-migrate
-  kubectl logs -n "$NS" job/seed-app-store
+  # Job names start with the service name, which is also the namespace name by default.
+  kubectl logs -n "$NS" job/"$NS"-db-init --all-containers
+  kubectl logs -n "$NS" job/"$NS"-db-migrate --all-containers
+  kubectl logs -n "$NS" job/"$NS"-seed-app-store --all-containers
+  kubectl logs -n "$NS" job/"$NS"-cal-prepare --all-containers
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **The pod restarts and its log says the site has no users:** the `cal-prepare` job did
+  not create the administrator. Read that job's log, then deploy again.
+- **Pending pod / no external address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an
+  address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -215,9 +244,9 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs DB init/migrate/seed |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; first-visit account creation; secrets confirmed |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL, secrets, and runs DB init/migrate/seed and the job that creates the administrator |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as the administrator; secrets confirmed |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
-| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
+| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, startup, database, init-job, scheduling, and image-pull issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

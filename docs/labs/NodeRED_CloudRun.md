@@ -36,7 +36,7 @@ By the end of this lab you will be able to:
 
 ## Prerequisites
 
-- **Services_GCP** (provides the VPC, Filestore NFS, Artifact Registry, and
+- **Services_GCP** (provides the VPC, shared NFS server, Artifact Registry, and
   shared service accounts this module depends on). You do not need to deploy
   this yourself first — the platform automatically detects whether it already
   exists in the target project and provisions it before this module if not (see
@@ -64,11 +64,10 @@ export REGION="us-central1"          # the region you deploy into
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/NodeRED_CloudRun)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
-2. The platform provisions the Cloud Run service (gen2, required for NFS), a Filestore
-   NFS share mounted at `/data` for persistent flow storage, a Cloud Storage bucket, a
-   Secret Manager secret for the flow credential encryption key, and builds or mirrors
-   the container image. No database is provisioned. First deploys take roughly
-   **8–18 minutes** (Filestore provisioning dominates).
+2. The platform provisions the Cloud Run service (gen2, required for NFS), a
+   shared NFS folder mounted at `/data` for persistent flow storage, a Cloud Storage bucket and a
+   Secret Manager secret with the editor password, and builds the container image. No
+   database is provisioned. First deploys take roughly **8–18 minutes**.
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -97,10 +96,19 @@ export REGION="us-central1"          # the region you deploy into
    If you see `503`, wait 30–60 seconds for the NFS remount and startup probe to
    complete, then retry.
 
-2. Open the Node-RED editor in your browser at `$SERVICE_URL`. No credentials are
-   required by default; for production deployments, IAP is recommended (see the
-   Configuration Guide). The editor exposes full flow editing and credential
-   management — do not leave it publicly accessible in production.
+2. Open the Node-RED editor in your browser at `$SERVICE_URL` and sign in as `admin` with the
+   generated password from the secret `secret-<tenant><hash>-nodered-admin-password`:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~nodered-admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   The login comes from the image the module builds. A `settings.js` of your own in `/data`
+   with an `adminAuth` section replaces it. Keep `container_image_source = "custom"`:
+   `prebuilt` runs an image without this login. For production, IAP adds a Google sign-in in
+   front (see the Configuration Guide).
 
 ---
 
@@ -120,7 +128,7 @@ export REGION="us-central1"          # the region you deploy into
    `max_instance_count = 1` unless flows are stateless or Redis-backed external context
    storage is enabled.
 
-3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image is mirrored or built and a new revision rolls out.
+3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image is built and a new revision rolls out.
 
 4. **Manage secrets and backup jobs:**
 
@@ -130,10 +138,10 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 5. **Inspect the NFS-backed storage** — all flows, credentials, and installed palette
-   nodes are persisted in the Filestore share mounted at `/data`:
+   nodes are persisted in the shared NFS folder mounted at `/data`:
 
    ```bash
-   gcloud filestore instances list --project="$PROJECT"
+   gcloud compute instances list --project="$PROJECT" --filter="tags.items=nfsserver"   # the NFS server
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
      --format='value(spec.template.spec.volumes)'
    ```
@@ -171,19 +179,16 @@ platform-level diagnostics and do not change with Node-RED releases.
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **NFS mount failure:** confirm the Filestore instance is `READY`, that
+- **NFS mount failure:** confirm the NFS server VM is `RUNNING`, that
   `execution_environment = "gen2"` is set (NFS requires gen2), and that the VPC
   connector allows the service to reach the NFS server IP.
-- **Flow credentials unreadable after an **Update**:** the `NODE_RED_CREDENTIAL_SECRET`
-  may have been rotated or changed. Retrieve the current secret value and verify it
-  matches the key used when flows were last deployed.
-  ```bash
-  CRED_SECRET=$(gcloud secrets list --project="$PROJECT" \
-    --filter="name~nodered" --format="value(name)" --limit=1)
-  gcloud secrets versions access latest --secret="$CRED_SECRET" --project="$PROJECT"
-  ```
+- **Flow credentials unreadable after an **Update**:** Node-RED encrypts them with a key that it
+  keeps in `/data`, beside the flows. Confirm that `enable_nfs` and `nfs_mount_path` are
+  unchanged and that the NFS folder is mounted at `/data`. If you restore `/data` from a copy,
+  restore all its files together.
+- **The login is rejected:** read the latest version of the admin-password secret again (Task 2).
 - **Image build or pull failed:** review Cloud Build history for the failed build's
-  log. Confirm the image was mirrored into Artifact Registry.
+  log. Confirm the image is in Artifact Registry.
 - **403 / permission errors:** verify the runtime service account's IAM roles and
   Secret Manager access.
 
@@ -195,8 +200,8 @@ gotchas.
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
-Filestore NFS instance, Secret Manager secrets, GCS bucket, and Artifact Registry
-images. Resources owned by **Services_GCP** (the VPC, shared registry) are managed
+Secret Manager secrets, GCS bucket, and Artifact Registry
+images. Resources owned by **Services_GCP** (the VPC, NFS server, shared registry) are managed
 separately and are not removed here.
 
 ---
@@ -205,8 +210,8 @@ separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run (gen2), Filestore NFS, GCS bucket, and credential secret |
-| 2 — Access & verify | Manual | Health check passes (HTTP 200 from `/`); editor loads in browser |
+| 1 — Deploy | Automated | Module provisions Cloud Run (gen2), a shared NFS folder, GCS bucket, and the editor-password secret |
+| 2 — Access & verify | Manual | Health check passes (HTTP 200 from `/`); sign in to the editor with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, inspect NFS |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, NFS mount, credential, build, and IAM issues |

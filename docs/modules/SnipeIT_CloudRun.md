@@ -454,7 +454,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 
 **Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: encrypted custom fields, the directory (LDAP) password and the two-factor secrets of the Snipe-IT accounts. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
@@ -466,6 +466,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`. Not typically used since Snipe-IT deploys the
 prebuilt official image rather than a custom build.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom Initialization & SQL Scripts
 
@@ -594,7 +596,7 @@ the running resources.
 | `database_type` | `MYSQL_8_0` (fixed) | Critical | Snipe-IT requires MySQL; `SnipeIT_Common` ignores other values. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `APP_KEY` (auto-generated) | Never change after first boot | Critical | Regenerating it invalidates all active sessions and any data encrypted with the old key. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `enable_cloudsql_volume` | `false` (TCP) | High | This is the tested default for Snipe-IT's Laravel/MySQL client; flipping to `true` mounts the socket path instead but has not been verified against Snipe-IT's Laravel DB config for this module. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded asset images/signatures/barcodes ephemeral — isolated per instance and lost on cold start. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-NFS/session-driver behaviour risks inconsistent uploads and session handling. |

@@ -65,7 +65,8 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL) database
    with its Secret Manager secrets, optional GCS FUSE storage and Redis, builds the
-   container image, and runs a one-shot database-initialisation job. First deploys
+   container image, and runs two one-shot jobs: `db-init` (the database) and
+   `create-admin` (the first administrator). First deploys
    take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -90,9 +91,18 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/api/v4/system/ping"   # expect {"status":"OK",...}
    ```
 
-2. Open `$SERVICE_URL` in a browser. Mattermost prompts you to create the first team
-   and set up an admin account on first visit. The database password used by the
-   application is stored in Secret Manager and can be inspected if needed:
+2. Read the administrator password. The `create-admin` job creates the user
+   `admin` with a generated password before the site is created, so no visitor
+   can claim it. The deployment's **Outputs** show `admin_password_secret`, the
+   name of the Secret Manager secret that holds the password:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+3. Open `$SERVICE_URL` in a browser, sign in as `admin` with that password, and
+   create the first team. You can then change the password in Mattermost. To see
+   all secrets of the deployment, including the database password:
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~mattermost" \
@@ -127,11 +137,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. mattermostdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mattermost" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -173,6 +190,9 @@ platform-level diagnostics and do not change with Mattermost releases.
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
+- **The generated password does not sign in:** it is the *first* password. The
+  deployment never changes an existing account, and the secret does not follow a
+  password you choose in Mattermost.
 - **Image build failed:** review Cloud Build history for the failed build's log.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 - **WebSocket disconnections:** Mattermost maintains persistent WebSocket connections
@@ -197,8 +217,8 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL), secrets, GCS storage, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; Mattermost setup wizard accessible |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL), secrets, GCS storage, and runs `db-init` and `create-admin` |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, WebSocket, and IAM issues |

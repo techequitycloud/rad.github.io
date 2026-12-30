@@ -404,6 +404,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -445,7 +447,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Note: this module uses `backup_file` (filename within the GCS backup bucket), not `backup_uri`. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Note: this module uses `backup_file` (filename within the GCS backup bucket), not `backup_uri`. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -534,7 +536,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `database_type` | `MYSQL_8_0` (auto-set) | Critical | WordPress requires MySQL; PostgreSQL/`NONE` breaks startup. |
 | `enable_nfs` | `true` | Critical | Without shared storage, plugins/themes/uploads are isolated per pod and lost on restart; multi-replica deployments serve inconsistent site versions. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all WordPress data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` in the GCS bucket fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` in the GCS bucket fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `container_image_source` | `custom` | High | The custom WordPress image wires the Cloud SQL socket, database settings and PHP limits. Using `prebuilt` with the vanilla WordPress image breaks Cloud SQL socket connectivity. |
 | `nfs_mount_path` | `/var/www/html/wp-content` (do not change) | High | The share is mounted directly over `wp-content`. Any other path leaves uploads, plugins and themes on the container's own disk, and they are lost on restart. |

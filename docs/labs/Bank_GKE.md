@@ -67,7 +67,7 @@ export NS="bank-of-anthos"           # the application namespace
    input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform creates a dedicated VPC and subnet, a GKE Autopilot cluster, registers the
-   cluster in the fleet, enables Cloud Service Mesh, then deploys the Bank of Anthos `v0.6.10`
+   cluster in the fleet, enables Cloud Service Mesh, then deploys the Bank of Anthos `v0.6.12`
    workloads into the `bank-of-anthos` namespace and configures Cloud Monitoring services and
    SLOs. Because the apply waits for the mesh control plane to become active before deploying
    the application, first deploys take roughly **30–45 minutes**.

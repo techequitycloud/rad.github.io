@@ -267,7 +267,7 @@ Listmonk connects to external SMTP/Mailgun/SES/Postmark providers for campaign d
 
 ### E. Initialization & Bootstrap
 
-A `db-init` Cloud Run Job is automatically provisioned by `Listmonk Common` when `initialization_jobs` is left as the default empty list (`[]`). It uses the `postgres:15-alpine` image and executes `Listmonk_Common/scripts/db-init.sh`, which performs the following idempotent operations:
+A `db-init` Cloud Run Job is automatically provisioned by `Listmonk Common`. It uses the `postgres:15-alpine` image and executes `Listmonk_Common/scripts/db-init.sh`, which performs the following idempotent operations:
 
 1. Connects to Cloud SQL PostgreSQL via the Auth Proxy Unix socket.
 2. Creates the `listmonk` database user with the password from Secret Manager.
@@ -278,7 +278,7 @@ Listmonk itself runs `--install` on first boot to populate the schema and create
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Listmonk Common` to supply the default `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Listmonk Common` supplies the default `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. Each entry: `name`, `schedule` (cron UTC), `image`, `command`, `args`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `parallelism`, `mount_nfs`, `mount_gcs_volumes`, `script_path`, `paused`. |
 
 ---
@@ -311,11 +311,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy and attestor pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -392,7 +392,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -756,7 +756,7 @@ All user-configurable variables exposed by `Listmonk CloudRun`, sorted by UI gro
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |
 | `custom_sql_scripts_path` | 9 | `""` | Path prefix within the bucket. |

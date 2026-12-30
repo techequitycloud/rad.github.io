@@ -66,14 +66,12 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0) database
-   with its Secret Manager secrets (`ADMIN_PASSWORD` and the database password), a
-   Cloud Filestore (NFS) instance for the upload directory, a dedicated
+   with its Secret Manager secrets (`ADMIN_PASSWORD` and the database password), a shared network folder (NFS) for the upload directory, a dedicated
    `limesurvey-uploads` Cloud Storage bucket, builds the container image, and runs
-   a one-shot `db-init` job that creates the empty database and user. LimeSurvey's
-   own console installer then builds the schema on first container start. First
+   the job `db-init` (empty database and user) and the job `limesurvey-setup`
+   (encryption key and tables). First
    deploys take roughly **20–35 minutes** (Cloud SQL and Filestore creation
-   dominate), plus a few extra minutes on the very first boot for the schema
-   install.
+   dominate).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -92,8 +90,7 @@ export REGION="us-central1"          # the region you deploy into
 ## Task 2 — Access & verify [Manual]
 
 1. Confirm the service is healthy. LimeSurvey's liveness probe is an unauthenticated
-   `GET /` on the landing page — allow generous time on the very first request while
-   the console installer finishes building the schema:
+   `GET /` on the landing page — the first request after a pause can take longer:
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
@@ -109,7 +106,7 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 3. Open `$SERVICE_URL` in a browser and sign in to the admin panel (`/admin`) as
-   `admin` / `admin@techequity.cloud` using the password retrieved above. Create a
+   `admin` / `admin@example.com` using the password retrieved above. Create a
    test survey to confirm the database and upload paths both work end to end.
 
 ---
@@ -132,8 +129,8 @@ export REGION="us-central1"          # the region you deploy into
 
 3. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image builds and a new revision rolls out.
-   `latest` resolves to the pinned `6-apache` tag — pin it explicitly in production
-   to avoid an unplanned schema upgrade.
+   `latest` resolves to the exact release `6.17.18-261222-apache`, so there is no
+   unplanned schema upgrade.
 
 4. **Manage secrets, uploads, and jobs:**
 
@@ -147,11 +144,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. limesurveydemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^limesurvey" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -181,11 +185,9 @@ export REGION="us-central1"          # the region you deploy into
 Durable techniques for the failure modes you are most likely to hit. These are
 platform-level diagnostics and do not change with LimeSurvey releases.
 
-- **Every page 500s with "table settings_global not found":** the console
-  installer's schema creation silently failed — almost always a storage-engine
-  problem (the image defaults to MyISAM, which Cloud SQL disables; this module
-  forces `InnoDB`) or the installer could not reach the database. Check the
-  container logs from the very first boot.
+- **Every page 500s with "table settings_global not found":** tables are
+  missing. The `limesurvey-setup` job normally stops the deployment in that case. Check its
+  log and the container log.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=200
@@ -215,7 +217,7 @@ and to never rename `db_name`/`db_user` after first deploy).
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
-Cloud SQL database, Cloud Filestore instance, Secret Manager secrets, GCS buckets,
+Cloud SQL database, shared network folder, Secret Manager secrets, GCS buckets,
 and Artifact Registry images. Resources owned by **Services_GCP** (the VPC, shared
 Cloud SQL, registry) are managed separately and are not removed here.
 

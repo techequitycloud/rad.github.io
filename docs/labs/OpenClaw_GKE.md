@@ -88,16 +88,16 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-   If `service_type` is `ClusterIP` (internal only), use port-forward instead:
+   While the certificate is still being issued, use a port-forward instead:
 
    ```bash
    kubectl port-forward svc/$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].metadata.name}') \
@@ -108,7 +108,7 @@ export REGION="us-central1"           # the region you deploy into
 2. Confirm the service is healthy:
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/health"   # expect {"status":"ok"}
+   curl -s "$URL/health"   # expect {"status":"ok"}
    ```
 
 3. Retrieve the gateway token from Secret Manager to authenticate API calls:
@@ -122,6 +122,17 @@ export REGION="us-central1"           # the region you deploy into
    The gateway token is the credential used by OpenClaw clients and integrations. The
    Anthropic API key can similarly be retrieved from its Secret Manager secret if needed
    (filter on `~openclaw~anthropic-api-key`).
+
+4. Open the service's address in a browser and enter the gateway token. OpenClaw then asks
+   for a one-time approval of this browser and shows the command to run. Run it in the pod:
+
+   ```bash
+   kubectl exec -n "$NS" \
+     deploy/$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}') \
+     -- openclaw devices approve <id>
+   ```
+
+   The page connects by itself. The approval survives restarts.
 
 ---
 
@@ -150,7 +161,7 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs,cronjobs -n "$NS"   # any scheduled backup jobs
    ```
 
-5. **Inspect the GCS workspace** that backs all agent state, and confirm it is mounted
+5. **Inspect the GCS workspace** that holds the agent's files, and confirm it is mounted
    inside the pod:
 
    ```bash
@@ -202,8 +213,9 @@ platform-level diagnostics and do not change with OpenClaw releases.
 - **Skills repository clone failure:** an unreachable or non-existent `skills_repo_url`
   / `skills_repo_ref` puts the pod into CrashLoopBackOff. Check logs for `skill-library`
   entries and correct the URL/ref in the RAD platform.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

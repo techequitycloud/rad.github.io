@@ -46,12 +46,12 @@ This lab is about operating the **Cloud Run module and the Google Cloud platform
 | [Lab 5](#lab-5--environment-variables--secrets-group-5) | 5 | Inject plain and Secret Manager environment variables, watch a credential-named variable get moved into Secret Manager automatically, and label/annotate the service | 20–30 min | No | Create one secret (shown) |
 | [Lab 6](#lab-6--initialization-jobs--health-checks-group-6) | 6 | Tune startup/liveness probes, create an uptime check that actually works on Cloud Run, add a latency alert, and extend the init-job chain without losing `db-init` | 30–40 min | Small (uptime check needs an always-on instance) | None |
 | [Lab 7](#lab-7--cron-jobs-additional-services--sidecars-group-7) | 7 | Add a scheduled Cloud Run Job, a sibling Cloud Run service and an in-revision sidecar, and prove the sibling is reachable only through the VPC | 30–40 min | Small | None |
-| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Turn on Binary Authorization and read its enforcement back; walk through (or run) the GitHub → Cloud Build → Cloud Deploy pipeline | 20 min (BinAuthz) / 40+ min (CI/CD) | No | **[External setup required]** for CI/CD: GitHub repo + token or App installation |
+| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Turn on Binary Authorization and read the policy back; walk through (or run) the GitHub → Cloud Build → Cloud Deploy pipeline | 20 min (BinAuthz) / 40+ min (CI/CD) | No | **[External setup required]** for CI/CD: GitHub repo + token or App installation |
 | [Lab 9](#lab-9--storage--filesystem--nfs-group-9) | 9 | Move the NFS mount, then prove files on it survive a fresh container with a write-restart-read test | 20–30 min | No | None |
 | [Lab 10](#lab-10--storage-filesystem--image-registry-group-10) | 10 | Create a versioned GCS bucket, mount it with GCS Fuse, and prove writes through the mount land in the bucket | 20–30 min | Low (bucket storage) | None (AR CMEK changes project KMS state) |
 | [Lab 11](#lab-11--redis-cache-group-11) | 11 | See exactly which Redis variables the module injects, and how setting `redis_auth` changes them | 15 min | No | None |
 | [Lab 12](#lab-12--database-backend-group-12) | 12 | Find the app's database and credentials, add env-var aliases for them, and run an automatic password rotation end to end | 30–40 min | Low | None |
-| [Lab 13](#lab-13--backup--maintenance-group-13) | 13 | Reschedule the database backup, take one on demand, and restore the shipped validation dump into the database | 20–30 min | Low | None for the shipped sample dump |
+| [Lab 13](#lab-13--backup--maintenance-group-13) | 13 | Reschedule the database backup, take one on demand, and see how a restore works | 20–30 min | Low | None |
 | [Lab 14](#lab-14--custom-initialisation--sql-group-14) | 14 | Stage ordered SQL scripts in a bucket and have the module run them against the app database | 20–30 min | No | Upload two `.sql` files (shown) |
 | [Lab 15](#lab-15--access--networking-group-15) | 15 | Restrict ingress, route all egress through the VPC, and tell the three Cloud Run 404s apart | 20–30 min | No | None |
 | [Lab 16](#lab-16--identity-aware-proxy-group-16) | 16 | Put Google sign-in in front of the service and verify who may reach it | 20–30 min | No | **[External setup required]**: an OAuth consent screen (cannot be deleted once created) |
@@ -113,7 +113,7 @@ Almost everything the module creates is named after `$SERVICE`: jobs are `$SERVI
 - **Update with advanced mode.** On the **Deployments** page, open your deployment, click **Update**, tick **Enable advanced mode** so every group is shown, change the inputs the lab names, and submit. The update runs the same plan/apply pipeline as the first deploy, with real-time logs. The HCL snippets in each lab show the *values* to enter in the form; field names match the variable names.
 - **Update-safe vs not.** Fields flagged update-safe (the **Update-safe** column in each lab's settings table) can be changed on a running deployment. Changing an **unflagged** field raises a warning that the change may destroy or replace resources — for example a bucket, the database password, or the load balancer. Read the lab's *Step 2 — Apply* before confirming. When the deployment's **Enforce Update Safe** option is on, unflagged fields are read-only and the lab cannot be run until it is turned off.
 - **Plan-time rejection is expected and instructive.** Several labs ask you to submit an invalid combination on purpose (CDN without Cloud Armor, IAP without users). The update fails at *plan* with an error naming the variable and nothing is changed — that is the guardrail working.
-- **One lab at a time.** Apply, verify, then **Revert** before starting the next lab — unless a lab says a later one builds on it. Passing a list such as `cron_jobs`, `initialization_jobs`, `storage_buckets` or `gcs_volumes` **replaces** the whole list, so restate any entries you want to keep.
+- **One lab at a time.** Apply, verify, then **Revert** before starting the next lab — unless a lab says a later one builds on it. A list you pass (jobs, buckets, volumes) replaces the list on the form, so repeat your own earlier entries and the form's default ones. The module's built-in jobs and volumes stay, unless you give an entry the same name.
 - **Verify by reading the deployed object back.** A green apply proves only that Terraform finished. Every *Verify* step reads the live service, job, bucket, secret or policy, or exercises the endpoint. Group tests on this module found several settings that applied cleanly and did nothing; the read-back is the only reliable signal.
 - **Group 0 variables are never shown on the form** — they are set by the platform or by a wrapper module. See the [Appendix](#appendix--group-0-platform-wiring-variables).
 
@@ -140,7 +140,7 @@ region     = "us-central1"
 What the defaults give you:
 
 - **A custom build** of the sample Flask app (`container_image_source = "custom"`), pushed to the shared Artifact Registry and deployed as Cloud Run service `$SERVICE` on `gen2`, 1 vCPU / 512Mi, `min_instance_count = 0`, `max_instance_count = 1`, request-based CPU billing, ingress `all`.
-- **A PostgreSQL database and user** inside the shared Cloud SQL instance (no new instance), the password in Secret Manager, the socket mounted at `/cloudsql`, and the `db-init` job run on every apply.
+- **A PostgreSQL database and user** inside the shared Cloud SQL instance (no new instance), the password in Secret Manager, the socket mounted at `/cloudsql`, and the `db-init` job, which runs again only when a job or its image changes.
 - **NFS** from the shared NFS server mounted at `/mnt/nfs`, and **Redis** wiring pointing at the same NFS VM (which co-hosts Redis).
 - **A backup bucket** `gcs-$SERVICE-backups`, a daily backup job and its Cloud Scheduler trigger (02:00 UTC).
 - Startup and liveness probes on `/healthz`; **no** uptime check (it is off by default and is only ever created for an always-on service).
@@ -772,9 +772,9 @@ The sibling service, job and trigger are deleted, and the main revision returns 
 
 ### Lab 8 — CI/CD & GitHub Integration (Group 8)
 
-> **Objective:** enforce Binary Authorization on the service, and understand (or run) the GitHub-driven build and Cloud Deploy promotion pipeline.
+> **Objective:** switch Binary Authorization on for the service, see what it does and does not do, and understand (or run) the GitHub-driven build and Cloud Deploy promotion pipeline.
 
-**You will:** enable Binary Authorization and read the enforcement back from the service and its siblings · see a plan-time guard on the Cloud Deploy toggles · *(external)* connect a GitHub repository and build on push · *(external)* promote a release through dev → staging → prod.
+**You will:** enable Binary Authorization and read the setting back from the service and its siblings · see a plan-time guard on the Cloud Deploy toggles · *(external)* connect a GitHub repository and build on push · *(external)* promote a release through dev → staging → prod.
 **Time:** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Cost:** none (Cloud Deploy stages add services) · **Prerequisites / external setup:** **[External setup required]** for CI/CD only — a GitHub repository you control and either a Personal Access Token (scopes `repo`, `admin:repo_hook`) or a Cloud Build GitHub App installation ID. Binary Authorization needs nothing external.
 
 #### Settings in this group
@@ -786,11 +786,11 @@ The sibling service, job and trigger are deleted, and the main revision returns 
 | `github_token` | `""` | Yes | PAT used to create the connection; stored as `secret-$SERVICE-github-token` and reused afterwards. Sensitive. |
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation (preferred for organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
-| `enable_cloud_deploy` | `false` | Yes | Creates a Cloud Deploy pipeline and one service per stage. Requires `enable_cicd_trigger` (plan-time check). |
+| `enable_cloud_deploy` | `false` | **No** | Creates a Cloud Deploy pipeline and one service per stage. Requires `enable_cicd_trigger` (plan-time check). |
 | `cicd_enable_cloud_deploy` | `false` | Yes | Trigger creates Cloud Deploy releases instead of updating the service. Requires `enable_cloud_deploy` (plan-time check). |
-| `cloud_deploy_stages` | dev, staging, prod (prod requires approval) | Yes | Ordered stages: `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. |
-| `enable_binary_authorization` | `false` | No | Sets Binary Authorization on the service **and** every `additional_services` sibling; creates the attestor, KMS key and policy if absent and attests the built image. |
-| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY` (only when `Services_GCP` has not configured the policy). |
+| `cloud_deploy_stages` | dev, staging, prod (prod requires approval) | **No** | Ordered stages: `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | No | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW` (every image runs), `REQUIRE_ATTESTATION` (only signed images run) or `ALWAYS_DENY`. The policy counts for the whole project; a strict policy that already exists is kept. |
 
 #### Step 1 — Configure
 
@@ -798,7 +798,6 @@ Binary Authorization (no external setup):
 
 ```hcl
 enable_binary_authorization = true
-binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # observe first; REQUIRE_ATTESTATION / ALWAYS_DENY block by design
 ```
 
 CI/CD (external — only if you have a repository and credentials):
@@ -843,13 +842,13 @@ Expect a trigger whose name contains your tenant and application name, and a new
 
 #### Watch out for
 
-- `REQUIRE_ATTESTATION` without a pipeline that attests every image blocks all new revisions, including rollbacks; `ALWAYS_DENY` blocks everything.
+- **This blocks nothing by itself.** With the default policy, `ALWAYS_ALLOW`, every image runs. Images are refused only when the project's policy requires attestations; that is set in `Services_GCP` (`binauthz_evaluation_mode`) and counts for the whole project, rollbacks included.
 - Cloud Deploy is a **second code path**: each stage has its own service, database and jobs. A Cloud Deploy prebuilt deployment mirrors its image like the direct path.
 - The GitHub token is needed only for the first connection; it is then kept in Secret Manager.
 
 #### Revert
 
-Set `enable_binary_authorization = false` (and `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` if you set them). The service drops its policy reference; the trigger and pipeline are removed. The project-level attestor and policy that the module created if absent are shared resources and are not removed.
+Set `enable_binary_authorization = false` (and `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` if you set them). The service drops its policy reference; the trigger and pipeline are removed. The attestor and the signing key belong to the whole project and are not removed.
 
 ---
 
@@ -865,10 +864,10 @@ Set `enable_binary_authorization = false` (and `enable_cicd_trigger = false`, `e
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `enable_nfs` | `true` | No | Mounts the discovered `Services_GCP` NFS server (an inline VM only when no `Services_GCP` exists). Requires `gen2`. |
-| `nfs_mount_path` | `"/mnt/nfs"` | Yes | Mount path in the main container and in jobs with `mount_nfs = true`. |
+| `nfs_mount_path` | `"/mnt/nfs"` | **No** | Mount path in the main container and in jobs with `mount_nfs = true`. |
 | `nfs_volume_name` | `"nfs-data-volume"` | Yes | Volume name used on the revision. |
-| `nfs_instance_name` | `""` | Yes | Target a specific NFS VM instead of auto-discovery. |
-| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone mode only). |
+| `nfs_instance_name` | `""` | **No** | Target a specific NFS VM instead of auto-discovery. |
+| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone mode only). Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 Each app gets its own subtree on the server: `/share/$SERVICE`.
 
@@ -951,7 +950,7 @@ The probe file stays on the share under `/share/$SERVICE` until teardown, which 
 |---|---|---|---|
 | `create_cloud_storage` | `true` | No | Master switch for `storage_buckets`. |
 | `storage_buckets` | `[]` | **No** | Buckets named `gcs-$SERVICE-<name_suffix>`: `location`, `storage_class`, `force_destroy` (true), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention` (enforced), `uniform_bucket_level_access` (true), `cors`. **Removing an entry destroys that bucket.** |
-| `gcs_volumes` | `[]` | Yes | GCS Fuse mounts: `name`, `bucket_name`, `mount_path`, `readonly`, `mount_options`. An empty `bucket_name` resolves to the `storage_buckets` entry whose `name_suffix` equals the volume `name`. Requires `gen2`. |
+| `gcs_volumes` | `[]` | **No** | GCS Fuse mounts: `name`, `bucket_name`, `mount_path`, `readonly`, `mount_options`. An empty `bucket_name` resolves to the `storage_buckets` entry whose `name_suffix` equals the volume `name`. Requires `gen2`. |
 | `manage_storage_kms_iam` | `false` | No | Creates the project CMEK key ring/`storage-key` if absent and grants the service account encrypt/decrypt on it. |
 | `enable_artifact_registry_cmek` | `false` | No | Creates an Artifact Registry KMS key and grants the registry service identity. **[External]** in the sense that it changes project KMS state. |
 | `max_images_to_retain` | `7` | Yes | Registry cleanup KEEP policy. |
@@ -1033,7 +1032,7 @@ Set `gcs_volumes = []` and `cron_jobs = []` first and apply; then set `storage_b
 | `enable_redis` | `true` | No | Injects `REDIS_HOST`, `REDIS_PORT` and (without auth) `REDIS_URL`. With no `redis_host`, the host is the NFS VM (which runs Redis). |
 | `redis_host` | `""` | Yes | Explicit Redis host (e.g. a Memorystore IP). Memorystore is never auto-discovered. |
 | `redis_port` | `"6379"` | Yes | Injected as `REDIS_PORT`. |
-| `redis_auth` | `""` | Yes | Stored as secret `secret-$SERVICE-redis-auth` and injected as `REDIS_AUTH`. **Setting it stops the module injecting `REDIS_URL`.** |
+| `redis_auth` | `""` | Yes | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
 
 #### Step 1 — Configure
 
@@ -1095,8 +1094,8 @@ redis_auth = ""
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `database_type` | `"POSTGRES"` | Yes (flag) — see *Watch out for* | `POSTGRES`, `MYSQL` (and pinned variants) or `NONE`. With `Services_GCP`, only a database and user are created inside the shared instance of that engine. |
-| `sql_instance_name` | `""` | Yes | Target a specific instance instead of discovery. |
+| `database_type` | `"POSTGRES"` | **No** — see *Watch out for* | `POSTGRES`, `MYSQL` (and pinned variants) or `NONE`. With `Services_GCP`, only a database and user are created inside the shared instance of that engine. |
+| `sql_instance_name` | `""` | **No** | Target a specific instance instead of discovery. |
 | `sql_instance_base_name` | `"app-sql"` | Yes | Base name for an inline instance (standalone only). |
 | `application_database_name` | `"crappdb"` | Yes | **Inert.** The database is always named after `$SERVICE` (hyphens → underscores). |
 | `application_database_user` | `"crappuser"` | Yes | **Inert.** The user is always named after `$SERVICE`. |
@@ -1175,18 +1174,18 @@ Set all six `*_env_var_name` fields back to `""` and `enable_auto_password_rotat
 
 ### Lab 13 — Backup & Maintenance (Group 13)
 
-> **Objective:** schedule database backups, take one on demand, and restore a dump into the database.
+> **Objective:** schedule database backups, take one on demand, and know how to restore one.
 
-**You will:** change the backup schedule and retention · run an on-demand backup and find the file · restore the module's shipped validation dump and check the data it creates.
-**Time:** 20–30 min · **Cost:** low (bucket storage) · **Prerequisites / external setup:** none for the shipped sample dump, which the module uploads to `gs://gcs-$SERVICE-backups/backup.sql` itself. To restore your own dump, upload it there first.
+**You will:** change the backup schedule and retention · run an on-demand backup and find the file · see how a restore works.
+**Time:** 20–30 min · **Cost:** low (bucket storage) · **Prerequisites / external setup:** none. A restore (Step 4) needs a second deployment.
 
 #### Settings in this group
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `backup_schedule` | `"0 2 * * *"` | Yes | Cron (UTC) for the scheduler job `$SERVICE-backup-schedule`, which runs the export job `$SERVICE-db-export`. |
-| `backup_retention_days` | `7` | Yes | Lifecycle deletion age on `gcs-$SERVICE-backups`. |
-| `enable_backup_import` | `false` | No | Runs `$SERVICE-backup-import` during the apply to restore `backup_file`. Rejected at plan with `database_type = "NONE"`. |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives in `gcs-$SERVICE-backups`: after a new backup is complete it removes older ones and keeps the newest three. Not a bucket lifecycle rule. |
+| `enable_backup_import` | `false` | No | Runs the job `$SERVICE-backup-import` during the apply, restoring `backup_file` into an **empty** database. It refuses a database that already has tables. With `database_type = "NONE"` it runs `$SERVICE-files-import` instead, which restores the files of a site that has a folder on the shared disk or a bucket of its own, and is rejected at plan when the site has neither. |
 | `backup_source` | `"gcs"` | No | `gcs` (the backup bucket) or `gdrive`. |
 | `backup_file` | `"backup.sql"` | No | A bare **filename** — the module builds `gs://gcs-$SERVICE-backups/<file>` itself. |
 | `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto` (`auto` not with `gdrive`). |
@@ -1196,44 +1195,77 @@ Set all six `*_env_var_name` fields back to `""` and `enable_auto_password_rotat
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
-enable_backup_import  = true            # restore once during this apply
-backup_source         = "gcs"
-backup_file           = "backup.sql"    # bare filename; the shipped validation dump
-backup_format         = "sql"
 ```
-
-The shipped `backup.sql` is non-destructive: it creates a `platform_validation` table and inserts one row.
 
 #### Step 2 — Apply
 
-**Update**. Updates the scheduler and bucket lifecycle and runs the import job; the apply fails loudly if the import exits non-zero (~3–5 min).
+**Update**. Updates the Cloud Scheduler job and the backup job's retention setting (~2 min).
 
 #### Step 3 — Verify
 
 ```bash
 # Schedule and retention
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
-gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle    # expect age: 21
-
-# The restore ran and created data (not merely "succeeded")
-gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-backup-import\"" \
-  --project="$PROJECT" --limit=30 --format="value(textPayload)" | grep -E "CREATE TABLE|INSERT|validation table"
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle    # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
 
 # Take a backup now and find the file
 gcloud run jobs execute "$SERVICE-db-export" --project="$PROJECT" --region="$REGION" --wait
-gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
+gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"
 ```
 
-Expect `CREATE TABLE`, `INSERT 0 1` and `Platform validation table is ready.` in the import log, and a new dump file next to `backup.sql`. To see the row itself, open **Cloud SQL → your instance → Cloud SQL Studio**, sign in to database `$SERVICE` as user `$SERVICE` with the password from `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`, and run `SELECT * FROM platform_validation;`.
+Expect the new schedule, a single lifecycle rule that only clears `unfinished-backups/` after 2 days
+(the 21 days are applied by the backup job: from its next run it removes archives in `backups/`
+older than that and keeps the newest three), and a new `backup-<time>.tar.gz`.
+To query the database directly, open **Cloud SQL → your instance → Cloud SQL Studio** and sign in
+to database `$SERVICE` (hyphens become underscores) as user `$SERVICE` with the password from
+`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`.
+
+#### Step 4 — A restore, if you need one
+
+A backup made by this module holds the database **and** the files on the shared disk. The backup job also copies the files of the application's buckets into the folder `files/` of the backups bucket. A backup can only be restored into an **empty** database; on a site that already has data the import stops and changes nothing. So restore into a new deployment, and keep the old one until you have checked the result.
+
+1. Find the newest backup file: `gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"`.
+2. Create a second deployment with **another `application_name`**, the `application_version` of the old
+   site and `deploy_application = false`. This makes the empty database and the backups bucket, but does
+   not start the application.
+3. Copy the file from bucket to bucket. `<NEW_SERVICE>` is the service name of the new
+   deployment:
+
+   ```bash
+   gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>.tar.gz" "gs://gcs-<NEW_SERVICE>-backups/"
+   gcloud storage rsync -r "gs://gcs-$SERVICE-backups/files" "gs://gcs-<NEW_SERVICE>-backups/files"   # the files from the buckets; leave this out if there is no folder files/
+   ```
+
+4. Update the new deployment. The job `<NEW_SERVICE>-backup-import` restores the backup before the application starts:
+
+   ```hcl
+   deploy_application   = true
+   enable_backup_import = true
+   backup_source        = "gcs"
+   backup_file          = "<file>.tar.gz"   # the file name only
+   backup_format        = "auto"            # taken from the file name
+   ```
+
+5. Read the log of the import job: it ends with `Import Complete`. Then check your data in the new site.
+   If your application has accounts, they are those of the old site, with their old passwords.
+6. Set `enable_backup_import = false` and update once more. The restored data stays.
+
+**The sample `backup.sql`.** The module puts a small sample file into every backups bucket. It creates a
+`platform_validation` table with one row. On this site it is refused like any other backup, because the
+`db-init` job has already made the table `visitors`. To try an import without a backup of your own, leave
+out steps 1 and 3 and use `backup_file = "backup.sql"` with `backup_format = "sql"` in the new
+deployment: the log then says `Platform validation table is ready.`
+
+*These steps are read from the code; the restore was not run for this lab.*
 
 #### Explore further
 
+- Download the export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) and list what is inside (`tar tzf <file>`): `database.sql`, and the files of the shared disk under `nfs_files/`.
 - Trigger the scheduled path instead of the job: `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
-- Restore one of your own exports: download it, rename it, upload it to the backup bucket, and set `backup_file` to that name.
 
 #### Watch out for
 
-- **A restore runs over the live database.** Leaving `enable_backup_import = true` re-imports on later applies; turn it off immediately after a successful restore.
+- An import never replaces the data of a running site: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Set `enable_backup_import = false` and update again.
 - `backup_file` is a filename, not a URI. A wrong name fails the import job, and the apply with it.
 - An import that fails with `password authentication failed` usually means the database password and secret have diverged (see Lab 12, `database_password_length`); re-run `$SERVICE-db-create`.
 
@@ -1244,8 +1276,6 @@ enable_backup_import  = false
 backup_schedule       = "0 2 * * *"
 backup_retention_days = 7
 ```
-
-The `platform_validation` table remains in the database; it is harmless.
 
 ---
 
@@ -1423,8 +1453,8 @@ Do **not** combine IAP with `enable_cdn` (Lab 17) — they are mutually exclusiv
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i "iap"
 gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION" \
   --format="table(bindings.role,bindings.members)"              # no allUsers; gcp-sa-iap and your principals present
-gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
-  --filter="bindings.role=roles/iap.httpsResourceAccessor" --format="value(bindings.members)"
+gcloud iap web get-iam-policy --project="$PROJECT" --resource-type=cloud-run \
+  --service="$SERVICE" --region="$REGION"   # your principals, on this service only
 curl -s -o /dev/null -w "anonymous: %{http_code}\n" "$SERVICE_URL/"   # expect 403
 ```
 
@@ -1829,12 +1859,12 @@ These are never shown on the form. The platform or a wrapper module sets them; l
 |---|---|
 | `module_description`, `module_documentation`, `module_dependency`, `module_services` | Catalogue metadata: description, docs link, dependency on `Services_GCP`, services list. |
 | `credit_cost`, `require_credit_purchases` | Module fee and whether it must be paid from purchased credits. |
-| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Catalogue visibility, purge permission, who may deploy, who supports it. |
+| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Catalogue visibility, a purge flag with no effect, who may deploy, who supports it. |
 | `requires_services` | Which `Services_GCP` `create_*` toggles the platform must enable (Postgres and NFS by default). |
 | `require_services_gcp_module` | `true` fails the plan when no `Services_GCP` network exists; `false` allows standalone inline mode. |
 | `resource_creator_identity`, `impersonation_service_account` | Identities Terraform and helper scripts use. |
 | `job_execution_wait_timeout` | Seconds an apply waits for a job execution (default 900). |
-| `module_storage_buckets`, `module_env_vars`, `module_secret_env_vars`, `module_writable_secret_ids`, `module_explicit_secret_values`, `module_service_needs_root_password`, `scripts_dir` | Injected by wrapper modules (extra buckets, env, secrets, script directory). |
+| `module_storage_buckets`, `module_env_vars`, `module_secret_env_vars`, `module_writable_secret_ids`, `module_explicit_secret_values`, `scripts_dir` | Injected by wrapper modules (extra buckets, env, secrets, script directory). |
 | `postgres_extensions`, `mysql_plugins` | Extension/plugin lists, supplied by wrapper modules. |
 | `application_config` | The wrapper module's application configuration map; replaces the built-in sample-app preset when `App_CloudRun` is called as a child module. |
 
@@ -1857,7 +1887,7 @@ These are never shown on the form. The platform or a wrapper module sets them; l
 | Lab 10 — Storage, Filesystem & Image Registry | Feature | Versioned app-scoped bucket mounted with GCS Fuse; job writes land in the bucket |
 | Lab 11 — Redis Cache | Feature | Injected Redis variables; `redis_auth` swaps `REDIS_URL` for a `REDIS_AUTH` secret |
 | Lab 12 — Database Backend | Feature | DB identity and aliases (socket vs private IP); automatic password rotation end to end |
-| Lab 13 — Backup & Maintenance | Feature | Schedule and retention changed; on-demand backup; validation dump restored and checked |
+| Lab 13 — Backup & Maintenance | Feature | Schedule and retention changed; on-demand backup taken; way to restore into a new deployment understood |
 | Lab 14 — Custom Initialisation & SQL | Feature | Ordered SQL scripts run from a bucket as the app user |
 | Lab 15 — Access & Networking | Feature | Internal ingress, all-traffic egress, pinned network; three 404s told apart |
 | Lab 16 — Identity-Aware Proxy | Feature | Plan guards seen; Google sign-in enforced; anonymous access 403 |

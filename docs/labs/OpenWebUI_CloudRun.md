@@ -91,11 +91,19 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/health"   # expect {"status":"ok"}
    ```
 
-2. Navigate to `$SERVICE_URL` in a browser. Open WebUI presents a sign-up page on
-   first visit — the first account registered automatically becomes the admin. There
-   is no pre-set admin password; the platform stores only the auto-generated
-   `WEBUI_SECRET_KEY` (a session-signing key) in Secret Manager. You can inspect it
-   with:
+2. Read the administrator password. At its first start, before the site is public,
+   Open WebUI creates the administrator `admin@example.com` with a generated
+   password. The deployment's **Outputs** show `admin_password_secret`, the name of
+   the Secret Manager secret that holds it:
+
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Navigate to `$SERVICE_URL` in a browser and sign in with that password. You can
+   then change it in Open WebUI. The public sign-up is closed; you can open it in the
+   admin panel. Secret Manager also holds the auto-generated `WEBUI_SECRET_KEY` (a
+   session-signing key). You can inspect it with:
 
    ```bash
    SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -134,11 +142,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. openwebuidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^openwebui" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -202,7 +217,7 @@ are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, GCS bucket, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; first user registers as admin |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues |

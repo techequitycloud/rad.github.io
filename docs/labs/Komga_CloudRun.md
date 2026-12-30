@@ -65,10 +65,10 @@ export REGION="us-central1"          # the region you deploy into
    page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud Storage bucket mounted
-   at `/config` via GCS FUSE, and deploys the official `gotson/komga` image
-   directly (no build step, just an optional Artifact Registry mirror). There is
-   no database to provision and no init job to run, so first deploys are fast —
-   roughly **3–6 minutes**.
+   at `/config` via GCS FUSE, and builds a thin image on top of the official
+   `gotson/komga` image with Cloud Build. There is no database to provision and
+   no init job to run; a first deploy takes several minutes, including the image
+   build.
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -96,10 +96,19 @@ export REGION="us-central1"          # the region you deploy into
    Note: `$SERVICE_URL/api/v1/actuator/health` is a **different, auth-gated**
    endpoint and returns `401 Unauthorized` — this is expected and not a fault.
 
-2. Open `$SERVICE_URL` in a browser. On first visit Komga's setup wizard prompts
-   you to create the initial administrator account — no pre-seeded admin
-   credential exists in Secret Manager. After creating the admin account, add a
-   **library** pointing at a mounted media path (see `gcs_volumes` in the
+2. Open `$SERVICE_URL` in a browser. The module already created the
+   administrator, so nobody else can claim the site. Read the password (the
+   secret's name is also the deployment output `admin_password_secret`), sign in
+   with the email from `admin_email` (default `admin@example.com`), and change
+   the password in Komga:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~komga AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Then add a **library** pointing at a mounted media path (see `gcs_volumes` in the
    Configuration Guide for adding a separate comics/books storage bucket) and
    trigger a scan.
 
@@ -120,9 +129,8 @@ export REGION="us-central1"          # the region you deploy into
    concurrent writers would risk corrupting the database.
 
 3. **Update the application version tag** by changing the `application_version`
-   input in the RAD platform and applying it via **Update** — this deploys the
-   corresponding `gotson/komga` tag directly (or its mirrored copy in Artifact
-   Registry).
+   input in the RAD platform and applying it via **Update** — Cloud Build
+   rebuilds the image on the corresponding `gotson/komga` tag.
 
 4. **Inspect storage:**
 
@@ -172,9 +180,8 @@ platform-level diagnostics and do not change with Komga releases.
 - **Slow or failing library scans:** check for OOM in the logs — Komga's Lucene
   index and thumbnail cache are held in the JVM heap; raise `memory_limit` (and
   optionally `jvm_heap_max`) for very large libraries.
-- **Image build failed:** review Cloud Build history — Komga uses a prebuilt image,
-  so a build failure here almost always means `container_image_source` was
-  accidentally changed to `"custom"` with no Dockerfile present.
+- **Image build failed:** review Cloud Build history, and check that
+  `application_version` is an existing `gotson/komga` tag.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
@@ -185,7 +192,7 @@ gotchas.
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
-Secret Manager entries (if any were added manually), the GCS storage bucket, and
+Secret Manager entries, the GCS storage bucket, and
 Artifact Registry images. Resources owned by **Services_GCP** (the VPC, Artifact
 Registry repository itself) are managed separately and are not removed here.
 
@@ -195,8 +202,8 @@ Registry repository itself) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, a GCS storage bucket mounted at `/config`, and deploys the prebuilt image — no database, no init job |
-| 2 — Access & verify | Manual | Health check passes; create the initial admin account and add a library in the UI |
+| 1 — Deploy | Automated | Module provisions Cloud Run, a GCS storage bucket mounted at `/config`, and builds and deploys the image — no database, no init job |
+| 2 — Access & verify | Manual | Health check passes; sign in with the password from Secret Manager and add a library in the UI |
 | 3 — Operate | Manual | Inspect revisions, update version, inspect storage — scaling stays fixed at 1 |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, storage-mount, memory, build, and IAM issues |

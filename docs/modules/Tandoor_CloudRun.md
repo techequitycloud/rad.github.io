@@ -132,7 +132,7 @@ together a focused set of Google Cloud services:
   `gcs_volumes` entry mounting the `data` bucket
   (`gcs-<application_name><tenant_prefix>-data`) at `/opt/recipes/mediafiles`, so
   uploaded recipe images persist across revisions instead of living on ephemeral
-  container disk. An operator-supplied `gcs_volumes` replaces this default.
+  container disk. Your own `gcs_volumes` are added to it; only an entry with the same name replaces it.
 
 ---
 
@@ -188,7 +188,7 @@ model, backups, and password rotation.
 A dedicated **Cloud Storage** `data` bucket is provisioned automatically for
 recipe images and mounted into the container at `/opt/recipes/mediafiles`
 (Tandoor's `MEDIA_ROOT`) via GCS FUSE. Additional buckets can be declared via
-`storage_buckets`; supplying your own `gcs_volumes` replaces the default mount.
+`storage_buckets`; your own `gcs_volumes` are added to the default mount.
 
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
@@ -377,6 +377,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL Scripts
 

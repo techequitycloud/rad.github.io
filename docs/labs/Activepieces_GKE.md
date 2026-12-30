@@ -91,24 +91,28 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 2. Confirm the service is healthy. Activepieces exposes a flags endpoint that
    responds only when the server is fully initialised and PostgreSQL is reachable:
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/api/v1/flags"   # expect a JSON object with flag values
+   curl -s "$URL/api/v1/flags"   # expect a JSON object with flag values
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. On first visit Activepieces prompts
-   you to create the initial administrator account. Fill in your name, email, and a
-   password and click **Get Started** — no pre-seeded admin credential exists in
-   Secret Manager. After the admin account is created, consider disabling open
-   sign-up by setting `AP_SIGN_UP_ENABLED = "false"` in `environment_variables`
-   and applying it via **Update**.
+3. Open `$URL` in a browser. Sign in as
+   `admin@example.com` (or your `admin_email`) with the generated password. The community edition has no page
+   for changing it, so protect access to this secret:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~activepieces.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Nobody else can register: Activepieces accepts only people whom you invite.
 
 ---
 
@@ -142,11 +146,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. activepiecesdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^activepieces" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -191,7 +202,7 @@ platform-level diagnostics and do not change with Activepieces releases.
   kubectl logs -n "$NS" job/<job-name>
   ```
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -215,7 +226,7 @@ cluster, shared Cloud SQL, registry) are managed separately and are not removed 
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), secrets, storage bucket, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; create the initial admin account in the UI |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, scheduling, and image-pull issues |

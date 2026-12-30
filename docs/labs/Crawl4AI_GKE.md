@@ -67,7 +67,7 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, mirrors the
    container image into Artifact Registry, provisions a Horizontal Pod
-   Autoscaler, and exposes the service via a LoadBalancer. Crawl4AI has no
+   Autoscaler (one pod by default), and publishes the service through a Gateway. Crawl4AI has no
    external database and no initialisation job — first deploys complete faster
    than database-backed modules.
 
@@ -86,22 +86,43 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address. On first pod
+1. Confirm the workload is running and find its address. On first pod
    start, supervisord must boot Redis then Gunicorn — allow up to 60 seconds
    before the health check responds:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}:11235/health"   # expect {"status":"ok"}
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/health"   # expect {"status":"ok"}
    ```
 
-2. Crawl4AI has no admin login and no auto-generated credentials. The service is
-   ready when the health check above returns `{"status":"ok"}`. An interactive
-   playground is available at `http://${EXTERNAL_IP}:11235/playground` in a
-   browser — no sign-in is required by default.
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
+
+2. Crawl4AI has no user accounts. Every request that crawls needs the site's key,
+   which the module generates and keeps in Secret Manager:
+
+   ```bash
+   TOKEN=$(gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" \
+       --filter="name~crawl4ai AND name~api-token" --format="value(name.basename())" --limit=1)")
+   ```
+
+3. Do what the application is for: crawl a page. Without the key the answer is **401**;
+   with it, the page comes back as text:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST "$URL/crawl" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}'      # expect 401
+   curl -s -X POST "$URL/crawl" -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}' \
+     | grep -o "Example Domain" | head -1                                            # expect: Example Domain
+   ```
+
+   The page at `$URL/playground/` opens without a sign-in, but its requests
+   need the same key.
 
 ---
 
@@ -118,7 +139,10 @@ export REGION="us-central1"           # the region you deploy into
 2. **Scale** by changing the min/max instance inputs in the RAD platform and
    applying it via **Update** — the module owns the workload spec, so scaling is a
    configuration change, not a manual `kubectl scale` (a manual edit would be
-   reverted on the next apply).
+   reverted on the next apply). The default is one pod (`max_instance_count = 1`):
+   the job queue (Redis) lives inside each container, so with more than one pod a
+   job started on one cannot be found on another. Raise the maximum only if you
+   accept that.
 
 3. **Update the application version** by changing the version input in the RAD
    UI and applying it via **Update**; a new image is mirrored and a rolling update replaces the
@@ -132,7 +156,7 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets list --project="$PROJECT" --filter="name~crawl4ai"
    ```
 
-5. Crawl4AI is **fully stateless** — it has no database, no backup jobs, and no
+5. Crawl4AI is **fully stateless** — it has no database, no backup job, and no
    persistent storage by default. Task results live in the embedded in-pod Redis
    and are lost on pod restart. No database session is needed.
 
@@ -171,9 +195,9 @@ platform-level diagnostics and do not change with Crawl4AI releases.
 - **OOM / Chromium crashes:** Chromium requires at least 4 GiB per pod. Review
   logs for `OOMKilled` events and increase `container_resources.memory_limit`
   in the RAD platform.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an assigned
-  IP (`kubectl get svc -n "$NS"`).
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`) (`kubectl get svc -n "$NS"`).
 - **LLM extraction returns empty results:** check that any required LLM API keys
   were supplied via `secret_environment_variables` and that the secrets have
   materialised into the namespace.
@@ -203,7 +227,7 @@ cluster, shared registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, mirrors image, provisions HPA and LoadBalancer |
+| 1 — Deploy | Automated | Module deploys the GKE workload, mirrors image, provisions HPA and Gateway |
 | 2 — Access & verify | Manual | Connect to the cluster; health check passes at `/health`; playground accessible |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

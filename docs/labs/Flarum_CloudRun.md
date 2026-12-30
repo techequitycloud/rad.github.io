@@ -67,8 +67,7 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0)
    database with its Secret Manager secrets (the auto-generated
-   `FLARUM_ADMIN_PASS`; the database password is managed separately), a
-   Cloud Filestore (NFS) share for uploaded avatars/attachments, a
+   `FLARUM_ADMIN_PASS`; the database password is managed separately), a shared network folder (NFS) for uploaded avatars/attachments, a
    `flarum-assets` Cloud Storage bucket plus a default `data` bucket, builds
    the container image (a thin wrapper `FROM mondedie/flarum`), and runs a
    one-shot database-initialisation job. First deploys take roughly
@@ -98,7 +97,7 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 2. Retrieve the generated administrator password — the admin username and
-   email are fixed by the module at `admin` / `admin@techequity.cloud` and
+   email are fixed by the module at `admin` / `admin@example.com` and
    are not exposed as configuration inputs:
 
    ```bash
@@ -138,7 +137,7 @@ export REGION="us-central1"          # the region you deploy into
    input in the RAD platform and applying it via **Update**; the value is
    passed through the app-specific `FLARUM_VERSION` build ARG (not the
    generic version arg), a new image builds, and a new revision rolls out.
-   `latest` maps to the `mondedie/flarum` image's own `stable` tag.
+   `latest` maps to the tested `mondedie/flarum` release `1.3.0`.
 
 4. **Manage secrets and backups:**
 
@@ -150,17 +149,24 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. flarumdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^flarum" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^flarum" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Check uploaded assets persistence** — avatars and attachments live on
-   Cloud Filestore (NFS) at `/flarum/app/public/assets`, mounted because
+   the shared network folder (NFS) at `/flarum/app/public/assets`, mounted because
    `enable_nfs = true` by default, so they survive restarts and scale-to-zero:
 
    ```bash
@@ -223,8 +229,7 @@ platform-level diagnostics and do not change with Flarum releases.
 
 See the Configuration Guide's *Configuration Pitfalls* section for
 setting-specific gotchas (including the immutability of `db_name`/`db_user`
-after first deploy, and why `php_memory_limit`/`upload_max_filesize`/
-`post_max_size` are inert on this module).
+after first deploy).
 
 ---
 

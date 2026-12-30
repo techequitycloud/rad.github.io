@@ -28,7 +28,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running service, and log in with the default admin credential.
+- Access and verify the running service, and sign in with the generated administrator password.
 - Perform day-2 operations — inspect, scale, update, and manage backups.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -67,7 +67,7 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15)
    database with its Secret Manager password secret, a `data` GCS bucket, and
-   runs a one-shot database-initialisation job. First deploys take roughly
+   runs a one-shot database-initialisation job and the `secure-admin` setup job. First deploys take roughly
    **15–25 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters:
@@ -91,19 +91,18 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/" -o /dev/null -w '%{http_code} %{size_download}\n'   # expect 200 and >0 bytes
    ```
 
-2. Mealie has **no environment-configurable initial admin credential** — as
-   of v3.x, upstream hardcodes the same account on every fresh deployment.
-   There is no secret to retrieve; the credential is public knowledge by
-   design:
+2. Mealie creates the administrator `changeme@example.com` with a publicly
+   known password. The `secure-admin` setup job replaces that password with a
+   generated one before the site is created or updated. The deployment's
+   **Outputs** show `admin_password_secret`, the name of the Secret Manager
+   secret that holds it:
 
-   ```text
-   Email:    changeme@example.com
-   Password: MyPassword
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
    ```
 
-3. Open `$SERVICE_URL` in a browser and log in with the credential above.
-   Mealie forces a password reset on first login — **complete it
-   immediately**, since the initial credential is well-known, not secret.
+3. Open `$SERVICE_URL` in a browser and sign in as `changeme@example.com` with
+   that password. You can then change the password and the email in Mealie.
    Then create a recipe (either paste a URL to import automatically, or add
    one manually) to confirm the database write path.
 
@@ -119,8 +118,8 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 2. **Scale** by changing the min/max instance inputs and clicking **Update** on
-   the deployment details page — Mealie has no cross-instance coordination
-   concern (no cache, no queue), so raising `max_instance_count` is safe.
+   the deployment details page — keep `max_instance_count` at 1:
+   every container runs Mealie's scheduler, so with more than one its timed jobs can run more than once.
 
 3. **Update the application version tag** via the RAD platform's **Update**
    flow — Mealie publishes a genuine `latest` tag, or pin an explicit version
@@ -136,11 +135,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. mealiedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mealie" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -176,11 +182,9 @@ export REGION="us-central1"          # the region you deploy into
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" --project="$PROJECT" --region="$REGION"
   ```
-- **Can't log in with the default credential:** the fixed `changeme@example.com`
-  / `MyPassword` account is only created on the *first* database
-  initialisation — if a prior deploy already initialised the database (or the
-  password was already reset), the original default no longer works; reset
-  via Mealie's own UI/password-recovery flow instead.
+- **Can't sign in with the generated password:** it is the *first* password. A
+  password chosen in Mealie is never changed by the deployment, and the secret
+  does not follow it. Reset it through Mealie's own UI/password-recovery flow.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls* section for
@@ -206,8 +210,8 @@ here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, a GCS bucket, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; log in with the default admin credential and create a recipe |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, a GCS bucket, and runs DB init and `secure-admin` |
+| 2 — Access & verify | Manual | Health check passes; sign in with the generated password and create a recipe |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, and IAM issues |

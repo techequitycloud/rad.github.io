@@ -96,8 +96,9 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get pods,svc -n "$NS"
    ```
 
-   The service defaults to `ClusterIP` (internal cluster access only). If
-   `service_type = "LoadBalancer"` was set, retrieve the external IP:
+   The service defaults to `ClusterIP` (internal cluster access only), so it has
+   no external address. Only if you set `service_type = "LoadBalancer"`, retrieve
+   the external IP:
 
    ```bash
    EXTERNAL_IP=$(kubectl get svc -n "$NS" \
@@ -105,17 +106,17 @@ export REGION="us-central1"           # the region you deploy into
    echo "External IP: $EXTERNAL_IP"
    ```
 
-2. Verify the heartbeat from within the cluster (or via the LoadBalancer IP if
+2. Verify the heartbeat through a port-forward (or via the LoadBalancer IP if
    externally exposed). Chroma exposes a single health endpoint on port 8000:
 
    ```bash
-   # From outside the cluster via LoadBalancer
-   curl -s "http://${EXTERNAL_IP}:8000/api/v2/heartbeat"   # expect {"nanosecond heartbeat": <timestamp>}
-
-   # From inside the cluster via port-forward
+   # Default (ClusterIP): through a port-forward
    kubectl port-forward svc/"$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].metadata.name}')" \
      8000:8000 -n "$NS" &
-   curl -s "http://localhost:8000/api/v2/heartbeat"
+   curl -s "http://localhost:8000/api/v2/heartbeat"   # expect {"nanosecond heartbeat": <timestamp>}
+
+   # Only with service_type = "LoadBalancer"
+   curl -s "http://${EXTERNAL_IP}:8000/api/v2/heartbeat"
    ```
 
 3. If `enable_auth_token = true` was set at deploy time, retrieve the auth token from
@@ -201,7 +202,7 @@ platform-level diagnostics and do not change with Chroma releases.
 - **Auth token errors (401):** confirm `enable_auth_token = true` was set, the secret
   exists, and the `Authorization: Bearer <token>` header is included in every request.
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and, with `service_type = "LoadBalancer"`, confirm the Service has an assigned IP.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

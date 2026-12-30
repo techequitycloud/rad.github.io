@@ -339,11 +339,13 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. `backup_file` is a file name in the backups bucket; `backup_uri` is not used. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. `backup_file` is a file name in the backups bucket; `backup_uri` is not used. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Groups 8–10 — CI/CD, Custom SQL, Domain & Cloud Armor
 
 Standard App_CloudRun behaviour — see [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`, `enable_cloud_deploy`, `enable_binary_authorization`, `enable_custom_sql_scripts`, `application_domains`, `enable_cdn`, `enable_cloud_armor`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 11 — Storage & Filesystem
 
@@ -444,7 +446,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `enable_nfs` | `true` | Critical | Without the persistent document root, plugins and files you added are lost on every restart. Only `config.ini.php` is restored from the database. |
 | `nfs_mount_path` | `/var/www/html` | Critical | Mounting anywhere else leaves the document root on ephemeral disk. |
 | `container_port` | `80` | Critical | Apache listens on 80; mismatching it fails all health probes. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2; gen1 cannot mount Filestore. |
 | `enable_cloudsql_volume` | `false` | High | Matomo is wired for TCP via `MATOMO_DATABASE_HOST` (private IP); flipping to the socket without rewiring the host env leaves Matomo pointing at an unreachable host. |
 | `application_version` | Apache variant tag (e.g. `6-apache`) | High | The fpm/alpine variants have no Apache and don't serve HTTP on port 80. |

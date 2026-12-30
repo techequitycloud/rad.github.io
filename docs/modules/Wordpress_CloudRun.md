@@ -349,7 +349,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -357,6 +357,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL Scripts
 
@@ -468,7 +470,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_type` | `MYSQL_8_0` | Critical | WordPress requires MySQL; PostgreSQL/`NONE` breaks startup. |
 | `enable_nfs` | `true` | Critical | Without NFS, every new Cloud Run revision wipes all plugins, themes, and media uploads — WordPress is non-functional for any real site. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `execution_environment` | `gen2` | High | NFS mounts require Cloud Run gen2; switching to gen1 causes a volume mount error and service startup failure. |
 | `container_image_source` | `custom` | High | The custom WordPress image wires the Cloud SQL socket, database settings and PHP limits. Using `prebuilt` with the vanilla WordPress image breaks Cloud SQL socket connectivity. |
 | `nfs_mount_path` | `/var/www/html/wp-content` (do not change) | High | The share is mounted directly over `wp-content`. Any other path leaves uploads, plugins and themes on the container's own disk, and they are lost on restart. |

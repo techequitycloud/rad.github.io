@@ -70,10 +70,10 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform builds a thin custom image (`FROM excalidraw/excalidraw`), mirrors it
    into Artifact Registry, and deploys the workload into the GKE Autopilot cluster as a
-   plain `Deployment` behind a `LoadBalancer` Service. There is **no Cloud SQL instance,
+   plain `Deployment` behind a Gateway. There is **no Cloud SQL instance,
    no Secret Manager secret, no GCS bucket, no NFS, and no Redis** — Excalidraw is a
    fully stateless static frontend, so this deploy is one of the fastest in the
-   catalogue, typically **10–15 minutes** (dominated by the image build and LoadBalancer
+   catalogue, typically **10–15 minutes** (dominated by the image build and Gateway
    provisioning).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -91,23 +91,26 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. nginx answers the root path with `200` as soon as a
    pod is Ready — there is no database or backend to wait on:
 
    ```bash
-   curl -sI "http://${EXTERNAL_IP}/" | head -1     # expect: HTTP/1.1 200 OK
+   curl -sI "$URL/" | head -1     # expect: HTTP/1.1 200 OK
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. The whiteboard loads immediately — there
+3. Open `$URL` in a browser. The whiteboard loads immediately — there
    is no login, no admin account, and no first-run setup. Draw something and use
    **Export** (menu → Export) to save a `.excalidraw`, PNG, or SVG file; this is the only
    persistence mechanism, since drawings otherwise live only in the browser's local
@@ -138,10 +141,10 @@ export REGION="us-central1"           # the region you deploy into
 
 3. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image builds from a new `excalidraw/excalidraw`
-   tag and a rolling update replaces the pods. Note that unlike some sibling modules,
-   `latest` here does **not** resolve to a pinned known-good tag — it tracks Docker
-   Hub's rolling `excalidraw/excalidraw:latest` tag directly, so pin an explicit version
-   (e.g. `v1.11.86`) for a reproducible production deploy. Because there is no
+   tag and a rolling update replaces the pods. Note that Excalidraw publishes no
+   numbered releases of its image. `latest` here means the tested build of
+   `excalidraw/excalidraw:latest`, fixed by its digest, so a site does not change
+   on its own. Because there is no
    server-side state, upgrades and rollbacks are trivial and non-destructive.
 
 4. **Confirm there is nothing else to manage:** unlike most modules, Excalidraw has no
@@ -198,8 +201,9 @@ platform-level diagnostics and do not change with Excalidraw releases.
   ```bash
   kubectl get pod -n "$NS" -o jsonpath='{.items[0].status.containerStatuses[0].imageID}'
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP:
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`):
   ```bash
   kubectl get svc -n "$NS"
   ```
@@ -209,7 +213,7 @@ platform-level diagnostics and do not change with Excalidraw releases.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
 gotchas (including the fixed port, the hardcoded `min_instance_count = 1`, and the
-`latest`-tag caveat for production use).
+meaning of the `latest` tag).
 
 ---
 
@@ -227,9 +231,9 @@ separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds and mirrors the static image, deploys a stateless Deployment + LoadBalancer — no database, secrets, or storage |
+| 1 — Deploy | Automated | Module builds and mirrors the static image, deploys a stateless Deployment + Gateway — no database, secrets, or storage |
 | 2 — Access & verify | Manual | Connect to the cluster; health check passes instantly; whiteboard loads with no login or setup |
 | 3 — Operate | Manual | Inspect workload, scale (min=1 hardcoded), update/pin version — no secrets/PVCs/DB to manage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose pod, port, image, and LoadBalancer issues |
+| 5 — Troubleshoot | Manual | Diagnose pod, port, image, and Gateway issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

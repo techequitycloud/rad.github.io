@@ -453,6 +453,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -592,7 +594,7 @@ locate and explore the running resources.
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`) | Critical | Bare integers are bytes and block all pod scheduling. |
 | `startup_probe` `failure_threshold` | ≥ 30 with migrations | Critical | Too low: Kubernetes kills the pod before migrations finish, causing a restart loop. |
 | `cloudsql_volume_mount_path` | `/cloudsql` (default) | Critical | Wrong path: `db-init.sh` cannot find the Auth Proxy socket; all DB operations fail. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the import on every apply, overwriting live data with stale backup. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | `enable_nfs` | `true` (default) | High | Disabling with `max_instance_count > 1` means each pod has isolated ephemeral storage; uploads are lost on restart. |
 | `nfs_mount_path` | `/mnt/nfs` — must match `MEDIA_ROOT` | High | Mismatch causes Django to write media to ephemeral local storage; files lost on pod restart. |
 | `container_resources` memory | ≥ `512Mi`; raise for ORM-heavy workloads | High | Too little memory: pod is OOMKilled (exit code 137) on large querysets or file processing. |

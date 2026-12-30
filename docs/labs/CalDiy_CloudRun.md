@@ -65,10 +65,12 @@ export REGION="us-central1"          # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL) database
-   with its Secret Manager secrets (`NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`),
-   builds the custom wrapper container image, and runs three one-shot
-   database-initialisation jobs (`db-init`, `db-migrate`, `seed-app-store`). First
-   deploys take roughly **20–35 minutes** (Cloud SQL creation and image build dominate).
+   with its Secret Manager secrets (`NEXTAUTH_SECRET`, `CALENDSO_ENCRYPTION_KEY`, the
+   first administrator's password and a key for the scheduled jobs), builds the custom
+   wrapper container image, and runs four one-shot initialisation jobs (`db-init`,
+   `db-migrate`, `seed-app-store`, and `cal-prepare`, which creates the first
+   administrator). It also creates two scheduled jobs (`caldiy-cron`,
+   `caldiy-cron-daily`) for Cal.diy's reminders and clean-up. First deploys take roughly **20–35 minutes** (Cloud SQL creation and image build dominate).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -97,9 +99,19 @@ export REGION="us-central1"          # the region you deploy into
    > before it can serve requests. The startup probe allows up to 6 minutes. If you
    > see a non-200 response, wait 2–3 minutes and retry.
 
-2. Open `$SERVICE_URL` in a browser. Cal.diy presents an account-creation form on
-   first visit — create your admin account there. There is no pre-provisioned admin
-   password secret; the account credentials are set by the first user who signs up.
+2. **Sign in as the administrator.** Open `$SERVICE_URL` in a browser. The job `cal-prepare`
+   created the first administrator before the site became public: the email is the
+   `admin_email` setting (`admin@example.com` unless you changed it) and the password is
+   in the secret named by the output `admin_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~caldiy-admin-password" --format="value(name)" | head -1)"
+   ```
+
+   Visitors cannot register themselves. Cal.diy opens its admin pages only after you turn
+   on two-factor authentication (**Settings → Security**) and sign in again. A site that
+   already had users keeps them and their passwords.
 
 3. Confirm the app-specific secrets were created automatically:
 
@@ -108,7 +120,8 @@ export REGION="us-central1"          # the region you deploy into
      --format="table(name,createTime)"
    ```
 
-   You should see secrets matching `*-nextauth-secret` and `*-encryption-key`.
+   You should see secrets matching `*-nextauth-secret`, `*-encryption-key`,
+   `*-admin-password` and `*-cron-api-key`.
 
 ---
 
@@ -132,18 +145,25 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~cal"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init + backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init, scheduled and backup jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
    INSTANCE=$(gcloud sql instances list --project="$PROJECT" \
-     --format="value(name)" --limit=1)
+     --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. caldiydemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^caldiy" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -161,8 +181,10 @@ export REGION="us-central1"          # the region you deploy into
 
 2. **Monitoring** — open the Cloud Run dashboard for the service and review request
    count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU
-   / memory utilisation. The module also provisions an **uptime check**; confirm it
-   is green under Monitoring → Uptime checks, and review Alerting → Policies.
+   / memory utilisation. An **uptime check** exists only if you turned it on
+   (`uptime_check_config`, off by default) and keep at least one instance running
+   (`min_instance_count` of 1 or more); if so, confirm it is green under
+   Monitoring → Uptime checks, and review Alerting → Policies.
 
 ---
 
@@ -183,7 +205,7 @@ platform-level diagnostics and do not change with Cal.diy releases.
   `startup_probe.failure_threshold` has not been reduced below the default. Also
   confirm `memory_limit` is at least `2Gi` — OOM kills before the app is ready.
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
-  DB password secret exists, and all three initialisation jobs completed successfully.
+  DB password secret exists, and all four initialisation jobs completed successfully.
 - **Initialisation jobs failed:** list executions and read the failed one's logs:
   ```bash
   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="name~cal"
@@ -191,7 +213,11 @@ platform-level diagnostics and do not change with Cal.diy releases.
     --project="$PROJECT" --region="$REGION"
   gcloud run jobs executions list --job="${SERVICE}-db-migrate" \
     --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-cal-prepare" \
+    --project="$PROJECT" --region="$REGION"
   ```
+- **The site does not start and its log says it has no users:** the `cal-prepare` job did
+  not create the administrator. Read that job's log, then deploy again.
 - **Image build failed:** review Cloud Build history for the failed build's log.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
@@ -213,9 +239,9 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL, secrets, and runs DB init/migrate/seed |
-| 2 — Access & verify | Manual | Health check passes; first-visit account creation; secrets confirmed |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL, secrets, and runs DB init/migrate/seed and the job that creates the administrator |
+| 2 — Access & verify | Manual | Health check passes; sign in as the administrator; secrets confirmed |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
-| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
+| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, startup, database, init-job, build, and IAM issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

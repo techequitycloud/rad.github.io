@@ -92,8 +92,18 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/api/ping"   # expect {"online":true}
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first access AnythingLLM presents a setup wizard
-   where you create the admin account (username and password). AnythingLLM's own
+2. Sign in. There is no user name: the site is protected by one generated password, the
+   value of the `AUTH_TOKEN` secret (the output `admin_password_secret` names it). Read it,
+   then open `$SERVICE_URL` in a browser and enter it:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~anythingllm AND name~auth-token" \
+     --format="value(name.basename())" --limit=1)"
+   ```
+
+   Everybody who has this password can use the whole site. If you change it on AnythingLLM's
+   own page, the value from Secret Manager is back at the next restart. AnythingLLM's own
    documentation covers workspace and LLM-provider configuration.
 
 ---
@@ -125,11 +135,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. anythingllmdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^anythingllm" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -199,7 +216,7 @@ are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), GCS bucket, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes at `/api/ping`; admin account created via setup wizard |
+| 2 — Access & verify | Manual | Health check passes at `/api/ping`; sign in with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/storage/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, OOM, build, and IAM issues |

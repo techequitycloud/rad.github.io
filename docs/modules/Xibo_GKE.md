@@ -429,6 +429,7 @@ curl -s -o /dev/null -w "%{http_code}\n" SERVICE_URL/login
 
 | Variable | Sensible Default | Risk | Consequence of Incorrect Value |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `project_id` | _(required)_ | **Critical** | No default — deployment fails immediately. |
 | `stateful_pvc_enabled` + `stateful_pvc_mount_path` | off, or `true` + `"/var/www/cms/library"` | **High** | With a disk of its own at any other path, the library stays on the shared disk and the own disk is unused. Switching later starts with an empty library. |
 | `max_instance_count` | `1` | **High** | More than one replica gives each its own library; media uploaded through one pod is missing on the others. |

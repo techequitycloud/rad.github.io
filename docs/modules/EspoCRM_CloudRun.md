@@ -425,7 +425,7 @@ resources.
 | `database_type` | `MYSQL_8_0` | Critical | EspoCRM only supports MySQL; selecting PostgreSQL breaks startup. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `ESPOCRM_ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager; change in UI | Critical | Only sets the admin password on the **first** install; losing it locks you out until reset via DB. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup URI fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup URI fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `enable_nfs` | `true` | High | Disabling it drops EspoCRM's attachment storage to ephemeral container disk — uploads are lost when an instance scales down or is recycled. |
 | `max_instance_count` | `1` unless verified safe | Medium | Uploads are NFS-backed by default, but Cloud Run has no built-in session affinity — verify EspoCRM's behaviour under concurrent PHP sessions before scaling beyond 1 instance. |
 | `enable_cloudsql_volume` | `false` (private-IP TCP) | High | Forcing the socket without a matching entrypoint path can break the MySQL connection; EspoCRM dials the private IP by design. |

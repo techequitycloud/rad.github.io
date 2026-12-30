@@ -94,20 +94,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address (a static IP is
+1. Confirm the workload is running and find its address (a static IP is
    reserved by default so the address survives redeploys):
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Zitadel exposes an unauthenticated health endpoint:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' "http://${EXTERNAL_IP}/debug/healthz"   # expect 200
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/debug/healthz"   # expect 200
    ```
 
 3. Retrieve the seeded initial admin password from Secret Manager:
@@ -120,24 +123,21 @@ export REGION="us-central1"           # the region you deploy into
    (Find the exact secret name with `gcloud secrets list --project="$PROJECT"
    --filter="name~zitadel"` if you don't already know the resource prefix.)
 
-4. Open `http://${EXTERNAL_IP}` in a browser and sign in to the Console with username
-   `zitadel-admin` and the password from the previous step. Zitadel seeds this account
+4. Open `$URL` in a browser and sign in to the Console with username
+   `zitadel-admin@zitadel.<external domain>` (the short name `zitadel-admin` alone may be answered with "User could
+   not be found") and the password from the previous step. Zitadel seeds this account
    with `PASSWORDCHANGEREQUIRED = false`, so you can sign in immediately. Once signed in,
    create a real administrator, then disable or restrict the seeded `zitadel-admin`
    account and configure your organizations, projects, and OIDC/SAML applications.
 
-5. **This step is mandatory on GKE, not optional.** On GKE the entrypoint derives
-   `ZITADEL_EXTERNALDOMAIN` from the in-cluster service URL, not the external address —
-   so external access **always** needs it set explicitly. Patch the running deployment
-   to the LoadBalancer IP's host (or your custom domain):
+5. **Check the external domain.** Zitadel builds its login and token addresses from
+   `ZITADEL_EXTERNALDOMAIN`. The start script takes it from the address of the site, so there is
+   nothing to set by hand. The pod's log shows the value, which has to match the host in `$URL`:
 
    ```bash
-   kubectl set env deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" \
-     -n "$NS" ZITADEL_EXTERNALDOMAIN="${EXTERNAL_IP}.nip.io"
+   kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" \
+     --all-containers | grep EXTERNALDOMAIN
    ```
-
-   Without this, the OIDC issuer and Console redirect URIs point at the wrong host and
-   logins/token exchange fail.
 
 ---
 
@@ -178,11 +178,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. zitadeldemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^zitadel" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -223,10 +230,9 @@ platform-level diagnostics and do not change with Zitadel releases.
   kubectl logs -n "$NS" <pod> -c zitadel --previous       # logs from the crashed container
   ```
 - **Login / token exchange fails after deploy:** the OIDC issuer and Console redirects
-  are built from `ZITADEL_EXTERNALDOMAIN`. On GKE this **always** needs to be set to the
-  external LoadBalancer IP host or custom domain — the entrypoint's default derives from
-  the in-cluster URL, which is unreachable from a browser. Patch it with
-  `kubectl set env` (see Task 2) and confirm with `grep cloud-entrypoint` in the logs.
+  are built from `ZITADEL_EXTERNALDOMAIN`. The start script takes it from the
+  address of the site. Compare it with the address in your browser:
+  `grep cloud-entrypoint` in the logs shows it (see Task 2).
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the DB
   password secret materialised into the namespace, and the init job completed.
 - **Initialisation job failed:** inspect the job and its pod logs. Note this job only
@@ -236,8 +242,9 @@ platform-level diagnostics and do not change with Zitadel releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

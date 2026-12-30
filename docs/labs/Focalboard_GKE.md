@@ -71,8 +71,7 @@ export REGION="us-central1"           # the region you deploy into
    **StatefulSet** (the module's default — `stateful_pvc_enabled = true` auto-resolves
    `workload_type`), giving the single pod a per-pod `10Gi` block PVC for board
    attachments. It also provisions a Cloud SQL (PostgreSQL 15) database with its
-   Secret Manager secrets (`FOCALBOARD_ADMIN_PASSWORD` and the database password), a
-   Cloud Filestore (NFS) instance (on by default, though not the path Focalboard's own
+   Secret Manager secrets (`FOCALBOARD_ADMIN_PASSWORD` and the database password), a shared network folder (NFS) (on by default, though not the path Focalboard's own
    attachments use — see Task 5), a Cloud Storage bucket, builds the container image
    (a thin wrapper `FROM mattermost/focalboard`), and runs a one-shot
    database-initialisation job that creates the application role and database. First
@@ -93,14 +92,17 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc,statefulset -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Focalboard has no dedicated health API — the
    startup, liveness, and readiness probes all target the web UI root, which returns
@@ -109,21 +111,17 @@ export REGION="us-central1"           # the region you deploy into
    `127.0.0.1:5432`):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. Focalboard runs in `authMode = native`.
-   A `FOCALBOARD_ADMIN_PASSWORD` secret is auto-generated, but it is **not confirmed**
-   whether the upstream binary consumes it to bootstrap a login — try retrieving it
-   first:
+3. Open `$URL` in a browser. Focalboard runs in `authMode = native`. The first
+   account of a new site is created before the site is public: `siteadmin`, with this password.
 
    ```bash
    gcloud secrets versions access latest --secret=<admin-password-secret-name> --project="$PROJECT"
    ```
 
-   If that credential does not work against any pre-existing account, register the
-   first account through the UI instead (name, email, password) — it automatically
-   becomes the workspace owner. Public shared boards are enabled by default.
+   Public shared boards are enabled by default.
 
 ---
 
@@ -163,11 +161,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. focalboarddemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^focalboard" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -222,10 +227,11 @@ platform-level diagnostics and do not change with Focalboard releases.
   unused by Focalboard's own storage path. If you scaled beyond one replica, each pod
   has its own isolated PVC — an attachment uploaded via one pod is invisible on
   another (see Task 3).
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
   or PVC-provisioning issues (including SSD quota — the default
   `stateful_pvc_storage_class = standard-rwo` draws the tighter `SSD_TOTAL_GB`
-  quota), and confirm the LoadBalancer Service has an assigned IP.
+  quota), and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -251,7 +257,7 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE StatefulSet (per-pod PVC), Cloud SQL (PostgreSQL 15), Filestore, secrets, storage bucket, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check (`/`) passes; try the admin-password secret, else register the first account in the UI |
+| 2 — Access & verify | Manual | Connect to the cluster; health check (`/`) passes; sign in |
 | 3 — Operate | Manual | Inspect workload/PVC, scale with caution (per-pod storage), update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, storage-path, scheduling, and image-pull issues |

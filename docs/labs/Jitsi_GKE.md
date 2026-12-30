@@ -103,8 +103,8 @@ export REGION="us-central1"           # the region you deploy into
 2. Find the videobridge's public address and confirm it carries UDP 10000:
 
    ```bash
-   JVB_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
    echo "jvb IP: $JVB_IP"
    kubectl get svc -n "$NS" -o wide | grep -i udp
    gcloud compute addresses list --project="$PROJECT" --filter="name~jvb"
@@ -171,6 +171,13 @@ export REGION="us-central1"           # the region you deploy into
 
 5. **Change who can create rooms** with `enable_auth` and `enable_guests` via
    **Update**.
+   With `enable_auth`, create the first account yourself (it asks for a password), then sign in with
+   the full name:
+
+   ```bash
+   kubectl exec -it -n "$NS" "$(kubectl get deploy -n "$NS" -o name | grep prosody)" -- \
+     prosodyctl --config /config/prosody.cfg.lua adduser ada@meet.jitsi
+   ```
 
 ---
 

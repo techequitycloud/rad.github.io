@@ -29,7 +29,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running workload, and complete Seerr's first-run setup wizard.
+- Access and verify the running workload, and sign in as the administrator the module created.
 - Confirm the GKE-specific GCS-FUSE permission fix at `/app/config` is in effect, and understand what breaks without it.
 - Perform day-2 operations — inspect, scale, and update.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
@@ -49,7 +49,7 @@ By the end of this lab you will be able to:
 - **Bringing your own project?** Before the first deploy into it, the deployment confirmation dialog asks you to prove you control it (**Get verification code**, run the commands it shows as a project Owner, then **Verify**) and to give the RAD deployment service account the **Owner** role. A project RAD creates for you needs neither.
 - **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input in the Configuration Guide — including the scaling and version inputs in the Day-2 tasks — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
 - **RAD platform access** with permission to deploy modules into the project.
-- (Optional) An existing Jellyfin, Plex, or Emby instance, plus Sonarr/Radarr, to connect during Seerr's setup wizard.
+- (Optional) An existing Jellyfin, Emby, or Plex instance, plus Sonarr/Radarr, to connect under Seerr's Settings.
 
 Set these shell variables once; every task below reuses them:
 
@@ -73,19 +73,23 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 2. The platform provisions the Kubernetes Deployment (or StatefulSet, if you
    opted into `stateful_pvc_enabled = true`), a Cloud SQL PostgreSQL 15
    database/role, a `storage` GCS bucket mounted at `/app/config` via GCS
-   FUSE, and a Secret Manager secret holding the generated database
-   password. There is **no first-run admin credential to retrieve** — the
-   admin account is created through the app's own setup wizard. First
-   deploys typically take **5–10 minutes**.
+   FUSE, and two Secret Manager secrets: the generated database password
+   and the generated password of Seerr's administrator (output
+   `admin_password_secret`). First deploys typically take
+   **5–10 minutes**.
 
 3. When it completes, discover the resources with name-agnostic filters:
 
    ```bash
    SERVICE=$(kubectl get svc -n "$NAMESPACE" -o name | grep seerr | head -1 | cut -d/ -f2)
-   EXTERNAL_IP=$(kubectl get svc "$SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
    echo "Service: $SERVICE"
-   echo "IP:      $EXTERNAL_IP"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 ---
 
@@ -96,7 +100,7 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 
    ```bash
    kubectl get pods -n "$NAMESPACE" -l app="$SERVICE"    # expect N/N Running, 0 restarts
-   curl -s "http://$EXTERNAL_IP/api/v1/status" | head -c 300; echo
+   curl -s "$URL/api/v1/status" | head -c 300; echo
    # expect JSON: {"version":"...","commitTag":"...", ...}
    ```
 
@@ -107,9 +111,36 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
    kubectl exec -n "$NAMESPACE" "$POD" -- curl -s http://localhost:5055/api/v1/status
    ```
 
-2. Open `http://$EXTERNAL_IP` (or your custom domain, if configured) in a
-   browser and complete Seerr's **first-run setup wizard**: sign in, connect
-   your Jellyfin/Plex/Emby server, then Sonarr/Radarr.
+2. **Sign in as the administrator.** There is no setup wizard. Before Seerr listened for the
+   first time, the container's start command created a local administrator with the e-mail in
+   `admin_email` (default `admin@example.com`) and a generated password stored in Secret Manager;
+   the output `admin_password_secret` names the secret. It also marked the site as set up and
+   switched sign-in through a media server off. A stranger can no longer become administrator by
+   signing in first with a Plex, Jellyfin or Emby account or by naming a server of their own. A
+   site that already has users and its own setup is never changed.
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~seerr AND name~admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   Open `$URL/login` and sign in with the e-mail and that password (the "Seerr account"
+   sign-in).
+
+   **Connect the media server.** These steps were tested with a Jellyfin server; Emby and Plex were not tested:
+
+   1. Under **Settings**, enter your media server. Its kind is the one in `media_server_type`
+      (`jellyfin` by default, `emby` or `plex`). For Jellyfin or Emby enter the server's address
+      and an API key created in the media server's dashboard; until then the stored key is a
+      placeholder text.
+   2. If users of the media server shall sign in to Seerr, switch on sign-in through the media
+      server under **Settings → Users**.
+   3. Connect Sonarr/Radarr if you use them.
+
+   The media server must be reachable from the cluster.
+   `media_server_type` can be changed and applied again as long as no server is connected;
+   afterwards it is ignored. Connecting a Plex server with this local administrator is not tested.
 
 3. **Confirm the GKE GCS-FUSE permission fix took effect.** If the pod is
    `Running` with `0` restarts (checked above), this already passed — a

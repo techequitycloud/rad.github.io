@@ -65,8 +65,8 @@ export REGION="us-central1"          # the region you deploy into
 1. In the RAD platform, open **Solutions → Solution Catalog → RAD modules**, then open **GoToSocial (Cloud Run)** from the **Platform Modules** list, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and
    set **`host`** to your real domain if you have one (this value is baked
    into every ActivityPub URI at creation time and is **immutable** once real
-   accounts/posts exist — the placeholder `gotosocial.local` is fine for this
-   lab). Review the other inputs — the
+   accounts/posts exist — leave it empty for this lab: the site then uses
+   its own address). Review the other inputs — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/GoToSocial_CloudRun)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment
    status page with real-time logs.
@@ -174,11 +174,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. gotosocialdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^gotosocial" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Verify object storage is being used** (media/avatars/attachments go
@@ -255,11 +262,18 @@ platform-level diagnostics and do not change with GoToSocial releases.
   ready). Recover by connecting directly to the database and cleaning up the
   orphaned row before retrying:
   ```bash
-  INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
+  # If the project has several database servers, this takes the first: compare it with
+  # the site's output database_instance_name.
+  INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
   # Role and database are tenant-prefixed (e.g. gotosocialdemo426161cf) — not the bare app name.
   DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
     --format="value(name)" --filter="name~^gotosocial" --limit=1)
-  gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+  DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+    --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+  gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+  echo "Instance $INSTANCE, database and user $DB_USER"
+  # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+  # The database has no public address, so "gcloud sql connect" cannot reach it.
   ```
   ```sql
   SELECT id, username, domain FROM accounts WHERE username='admin';  -- or your superuser_username

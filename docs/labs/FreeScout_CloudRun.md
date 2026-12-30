@@ -69,10 +69,11 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL for **MySQL 8.0**
    database with its Secret Manager secrets (the Laravel `APP_KEY`, the seeded
-   `ADMIN_PASS`, and the database password), a Filestore NFS mount for attachments
+   `ADMIN_PASS`, and the database password), a shared NFS mount for attachments
    (enabled by default), a Cloud Storage uploads bucket, builds the thin custom
-   container image (`FROM tiredofit/freescout`), and runs a one-shot database
-   initialisation job. First deploys take roughly **20–35 minutes** (Cloud SQL
+   container image (`FROM nfrastack/freescout`), and runs a one-shot database
+   initialisation job. It also creates a timed job, `<service>-freescout-mail`,
+   which fetches new mail and sends waiting mail every 5 minutes. First deploys take roughly **20–35 minutes** (Cloud SQL
    creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -100,13 +101,13 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 2. FreeScout seeds a first-run administrator automatically — there is no manual
-   sign-up step. Retrieve the generated admin password from Secret Manager and
-   sign in with the default `ADMIN_EMAIL` (`admin@techequity.cloud` unless
-   overridden):
+   sign-up step. The password is in the secret
+   `secret-<tenant><hash>-freescout-admin-password`. Retrieve it and sign in as
+   `admin@example.com`:
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~freescout AND name~admin" --format="value(name)" --limit=1)
+     --filter="name~freescout AND name~admin-password" --format="value(name)" --limit=1)
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
@@ -132,18 +133,22 @@ export REGION="us-central1"          # the region you deploy into
    reverted on the next apply). FreeScout defaults to `min_instance_count = 0`
    (scale-to-zero; cold starts add several seconds) and `max_instance_count = 1` —
    keep max at 1 unless shared-storage/session handling across instances has been
-   confirmed safe.
+   confirmed safe. While the site is scaled to zero, the timed job
+   `<service>-freescout-mail` fetches and sends mail, at most about 5 minutes late
+   (`scheduler_schedule`; about US$10 a month at the default interval). For mail
+   without this delay, set `min_instance_count = 1`, `cpu_always_allocated = true`
+   and `scheduler_schedule = ""`.
 
 3. **Update the application version** by changing the version input in the RAD
    platform and applying it via **Update**; a new image builds and the
-   `tiredofit/freescout` entrypoint runs `php artisan migrate --force` on the next
+   `nfrastack/freescout` entrypoint runs `php artisan migrate --force` on the next
    container start, so schema changes apply automatically on boot.
 
 4. **Manage secrets and backups:**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~freescout"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + any scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, the mail job + any scheduled backup jobs
    ```
 
    **Never rotate the `APP_KEY` secret after first boot** — it encrypts session
@@ -153,11 +158,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~freescout" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~MYSQL" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. freescoutdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^freescout" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -206,6 +218,12 @@ platform-level diagnostics and do not change with FreeScout releases.
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
+- **New mail does not arrive or replies are not sent:** check that
+  `scheduler_schedule` is not empty, then look at the runs of the mail job:
+  ```bash
+  gcloud run jobs executions list --job="${SERVICE}-freescout-mail" \
+    --project="$PROJECT" --region="$REGION"
+  ```
 - **Attachments/uploads disappearing:** confirm `enable_nfs = true` (the
   default) — without NFS, uploaded files do not survive container recycling or
   scale-to-zero.
@@ -231,7 +249,7 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), Filestore NFS, secrets, storage bucket, and runs DB init |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), shared NFS storage, secrets, storage bucket, the timed mail job, and runs DB init |
 | 2 — Access & verify | Manual | Health check passes; log in with the seeded admin account and change the password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups (never rotate `APP_KEY`), DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

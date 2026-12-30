@@ -64,9 +64,8 @@ export REGION="us-central1"           # the region you deploy into
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Vaultwarden_GKE)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
-   > **Note:** `signups_allowed` defaults to `false`. Set it to `true` only if you
-   > need to register the first account immediately after deploy, then apply an **Update** providing
-   > `false` to close registrations.
+   > **Note:** `signups_allowed` defaults to `false`, and the module creates no account.
+   > Task 2 opens sign-up for the time it takes to create the first one.
 
 2. The platform deploys a StatefulSet with a 10 Gi PersistentVolumeClaim into the GKE
    Autopilot cluster, provisions a Cloud SQL (PostgreSQL) database with its Secret
@@ -93,13 +92,15 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc,pvc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}/alive"   # expect: OK
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/alive"   # expect: OK
    ```
 
-2. The Vaultwarden web vault is accessible at `http://${EXTERNAL_IP}` in a browser.
+2. The Vaultwarden web vault is accessible at `$URL` in a browser. No account
+   exists yet and sign-up is closed. To create the first account, apply an **Update** with
+   `signups_allowed = true`, register, and apply an **Update** with `false` at once.
    There is no auto-generated admin credential stored in Secret Manager — the `/admin`
    panel is disabled by default and is only activated when `ADMIN_TOKEN` is supplied in
    `environment_variables` at deploy time.
@@ -126,7 +127,9 @@ export REGION="us-central1"           # the region you deploy into
 
 2. **Scale** by changing the min/max instance inputs and clicking **Update** on the deployment details page —
    the module owns the workload spec, so scaling is a configuration change, not a
-   manual `kubectl scale` (a manual edit would be reverted on the next apply).
+   manual `kubectl scale` (a manual edit would be reverted on the next apply). The maximum
+   is 1 by default: every container runs Vaultwarden's job scheduler, so with more than one
+   timed jobs such as reminder mails run once per container.
 
 3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a rolling update replaces the pods while the PVC
    retains all vault data.
@@ -142,11 +145,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. vaultwardendemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^vaultwarden" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -192,7 +202,7 @@ platform-level diagnostics and do not change with Vaultwarden releases.
 - **PVC not bound / pod stuck Pending:** check `kubectl describe pvc -n "$NS"` events
   for StorageClass or capacity issues.
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

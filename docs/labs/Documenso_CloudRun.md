@@ -28,8 +28,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running service, and complete Documenso's first-run
-  account setup.
+- Access and verify the running service, and sign in as its administrator.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and backups.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -67,12 +66,14 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15)
    database with its Secret Manager secrets (`NEXTAUTH_SECRET`,
-   `NEXT_PRIVATE_ENCRYPTION_KEY`, `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY`, an
-   HMAC key pair for optional S3 upload transport, and the database password),
-   a Cloud Storage `uploads` bucket, a Cloud Filestore (NFS) instance, builds
-   the custom container image, and runs a one-shot database-initialisation
-   job. First deploys take roughly **20–35 minutes** (Cloud SQL creation
-   dominates).
+   `NEXT_PRIVATE_ENCRYPTION_KEY`, `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY`, the
+   first administrator's password, and the database password), a Cloud Storage
+   `data` bucket, an NFS mount, builds the custom container image, and runs two
+   one-shot jobs: `db-init` (creates the database and its user) and
+   `documenso-first-admin` (creates the tables and the first administrator).
+   Documents are kept in the database; an `uploads` bucket with its own access
+   key is created only when you set `enable_s3_storage = true`. First deploys take
+   roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -90,17 +91,26 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the service is up. Documenso has no dedicated health endpoint, so
-   the startup probe only checks that the container is listening on its port —
-   verify readiness by hitting the app directly instead:
+1. Confirm the service is up. The startup probe only checks that the container is
+   listening on its port, so verify readiness by asking the app itself:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL"   # expect 200 (or a redirect to /signin)
+   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. Documenso provisions **no bootstrap admin
-   account** — the first person to complete sign-up through the app's own web
-   UI becomes the account owner. Create that account now.
+2. Open `$SERVICE_URL` in a browser. Sign-up is closed. Sign in as
+   the administrator the module made: the address is `admin_email`
+   (`admin@example.com` unless you set it) and the password is in the secret
+   named by the output `admin_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~documenso-admin-password" --format="value(name)" | head -1)"
+   ```
+
+   A site that already had an account when it was updated keeps its own accounts.
+
+   To let people register themselves, set `registration_open = true` via **Update**.
 
 3. Set `webapp_url` to the Cloud Run URL (or a custom domain once one is
    registered) via **Update**. Until it is set explicitly, the entrypoint
@@ -135,14 +145,14 @@ export REGION="us-central1"          # the region you deploy into
 3. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image builds (from
    `docker.io/documenso/documenso:${DOCUMENSO_VERSION}`) and a new revision
-   rolls out. Prisma migrations run automatically on container start — there
-   is no separate migrate job to run.
+   rolls out. Prisma migrations run automatically, in the `documenso-first-admin`
+   job and on container start — there is no separate migrate job to run.
 
 4. **Manage secrets and backups:**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~documenso"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init job
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, documenso-first-admin, backup jobs
    ```
 
 5. **Wire a production signing certificate** (recommended before real use): set
@@ -155,11 +165,18 @@ export REGION="us-central1"          # the region you deploy into
 6. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~documenso" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. documensodemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^documenso" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -197,7 +214,7 @@ platform-level diagnostics and do not change with Documenso releases.
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
-  DB password secret exists, and the `db-init` job completed. If
+  DB password secret exists, and the `db-init` and `documenso-first-admin` jobs completed. If
   `enable_cloudsql_volume` is left at this module's own default (`false`), the
   entrypoint does not get a Unix-socket `DB_HOST` and falls back to a direct-IP
   connection instead — set `enable_cloudsql_volume = true` if the app can't
@@ -206,22 +223,23 @@ platform-level diagnostics and do not change with Documenso releases.
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-documenso-first-admin" \
+    --project="$PROJECT" --region="$REGION"
   ```
 - **Image build failed:** review Cloud Build history for the failed build's log.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls & Sensible Defaults*
 section for setting-specific gotchas (including `enable_cloudsql_volume`
-defaulting `false` on this module, the immutability of `db_name`/`db_user`
-after first deploy, and never rotating `NEXT_PRIVATE_ENCRYPTION_KEY` in place).
+defaulting `false` on this module, and never rotating `NEXT_PRIVATE_ENCRYPTION_KEY` in place).
 
 ---
 
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
-Cloud SQL database, Secret Manager secrets, GCS buckets, Filestore instance, and Artifact Registry
-images. Resources owned by **Services_GCP** (the VPC, shared Cloud SQL, registry)
+Cloud SQL database, Secret Manager secrets, GCS buckets, and Artifact Registry
+images. Resources owned by **Services_GCP** (the VPC, shared Cloud SQL, NFS server, registry)
 are managed separately and are not removed here.
 
 ---
@@ -230,8 +248,8 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, uploads bucket, Filestore, and runs DB init |
-| 2 — Access & verify | Manual | Service responds; create the initial owner account in the UI; note the self-signed cert caveat |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, a storage bucket, an NFS mount, and runs DB init and the job that creates the administrator |
+| 2 — Access & verify | Manual | Service responds; sign in as the administrator; note the self-signed cert caveat |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, wire a production signing cert, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, `enable_cloudsql_volume`, init-job, build, and IAM issues |

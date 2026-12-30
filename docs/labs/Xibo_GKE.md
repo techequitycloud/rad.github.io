@@ -63,12 +63,11 @@ export REGION="us-central1"           # the region you deploy into
 1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **Xibo (GKE)** from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and review the inputs.
    Configure only what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Xibo_GKE)
-   documents every input by group, with defaults. **Decide on media persistence
-   now:** with the module's defaults Xibo's media library is not on a persistent
-   volume, and a StatefulSet's volume settings cannot be changed in place later. For
-   a deployment you intend to keep, set `stateful_pvc_enabled = true`,
-   `stateful_pvc_mount_path = "/var/www/cms/library"`, a `stateful_pvc_size` that
-   fits your media, and `max_instance_count = 1` (these may only be reachable in
+   documents every input by group, with defaults. The media library is on the
+   tenant's shared disk by default. For a disk of its own, set
+   `stateful_pvc_enabled = true`, `stateful_pvc_mount_path = "/var/www/cms/library"`
+   and a `stateful_pvc_size` that fits your media now, because these cannot be changed
+   in place later. Set `max_instance_count = 1` (these may only be reachable in
    Advanced mode; see Prerequisites). Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform builds the Xibo image (a thin wrapper over
@@ -123,13 +122,12 @@ export REGION="us-central1"           # the region you deploy into
    ```
 
 4. Open the CMS over **HTTPS** in a browser (session cookies are marked `Secure`,
-   so a login over plain HTTP does not stick). The image seeds a fixed `xibo_admin`
-   account; the module does not set its password. Sign in with the initial
-   credentials Xibo documents for its Docker image and **change the password
-   immediately**. The database password used by the CMS is in Secret Manager:
+   so a login over plain HTTP does not stick). Sign in as `xibo_admin`
+   with the generated password from Secret Manager:
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~xibo" --format="value(name)"
+   SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~xibo AND name~admin-password" --format="value(name)")
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
 ---
@@ -164,10 +162,17 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^xibo" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Custom domain.** If you serve the CMS on your own domain, also set
@@ -214,11 +219,10 @@ platform-level diagnostics and do not change with Xibo releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Uploaded media disappeared after a restart:** the library was not on a
-  persistent volume (Task 2, step 2). The fix is `stateful_pvc_enabled = true` with
-  `stateful_pvc_mount_path = "/var/www/cms/library"`; enabling it on an existing
-  deployment replaces the workload with a StatefulSet whose library starts empty, so
-  re-upload media afterwards.
+- **Uploaded media disappeared after a restart:** the library was not on a mounted
+  disk (Task 2, step 2). Deployments made before December 2026 had this fault: update
+  them. Check that `enable_nfs` is `true`. Files lost before the update must be
+  uploaded again.
 - **Login does not stick:** use the HTTPS URL; cookies are `Secure`.
 - **Players point at the wrong address:** check `server_name` in the `[startup]`
   line and set `CMS_SERVER_NAME` for a custom domain.

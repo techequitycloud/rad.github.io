@@ -393,7 +393,7 @@ Standard `ingress_settings`, `vpc_egress_setting`, `enable_iap` — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Off by default — Linkwarden uses a GCS volume instead for simplicity. |
-| `gcs_volumes` | `[]` (falls back to a built-in default) | A default "storage" volume mounted at `/data/data` is wired automatically unless you supply your own list, which fully replaces it. |
+| `gcs_volumes` | `[]` (falls back to a built-in default) | A default "storage" volume mounted at `/data/data` is wired automatically. Your own `gcs_volumes` are added to it. |
 
 ### Group 12 — Database Backend
 

@@ -86,25 +86,32 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s -o /dev/null -w "%{http_code}" "http://${EXTERNAL_IP}/"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s -o /dev/null -w "%{http_code}" "$URL/"
    # expect 200
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
    LibreChat's root path (`/`) returns HTTP 200 once the application is fully initialised
    and connected to MongoDB. If you receive a non-200 response, the pods may still be
    starting — wait for all pods to reach `Running 1/1` before diagnosing further.
 
-2. Open `http://${EXTERNAL_IP}` in a browser. The LibreChat login and registration page
-   appears. Register the initial admin account. After registration, navigate back to the
-   RAD platform and set `allow_registration = false`, then apply it via **Update** to prevent unauthorised
-   self-sign-ups on public deployments.
+2. Open `$URL` in a browser and sign in as
+   `admin@example.com` (or your `admin_email`) with the generated password. Nobody else can
+   register; to let people register, set `registration = "open"`.
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~librechat.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
 
 3. Confirm the auto-generated application secrets are in place:
 
@@ -195,8 +202,9 @@ platform-level diagnostics and do not change with LibreChat releases.
   MongoDB connection is established and assets load. The startup probe has a generous
   failure threshold — confirm with `kubectl describe pod` that the probe is counting
   failures but has not yet exceeded the threshold before diagnosing further.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -224,7 +232,7 @@ not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, MongoDB sidecar, secrets, and GCS uploads bucket |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; register initial admin account |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as administrator |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, MongoDB, startup-probe, scheduling, and image-pull issues |

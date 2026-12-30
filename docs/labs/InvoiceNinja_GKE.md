@@ -67,9 +67,9 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (MySQL 8.0) database with its Secret Manager secrets, a GCS bucket for
-   document storage (mounted via GCS Fuse), builds the container image, and runs two
-   one-shot initialisation jobs (`db-init` and `artisan-migrate`). First deploys take
-   roughly **20–35 minutes** (Cloud SQL creation dominates).
+   document storage (mounted via GCS Fuse), builds the container image, and runs three
+   one-shot initialisation jobs in order: `db-init`, `artisan-migrate` (the schema) and
+   `admin-create` (the administrator). First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
 
@@ -89,22 +89,32 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s -o /dev/null -w "%{http_code}" "http://${EXTERNAL_IP}"
-   # expect 200 or 302 (redirect to setup wizard on first visit)
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s -o /dev/null -w "%{http_code}" "$URL"
+   # expect 200 or 302 (redirect to the login page)
    ```
 
-2. Open `http://${EXTERNAL_IP}` in a browser. Invoice Ninja redirects to its **setup
-   wizard** on first visit. Enter your admin email address and a password of your
-   choice, then click **Submit**. The wizard completes the final schema bootstrap and
-   redirects to the login page.
+   The site is published through a Gateway with an HTTPS address on `nip.io`; its Service has no
+   external IP of its own. The Gateway can take 5–15 minutes after the deploy to answer, and its
+   certificate up to an hour. Meanwhile use `kubectl port-forward -n "$NS" svc/<service-name> 8080:80`
+   and `http://localhost:8080/health`.
 
-   > Note: Invoice Ninja does not store the admin password in Secret Manager. The only
-   > secret the module provisions is the application encryption key (`APP_KEY`). You
-   > can inspect it if needed:
+2. **Sign in.** Open `$URL` in a browser. There is no setup wizard and no open sign-up:
+   the `admin-create` job creates the administrator during the deployment. The e-mail is the
+   input `invoiceninja_admin_email` (default `admin@example.com`); the password is in the secret
+   `secret-<tenant><hash>-invoiceninja-admin-password`:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~invoiceninja-admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
+   ```
+
+   > Note: The module also creates the application encryption key (`APP_KEY`) and a secret
+   > ending in `-update-secret`. You can inspect the `APP_KEY` if needed:
    >
    > ```bash
    > APP_KEY_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -128,26 +138,33 @@ export REGION="us-central1"           # the region you deploy into
    the module owns the workload spec, so scaling is a configuration change, not a
    manual `kubectl scale` (a manual edit would be reverted on the next apply).
 
-3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a rolling update replaces the pods.
+3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds, the old pod stops and a new one starts (the site uses shared NFS storage), so expect a short interruption.
 
 4. **Manage secrets, storage, and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~invoiceninja"
-   kubectl get jobs -n "$NS"          # db-init and artisan-migrate jobs
+   kubectl get jobs -n "$NS"          # db-init, artisan-migrate, admin-create
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. invoiceninjademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^invoiceninja" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^invoiceninja" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -176,22 +193,23 @@ Durable techniques for the failure modes you are most likely to hit. These are
 platform-level diagnostics and do not change with Invoice Ninja releases.
 
 - **Pod not Ready / CrashLoopBackOff:** inspect events and logs. Invoice Ninja uses
-  HTTP probes on `/` against port 80 (nginx+PHP-FPM); a slow PHP-FPM start or a
+  HTTP probes on `/health` against port 80 (nginx+PHP-FPM); a slow PHP-FPM start or a
   missing `APP_KEY` secret often causes the startup probe to fail.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
-  DB password secret materialised into the namespace, and both initialisation jobs
-  completed successfully.
+  DB password secret materialised into the namespace, and all three initialisation
+  jobs completed successfully.
 - **Initialisation job failed:** inspect the job and its pod logs:
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and confirm with `kubectl get gateway -n "$NS"` that the Gateway has an
+  address and is `PROGRAMMED`.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -213,8 +231,8 @@ shared Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), secrets, GCS bucket, and runs DB init + migration |
-| 2 — Access & verify | Manual | Connect to the cluster; service responds; setup wizard sets admin credentials on first visit |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), secrets, GCS bucket, and runs DB init, migration and administrator creation |
+| 2 — Access & verify | Manual | Connect to the cluster; service responds; sign in as the generated administrator |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, scheduling, and image-pull issues |

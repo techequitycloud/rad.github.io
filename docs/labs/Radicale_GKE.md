@@ -82,10 +82,14 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 
    ```bash
    SERVICE=$(kubectl get svc -n "$NAMESPACE" -o name | grep radicale | head -1 | cut -d/ -f2)
-   EXTERNAL_IP=$(kubectl get svc "$SERVICE" -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+   GW_IP=$(kubectl get gateway -n "$NAMESPACE" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
    echo "Service: $SERVICE"
-   echo "IP:      $EXTERNAL_IP"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 ---
 
@@ -95,7 +99,7 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
 
    ```bash
    kubectl get pods -n "$NAMESPACE" -l app="$SERVICE"    # expect N/N Running, 0 restarts
-   curl -s "http://$EXTERNAL_IP/" -o /dev/null -w '%{http_code}\n'   # expect 302
+   curl -s "$URL/" -o /dev/null -w '%{http_code}\n'   # expect 302
    ```
 
 2. Radicale ships with **no built-in default admin account** — retrieve the
@@ -113,7 +117,7 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
    principal (expect `207 Multi-Status`):
 
    ```bash
-   curl -s -u "admin:$ADMIN_PASSWORD" -X PROPFIND "http://$EXTERNAL_IP/admin/" \
+   curl -s -u "admin:$ADMIN_PASSWORD" -X PROPFIND "$URL/admin/" \
      -H "Depth: 1" -o /dev/null -w '%{http_code}\n'
    ```
 
@@ -123,12 +127,12 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
    calendar directly — this works natively on GKE, unlike Cloud Run:
 
    ```bash
-   curl -s -u "admin:$ADMIN_PASSWORD" -X MKCOL "http://$EXTERNAL_IP/admin/my-calendar/" \
+   curl -s -u "admin:$ADMIN_PASSWORD" -X MKCOL "$URL/admin/my-calendar/" \
      -o /dev/null -w '%{http_code}\n'   # expect 201 Created
    ```
 
    If you deployed **without** a PVC, connect a CalDAV/CardDAV client
-   (Thunderbird, Apple Calendar, DAVx5) to `http://$EXTERNAL_IP/admin/` and
+   (Thunderbird, Apple Calendar, DAVx5) to `$URL/admin/` and
    you should see the pre-seeded **Default Calendar** and **Default Address
    Book**.
 
@@ -197,7 +201,7 @@ gcloud container clusters get-credentials <cluster-name> --region "$REGION" --pr
   kubectl logs -n "$NAMESPACE" job/<seed-default-collections-job-name>
   ```
 - **PVC stuck `Pending`:** check the StorageClass and regional quota.
-  `stateful_pvc_storage_class` defaults to `standard` (HDD) specifically to
+  `stateful_pvc_storage_class` defaults to `rad-hdd-rwo` (HDD) specifically to
   avoid the tight `SSD_TOTAL_GB` quota — if you overrode it to
   `standard-rwo`/`premium-rwo` (SSD), verify you have SSD quota headroom.
   ```bash

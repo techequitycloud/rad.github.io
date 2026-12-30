@@ -378,6 +378,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `nfs_mount_path` | `/opt/data` | The image's fixed data directory; the NFS share is mounted directly over it. |
 | `gcs_volumes` | `[]` | Auxiliary GCSFuse mounts only — never point one at `/opt/data` (SQLite is unsafe on GCSFuse). |
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |

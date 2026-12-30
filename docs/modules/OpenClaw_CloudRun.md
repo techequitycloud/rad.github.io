@@ -387,6 +387,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 10 — Load Balancer, CDN & Image Retention
 
 | Variable | Default | Description |
@@ -406,6 +408,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `true` | Keeps conversations, approved browsers, provider sign-ins and timed jobs on the shared disk. Without it they are lost at every restart. |
 | `gcs_volumes` | `[]` | Additional GCS Fuse mounts. The `openclaw-data` volume at `/data` is always appended. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
+
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
 
 ### Group 13 — Jobs & Scheduled Tasks
 

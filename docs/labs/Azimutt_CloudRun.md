@@ -132,8 +132,9 @@ export REGION="us-central1"          # the region you deploy into
    rolls out. Migrations run automatically on every boot
    (`/app/bin/migrate && /app/bin/server`), so an upgrade applies its schema
    changes on start — allow extra time on the first boot after a version bump.
-   Azimutt publishes no `:latest` tag (`application_version = "latest"` maps to
-   its `main` tag); pin to a specific release in production.
+   Azimutt publishes no numbered releases (`application_version = "latest"` means
+   the tested build of its `main` tag, fixed by digest), so the site does not
+   change version on its own.
 
 4. **Manage secrets:**
 
@@ -147,20 +148,55 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. azimuttdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^azimutt" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^azimutt" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
-6. **File uploads are ephemeral by default.** With the default
-   `FILE_STORAGE_ADAPTER = local`, uploads are written to the container's local
-   disk, not the provisioned Cloud Storage bucket — they do not survive a
-   redeploy or a scale-to-zero cold start. Project data itself (schemas,
-   diagrams, layouts, users) lives safely in Postgres.
+6. **Stored projects are kept in the storage bucket.** Azimutt keeps the content
+   of every project that is "stored in Azimutt" as a file in `./uploads`
+   (`FILE_STORAGE_ADAPTER = local`). Postgres holds only the project's row. The
+   module mounts the bucket `gcs-<service>-storage` at `/app/uploads` by default,
+   so the file survives a restart. See the mount:
+
+   ```bash
+   gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --format="yaml(spec.template.spec.volumes)"      # volume "storage" -> gcs-<service>-storage
+   ```
+
+   Prove that a file survives a restart: in Azimutt, create a project and save
+   it as "stored in Azimutt". List the bucket; the project's file is there:
+
+   ```bash
+   gcloud storage ls -r "gs://gcs-$SERVICE-storage/"
+   ```
+
+   Restart the service (apply any **Update** from the RAD platform, or leave it
+   unused until it scales to zero), then open the project again. Tested on a
+   real site on 25 December 2026: the project was still there, identical, after
+   a restart and after a second apply. With the earlier code, a stored project
+   could not be opened after a restart.
+
+   Your own `gcs_volumes` are added to this mount. It is left out only when
+   something else already sits at `/app/uploads` (your own volume with that
+   `mount_path`, or NFS mounted there); project files then live on that mount
+   instead. Checked in a plan, not on a running site.
+
+   **Existing sites:** project files saved before this update are inside the
+   container. They are lost when the update replaces the container. Nothing
+   copies them. Download every stored project from Azimutt before you apply the
+   update.
 
 ---
 
@@ -209,7 +245,7 @@ platform-level diagnostics and do not change with Azimutt releases.
   ```
 - **Image build failed:** review Cloud Build history for the failed build's log
   — the base tag comes from the `AZIMUTT_VERSION` build arg (`latest` maps to
-  `main`).
+  the tested build of `main`, fixed by digest).
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls* section for

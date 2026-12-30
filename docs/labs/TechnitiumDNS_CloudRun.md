@@ -9,35 +9,89 @@ description: "Hands-on lab: deploy TechnitiumDNS on Cloud Run in your own Google
 
 ## Overview
 
-**Estimated time:** 45–75 minutes
+**Estimated time:** core path (Tasks 1–2) about 20–30 minutes (there is no image build and no
+database to wait for); each feature lab 5–40 minutes; every lab end to end about 6–7 hours.
 
-> ⚠️ **Before you start:** this module deploys Technitium's **web admin console + REST API only**
-> (port 5380/HTTP). Technitium's core DNS resolver function (port 53/udp+tcp) **cannot** be exposed
-> through Cloud Run's HTTP(S)-only ingress. This lab covers managing DNS zones/records via the console —
-> it does NOT make this deployment usable as an actual DNS resolver from any client.
+Technitium DNS Server is an open-source, self-hosted authoritative and recursive DNS server with a
+web admin console and a REST API for managing zones, records, blocking lists and forwarders. The
+**TechnitiumDNS on Cloud Run** module deploys the official prebuilt image
+`technitium/dns-server:<application_version>` (default tag `latest`, copied into the project's
+Artifact Registry by the image mirroring step; there is no Cloud Build build) as a Cloud Run v2
+service (gen2, 1 vCPU / 512 MiB, request-based CPU) listening on port **5380**, scaling between
+zero and one instance. There is **no database** (`database_type = "NONE"`): Technitium keeps its
+zones, settings, admin account and logs as flat files under `/etc/dns`, and the module mounts a
+Cloud Storage bucket, `gcs-$SERVICE-config`, at `/etc/dns` with **GCS Fuse** so they survive a new
+revision. The TechnitiumDNS application configuration sets `DNS_SERVER_WEB_SERVICE_HTTP_PORT =
+5380` and `DNS_SERVER_LOG_FOLDER_PATH = /etc/dns/logs`, and creates one secret, a generated
+24-character admin password injected as `DNS_SERVER_ADMIN_PASSWORD`, which Technitium applies only
+on its very first boot to create the `admin` account. Everything else — networking, jobs,
+security and monitoring — comes from the App_CloudRun foundation.
 
-Technitium DNS Server is an open-source, self-hosted authoritative/recursive DNS server with a
-full-featured web console for managing zones, records, DNS-based blocking, and forwarders — no external
-database required. This lab takes you through the full operational lifecycle of the **TechnitiumDNS on
-Cloud Run** module on Google Cloud: deploy it, access and verify it, run it day-to-day, observe it,
-diagnose common problems, and tear it down.
+> **This deployment does not serve DNS.** A DNS server answers queries on port 53 (UDP and TCP).
+> Cloud Run accepts only HTTP(S) requests on one container port, so no DNS client can ever reach
+> this service, whatever you configure. What you get is Technitium's **web admin console and REST
+> API** on port 5380: you can create and edit zones, records, block lists and settings, but no
+> device can use the service as its resolver. Technitium's optional DNS-over-HTTPS service is a
+> separate listener that this module neither enables nor exposes; it was not tested.
 
-The lab focuses on operating the **Cloud Run module and the Google Cloud platform**, not on
-TechnitiumDNS's DNS-server product features. For the complete list of provisioned services and every
-configuration input (organised by group), see the
-[Configuration Guide](https://docs.radmodules.dev/docs/modules/TechnitiumDNS_CloudRun) — this lab
-deliberately does not duplicate that detail so it stays accurate over time.
+This lab is about operating the **Cloud Run module and the Google Cloud platform**, not
+Technitium's DNS features. It is many labs in one: everyone deploys and verifies a baseline, then
+you pick the feature labs you care about from the menu below.
+
+### How this lab is organised
+
+- **Part 1 — Core (Tasks 1–2).** Deploy a baseline with the defaults and verify it, including the
+  first sign-in as `admin` and a zone that survives a new revision. Everyone does this.
+- **Part 2 — Feature labs.** One lab per variable group on the deployment form, numbered by
+  group (Lab 4 = Group 4). After the baseline they are independent of each other and can be run
+  in any order. Each states its objective, time, cost and prerequisites, then walks you through
+  configure → apply → verify → explore → revert. Two groups (custom SQL, database) have
+  nothing to act on because there is no database; their labs explain why and show the guards.
+  The backup group copies Technitium's bucket instead of a database.
+- **Part 3 — Operate, observe, troubleshoot, tear down (Tasks 3–6).**
+
+### What was tested, and how
+
+This lab was put together from tests of the shared Foundation code and earlier deployments of this
+catalogue. Not every step was run again on this module. Each *Verify* step says what it rests on:
+
+- *Verified on* another module: the step was run there, and this module uses the same Foundation
+  code.
+- *Code only*: the step describes what the code does and has not been run.
+
+### Lab menu
+
+| Lab | Group | Objective (what you will be able to do) | Time | Adds cost? | External setup |
+|---|---|---|---|---|---|
+| Task 1 | 1 | Deploy TechnitiumDNS with defaults, sign in to the console as `admin`, and find every resource it created | 20–30 min | Baseline | None |
+| [Lab 2](#lab-2--deployment-environment--isolation-group-2) | 2 | Add alert recipients and cost labels, and run TechnitiumDNS as its own service account instead of the tenant-shared one | 20–25 min | No | Fence only: an organisation-level IAM role |
+| [Lab 3](#lab-3--application-identity-group-3) | 3 | Rename the app's display name/description, pin `application_version` to an exact tag and trace the new revision it produces | 15 min | No | None |
+| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Size CPU/memory, keep an instance warm, read the prebuilt-image settings, and see why one instance is the ceiling | 25–35 min | Small (only while an instance is kept warm) | None |
+| [Lab 5](#lab-5--ingress-vpc--iap-group-5) | 5 | Control who can reach the `run.app` URL, put Google sign-in in front of the admin console, and grant the service account an extra role | 15–30 min | No | IAP only: an OAuth consent screen |
+| [Lab 6](#lab-6--environment-variables--secrets-group-6) | 6 | Inject plain and Secret Manager environment variables, watch a credential-named variable get moved into Secret Manager automatically, and label/annotate the service | 20–30 min | No | Create one secret (shown) |
+| [Lab 7](#lab-7--backup--maintenance-group-7) | 7 | See what the scheduled backup copies when there is no database, and how to copy Technitium's `/etc/dns` out of its bucket | 10 min | No | None |
+| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Turn on Binary Authorization and read the policy back; walk through (or run) the GitHub → Cloud Build → Cloud Deploy pipeline | 20 min (BinAuthz) / 40+ min (CI/CD) | No | **[External setup required]** for CI/CD: GitHub repo + token or App installation |
+| [Lab 9](#lab-9--custom-initialisation--sql-group-9) | 9 | See why custom SQL scripts are refused on TechnitiumDNS, and what the NFS naming fields do | 5 min | No | None |
+| [Lab 10](#lab-10--cloud-armor-domains--artifact-registry-group-10) | 10 | Front the admin console with a global HTTPS load balancer, a WAF and CDN, on a nip.io or custom domain | 30–45 min | Yes (load balancer, Cloud Armor) | Custom domain only: DNS you control |
+| [Lab 11](#lab-11--cloud-storage--nfs-group-11) | 11 | Read the `/etc/dns` GCS Fuse mount back, add a bucket and a second mount, and prove a zone survives a new revision | 25 min | Small | CMEK options: a KMS key ring (auto-created) |
+| [Lab 12](#lab-12--database-backend-group-12) | 12 | Understand TechnitiumDNS's "no database" configuration, which database fields do nothing here, and the plan-time guards | 10 min | No | None |
+| [Lab 13](#lab-13--cron-jobs-additional-services--sidecars-group-13) | 13 | Add chained initialization jobs, a scheduled job that reads the `/etc/dns` bucket, and a sibling Cloud Run service | 30–40 min | Small | None |
+| [Lab 14](#lab-14--observability--health-group-14) | 14 | Read TechnitiumDNS's probes, see which probe fields are live, and add an uptime check and a custom alert | 20 min | Small (needs a warm instance) | None |
+| [Lab 15](#lab-15--access--networking-group-15) | 15 | Pin the VPC network by name instead of relying on discovery | 10 min | No | None |
+| [Lab 16](#lab-16--redis-cache-group-16) | 16 | See what the module injects when Redis is enabled — on an app that does not use it | 10 min | No | None |
+| [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Enable detailed audit logging, and attempt a VPC-SC perimeter, reading back whether it was really created | 20–30 min | Yes (log volume) | **[External setup required]** for VPC-SC: a GCP organisation |
 
 ## Objectives
 
 By the end of this lab you will be able to:
 
-- Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running console, including a first login and a zone-creation smoke test.
-- Perform day-2 operations — inspect, update, and manage secrets.
-- Observe the service with Cloud Logging and Cloud Monitoring.
-- Diagnose and resolve the most common deployment and runtime issues.
-- Tear the deployment down cleanly.
+- Deploy TechnitiumDNS from the RAD platform, sign in to its console as `admin`, and locate every
+  resource it provisions.
+- Explain what this deployment can and cannot do on Cloud Run (an admin console and REST API,
+  not a DNS resolver), and where its zones and settings live.
+- Change any group of settings on a running deployment, and prove each change took effect by
+  reading the deployed service, job, bucket, secret or policy back.
+- Operate, observe, troubleshoot and tear down the deployment.
 
 ## Prerequisites
 
@@ -49,8 +103,9 @@ By the end of this lab you will be able to:
 - **gcloud CLI** authenticated: `gcloud auth login` and `gcloud auth application-default login`.
 - **Project Owner** (or equivalent) IAM on the project.
 - **Bringing your own project?** Before the first deploy into it, the deployment confirmation dialog asks you to prove you control it (**Get verification code**, run the commands it shows as a project Owner, then **Verify**) and to give the RAD deployment service account the **Owner** role. A project RAD creates for you needs neither.
-- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input in the Configuration Guide — including the scaling and version inputs in the Day-2 tasks — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
+- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input — including everything in the feature labs — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
 - **RAD platform access** with permission to deploy modules into the project.
+- `curl` and `python3` on your workstation.
 
 Set these shell variables once; every task below reuses them:
 
@@ -59,104 +114,1647 @@ export PROJECT="<your-gcp-project-id>"
 export REGION="us-central1"          # the region you deploy into
 ```
 
+Task 1 adds `SERVICE`, `SERVICE_URL` and `ADMIN_SECRET`.
+
+## How to change settings in the feature labs
+
+- **Update with advanced mode.** On the **Deployments** page, open your deployment, click **Update**, tick **Enable advanced mode** so every group is shown, change the inputs the lab names, and submit. The update runs the same plan/apply pipeline as the first deploy, with real-time logs. The HCL snippets in each lab show the *values* to enter in the form; field names match the variable names.
+- **Update-safe vs not.** Fields flagged update-safe (the **Update-safe** column in each lab's settings table) can be changed on a running deployment. Changing an **unflagged** field raises a warning that the change may destroy or replace resources — for example a bucket, the database password, or the load balancer. Read the lab's *Step 2 — Apply* before confirming. When the deployment's **Enforce Update Safe** option is on, unflagged fields are read-only and the lab cannot be run until it is turned off.
+- **Plan-time rejection is expected and instructive.** Several labs ask you to submit an invalid combination on purpose (CDN without Cloud Armor, IAP without users). The update fails at *plan* with an error naming the variable and nothing is changed — that is the guardrail working.
+- **One lab at a time.** Apply, verify, then **Revert** before starting the next lab — unless a lab says a later one builds on it. A list you pass (jobs, buckets, volumes) replaces the list on the form, so repeat your own earlier entries and the form's default ones. The module's built-in jobs and volumes stay, unless you give an entry the same name.
+- **Verify by reading the deployed object back.** A green apply proves only that Terraform finished. Every *Verify* step reads the live service, job, bucket, secret or policy, or exercises the endpoint. Group tests on this module found several settings that applied cleanly and did nothing; the read-back is the only reliable signal.
+- **Group 0 variables are never shown on the form** — they are set by the platform or by a wrapper module. See the [Appendix](#appendix--group-0-platform-wiring-variables).
+
 ---
 
-## Task 1 — Deploy the module [Automated]
+## Task 1 — Deploy the baseline [Automated]
 
-1. In the RAD platform, open **Solutions → Solution Catalog → RAD modules**, then open **TechnitiumDNS (Cloud Run)** from the **Platform Modules** list, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and review the inputs.
-   Configure only what you need — the
-   [Configuration Guide](https://docs.radmodules.dev/docs/modules/TechnitiumDNS_CloudRun) documents
-   every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
+1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **TechnitiumDNS (Cloud Run)** from the **Platform Modules** list, and choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator). Set `project_id`, keep every other default, and click **Deploy Module**. Review the estimated cost in the **Deployment Confirmation** dialog and click **Submit** (if the dialog adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**). The deployment status page opens with real-time logs.
 
-2. The platform provisions a single Cloud Run v2 service running the official prebuilt
-   `technitium/dns-server` image, plus one Cloud Storage bucket (mounted at `/etc/dns`) and one
-   auto-generated admin-password secret. No database is provisioned. Since the image is prebuilt (no
-   Cloud Build step) and there is no database-initialisation job to wait for, a first deploy is
-   typically fast (roughly **3–7 minutes**).
+2. The platform creates the admin-password secret and the `config` bucket, copies the
+   `technitium/dns-server` image into Artifact Registry, and starts the service with the bucket
+   mounted at `/etc/dns`. There is no image build, no database and no initialization job, so a
+   first deploy into a project that already has Services_GCP takes only a few minutes; a project
+   that needs Services_GCP first takes longer.
 
-3. When it completes, discover the service with a name-agnostic filter (so the command keeps working
-   regardless of the deployment suffix):
+3. When it completes, discover the resources with name-agnostic filters, so the commands keep
+   working whatever the deployment suffix:
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
      --filter="metadata.name~technitiumdns" --format="value(metadata.name)" --limit=1)
    SERVICE_URL=$(gcloud run services describe "$SERVICE" \
      --project="$PROJECT" --region="$REGION" --format="value(status.url)")
-   echo "Service: $SERVICE"
-   echo "URL:     $SERVICE_URL"
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~technitiumdns-admin-password" --format="value(name.basename())" --limit=1)
+   echo "Service: $SERVICE"; echo "URL: $SERVICE_URL   (admin console only, not a DNS resolver)"
+   echo "Admin secret: $ADMIN_SECRET"
    ```
+
+   The secret is named after the tenant and the application
+   (`secret-<tenant><hash>-technitiumdns-admin-password`), not after the service, which is why the
+   filter matches on `technitiumdns-admin-password`.
+
+The baseline with defaults: 1 vCPU / 512 MiB, request-based CPU, `min_instance_count = 0`
+(scale to zero) and `max_instance_count = 1`, gen2, public ingress, no database
+(`database_type = "NONE"`), no NFS, no Redis, one secret, and two buckets: `gcs-$SERVICE-config`
+(added by the TechnitiumDNS configuration and mounted at `/etc/dns`) and `gcs-$SERVICE-backups`
+(always created by the foundation).
+
+Group 1 settings (shown on the form, set at deploy time):
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `project_id` | *(required)* | **No** | The GCP project ID into which all module resources are deployed. (e.g., 'my-project-123') |
+| `tenant_id` | `"demo"` | **No** | Tenant identifier used in resource naming. Shared by every module deployed to the same tenant in this project — reuse it to share that tenant's cloud resources, or change it to create a separate namespace. Must be 1-7 lowercase alphanumeric characters, no hyphens (e.g. prod, dev, t1) -- the cap is set by GCP's 30-character service-account ID limit. |
+| `region` | `"us-central1"` | **No** | GCP region for resource deployment (e.g., 'us-central1'). |
+
+## Task 2 — Access & verify the baseline [Manual]
+
+1. Check that the console answers. Technitium serves its console page at `/` without
+   authentication, so the probes and this check get a 200:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code} %{size_download}\n" "$SERVICE_URL/"
+   curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
+   ```
+
+   Expect `200` with a large body and `<title>Technitium DNS Server</title>`. *That is what the
+   2026-09-15 test record measured on this module; the 2026-08-18 baseline recorded the default configuration as PASS.* The
+   service scales to zero, so the first request after an idle period waits for a cold start.
+
+2. Check the start-up wiring:
+
+   ```bash
+   gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
+     | python3 -c "import json,sys; c=json.load(sys.stdin)['spec']['template']['spec']['containers'][0]; \
+   print([p['containerPort'] for p in c.get('ports', [])]); \
+   print([(m['name'], m['mountPath']) for m in c.get('volumeMounts', [])]); \
+   print({e['name']: e.get('value', '<secret>') for e in c['env'] if e['name'].startswith('DNS_SERVER')})"
+   ```
+
+   Expected: port `5380`; a volume mounted at `/etc/dns`; `DNS_SERVER_WEB_SERVICE_HTTP_PORT = 5380`,
+   `DNS_SERVER_LOG_FOLDER_PATH = /etc/dns/logs` and `DNS_SERVER_ADMIN_PASSWORD = <secret>`.
+
+3. Read the admin password and sign in:
+
+   ```bash
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Open `$SERVICE_URL` in a browser and sign in as **`admin`** with that password. The password is
+   applied **only on the first boot**, when `/etc/dns` holds no account yet; after that the
+   account lives in the bucket. Changing the password in the console is the only way to rotate it
+   — a new secret version is ignored by a running installation. Change it now if others can read
+   the secret.
+
+4. Prove the zone storage persists — the same check the 2026-09-15 record made. Sign in through
+   the REST API, create a zone and a record (the `/api/...` paths are Technitium's own API):
+
+   ```bash
+   PASS=$(gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT")
+   TOKEN=$(curl -s "$SERVICE_URL/api/user/login?user=admin&pass=$PASS" \
+     | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
+   curl -s "$SERVICE_URL/api/zones/create?token=$TOKEN&zone=lab.test&type=Primary"
+   curl -s "$SERVICE_URL/api/zones/records/add?token=$TOKEN&domain=www.lab.test&zone=lab.test&type=A&ipAddress=10.0.0.10"
+   gcloud storage ls -r "gs://gcs-$SERVICE-config/" | head -20     # zones/ and the config files
+   ```
+
+   Then force a new revision and read the zone back with a fresh sign-in:
+
+   ```bash
+   gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --update-env-vars=LAB_RESTART="$(date +%s)"
+   TOKEN=$(curl -s "$SERVICE_URL/api/user/login?user=admin&pass=$PASS" \
+     | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
+   curl -s "$SERVICE_URL/api/zones/records/get?token=$TOKEN&domain=www.lab.test&zone=lab.test"
+   ```
+
+   The record is still there. Checking the sign-in **and** the zone together matters: a lost
+   volume would make Technitium bootstrap a new `admin` with the same secret, so the sign-in alone
+   would still work while the zones were gone. (The next **Update** removes `LAB_RESTART`; that is
+   harmless.) *The 2026-09-15 record measured exactly this across a forced new revision.*
+
+5. Remember: **no client can resolve names against this deployment.** The zone you created is
+   served nowhere; only the console and API are reachable.
+
+What the baseline provisioned, in one view:
+
+```bash
+gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE" --format="value(metadata.name)"   # $SERVICE-files-export (the backup job, Lab 7)
+gcloud secrets list --project="$PROJECT" --filter="name~technitiumdns" --format="value(name.basename())"                           # the admin password
+gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"                                   # config, backups
+```
 
 ---
 
-## Task 2 — Access & verify [Manual]
+## Part 2 — Feature labs
 
-1. Confirm the service is healthy — the console root page responds as soon as the server binds its
-   port, with no database dependency to wait on:
+### Lab 2 — Deployment Environment & Isolation (Group 2)
 
-   ```bash
-   curl -s -o /dev/null -w '%{http_code} %{size_download}\n' "$SERVICE_URL/"
-   # expect 200 and a large body (the console's rendered HTML, not an empty response)
-   ```
+> **Objective:** route alerts to your team, label every resource for cost reporting, and run
+> TechnitiumDNS as its own least-privilege service account inside a shared project.
 
-2. Retrieve the auto-generated admin password:
+**You will:** add support users and labels · switch the runtime identity to a dedicated service
+account · read how the optional IAM-deny fence works and why it needs organisation-level access.
+**Time:** 20–25 min · **Cost:** none · **Prerequisites / external setup:** the fence needs
+`roles/iam.denyAdmin` and `roles/resourcemanager.tagAdmin`, and `iam.denyAdmin` can only be
+granted at **organisation** (or folder) scope — a project Owner alone cannot enable it.
 
-   ```bash
-   SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~admin-password" \
-     --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
-   ```
+#### Settings in this group
 
-3. Open `$SERVICE_URL` in a browser and log in as `admin` with that password. **Immediately change the
-   password from the console's own user-management page** — Technitium only reads
-   `DNS_SERVER_ADMIN_PASSWORD` on the very first boot, so rotating the Secret Manager value later has no
-   effect on the live console; the console's own change-password flow is the only way to rotate it going
-   forward.
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `support_users` | `[]` | Yes | Email addresses of users granted IAM access to the project and added as recipients for monitoring alerts. (e.g., ['admin@example.com']) |
+| `resource_labels` | `{}` | Yes | Key-value labels applied to all resources created by this module. (e.g., &#123; env = "prod", team = "engineering" }) |
+| `dedicated_service_account_id` | `""` | **No** | Run this application as its OWN service account (this account ID, 6-30 characters: lowercase letters, digits and hyphens) instead of the tenant-shared cloudrun-sa-&lt;tenant>. The dedicated account gets only the network, Cloud SQL client and logging roles project-wide, plus access to this application's own secrets, buckets and jobs, so it cannot read other applications' secrets and they cannot read its. Use it for any application that runs instructions influenced by untrusted input, such as an AI agent. Empty keeps the shared account. Switching a running deployment can break an app that relied on the shared account's project-wide grants. |
+| `fence_enabled` | `false` | **No** | Fences this application off inside a shared project: its secrets, buckets, service and jobs are tagged, and an IAM deny policy lets only its own service account and fence_administrators reach them, so the tenant-shared account loses its project-wide access to them. Requires dedicated_service_account_id. The deployer needs roles/resourcemanager.tagAdmin and roles/iam.denyAdmin. |
+| `fence_administrators` | `[]` | **No** | Email addresses of people who may still reach this application's fenced resources when fence_enabled is on: whoever deploys it, and break-glass administrators. (e.g., ['admin@example.com']) |
 
-4. Run a zone-creation smoke test to confirm the persisted `/etc/dns` volume actually works: in
-   **Zones → Add Zone**, create a simple primary zone (e.g. `example.test`), add an `A` record, save,
-   then **redeploy or restart the revision** and confirm the zone and record are still present —
-   proving the GCS-mounted config volume genuinely persists state across restarts.
+#### Step 1 — Configure
 
-5. Remember: **no client anywhere can resolve DNS queries against this deployment.** The console lets
-   you fully manage zone data, but only the web console/API is reachable — not port 53.
+```hcl
+support_users                = ["<your-email>"]                     # alerts + project access
+resource_labels              = { environment = "lab", team = "network" } # lowercase keys/values
+dedicated_service_account_id = "technitiumdns-lab-sa"   # 6–30 chars: lowercase, digits, hyphens
+fence_enabled                = false            # true only if you hold the org-level roles
+fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
+```
+
+#### Step 2 — Apply
+
+Expect new IAM bindings and the dedicated account (created on first use), notification channels
+and three alert policies, label changes on existing resources, and a **new revision** (the
+service account is part of the revision template). About 5–8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+# The revision runs as the dedicated account
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(spec.template.spec.serviceAccountName)"
+# expect: technitiumdns-lab-sa@<your-project-id>.iam.gserviceaccount.com
+
+# Its project-level roles are the narrow set
+gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
+  --filter="bindings.members~technitiumdns-lab-sa@" --format="value(bindings.role)"
+# expect roles such as cloudsql.client, compute.networkUser, logging.logWriter, vpcaccess.user
+
+# Labels landed
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format="value(metadata.labels)"
+gcloud storage buckets describe "gs://gcs-$SERVICE-config" --format="value(labels)"
+
+# Alert channels and policies for this service
+gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displayName)" | grep "$SERVICE"
+
+# TechnitiumDNS still works under the new identity (admin secret and config bucket reachable)
+curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
+```
+
+Then sign in again (Task 2, step 4): the zone you created is still listed, which proves the new
+identity can read the `config` bucket.
+
+#### Explore further
+
+- Compare with the tenant-shared account: list the roles of `cloudrun-sa-*` the same way. The
+  shared account has project-wide access to every app's secrets in the tenant; the dedicated one
+  is limited to this app's secrets, so it cannot read another app's credentials.
+- Read the admin secret's IAM policy to see the per-secret grant:
+  `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
+- **Fence (read-only walkthrough if you lack the org roles).** With `fence_enabled = true` the
+  plan first probes the deploying identity's permissions; if `iam.denyAdmin` or `tagAdmin` is
+  missing it **fails at plan time** with a message naming the missing permission, before
+  anything is created. When it succeeds you will see a tag key `fence-$SERVICE` bound to the
+  app's resources and a deny policy that blocks every principal except the dedicated account and
+  `fence_administrators`.
+
+#### Watch out for
+
+- Changing `dedicated_service_account_id` after the fact re-points every job and the service; do
+  it in a quiet period. Clearing it moves TechnitiumDNS back to the shared account. The new
+  identity also needs the `config` bucket; if it could not reach it, `/etc/dns` would not mount
+  and the revision would not start.
+- The dedicated account and its project roles **are deleted on destroy** (it is app-scoped); the
+  tenant-shared account is not.
+- `support_users` are real IAM grants on the project, not just email recipients.
+
+#### Revert
+
+```hcl
+dedicated_service_account_id = ""
+fence_enabled                = false
+fence_administrators         = []
+# keep support_users and resource_labels if you want alerts and labels for later labs
+```
+
+Reverting the account creates a new revision running as the shared account; the dedicated
+account is removed by the apply.
+
+*Dedicated service account verified on `Odoo_CloudRun`; the fence was not exercised there either (it needs organisation roles); not re-run on TechnitiumDNS.*
+
+---
+
+### Lab 3 — Application Identity (Group 3)
+
+> **Objective:** change how the application is named and versioned, and trace a version change
+> through to a new image and revision.
+
+**You will:** set a display name and description · pin `application_version` to an exact tag and
+watch a new revision roll out · confirm which name must never change.
+**Time:** 15 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `application_name` | `"technitiumdns"` | **No** | Internal identifier for the application. Used as a base name for the Cloud Run service, Artifact Registry repository, and Secret Manager secrets. (e.g., 'technitiumdns', 'technitiumdns-internal') |
+| `application_display_name` | `"TechnitiumDNS"` | Yes | Human-readable name for the application. Shown in the platform UI and Cloud Run console. (e.g., 'TechnitiumDNS', 'TechnitiumDNS Internal') |
+| `application_description` | see `variables.tf` | Yes | Brief description of the application's purpose. (e.g., 'Technitium DNS Server admin console on Cloud Run') |
+| `application_version` | `"latest"` | Yes | Version tag applied to the container image. Use a 'v'-prefixed tag (e.g., 'latest', 'v2.11.0'). |
+
+#### Step 1 — Configure
+
+```hcl
+application_display_name = "TechnitiumDNS (lab)"                 # free text
+application_description  = "Technitium DNS admin console - lab"   # becomes the Cloud Run service description
+application_version      = "<an exact technitium/dns-server tag from Docker Hub>"   # default "latest"
+```
+
+**What the TechnitiumDNS fields in this group do:**
+
+- `application_display_name` is the name shown in the platform and on the monitoring dashboard.
+- `application_description` is passed to the TechnitiumDNS application configuration, and the
+  foundation uses that value as the Cloud Run service description.
+- `application_version` is the tag of the prebuilt `technitium/dns-server` image. There is no
+  build: the foundation mirrors `technitium/dns-server:<application_version>` into Artifact
+  Registry and deploys it. Copy the exact tag from Docker Hub; the example in the table's
+  description (`v2.11.0`) is not a Technitium version.
+- `application_name` (`technitiumdns`) is the base of every resource name — see *Watch out for*.
+
+#### Step 2 — Apply
+
+**Update** with advanced mode. A version change mirrors the new tag (a minute or two) and
+creates a new revision; the description updates the service in place. Zones and settings are in
+the `config` bucket, not in the container, so a new revision keeps them.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(description,spec.template.spec.containers[0].image)"
+# Technitium DNS admin console - lab   …/technitium/dns-server:<your tag> (or its digest)
+gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="table(metadata.name,metadata.creationTimestamp,status.conditions[0].status)"
+```
+
+Then sign in: your zones are still listed, and the console's dashboard shows the running
+Technitium version. *Version change and new revision verified on `App_CloudRun`; a prebuilt image verified on Homepage
+(2026-11-18 representative run); not re-run on TechnitiumDNS.*
+
+#### Explore further
+
+- With the default `latest`, the tag does not tell you what is running. Read the image digest
+  from the revision instead:
+  `gcloud run revisions describe <revision> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`.
+
+#### Watch out for
+
+- **Never change `application_name` (or `tenant_id`) after the first deploy**, even though the form does not warn. Both are embedded in every resource name; a change creates a brand-new service, buckets and secret and orphans or destroys the old ones — including `gcs-$SERVICE-config`, which holds every zone and the admin account.
+- `application_name` plus `tenant_id` must fit the 63-character naming budget — a plan-time check rejects names that are too long.
+- A tag that does not exist fails the mirroring step; the service keeps its previous revision.
+- Going back to an older version after an upgrade is untested; copy the `config` bucket first
+  (Lab 7).
+
+#### Revert
+
+```hcl
+application_display_name = "TechnitiumDNS"
+application_version      = "latest"
+# application_description: restore the default shown in variables.tf
+```
+
+---
+
+### Lab 4 — Runtime & Scaling (Group 4)
+
+> **Objective:** size TechnitiumDNS's container, decide between scale-to-zero and a warm
+> instance, and read how the prebuilt image is sourced.
+
+**You will:** raise CPU/memory and keep an instance warm · label and annotate the service · read
+the image-source switch and the inactive build settings · see why one instance is the ceiling.
+**Time:** 25–35 min · **Cost:** small — only while `min_instance_count = 1` keeps an instance
+warm · **Prerequisites:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `deploy_application` | `true` | **No** | Controls whether the Cloud Run service is deployed. Set to false to provision supporting infrastructure only without deploying the TechnitiumDNS container. |
+| `container_image_source` | `"prebuilt"` | **No** | Determines how the container image is sourced. Defaults to 'prebuilt' — the official technitium/dns-server image works unmodified with env-var configuration, so no custom Cloud Build wrapper is needed. 'custom' is accepted for forward-compatibility (e.g. to build a variant with baked-in blocklists) but this module ships no Dockerfile by default. |
+| `container_image` | `"technitium/dns-server"` | Yes | Full URI of the container image to deploy. Defaults to the official Technitium DNS Server image from Docker Hub. Override to use a custom-built image or a mirrored copy. (e.g., 'us-docker.pkg.dev/my-project/my-repo/technitiumdns:latest') |
+| `container_build_config` | see `variables.tf` | Yes | Build configuration for Cloud Build when container_image_source is 'custom'. Not used by the default 'prebuilt' source. Example: &#123; enabled = true, dockerfile_path = "Dockerfile", context_path = ".", build_args = &#123;}, artifact_repo_name = "" }. |
+| `enable_image_mirroring` | `true` | Yes | Mirrors the container image into Artifact Registry before deployment. Recommended to avoid GitHub Container Registry rate limits in production. |
+| `cpu_limit` | `"1000m"` | Yes | CPU limit allocated to each container instance. (e.g., '1000m', '2000m') |
+| `memory_limit` | `"512Mi"` | Yes | Memory limit allocated to each container instance. (e.g., '512Mi', '1Gi', '2Gi') |
+| `min_instance_count` | `0` | Yes | Minimum number of Cloud Run container instances. Set to 0 to enable scale-to-zero. The admin console is request/response only (no background scheduler), so 0 (scale-to-zero) is the sensible default. Valid range: 0–1000. |
+| `max_instance_count` | `1` | Yes | Maximum number of Cloud Run container instances allowed to run concurrently. Valid range: 1–1000. |
+| `container_port` | `5380` | Yes | TCP port that the application listens on inside the container. TechnitiumDNS's web admin console defaults to 5380. |
+| `container_protocol` | `"http1"` | Yes | HTTP protocol version used by the Cloud Run service. Use 'http1' for standard HTTP/1.1 or 'h2c' for HTTP/2 cleartext. |
+| `execution_environment` | `"gen2"` | Yes | Cloud Run execution environment generation. Use 'gen2' (recommended) for faster startup and improved networking. |
+| `timeout_seconds` | `300` | Yes | Maximum duration in seconds that Cloud Run allows for a single request. Valid range: 0–3600. (e.g., 300) |
+| `cpu_always_allocated` | `false` | Yes | When true, the Cloud Run container is allocated CPU at all times. The TechnitiumDNS web admin console is a plain request/response app with no background scheduler or WebSocket stream, so the module default is false (request-based billing, scale-to-zero when idle). |
+| `enable_cloudsql_volume` | `false` | Yes | Mounts the Cloud SQL instance on the Cloud Run service as a volume exposing a Unix domain socket for socket connections to Cloud SQL. The entrypoint resolves socket paths to TCP localhost automatically. |
+| `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Filesystem path inside the container where the Cloud SQL Auth Proxy Unix socket is mounted. (e.g., '/cloudsql') |
+| `traffic_split` | `[]` | Yes | Defines traffic allocation across Cloud Run revisions for canary or blue-green deployments. All entries must sum to exactly 100. Leave empty to send all traffic to the latest revision. |
+| `service_annotations` | `{}` | Yes | Custom annotations applied to the Cloud Run service resource. |
+| `service_labels` | `{}` | Yes | Custom labels applied specifically to the Cloud Run service resource. |
+
+**Why the defaults are what they are.** Only the console is reachable, so there is no traffic
+to serve between admin sessions: `min_instance_count = 0` scales to zero after about 15 idle
+minutes, and `cpu_always_allocated = false` bills CPU only while a request is served. The cost is
+a cold start on the first visit. `max_instance_count = 1` keeps a single writer on `/etc/dns`,
+which sits on a GCS Fuse mount that provides no locking between instances.
+
+**One caveat on scale-to-zero.** The descriptions of `min_instance_count` and
+`cpu_always_allocated` say the console has no background scheduler. Technitium does do timed
+work of its own (for example, refreshing block lists on a schedule); at `min_instance_count = 0`
+there is no instance to do it between visits. This was not measured on the module, and with DNS
+unreachable it affects only what the console shows.
+
+**The image fields in this group.**
+
+- `container_image_source = "prebuilt"` (default) deploys `container_image`
+  (`technitium/dns-server`) at the tag `application_version`, copied into Artifact Registry
+  because `enable_image_mirroring = true`. There is no Dockerfile in the TechnitiumDNS module, so
+  `"custom"` has nothing to build; the foundation refuses a custom source without a Dockerfile at
+  plan time. *Untested on this module.*
+- `container_build_config` is used only by `"custom"`; its default `enabled = false` keeps the
+  build off.
+- `container_port = 5380` matches `DNS_SERVER_WEB_SERVICE_HTTP_PORT`, which the TechnitiumDNS
+  configuration fixes at `5380`. If you change the port, also set
+  `DNS_SERVER_WEB_SERVICE_HTTP_PORT` to the same value in `environment_variables` (Lab 6), or the
+  probes call a port Technitium is not listening on. Upstream documents its `DNS_SERVER_*`
+  variables as first-run settings, so on an existing `/etc/dns` the stored setting may win.
+  *Untested.*
+- `deploy_application = false` provisions everything except the Cloud Run service itself.
+
+#### Step 1 — Configure
+
+```hcl
+cpu_limit           = "1000m"
+memory_limit        = "1Gi"                     # headroom for large block lists
+min_instance_count  = 1                         # no cold starts; bills one instance continuously
+timeout_seconds     = 600
+service_labels      = { tier = "network" }
+service_annotations = { "lab/owner" = "<your-name>" }
+```
+
+#### Step 2 — Apply
+
+**Update**. A new revision is created (resources, scaling, labels and annotations are part of the
+template). The bucket is untouched. About 3–5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
+  | grep -E "cpu:|memory:|minScale|maxScale|cpu-throttling|timeoutSeconds|tier|lab/owner|execution-environment"
+```
+
+Expected: `memory: 1Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'true'`
+(request-based CPU), `execution-environment: gen2`, `timeoutSeconds: 600`, plus your label and
+annotation. *Verified on `App_CloudRun`; the
+2026-08-18 test record applied group 4 on TechnitiumDNS and passed.*
+
+#### Explore further
+
+- `cpu_always_allocated = true` keeps CPU allocated between requests; together with
+  `min_instance_count = 1` it lets Technitium's own timed work run at full speed between visits.
+- Try `min_instance_count = 2` with `max_instance_count = 1` to see the plan-time validation.
+
+#### Watch out for
+
+- Do not raise `max_instance_count` or use `traffic_split`: both can put two instances on the
+  same `/etc/dns`.
+- `execution_environment = "gen1"` is not supported for GCS Fuse volumes; keep `gen2`.
+- `enable_cloudsql_volume = true` is refused at plan time (it needs a database), and
+  `cloudsql_volume_mount_path` and `container_protocol` have nothing to act on here.
+
+#### Revert
+
+```hcl
+cpu_limit           = "1000m"
+memory_limit        = "512Mi"
+min_instance_count  = 0
+timeout_seconds     = 300
+service_labels      = {}
+service_annotations = {}
+```
+
+---
+
+### Lab 5 — Ingress, VPC & IAP (Group 5)
+
+> **Objective:** control which networks can reach the admin console's `run.app` URL, require a
+> Google sign-in before anyone reaches it, and give the service account an extra role.
+
+**You will:** restrict ingress and observe the distinct 404 · choose an egress mode · read (or
+apply) IAP and see the plan-time guardrails · add an IAM role to the runtime service account.
+**Time:** 15 min (ingress/egress); +15 min for IAP · **Cost:** none · **Prerequisites / external
+setup:** IAP needs an **OAuth consent screen (OAuth brand)** in the project, created in the
+Cloud Console (APIs & Services → OAuth consent screen) — gcloud can no longer create one on new
+projects. A brand cannot be deleted once created.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `ingress_settings` | `"all"` | Yes | Controls which traffic sources are permitted to reach the Cloud Run service. (e.g., 'all', 'internal', 'internal-and-cloud-load-balancing') |
+| `vpc_egress_setting` | `"PRIVATE_RANGES_ONLY"` | Yes | Controls which outbound traffic is routed through the VPC network. |
+| `enable_iap` | `false` | **No** | Enables Identity-Aware Proxy (IAP) to require Google identity authentication before users can access the TechnitiumDNS admin console. Strongly recommended — the console otherwise relies solely on its own admin password. |
+| `iap_authorized_users` | `[]` | Yes | Individual users or service accounts granted access through IAP. Only applies when enable_iap is true. (e.g., ['user:alice@example.com']) |
+| `iap_authorized_groups` | `[]` | Yes | Google Groups granted access through IAP. Only applies when enable_iap is true. (e.g., ['group:engineering@example.com']) |
+| `additional_cloudrun_sa_roles` | `[]` | Yes | Extra IAM roles to grant the Cloud Run service account in addition to the standard set. |
+
+#### Step 1 — Configure
+
+Start with ingress (no external setup):
+
+```hcl
+ingress_settings   = "internal"           # only VPC / Google-internal callers
+vpc_egress_setting = "PRIVATE_RANGES_ONLY"
+```
+
+#### Step 2 — Apply
+
+In-place update, about 2 minutes. No storage changes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(metadata.annotations['run.googleapis.com/ingress'])"   # expect internal
+curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
+# expect: <title>404 Page not found</title>  (the internal-ingress rejection)
+```
+
+Then set `ingress_settings = "all"` again and confirm `/` answers 200 again. *Verified on
+`App_CloudRun`; the 2026-08-18 test
+record applied group 5 on TechnitiumDNS and passed.*
+
+#### Explore further
+
+- **IAP** (needs the consent screen):
+
+  ```hcl
+  enable_iap            = true
+  iap_authorized_users  = ["user:<your-email>"]
+  iap_authorized_groups = []
+  ```
+
+  Verify: an unauthenticated `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"`
+  now returns **403**, while a browser signed in as an authorised user reaches the Technitium
+  login. `gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION"`
+  shows the IAP service agent as invoker and no `allUsers`.
+- **Guardrails, without a brand:** set `enable_iap = true` with no users, or in a project with no
+  consent screen. The plan fails before anything changes. This is deliberate: enabling IAP
+  removes public access in the same apply, so a later failure would leave the app
+  reachable by nobody.
+- `vpc_egress_setting = "ALL_TRAFFIC"` sends TechnitiumDNS's outbound calls (block-list
+  downloads, recursive lookups the console triggers) through Cloud NAT. Check the service still
+  serves 200.
+
+#### Watch out for
+
+- The three 404s look alike but mean different things: `404 Page not found` = internal ingress;
+  Google's `Error 404 (Not Found)!!1` page = missing invoker permission; Technitium's own response =
+  wrong path.
+- IAP and Cloud CDN are mutually exclusive — do not combine IAP with Lab 10's `enable_cdn`.
+- IAP adds a Google sign-in in front of the console; Technitium still asks for its own `admin`
+  login behind it. IAP also covers the REST API, so a script calling `/api/...` must then carry
+  an IAP identity token. IAP is a good fit here: only administrators need the console.
+
+#### Revert
+
+```hcl
+ingress_settings      = "all"
+vpc_egress_setting    = "PRIVATE_RANGES_ONLY"
+enable_iap            = false
+iap_authorized_users  = []
+iap_authorized_groups = []
+```
+
+Disabling IAP restores the public invoker binding.
+
+**`additional_cloudrun_sa_roles`** adds project-level IAM roles to the service account the
+revision runs as (the tenant-shared one, or the dedicated one from Lab 2). TechnitiumDNS calls no
+Google API, so it needs none; the field exists for apps that do. To see it work:
+
+```hcl
+additional_cloudrun_sa_roles = ["roles/monitoring.viewer"]
+```
+
+```bash
+SA=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(spec.template.spec.serviceAccountName)")
+gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
+  --filter="bindings.members~$SA" --format="value(bindings.role)" | grep monitoring.viewer
+```
+
+The role is granted to the whole account, so with the tenant-shared account every app in the
+tenant gains it — prefer the dedicated account (Lab 2) first. Set the list back to `[]` to
+remove it. *Code only; not exercised in a recorded test.*
+
+---
+
+### Lab 6 — Environment Variables & Secrets (Group 6)
+
+> **Objective:** deliver configuration and credentials to the container the right way, and see the module protect a credential you put in the wrong place.
+
+**You will:** add plain environment variables · reference an existing Secret Manager secret · watch a credential-named plain variable get converted into a secret · add a custom service annotation and service labels.
+**Time:** 20–30 min · **Cost:** none · **Prerequisites / external setup:** create one secret (Step 1).
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `environment_variables` | `{}` | Yes | Plain-text environment variables injected into the Cloud Run revision at runtime. Use for non-sensitive TechnitiumDNS configuration, e.g. &#123; DNS_SERVER_DOMAIN = "dns.example.com", DNS_SERVER_FORWARDERS = "1.1.1.1,8.8.8.8" }. See github.com/TechnitiumSoftware/DnsServer/blob/master/DockerEnvironmentVariables.md for the full DNS_SERVER_* list. |
+| `secret_environment_variables` | `{}` | Yes | Secret Manager secret references injected as environment variables. Map of environment variable name to Secret Manager secret name. The DNS_SERVER_ADMIN_PASSWORD secret is already injected automatically by TechnitiumDNS_Common; use this for additional secrets (e.g. SSO client secret). |
+| `protect_sensitive_environment_variables` | `true` | Yes | Moves any non-empty `environment_variables` entry whose name looks like a credential (`…PASSWORD`, `…SECRET`, `…TOKEN`, `…API_KEY`, …) into Secret Manager and injects it as a secret under the same name. Hidden in RAD-managed projects. |
+| `secret_rotation_period` | `"2592000s"` | Yes | Rotation period for secrets managed by Secret Manager. Specified as a duration in seconds with an 's' suffix. Set to null to disable rotation notifications. (e.g., '2592000s' for 30 days) |
+| `secret_propagation_delay` | `30` | Yes | Time in seconds to wait after a secret is created before proceeding. Valid range: 0–300. (e.g., 30) |
+
+#### Step 1 — Configure
+
+Create the secret the service will reference (a user-managed replica in your region, which satisfies location-restricting org policies):
+
+```bash
+printf 'lab-demo-value' | gcloud secrets create lab-api-key --project="$PROJECT" \
+  --replication-policy=user-managed --locations="$REGION" --data-file=-
+```
+
+Then set:
+
+```hcl
+environment_variables = {
+  LAB_NOTE     = "hello"                # plain configuration
+  LAB_PASSWORD = "not-a-real-secret"    # credential-named: will be moved into Secret Manager
+}
+secret_environment_variables = { API_KEY = "lab-api-key" }               # existing secret by NAME
+service_annotations          = { "lab.example.com/owner" = "platform-team" }  # NOT run.googleapis.com/*
+service_labels               = { tier = "frontend" }
+secret_propagation_delay     = 45
+```
+
+#### Step 2 — Apply
+
+**Update**. Creates one new secret for `LAB_PASSWORD`, IAM grants on both secrets, and a new revision (~3 min).
+
+#### Step 3 — Verify
+
+```bash
+# Plain vs secret-backed variables on the live revision
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A4 -E "LAB_NOTE|LAB_PASSWORD|API_KEY|DNS_SERVER"
+# expect LAB_NOTE with a plain value; LAB_PASSWORD, API_KEY and DNS_SERVER_ADMIN_PASSWORD with valueFrom.secretKeyRef
+
+# The secret the module created for LAB_PASSWORD
+gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())"
+
+# The service account was granted access to your secret
+gcloud secrets get-iam-policy lab-api-key --project="$PROJECT" --format="table(bindings.role,bindings.members)"
+
+# Annotation and labels
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(metadata.annotations,metadata.labels)" | grep -E "lab.example.com|tier"
+```
+
+`LAB_PASSWORD`'s value no longer appears anywhere in the service description — only a secret reference does — yet the container still sees `LAB_PASSWORD=not-a-real-secret`. *Verified on `App_CloudRun`; not re-run on TechnitiumDNS.*
+
+#### Explore further
+
+- Reference a secret that does not exist (`{ MISSING = "no-such-secret" }`) and read the failure — referenced secrets must exist before deployment.
+- Change `secret_rotation_period` to `"604800s"` (7 days) and check the secret the module created for `LAB_PASSWORD`: `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Try `"604800"` without the `s` to see the plan-time format check.
+- Name a variable `SMTP_PASSWORD_SECRET_NAME`: names like `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` and `*_PUBLIC_KEY` are deliberately left as plain text.
+
+#### Watch out for
+
+- A `run.googleapis.com/…` key in `service_annotations` fails the apply — those are system annotations.
+- Secret values are read at **instance start**; adding a new secret version does not reach running instances until a new instance starts.
+- **`DNS_SERVER_*` variables are first-run settings.** The table's examples
+  (`DNS_SERVER_DOMAIN`, `DNS_SERVER_FORWARDERS`) are Technitium's own variables, which upstream
+  documents as applied when no configuration exists yet. On a deployment whose `/etc/dns` already
+  holds a configuration, change those settings in the console instead. The same is true of the
+  admin password: a new version of the admin secret does not change the `admin` login.
+- `secret_rotation_period` only schedules a notification; nothing is rotated.
+- **Never set `PORT`.** Cloud Run sets it from `container_port` and rejects a revision that defines it.
+
+#### Revert
+
+Set `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, and apply. Then delete the secret you created yourself: `gcloud secrets delete lab-api-key --project="$PROJECT"`. The module-created `LAB_PASSWORD` secret is removed by the apply.
+
+---
+
+### Lab 7 — Backup & Maintenance (Group 7)
+
+> **Objective:** see what the foundation's scheduled backup copies on a module without a
+> database, and how to take a copy of Technitium's `/etc/dns` yourself.
+
+**You will:** find the files backup job and its schedule · see what `backup_retention_days`
+does here · learn what an import does here · copy the `config` bucket.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `backup_schedule` | `"0 2 * * *"` | Yes | Cron expression defining when the automated database backup job runs. Leave empty to disable scheduled backups. (e.g., '0 2 * * *' for daily at 02:00 UTC) |
+| `backup_retention_days` | `7` | Yes | Number of days to retain backup files in the GCS backup bucket. (e.g., 7, 30) |
+| `enable_backup_import` | `false` | **No** | Triggers a one-time database import job during deployment. Configure backup_source, backup_file, and backup_format before enabling. |
+| `backup_source` | `"gcs"` | **No** | Source system from which the backup file is retrieved. Use 'gcs' or 'gdrive'. Only used when enable_backup_import is true. |
+| `backup_file` | `"backup.sql"` | **No** | Filename of the backup to import. Only used when enable_backup_import is true. (e.g., 'backup.sql') |
+| `backup_format` | `"sql"` | Yes | Format of the backup file to be imported. (e.g., 'sql', 'gz', 'tar', 'auto') |
+
+**What applies here.** With `database_type = "NONE"` the foundation finds no Cloud SQL instance, so
+it creates no `db-export` job. Because this site has a bucket of its own, it creates the job
+`$SERVICE-files-export` instead, and the scheduler `$SERVICE-backup-schedule` starts it at
+`backup_schedule`. The job copies the files of `gcs-$SERVICE-config` into `files/config/` of the
+backups bucket `gcs-$SERVICE-backups`; a site without a folder on the shared disk gets no
+`backups/backup-<time>.tar.gz` archive, only this copy. `backup_retention_days` has nothing to
+remove on this site: the backup job removes archives older than that many days, and a site with only
+buckets has none; the running copy in `files/` is never pruned. `enable_backup_import = true` is no
+longer refused at plan time; the end of Step 3 says what it does here. `backup_source`,
+`backup_file` and `backup_format` are only read by an import.
+
+#### Step 1 — Configure
+
+```hcl
+backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
+```
+
+#### Step 2 — Apply
+
+**Update**. Only the backup job's retention setting changes; the
+service is not touched. About 1 minute.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
+gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" | grep "$SERVICE"                       # $SERVICE-backup-schedule
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle            # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
+```
+
+Do not submit `enable_backup_import = true` on this running site. Before the files backup existed
+the plan refused it (*"enable_backup_import = true requires database_type to be set to a valid
+database engine (not "NONE")."*); now the update creates the job `$SERVICE-files-import` and runs
+it. A site without a folder on the shared disk has no archive, so `backup_file` can stay as it is:
+the job copies each bucket back from `files/<bucket>/` of the site's backups bucket, and only when
+none of the site's buckets holds a file. On this running site, whose bucket holds files, it stops
+with *"ERROR: bucket … already holds files. Files that are there are never replaced. Nothing has
+been changed."* (or, while no backup has run yet, with *"… holds no copy of a bucket of this site,
+so there is nothing to restore."*) and the update fails. To restore, deploy a new site with
+`deploy_application = false`, copy the folder `files/` of the old site's backups bucket into the new
+one (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), then update with
+`deploy_application = true` and `enable_backup_import = true`; see *A site that has only buckets* in
+the [App_CloudRun guide](../modules/App_CloudRun.md). *Read from the foundation's code
+(`App_CloudRun/files_backup.tf` and its two scripts); not run on TechnitiumDNS. The "no database"
+configuration is proven on `App_CloudRun`.*
+
+**Protecting your zones.** Everything Technitium keeps is in `gcs-$SERVICE-config`: the server
+configuration, the `admin` account (`auth.config`), every zone file under `zones/`, and the logs
+under `logs/`. Copy it before risky changes:
+
+```bash
+gcloud storage cp -r "gs://gcs-$SERVICE-config/*" "gs://gcs-$SERVICE-backups/manual-$(date +%Y%m%d)/"
+gcloud storage ls -r "gs://gcs-$SERVICE-backups/" | head -20
+```
+
+To restore, copy the files back into the `config` bucket and force a new revision (Task 2,
+step 4 shows how). Technitium's console also has its own settings backup and restore (upstream
+feature). *Neither restore path was tested here.*
+
+#### Watch out for
+
+- `backup_retention_days` applies only to the backup job's own archives in `backups/`: a copy you put into the backups bucket yourself is never removed by it. Copy elsewhere for long-term retention.
+- The backups bucket and the `config` bucket are both deleted with the deployment
+  (`force_destroy`). Download a copy before you tear down.
+- `auth.config` holds the admin account; treat a copy of the bucket as a credential. The
+  nightly copy in `files/config/` of the backups bucket holds it too.
+
+#### Revert
+
+```hcl
+backup_retention_days = 7
+enable_backup_import  = false
+```
+
+---
+
+### Lab 8 — CI/CD & GitHub Integration (Group 8)
+
+> **Objective:** switch Binary Authorization on for the service, see what it does and does not do, and understand (or run) the GitHub-driven build and Cloud Deploy promotion pipeline.
+
+**You will:** enable Binary Authorization and read the setting back from the service · see a plan-time guard on the Cloud Deploy toggles · *(external)* connect a GitHub repository and build on push · *(external)* promote a release through dev → staging → prod.
+**Time:** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Cost:** none (Cloud Deploy stages add services) · **Prerequisites / external setup:** **[External setup required]** for CI/CD only — a GitHub repository you control and either a Personal Access Token (scopes `repo`, `admin:repo_hook`) or a Cloud Build GitHub App installation ID. Binary Authorization needs nothing external.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cicd_trigger` | `false` | Yes | Enables a Cloud Build trigger that automatically builds and deploys the application when code is pushed to the configured GitHub repository. |
+| `github_repository_url` | `""` | Yes | `https://github.com/ORG/REPO`. |
+| `github_token` | `""` | Yes | GitHub Personal Access Token (PAT) used to authenticate Cloud Build to the GitHub repository. |
+| `github_app_installation_id` | `""` | Yes | Installation ID of the Cloud Build GitHub App. Preferred for organisation-level repositories. |
+| `cicd_trigger_config` | see `variables.tf` | Yes | Advanced configuration for the Cloud Build trigger. Only used when enable_cicd_trigger is true. |
+| `enable_cloud_deploy` | `false` | **No** | Switches the CI/CD pipeline to a managed Google Cloud Deploy pipeline. Requires enable_cicd_trigger = true. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of promotion stages for the Cloud Deploy delivery pipeline. Only used when enable_cloud_deploy is true. Removing a stage from the list deletes the database of that stage. |
+| `cicd_enable_cloud_deploy` | `false` | Yes | Controls whether the CI/CD Cloud Build trigger creates Google Cloud Deploy releases (true) or updates the Cloud Run service directly (false). |
+| `enable_binary_authorization` | `false` | **No** | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
+
+#### Step 1 — Configure
+
+Binary Authorization (no external setup):
+
+```hcl
+enable_binary_authorization = true
+```
+
+`binauthz_evaluation_mode` is declared on this module (group 0) but **not forwarded** by
+`TechnitiumDNS_CloudRun/main.tf`, so the foundation's default (`ALWAYS_ALLOW`) applies whatever
+you set; Binary Authorization is recorded on the service but nothing is blocked.
+
+CI/CD (external — only if you have a repository and credentials):
+
+```hcl
+enable_cicd_trigger   = true
+github_repository_url = "https://github.com/<your-org>/<your-repo>"
+github_token          = "<your-github-pat>"        # or github_app_installation_id = "<installation-id>"
+cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
+```
+
+#### Step 2 — Apply
+
+**Update**. `enable_binary_authorization` is not update-safe: the service is updated with a Binary Authorization policy reference and the image is signed (~5 min). CI/CD adds the connection, repository link and trigger (~3 min).
+
+#### Step 3 — Verify
+
+```bash
+# Binary Authorization is set on the service
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i "binary-authorization"
+# expect run.googleapis.com/binary-authorization: default
+
+# The project policy and its evaluation mode
+gcloud container binauthz policy export --project="$PROJECT"
+gcloud container binauthz attestors list --project="$PROJECT"
+```
+
+If you configured CI/CD:
+
+```bash
+gcloud builds triggers list --project="$PROJECT" --region="$REGION" --format="table(name,disabled)"
+# push a commit to the matching branch, then:
+gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="table(id,status,createTime)"
+```
+
+Expect a trigger whose name contains your tenant and application name. *Binary Authorization verified on `App_CloudRun`; the 2026-08-18 test record applied group 8 on TechnitiumDNS and passed; the GitHub pipeline is external setup and is not part of either record.*
+
+TechnitiumDNS deploys a prebuilt image and the module ships no Dockerfile, so a CI/CD trigger
+has nothing of the module's own to build: the repository you connect must hold the Dockerfile
+you want built (for example `FROM technitium/dns-server:<tag>`).
+
+#### Explore further
+
+- **Guard rails.** Submit `cicd_enable_cloud_deploy = true` alone, then `enable_cloud_deploy = true` without `enable_cicd_trigger`: both fail at plan with an explicit message.
+- **Cloud Deploy** *(external)*: with the trigger working, set `enable_cloud_deploy = true` and `cicd_enable_cloud_deploy = true`. Inspect `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` and the stage services `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. Promotion into `prod` waits for approval (`require_approval = true`).
+
+#### Watch out for
+
+- A stricter policy (`REQUIRE_ATTESTATION`) is set in `Services_GCP`, not here. It counts for the whole project and refuses every image that has not been signed by each attestor in the policy, rollbacks included.
+- Cloud Deploy is a **second code path**: each stage has its own service and jobs. Whether each stage gets its own `/etc/dns` mount on TechnitiumDNS has not been tested; check the stage services' volumes before configuring a stage.
+- The GitHub token is needed only for the first connection; it is then kept in Secret Manager.
+
+#### Revert
+
+Set `enable_binary_authorization = false` (and `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` if you set them). The service drops its policy reference; the trigger and pipeline are removed. The attestor and the signing key belong to the whole project and are not removed.
+
+---
+
+### Lab 9 — Custom Initialisation & SQL (Group 9)
+
+> **Objective:** see that custom SQL scripts need a database, and that the module refuses them
+> rather than silently doing nothing.
+
+**You will:** submit the feature and read the plan-time refusal · learn what the NFS fields
+filed in this group do.
+**Time:** 5 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_custom_sql_scripts` | `false` | **No** | Runs custom SQL scripts from a GCS bucket against the application database after provisioning. |
+| `custom_sql_scripts_bucket` | `""` | Yes | Name of the GCS bucket containing the SQL scripts to execute. Required when enable_custom_sql_scripts is true. |
+| `custom_sql_scripts_path` | `""` | Yes | Path prefix within the GCS bucket from which SQL scripts are synchronised and executed. Required when enable_custom_sql_scripts is true. |
+| `custom_sql_scripts_use_root` | `false` | Yes | Executes the custom SQL scripts as the root database user. Only used when enable_custom_sql_scripts is true. |
+| `nfs_volume_name` | `"nfs-data-volume"` | Yes | Cloud Run volume name used for the NFS mount. (e.g., 'nfs-data-volume') |
+| `nfs_instance_name` | `""` | **No** | Name of an existing NFS GCE VM to use. Leave empty to auto-discover or create one. |
+| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for the inline NFS GCE VM. The deployment ID is appended to ensure uniqueness. (e.g., 'app-nfs') Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
+
+Custom SQL scripts run against the app's Cloud SQL database. TechnitiumDNS has none — its zones
+are files in the `config` bucket.
+
+The NFS fields in this group belong with Lab 11: `nfs_instance_name` targets a specific NFS
+server VM instead of auto-discovering the Services_GCP one, `nfs_instance_base_name` names an
+inline NFS VM in a standalone deployment, and `nfs_volume_name` is the name of the volume in the
+revision. All three are forwarded to the foundation but are read only when `enable_nfs = true`,
+which TechnitiumDNS leaves off.
+
+#### Step 1 — Configure
+
+```hcl
+enable_custom_sql_scripts = true
+custom_sql_scripts_bucket = "<any-bucket>"
+custom_sql_scripts_path   = "sql"
+```
+
+#### Step 2 — Apply
+
+**Update**. The plan fails: *"enable_custom_sql_scripts = true requires database_type to be set to
+a valid database engine (not "NONE")."* Nothing is changed. `custom_sql_scripts_use_root` is read
+only by that job.
+
+#### Step 3 — Verify
+
+The deployment's last operation shows the plan failure and the service still serves its current
+revision (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"` → `200`). *The guard is in the
+foundation's validation; "no database" is proven on `App_CloudRun`.*
+
+#### Revert
+
+```hcl
+enable_custom_sql_scripts = false
+custom_sql_scripts_bucket = ""
+custom_sql_scripts_path   = ""
+```
+
+---
+
+### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10)
+
+> **Objective:** put the TechnitiumDNS admin console behind a global HTTPS load balancer with a
+> web application firewall, optional CDN and a hostname with a managed certificate.
+
+**You will:** enable Cloud Armor (which builds the load balancer and switches ingress) · reach
+the console on an automatic `nip.io` hostname · prove XSS and SQL-injection probes are blocked · turn
+on CDN.
+**Time:** 30–45 min (certificate provisioning dominates) · **Cost:** yes — a global forwarding
+rule, a static IP and a Cloud Armor policy bill while they exist · **Prerequisites / external
+setup:** none for `nip.io`; a custom domain needs DNS you control.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cloud_armor` | `false` | **No** | Enables a Cloud Armor WAF security policy fronted by a Global HTTPS Load Balancer. |
+| `admin_ip_ranges` | `[]` | Yes | List of IP CIDR ranges permitted for administrative access. (e.g., ['203.0.113.0/24']) |
+| `application_domains` | `[]` | Yes | List of custom domain names to associate with the Cloud Armor Load Balancer. Only used when enable_cloud_armor is true. (e.g., ['analytics.example.com']) |
+| `enable_cdn` | `false` | Yes | Enables Cloud CDN on the Global HTTPS Load Balancer. Only used when enable_cloud_armor is true. |
+| `max_images_to_retain` | `7` | Yes | Maximum number of the most recent container images to keep in Artifact Registry. Set to 0 to disable. (e.g., 7) |
+| `delete_untagged_images` | `true` | Yes | When true, automatically deletes untagged container images from Artifact Registry.  NOTE: this applies ONLY to an inline-created repository. In a Foundation deployment, Services_GCP provides a SHARED Artifact Registry and owns its cleanup policy, so this value has NO effect there -- verified live: setting 7 days left the repo's policy at Services_GCP's 30. |
+| `image_retention_days` | `30` | Yes | Number of days after which container images are eligible for deletion from Artifact Registry. Set to 0 to disable age-based deletion. (e.g., 30)  NOTE: this applies ONLY to an inline-created repository. In a Foundation deployment, Services_GCP provides a SHARED Artifact Registry and owns its cleanup policy, so this value has NO effect there -- verified live: setting 7 days left the repo's policy at Services_GCP's 30. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_cloud_armor  = true
+admin_ip_ranges     = ["203.0.113.0/24"]   # replace with your office/VPN range
+application_domains = []                    # empty: use the automatic nip.io hostname
+enable_cdn          = true                  # static assets cached at the edge
+```
+
+#### Step 2 — Apply
+
+Expect about 15–17 new resources (security policy, NEG, backend service, URL map, global IP,
+certificate, HTTPS proxy, forwarding rules) and an ingress change on the service. The apply takes
+5–10 minutes; the managed certificate then needs to become `ACTIVE`, which can take another
+15–60 minutes.
+
+#### Step 3 — Verify
+
+```bash
+LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
+LB_HOST="$(echo "$LB_IP" | tr . -).nip.io"; echo "https://$LB_HOST"
+
+# Policy exists and is ATTACHED to the backend (an unattached policy protects nothing)
+gcloud compute backend-services describe "$SERVICE-backend" --global --project="$PROJECT" \
+  --format="value(securityPolicy,enableCDN)"
+gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
+  --format="table(rules[].priority,rules[].action,rules[].match.config.srcIpRanges)"
+
+# The console through the load balancer (after the certificate is ACTIVE)
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/"                      # 200
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/?q=%3Cscript%3Ealert(1)%3C/script%3E"  # 403
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/?id=1%27%20OR%20%271%27=%271"          # 403
+
+# The run.app URL is now closed (ingress is LB-only)
+curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                            # 404
+```
+
+Expected: `securityPolicy` points at `$SERVICE-waf-policy`, `enableCDN` is `True`, the rules
+include your admin range, SQLi/XSS/LFI/RCE preconfigured rules and a rate-based ban, and the two
+probe URLs return **403**. *Verified on `Odoo_CloudRun`; not re-run on TechnitiumDNS.*
+
+#### Explore further
+
+- **Custom domain:** create an `A` record for `dnsadmin.<your-domain>` pointing at `LB_IP`, then set
+  `application_domains = ["dnsadmin.<your-domain>"]`. Watch the certificate with
+  `gcloud certificate-manager certificates list --project="$PROJECT"` until it is `ACTIVE`.
+- HTTP on port 80 redirects to HTTPS while preserving the host:
+  `curl -sI "http://$LB_HOST/" | grep -i location`.
+- Check CDN hits with `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` on repeated requests.
+- `enable_cdn = true` with Cloud Armor off fails the plan; try it to see the guard.
+
+#### Watch out for
+
+- **WAF rules take about 5–10 minutes to propagate** after the apply; probes may return 200
+  until then. Wait before concluding the policy is not working.
+- Point your browser and any API scripts at the load-balancer hostname once Cloud Armor is on;
+  the `run.app` URL is closed.
+- The OWASP rules inspect query strings and bodies. Technitium's console sends its changes as API
+  calls with the values in the query string, so a record value that looks like script or SQL can
+  trip a rule and return 403; read the load balancer's request log for the rule that fired. *Not
+  tested on TechnitiumDNS.*
+- The module sets no CDN cache policy of its own, so Cloud CDN's defaults decide what is cached.
+  The console is an authenticated admin UI, so CDN gains little here; check the headers above before relying on it.
+- The uptime check (Lab 14) moves to the load-balancer hostname when Cloud Armor is on.
+- `image_retention_days`, `max_images_to_retain` and `delete_untagged_images` cannot prune the
+  shared Artifact Registry that Services_GCP owns (see the table).
+- Do not combine CDN with IAP (Lab 5).
+- **The load balancer does not make DNS reachable.** It is an HTTPS load balancer for the
+  console only; port 53 is still not served.
+
+#### Revert
+
+```hcl
+enable_cloud_armor  = false
+enable_cdn          = false
+admin_ip_ranges     = []
+application_domains = []
+```
+
+Reverting deletes the load balancer, policy, certificate and IP and sets ingress back to your
+`ingress_settings` value (`all`). Remove any DNS record you created.
+
+---
+
+### Lab 11 — Cloud Storage & NFS (Group 11)
+
+> **Objective:** read back the GCS Fuse mount that holds Technitium's state, add a bucket and a
+> second mount, and prove a zone survives a new revision.
+
+**You will:** read the `/etc/dns` mount from the revision · add a bucket and a read-only mount
+beside it · do a change → new revision → read-back.
+**Time:** 25 min · **Cost:** small · **Prerequisites / external setup:** the two CMEK options
+create a KMS key ring and keys; they were not exercised in the group test.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `create_cloud_storage` | `true` | **No** | Controls whether the module provisions GCS buckets defined in storage_buckets. |
+| `storage_buckets` | `[]` | **No** | Additional GCS buckets to provision alongside the deployment. The TechnitiumDNS config bucket (mounted at /etc/dns) is automatically created; leave as default unless you need additional buckets. |
+| `enable_nfs` | `false` | **No** | Provisions a shared network folder (NFS) and mounts it into the Cloud Run service. Requires gen2 execution environment. |
+| `nfs_mount_path` | `"/mnt/nfs"` | **No** | Filesystem path inside the container where the NFS volume is mounted. Only used when enable_nfs is true. (e.g., '/mnt/nfs') |
+| `gcs_volumes` | `[]` | **No** | Additional GCS buckets to mount as filesystem volumes inside the container using GCS Fuse. The TechnitiumDNS config bucket (mounted at /etc/dns) is automatically added. |
+| `manage_storage_kms_iam` | `false` | **No** | When true, creates a CMEK KMS keyring and grants the GCS service account the Cloud KMS encrypter/decrypter role. |
+| `enable_artifact_registry_cmek` | `false` | **No** | When true, creates an Artifact Registry KMS key and enables at-rest encryption of container images with a customer-managed key. |
+
+**How TechnitiumDNS uses this group.** The TechnitiumDNS configuration adds one bucket,
+`gcs-$SERVICE-config` (through the module's own bucket list, so it exists whatever you put in
+`storage_buckets`), and mounts it with GCS Fuse at `/etc/dns`, read-write. Technitium keeps
+everything there: the server configuration, `auth.config`, the zone files and (because
+`DNS_SERVER_LOG_FOLDER_PATH = /etc/dns/logs`) its logs.
+
+**Your `gcs_volumes` entries are added to that mount.** The foundation joins your list and the
+module's own by `name` (`App_CloudRun/modules.tf`, `final_gcs_volumes_raw`). Only an entry named
+`config` replaces the `/etc/dns` mount, so do not use that name. With another path, Technitium
+writes a fresh first-run configuration on the container's own disk, and your zones and password
+changes are gone from view (they are still in the bucket). *Read from the code; not exercised in a
+test.*
+
+#### Step 1 — Configure
+
+```hcl
+create_cloud_storage = true
+storage_buckets = [
+  { name_suffix = "lab-files", versioning_enabled = true },   # a new bucket
+]
+gcs_volumes = [
+  # bucket_name empty = derived from the storage_buckets entry with the same name
+  { name = "lab-files", bucket_name = "", mount_path = "/mnt/lab-files", readonly = true },
+]
+```
+
+#### Step 2 — Apply
+
+Creates `gcs-$SERVICE-lab-files` and a new revision with two volumes. About 3–5 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
+  | grep -E "bucketName|mountPath|readOnly"
+# expect the config bucket at /etc/dns and the lab-files bucket at /mnt/lab-files
+```
+
+**Change → new revision → read-back.** In the console, add a record to the `lab.test` zone from
+Task 2 (or create the zone now). The update you just applied made a new revision; sign in again
+and the record is still listed. It is also in the bucket:
+
+```bash
+gcloud storage ls -r "gs://gcs-$SERVICE-config/zones/"
+```
+
+*GCS Fuse mounts verified on `Odoo_CloudRun`;
+a zone and record surviving a forced new revision on TechnitiumDNS were measured in the
+2026-09-15 test record.*
+
+#### Explore further
+
+- `manage_storage_kms_iam = true` encrypts the buckets with a customer-managed key; check with
+  `gcloud storage buckets describe "gs://gcs-$SERVICE-config" --format="value(default_kms_key)"`.
+- `enable_nfs = true` would mount the shared NFS share at `nfs_mount_path` (`/mnt/nfs`), which
+  Technitium does not use. *Untested.*
+
+#### Watch out for
+
+- A write through GCS Fuse can take a moment to appear in the bucket: the GKE variant of this
+  module showed a new zone file appearing shortly after the API had answered `ok`. Wait before
+  listing the bucket.
+- Removing an entry from `storage_buckets` deletes that bucket and its contents (`force_destroy`
+  defaults to true). The `config` bucket is added by the module and is not affected.
+- **Do not name a `gcs_volumes` entry `config`.** With another path it moves Technitium onto the
+  revision's ephemeral filesystem with no error. After an update that touched this field, read the
+  mounts back (Step 3) and check `/etc/dns` is still listed.
+- Custom `mount_options` on your entries reach the foundation unchanged;
+  leave them out unless you need them, because they replace the default `implicit-dirs`.
+
+#### Revert
+
+```hcl
+storage_buckets = []     # DELETES gs://gcs-<SERVICE>-lab-files and its objects
+gcs_volumes     = []     # the module's own /etc/dns mount stays
+```
+
+---
+
+### Lab 12 — Database Backend (Group 12)
+
+> **Objective:** understand the module's "no database" configuration and the guards that keep it
+> consistent.
+
+**You will:** confirm there is no Cloud SQL database or proxy · see the plan refuse rotation ·
+learn which fields in this group do nothing on this module, and use the one that does.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `database_type` | `"NONE"` | **No** | Database engine. TechnitiumDNS has no external database (zones/config/logs are local flat files under /etc/dns), so this defaults to NONE. (e.g., 'NONE') |
+| `application_database_name` | `"technitiumdns"` | Yes | Name of the database to create within the Cloud SQL instance. Inert — no database is provisioned when database_type is NONE. (e.g., 'technitiumdns') NOTE: this value does NOT name the database. Both Foundations derive the real database name from the SERVICE NAME alone (database_name_full, with hyphens replaced by underscores), so the database is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no database and renames nothing. |
+| `application_database_user` | `"technitiumdns"` | Yes | Username of the database user created for the application. Inert — no database is provisioned when database_type is NONE. (e.g., 'technitiumdns') NOTE: this value does NOT name the database user. Both Foundations derive the real user from the SERVICE NAME alone (database_user_full, with hyphens replaced by underscores), so the user is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no user and renames nothing. |
+| `database_password_length` | `32` | **No** | Length in characters of the randomly generated database user password. Valid range: 16–64 characters. (e.g., 32) WARNING: changing this on a RUNNING deployment breaks database authentication. It regenerates the password in Terraform and writes a new Secret Manager version while the database still holds the previous one, and the old version is destroyed, so there is no rollback. Every database connection then fails until the db-create job is re-run manually (it is idempotent). This is NOT the same path as enable_auto_password_rotation, which deploys a rotation job and honours rotation_propagation_delay_sec; a length change has no propagation step at all. Set it once, at first deploy. |
+| `enable_auto_password_rotation` | `false` | Yes | Deploys an automated database password rotation job. Requires secret_rotation_period to be set. |
+| `rotation_propagation_delay_sec` | `90` | Yes | Number of seconds to wait after a database password rotation event before restarting the Cloud Run service. (e.g., 90) |
+| `sql_instance_name` | `""` | **No** | Name of an existing Cloud SQL instance to use. Leave empty to auto-discover a Services_GCP-managed instance. |
+| `sql_instance_base_name` | `"app-sql"` | Yes | Base name for the inline Cloud SQL instance created when no existing instance is found. The deployment ID is appended to ensure uniqueness. (e.g., 'app-sql') |
+| `db_password_env_var_name` | `""` | Yes | Additional environment variable name to expose the database password secret alongside the standard DB_PASSWORD. Leave empty to use DB_PASSWORD only. |
+| `db_host_env_var_name` | `""` | Yes | Additional environment variable name to expose the database host alongside the standard DB_HOST. Leave empty to use DB_HOST only. |
+| `db_user_env_var_name` | `""` | Yes | Additional environment variable name to expose the database user alongside the standard DB_USER. Leave empty to use DB_USER only. |
+| `db_name_env_var_name` | `""` | Yes | Additional environment variable name to expose the database name alongside the standard DB_NAME. Leave empty to use DB_NAME only. |
+| `db_port_env_var_name` | `""` | Yes | Additional environment variable name to expose the database port alongside the standard DB_PORT. Leave empty to use DB_PORT only. |
+| `service_url_env_var_name` | `""` | Yes | Additional environment variable name to expose the Cloud Run service URL alongside the standard CLOUDRUN_SERVICE_URL. Leave empty to use CLOUDRUN_SERVICE_URL only. |
+| `enable_postgres_extensions` | `false` | Yes | Enables installation of PostgreSQL extensions listed in postgres_extensions after the database is provisioned. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
+| `postgres_extensions` | `[]` | Yes | List of PostgreSQL extensions to install in the application database after provisioning. Requires enable_postgres_extensions = true. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
+| `enable_mysql_plugins` | `false` | Yes | Enables installation of MySQL plugins. Not applicable — TechnitiumDNS has no database. Not shown in the form: this setting has no effect; the app brings its own list of database plugins. |
+| `mysql_plugins` | `[]` | Yes | List of MySQL plugins to install. Not applicable — TechnitiumDNS has no database. Not shown in the form: this setting has no effect; the app brings its own list of database plugins. |
+
+**What applies here.** The TechnitiumDNS configuration fixes `database_type = "NONE"`, and the
+Cloud Run foundation takes the database type from the application configuration, not from the
+form: `database_type` is forwarded by `TechnitiumDNS_CloudRun/main.tf` and then discarded, so
+changing it provisions nothing. With no database, the foundation creates no database, user,
+password secret or database jobs, so in this group:
+
+- `application_database_name` and `application_database_user` change nothing (their own
+  descriptions say so).
+- `database_password_length`, `enable_auto_password_rotation` and
+  `rotation_propagation_delay_sec` act on a password that does not exist.
+- `sql_instance_name` and `sql_instance_base_name` name a Cloud SQL instance to use or create;
+  none is used.
+- The `db_*_env_var_name` fields add aliases for database variables that have no database
+  behind them.
+- `enable_postgres_extensions`/`postgres_extensions` and `enable_mysql_plugins`/`mysql_plugins`
+  install extensions or plugins into a database of that engine; both toggles are refused at plan
+  time here.
+- **`service_url_env_var_name` is the one live field**: it adds a variable with the service's own
+  URL. Technitium does not read it, but it shows the mechanism.
+
+#### Step 1 — Configure
+
+```hcl
+service_url_env_var_name = "LAB_PUBLIC_URL"   # live: injects the service URL
+```
+
+Then, separately, submit each of these and read the plan error (nothing is changed):
+
+```hcl
+enable_auto_password_rotation = true     # refused: needs a database engine
+enable_postgres_extensions    = true     # refused: needs a PostgreSQL engine
+```
+
+#### Step 2 — Apply
+
+**Update**. The first change creates a new revision with the extra variable. The other two fail
+at plan with *"enable_auto_password_rotation = true requires database_type to be set to a valid
+database engine (not "NONE")."* and *"enable_postgres_extensions = true requires database_type to
+be a PostgreSQL variant …"*.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A1 -E "LAB_PUBLIC_URL|CLOUDRUN_SERVICE_URL"
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
+  | grep -c -E "cloudsql|DB_PASSWORD"                                                            # 0
+```
+
+Expected: `LAB_PUBLIC_URL` set to the service's `https://…run.app` URL, and no Cloud SQL volume
+or database password. *`database_type = "NONE"` with `enable_cloudsql_volume = false` is
+proven on `App_CloudRun`.*
+
+#### Watch out for
+
+- The plan-time guards read the form's `database_type`. Setting it to an engine would let these
+  features past their checks while the foundation still provisions no database; leave it at
+  `NONE`.
+
+#### Revert
+
+```hcl
+service_url_env_var_name      = ""
+enable_auto_password_rotation = false
+enable_postgres_extensions    = false
+```
+
+---
+
+### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13)
+
+> **Objective:** run your own work beside TechnitiumDNS — one-time jobs, a scheduled job and a
+> sibling Cloud Run service — and see how the sibling's URL reaches the main container.
+
+**You will:** add a chained pair of initialization jobs · add a nightly job that reads the
+`/etc/dns` bucket · deploy a sibling service and see its URL injected.
+**Time:** 30–40 min · **Cost:** small (one extra service, scale-to-zero) · **Prerequisites:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `initialization_jobs` | `[]` | Yes | List of Cloud Run jobs executed once during deployment to initialise the application. TechnitiumDNS needs no database-init job (no external database); this list is passed through unchanged for any custom bootstrap job you wish to add (e.g. pre-seeding zones). |
+| `cron_jobs` | `[]` | Yes | List of recurring scheduled tasks deployed as Cloud Run jobs triggered by Cloud Scheduler. |
+| `additional_services` | `[]` | Yes | List of additional Cloud Run services deployed alongside the main application. |
+
+TechnitiumDNS has **no default initialization job** — the admin account is created by Technitium
+itself on first boot — so `initialization_jobs` is entirely yours. The TechnitiumDNS
+configuration copies each entry through, filling defaults for anything you leave out (1 vCPU /
+512 MiB, 1200 s timeout, one retry, `execute_on_apply = false`). Jobs can mount the module's
+volumes by name (`mount_gcs_volumes = ["config"]`), but should only read them while the service
+is running.
+
+#### Step 1 — Configure
+
+```hcl
+initialization_jobs = [
+  { name = "lab-first", description = "First lab job"
+    image = "alpine:3.19", execute_on_apply = true
+    command = ["/bin/sh", "-c"], args = ["echo 'lab first job ran'"]
+    cpu_limit = "1000m", memory_limit = "512Mi" },        # Cloud Run Jobs floor: 1 vCPU / 512Mi
+  { name = "lab-second", description = "Runs after lab-first"
+    image = "alpine:3.19", execute_on_apply = true, depends_on_jobs = ["lab-first"]
+    command = ["/bin/sh", "-c"], args = ["echo 'lab second job ran'"]
+    cpu_limit = "1000m", memory_limit = "512Mi" },
+]
+cron_jobs = [{
+  name = "zones-check", schedule = "17 3 * * *", image = "alpine:3.19"
+  command = ["/bin/sh", "-c"], args = ["ls -l /etc/dns /etc/dns/zones"]
+  mount_gcs_volumes = ["config"]                          # the module's /etc/dns volume, by name
+  cpu_limit = "1000m", memory_limit = "512Mi"
+}]
+additional_services = [{
+  name = "hello", image = "us-docker.pkg.dev/cloudrun/container/hello", port = 8080
+  output_env_var_name = "LAB_HELLO_URL"                   # injected into TechnitiumDNS's container
+}]
+```
+
+`execute_on_apply = true` is set explicitly because the TechnitiumDNS configuration defaults it
+to `false` for your jobs.
+
+#### Step 2 — Apply
+
+Creates `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-zones-check` with its scheduler
+trigger, and the sibling service, then runs the two init jobs in order. The main service gets a
+new revision carrying `LAB_HELLO_URL`. About 5–8 minutes.
+
+#### Step 3 — Verify
+
+```bash
+for J in lab-first lab-second; do
+  gcloud run jobs executions list --job="$SERVICE-$J" --project="$PROJECT" --region="$REGION" \
+    --limit=1 --format="value(name,status.succeededCount,status.completionTime)"
+done
+gcloud scheduler jobs run "$SERVICE-zones-check-trigger" --location="$REGION" --project="$PROJECT"
+# after a minute:
+gcloud logging read "resource.labels.job_name=\"$SERVICE-zones-check\"" --project="$PROJECT" \
+  --limit=10 --format="value(textPayload)"                     # the /etc/dns listing
+gcloud run services list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE" \
+  --format="table(metadata.name,status.url)"                   # the main service and the sibling
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A1 LAB_HELLO_URL
+```
+
+Expected: both init jobs succeeded, `lab-second` after `lab-first`; the manual cron run lists
+the zone files; a second service exists; and `LAB_HELLO_URL` holds the sibling's URL. *Job
+ordering and the scheduler verified on `Odoo_CloudRun`; caller-supplied `additional_services`
+verified on `App_CloudRun`; not re-run on
+TechnitiumDNS.*
+
+#### Explore further
+
+- Set `paused = true` on the cron entry and re-apply: the scheduler job becomes `PAUSED`.
+- The sibling's ingress defaults to internal only, so `curl` from your laptop gets the internal
+  ingress 404 while a job inside the VPC reaches it.
+- A job that calls Technitium's REST API (for example to pre-seed zones) needs the admin
+  password: add `secret_env_vars = { DNS_SERVER_ADMIN_PASSWORD = "<the admin secret's name>" }`
+  to the job. *Code only.*
+
+#### Watch out for
+
+- Cloud Run Jobs need at least 1 vCPU / 512Mi; smaller values are rejected.
+- Do not write to the `/etc/dns` mount from a job while the service is running; change zones
+  through the API instead.
+- An `additional_services` entry inherits `cpu_always_allocated` from the main service and is
+  probed over HTTP on `/` by default; choose an image that answers there.
+
+#### Revert
+
+```hcl
+initialization_jobs = []
+cron_jobs           = []
+additional_services = []
+```
+
+Your jobs, the trigger and the sibling service are deleted; the main service gets a revision
+without `LAB_HELLO_URL`.
+
+---
+
+### Lab 14 — Observability & Health (Group 14)
+
+> **Objective:** read TechnitiumDNS's probes, see which probe fields are live, then add an uptime
+> check and your own alert.
+
+**You will:** read the live probes · keep an instance warm and add an uptime check on `/` · add
+a request-volume alert · see which probe fields are inert.
+**Time:** 20 min · **Cost:** small (a warm instance and the uptime check) · **Prerequisites:**
+`support_users` (Lab 2) if you want notifications.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `startup_probe_config` | see `variables.tf` | Yes | Configuration for the Cloud Run startup probe. TechnitiumDNS's web console serves its root path ('/') unauthenticated as soon as it boots (verified: returns 200 with the full console HTML). Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 20, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }. |
+| `health_check_config` | see `variables.tf` | Yes | Configuration for the Cloud Run liveness probe. Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }. |
+| `uptime_check_config` | see `variables.tf` | **No** | Configuration for a Google Cloud Monitoring uptime check. Example: &#123; enabled = true, path = "/", check_interval = "60s", timeout = "10s" }. |
+| `alert_policies` | `[]` | Yes | Metric-threshold alert policies notifying `support_users`. Fields: `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (default `ALIGN_MEAN`). |
+| `startup_probe` | see `variables.tf` | Yes | Configuration for the Cloud Run startup probe passed to TechnitiumDNS_Common. Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 20, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }. |
+| `liveness_probe` | see `variables.tf` | Yes | Configuration for the Cloud Run liveness probe passed to TechnitiumDNS_Common. Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }. |
+
+**The live probes come from `startup_probe` and `liveness_probe`**, which the TechnitiumDNS
+configuration hands to the foundation:
+
+- `startup_probe` — **HTTP** `GET /`, 20 s initial delay, 10 s timeout, every 10 s, up to 30 failures.
+- `liveness_probe` — **HTTP** `GET /`, 30 s initial delay, 10 s timeout, every 30 s, 3 failures.
+
+Technitium has no separate health endpoint; `/` serves the console page with a 200 without
+signing in, so it is a sound probe target.
+
+`startup_probe_config` and `health_check_config` are declared and forwarded but the foundation
+uses the application configuration's probes instead, so changing them has no effect on the
+revision.
+
+#### Step 1 — Configure
+
+```hcl
+min_instance_count  = 1
+uptime_check_config = { enabled = true, path = "/", check_interval = "60s", timeout = "10s" }
+alert_policies = [{
+  name               = "technitiumdns-request-volume"
+  metric_type        = "run.googleapis.com/request_count"
+  comparison         = "COMPARISON_GT"
+  threshold_value    = 100
+  duration_seconds   = 300
+  aggregation_period = "300s"
+}]
+```
+
+**Also set `min_instance_count = 1` (Lab 4).** TechnitiumDNS defaults to 0, and the foundation
+creates no uptime check on a scale-to-zero service. With 1, an instance is billed continuously.
+
+#### Step 2 — Apply
+
+**Update**. Creates the uptime check, its failure alert (when `support_users` is set) and your
+alert policy; the revision changes only for the scaling. About 2–3 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
+  | grep -A8 -E "startupProbe|livenessProbe"        # httpGet path / port 5380 on both
+gcloud monitoring uptime list-configs --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,httpCheck.path,period)"                                  # / 60s
+gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName~technitiumdns-request-volume" \
+  --format="table(displayName,enabled)"
+```
+
+*Verified on `App_CloudRun`; not re-run on TechnitiumDNS.*
+
+#### Explore further
+
+- Change `health_check_config.path` to `/nope` and apply: the revision's liveness probe still
+  calls `/`. That is the inert field, demonstrated.
+- Change `liveness_probe.period_seconds` to `60` instead: the revision changes. That is the live
+  field.
+
+#### Watch out for
+
+- Do not point an uptime check at `/healthz`: Cloud Run's front end answers that path itself, so
+  an external check would fail forever while the service is healthy.
+- Returning `min_instance_count` to 0 removes the uptime check on the next apply — a check
+  against a scale-to-zero service either reports it down while it sleeps or keeps it warm.
+- The uptime check proves the console is up. It says nothing about DNS, which this deployment
+  does not serve.
+- For `run.googleapis.com/request_latencies` (a distribution metric) set
+  `per_series_aligner = "ALIGN_PERCENTILE_99"` (or another percentile) in the alert.
+
+#### Revert
+
+```hcl
+min_instance_count  = 0
+uptime_check_config = { enabled = false, path = "/" }
+alert_policies      = []
+```
+
+---
+
+### Lab 15 — Access & Networking (Group 15)
+
+> **Objective:** pin the VPC network the service attaches to, instead of relying on discovery.
+
+**You will:** find the network the revision uses today · pin it by name · see what an unknown
+name does.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `network_name` | `""` | Yes | VPC to attach to; empty = discover the `Services_GCP` network. |
+
+`network_name` is the only field in this group. Left empty, the foundation discovers the single
+Services_GCP-managed network in the project and attaches the revision to it for outbound traffic
+(Direct VPC egress). Pin it when the project holds more than one such network; ingress and egress
+modes are in Lab 5.
+
+#### Step 1 — Configure
+
+Find the network the service uses today:
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
+  | grep -A3 network-interfaces
+```
+
+```hcl
+network_name = "<the network shown above>"
+```
+
+#### Step 2 — Apply
+
+**Update**. Pinning the same network the service already uses changes nothing on the revision.
+About 1–2 minutes.
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
+  | grep -A3 network-interfaces           # the same network, now by name
+curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"     # 200
+```
+
+*Verified on `App_CloudRun`; the 2026-08-18
+test record applied group 15 on TechnitiumDNS and passed.*
+
+#### Explore further
+
+- Submit a network name that does not exist and read the plan error; nothing changes.
+
+#### Watch out for
+
+- Pinning a network that is not Services_GCP's turns off discovery of the shared NFS server and
+  other shared resources. TechnitiumDNS uses none of them, but Lab 16's Redis fallback does.
+
+#### Revert
+
+```hcl
+network_name = ""
+```
+
+---
+
+### Lab 16 — Redis Cache (Group 16)
+
+> **Objective:** see exactly what the module tells the application about Redis — on an app that
+> does not use it.
+
+**You will:** enable Redis and read the injected variables · see the plan-time guard when there
+is no Redis host · turn it back off.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** none (the shared NFS VM
+co-hosts Redis).
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_redis` | `false` | **No** | Enables Redis configuration for the application by injecting REDIS_HOST and REDIS_PORT environment variables into the Cloud Run service. TechnitiumDNS does not require Redis; leave as false unless integrating an external Redis instance. |
+| `redis_host` | `""` | Yes | Hostname or IP address of the Redis server injected as the REDIS_HOST environment variable. Only used when enable_redis is true. (e.g., '10.0.0.5') |
+| `redis_port` | `"6379"` | Yes | Injected as `REDIS_PORT`. |
+
+Technitium does not use Redis. The three fields are forwarded to the foundation, so enabling
+them does inject the variables; the container simply ignores them. `redis_auth` is not on this
+form: the wrapper does not forward it, so no password is ever injected.
+
+#### Step 1 — Configure
+
+```hcl
+enable_redis = true
+redis_host   = ""          # empty: the foundation falls back to the shared NFS VM's IP
+redis_port   = "6379"
+```
+
+#### Step 2 — Apply
+
+**Update**. `enable_redis` is not update-safe: expect a new revision with the extra variables
+(about 2 minutes).
+
+#### Step 3 — Verify
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A1 -E "REDIS|NFS_SERVER_IP"
+```
+
+Expected: `REDIS_HOST` (the NFS VM's IP), `REDIS_PORT = 6379` and `REDIS_URL = redis://<ip>:6379`.
+Technitium's behaviour is unchanged. *Verified on `App_CloudRun`; not re-run on TechnitiumDNS.*
+
+#### Explore further
+
+- In a project with no discoverable NFS server, `enable_redis = true` with an empty `redis_host`
+  fails at plan: *"enable_redis = true with an empty redis_host requires either an explicit
+  redis_host, enable_nfs = true, or a discoverable NFS server …"*.
+
+#### Watch out for
+
+- `redis_host` and `redis_port` describe a server; they do not create or reconfigure one.
+
+#### Revert
+
+```hcl
+enable_redis = false
+redis_host   = ""
+redis_port   = "6379"
+```
+
+---
+
+### Lab 22 — VPC Service Controls & Audit Logging (Group 22)
+
+> **Objective:** enable detailed audit logging, and request a VPC-SC perimeter while checking honestly whether one was created.
+
+**You will:** turn on DATA_READ/DATA_WRITE/ADMIN_READ audit logs and read the project config back · request a dry-run VPC-SC perimeter · compare what you asked for with the module's outputs.
+**Time:** 20–30 min · **Cost:** yes — detailed audit logs increase Cloud Logging volume · **Prerequisites / external setup:** **[External setup required]** for VPC-SC: the project must belong to a GCP **organisation**, the deployer needs org-level Access Context Manager rights, a folder-nested project needs `organization_id`, and `admin_ip_ranges` must be non-empty. Audit logging needs nothing external. In RAD-managed projects the VPC-SC fields are hidden.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_vpc_sc` | `false` | Yes | Enables VPC Service Controls perimeter enforcement for this deployment. |
+| `vpc_cidr_ranges` | `[]` | Yes | VPC subnet CIDR ranges for the VPC-SC network access level. Auto-discovered when empty. (e.g., ['10.0.0.0/16']) |
+| `vpc_sc_dry_run` | `true` | Yes | When true, VPC-SC violations are logged but not blocked — recommended for initial rollout. |
+| `organization_id` | `""` | Yes | GCP Organization ID for the VPC-SC Access Context Manager policy. Auto-discovered from the project when empty. |
+| `enable_audit_logging` | `false` | **No** | Enables detailed Cloud Audit Logs for all supported GCP services in the project. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_audit_logging = true
+enable_vpc_sc        = true
+vpc_sc_dry_run       = true              # observe, never enforce on first enable
+vpc_cidr_ranges      = ["10.0.0.0/8"]
+admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips when empty
+# organization_id    = "<your-org-id>"   # required if the project sits under a folder
+```
+
+#### Step 2 — Apply
+
+**Update** (~3–5 min). In a project without an organisation, or folder-nested without `organization_id`, the log shows `WARNING: VPC Service Controls skipped — …` and no perimeter is created; the apply still succeeds.
+
+#### Step 3 — Verify
+
+```bash
+# Audit logging is real
+gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
+# expect allServices with ADMIN_READ, DATA_READ, DATA_WRITE, plus secretmanager and cloudkms entries
+
+# Did a perimeter actually get created?
+gcloud access-context-manager policies list --organization="<your-org-id>" 2>/dev/null
+gcloud access-context-manager perimeters list --policy="<policy-id>" 2>/dev/null | grep -i "$PROJECT"
+```
+
+Compare with the deployment's outputs on the RAD deployment page: `vpc_sc_enabled`, `vpc_sc_perimeter_name`, `vpc_sc_dry_run_mode`, `audit_logging_enabled`. When VPC-SC was skipped, `vpc_sc_enabled = false` and `vpc_sc_perimeter_name` is empty **even though you set `enable_vpc_sc = true`** — the module reports what happened, not what was requested. Trust the output and the perimeter list, not the input.
+
+If a dry-run perimeter exists, read its would-be denials:
+
+```bash
+gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"' \
+  --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
+```
+
+#### Explore further
+
+- Read the admin secret (`gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"`) and find the DATA_READ entry for it in Logs Explorer — it only exists with audit logging on.
+
+#### Watch out for
+
+- `vpc_sc_dry_run = false` on first enable can block Cloud Build, deployments and the running app at once if any identity or IP is missing from the access levels.
+- With an empty `admin_ip_ranges`, VPC-SC is skipped to avoid locking administrators out.
+
+*Verified on `App_CloudRun`, audit logging and the VPC-SC skip path; not re-run on TechnitiumDNS.*
+
+#### Revert
+
+```hcl
+enable_vpc_sc        = false
+enable_audit_logging = false
+admin_ip_ranges      = []
+```
 
 ---
 
 ## Task 3 — Operate & keep it running (Day-2) [Manual]
 
-1. **Inspect the service and its revisions** (each deploy creates an immutable revision; traffic shifts
-   to the newest healthy one):
+1. **Inspect the service and its revisions** (each deploy creates an immutable
+   revision; traffic shifts to the newest healthy one):
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Update the application version** by changing the version input in the RAD platform and applying it
-   via **Update**; a new revision rolls out pulling the newly-tagged prebuilt image. Pin an explicit
-   version in production rather than relying on `latest`.
+2. **Scale** by changing the min/max instance inputs and clicking **Update** on the deployment details page —
+   the module owns the service spec, so scaling is a configuration change, not a
+   manual `gcloud` edit (a manual edit would be reverted on the next apply). Keep
+   `max_instance_count = 1` (Lab 4); `min_instance_count = 1` removes cold starts at the cost of
+   an always-running instance.
 
-3. **Manage secrets:**
+3. **Update the application version** by changing `application_version` via **Update** on the deployment details page; the new tag is mirrored and a new revision rolls out. Pin an exact tag rather than relying on `latest`. See Lab 3.
 
-   ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~technitiumdns"
-   ```
-
-   Only the auto-generated `DNS_SERVER_ADMIN_PASSWORD` appears by default; this list is otherwise only
-   populated if you supplied entries via `secret_environment_variables`.
-
-4. **Enable Identity-Aware Proxy** for a production deployment — set `enable_iap = true` with authorized
-   users/groups and apply via **Update**. Without IAP, the console is protected only by its own admin
-   password over the public internet.
-
-5. There is no database to open a session against — all state lives in the persisted `/etc/dns` volume,
-   inspectable via `gcloud storage ls`:
+4. **Manage secrets, storage, and jobs:**
 
    ```bash
-   BUCKET=$(gcloud storage buckets list --project="$PROJECT" --filter="name~-config" \
-     --format="value(name)" --limit=1)
-   gcloud storage ls "gs://$BUCKET/"
+   gcloud secrets list --project="$PROJECT" --filter="name~technitiumdns" --format="value(name.basename())"   # the admin password
+   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"            # $SERVICE-files-export, and your jobs
+   gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"
+   gcloud storage ls -l "gs://gcs-$SERVICE-config/"                                                        # config, zones, logs
    ```
+
+5. **Copy the `config` bucket before risky changes** (a version change, a storage change, a
+   teardown) — Lab 7 shows the command. There are no database jobs to re-run.
+
+6. **Mind regional quotas.** An always-on service holds Cloud Run CPU quota 24/7. Scale down with `min_instance_count = 0` through **Update**; never use `gcloud run services update --scaling=0`, which pins the service to zero instances permanently while still reporting `Ready`.
 
 ---
 
@@ -166,71 +1764,141 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
+   # a job's logs
+   gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-zones-check\"" \
+     --project="$PROJECT" --limit=50 --format="value(timestamp,textPayload)"
    ```
 
-   Logs Explorer filter: `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
+   Logs Explorer filters:
+   `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"` and
+   `resource.type="cloud_run_job" AND resource.labels.job_name="<service>-<job>"`.
+   Technitium also writes its own log files to `/etc/dns/logs`, which is in the bucket:
+   `gcloud storage ls "gs://gcs-$SERVICE-config/logs/"`.
 
-2. **Monitoring** — open the Cloud Run dashboard for the service and review request count, request
-   latency, instance count, and CPU/memory utilisation. Because `cpu_always_allocated = false` by
-   default, expect the instance count to fall to zero between admin sessions — this is expected
-   scale-to-zero behaviour, not a misconfiguration. If a Cloud Monitoring **uptime check** is enabled,
-   confirm it is green under Monitoring → Uptime checks.
+2. **Monitoring** — open the Cloud Run dashboard for the service and review request
+   count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU
+   / memory utilisation. The module creates CPU and memory alert policies when monitoring is configured (`support_users`, `alert_policies` or an uptime check). An **uptime check** exists only if you enabled it **and** the service keeps at least one instance warm (Lab 14); confirm it is green under Monitoring → Uptime checks, and review Alerting → Policies.
+
+3. **Audit trail** — with `enable_audit_logging = true` (Lab 22), data-access entries for secrets and KMS appear under **Logging → Logs Explorer** with `logName:"cloudaudit.googleapis.com%2Fdata_access"`.
 
 ---
 
 ## Task 5 — Troubleshoot & debug [Manual]
 
-Durable techniques for the failure modes you are most likely to hit. These are platform-level
-diagnostics and do not change with TechnitiumDNS releases.
+Durable techniques for the failure modes you are most likely to hit. These are
+platform-level diagnostics and do not change with the workload deployed inside
+the container.
 
-- **Revision unhealthy / console won't load:** inspect the latest revision and its logs for startup
-  errors. The startup and liveness probes both target `/`, which should return `200` within seconds of
-  boot — TechnitiumDNS has no database to wait on, so a slow or failing probe usually points at a
-  container or storage-mount issue rather than a downstream dependency.
+- **Revision unhealthy / service won't serve:** inspect the latest revision and its
+  logs for startup errors, and confirm env vars and secrets resolved. TechnitiumDNS has no database to wait on, so a revision that never becomes ready usually points at the `/etc/dns` mount or a `container_port` that no longer matches `DNS_SERVER_WEB_SERVICE_HTTP_PORT` (Lab 4); traffic stays on the previous revision meanwhile.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **"I can't resolve DNS against this deployment":** this is expected — see the disclosure at the top of
-  this guide. This module intentionally exposes only the web console/API, never port 53.
-- **Zones/records disappear after a restart:** confirm the config Cloud Storage bucket exists and is
-  mounted (`gcloud storage buckets list --filter="name~-config"`); a missing/misconfigured GCS volume
-  means `/etc/dns` reverts to an empty ephemeral filesystem on every restart.
-- **Can't log in with the Secret Manager password:** remember it only applies on the very first boot. If
-  the console was ever started before (even briefly, in an earlier failed deploy attempt with a
-  persisted volume), the password already on disk wins — use the console's own password-reset flow or
-  clear the volume for a genuinely fresh start.
-- **Image pull / build failed:** review Cloud Build history — `container_image_source = "prebuilt"`
-  means no build step runs at all, so a failure here usually points at an Artifact Registry mirroring
-  issue rather than a Dockerfile problem.
-- **403 / permission errors:** verify the runtime service account's IAM roles.
+- **404 with no container logs:** read the page title (Lab 5) — the app's response, Google's 404 (missing `run.invoker` or a front-end-owned path like `/healthz`), or the ingress 404 (`404 Page not found`). Check `gcloud run services get-iam-policy "$SERVICE" …` for `allUsers` before suspecting the app.
+- **"I can't resolve names against this deployment":** expected. DNS (port 53) cannot reach a Cloud Run service; only the console and API are served.
+- **The Secret Manager password does not sign in:** it applies only on the very first boot. If `/etc/dns` already held an account (an earlier deploy with the same bucket, or a password changed in the console), that account wins. Use the password you set in the console, or, for a genuinely fresh start, clear the bucket (copy it first, Lab 7) and force a new revision.
+- **Zones disappeared after a restart:** check that the revision still mounts `gcs-$SERVICE-config` at `/etc/dns` (Task 2, step 2). Without the mount, Technitium starts empty and bootstraps a new `admin` with the same secret, so the sign-in still works — check the zones, not just the login.
+- **Initialisation job failed:** list executions and read the failed one's logs:
+  ```bash
+  gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
+  gcloud run jobs executions list --job="$SERVICE-<job>" --project="$PROJECT" --region="$REGION"
+  ```
+- **Uptime check failing on a healthy service:** it is probing `/healthz` (answered by the front end); use `/` (Lab 14). No uptime check at all: `min_instance_count` was lowered to 0 (Lab 4).
+- **WAF probes still return 200:** Cloud Armor rules take 5–10 minutes to take effect after the apply (Lab 10).
+- **Plan fails on IAP, the fence, or a feature combination:** read the message — these guards fire before anything is changed (Labs 2, 5, 10).
+- **Image mirror failed:** the tag in `application_version` does not exist on Docker Hub, or the mirroring step could not reach it; read the deployment log. `container_image_source = "prebuilt"` means there is no Dockerfile build to inspect.
+- **403 / permission errors:** verify the runtime service account's IAM roles and
+  that all referenced secrets exist in Secret Manager. With a fence on, an identity outside `fence_administrators` is denied by design.
+- **`Quota exceeded` / 503 with no logs on cold start:** regional Cloud Run CPU quota is exhausted by always-on services; scale others down with `min_instance_count = 0` and wait a few minutes.
 
-See the Configuration Guide's *Configuration Pitfalls & Sensible Defaults* section for setting-specific
-gotchas (including the no-DNS-resolver scoping decision and IAP recommendation).
+See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
+gotchas.
 
 ---
 
 ## Task 6 — Tear down [Automated]
 
-On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs
-`terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment
-is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict
-with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records
-**without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the
-module created — the Cloud Run service, the config Cloud Storage bucket, the admin-password secret, and
-Artifact Registry images. There is no Cloud SQL database to clean up (TechnitiumDNS provisions none).
-Resources owned by **Services_GCP** (the VPC, shared registry) are managed separately and are not removed
-here.
+On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
+the `config` bucket **with every zone and the admin account** (`force_destroy`), the backups
+bucket, the admin-password secret, Cloud Run Jobs, any sibling service from Lab 13, and the
+mirrored image. Resources owned by **Services_GCP** (the VPC, shared registry) are managed
+separately and are not removed here. Download a copy of `gcs-$SERVICE-config` first if you want
+to keep your zones.
+
+Feature labs can leave things behind that the module does not own — remove them yourself:
+
+| Left behind by | What | How to remove |
+|---|---|---|
+| Lab 6 | Secret `lab-api-key` you created | `gcloud secrets delete lab-api-key --project="$PROJECT"` |
+| Lab 5 | The OAuth brand / consent screen | cannot be deleted; harmless |
+| Lab 10 | DNS A record for a custom domain | remove at your DNS provider |
+| Lab 8 | Binary Authorization attestor/KMS key the module created if absent | shared project resources; keep or delete deliberately |
+| Lab 22 | A VPC-SC access policy reused from the organisation | org-owned; not removed |
+
+If the destroy fails with `resourceInUseByAnotherResource` on the network shortly after the service is deleted, GCP is still releasing the service's serverless IP reservations — wait 20–30 minutes and run **Delete** again.
 
 ---
 
+### TechnitiumDNS-specific notes for Tasks 3–6
+
+- **It is a console, not a resolver.** Nothing in Tasks 3–6 makes DNS reachable on Cloud Run. For
+  a working DNS server, Technitium needs a host that can expose port 53 over UDP and TCP; the GKE
+  variant does not do that either (see its guide).
+- **Your state is one bucket.** `gcs-$SERVICE-config` holds the configuration, the admin account,
+  every zone and the logs. Copy it before upgrades and before tear-down.
+- **The admin password is first-boot only.** The Secret Manager value creates `admin` once; after
+  that, change the password in the console. A destroy-and-redeploy creates a new bucket and a new
+  secret, so it starts fresh.
+- **Upgrades.** Change `application_version` (Lab 3); the new tag is mirrored and deployed. There
+  is no build.
+
+## Appendix — Group 0 platform-wiring variables
+
+These are never shown on the form; the platform sets them. Some are declared only to mirror the foundation: `TechnitiumDNS_CloudRun/main.tf` does not pass them on, so changing them has no effect — those rows say so.
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `module_description` | see `variables.tf` | **No** | Describes the module's purpose. Used for documentation and UI display. Do not modify unless customising the module. |
+| `module_documentation` | see `variables.tf` | **No** | URL linking to the external documentation for this module. Displayed in the platform UI as a help reference. Metadata only. |
+| `module_dependency` | `["Services_GCP"]` | **No** | Lists other platform modules that must be deployed before this one. Used by the platform to enforce deployment ordering. Metadata only. |
+| `requires_services` | see `variables.tf` | **No** | Explicit map of the Services_GCP-provisioned resources this module needs, independent of whatever Services_GCP's own variable defaults currently are. The platform reads this map (not module_services, which is a human-readable list for the deployment-confirmation UI) to decide which Services_GCP create_* toggles must be enabled when auto-provisioning or updating the shared Services_GCP deployment for the destination project. Keys mirror Services_GCP's own boolean variable names 1:1. create_redis and create_filestore_nfs should stay false for the automated deployment path: the free Compute Engine NFS+Redis VM (create_network_filesystem) is what every automated deployment gets; switching to managed Cloud Memorystore/Filestore is a manual post-deployment optimisation, never something an automated dependency chain should request on its own. |
+| `module_services` | see `variables.tf` | **No** | Lists the GCP services enabled or consumed by this module. Used for documentation and platform service visibility. Metadata only. |
+| `credit_cost` | `40` | **No** | Number of platform credits consumed when this module is deployed. Used by the platform billing system. Metadata only. |
+| `require_credit_purchases` | `false` | **No** | Enforces a credit balance check before deployment. If true, users must have sufficient credits to deploy this module. Metadata only. |
+| `enable_purge` | `true` | **No** | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
+| `public_access` | `true` | **No** | Controls whether this module is visible to all platform users. Set to true to make it publicly listed in the catalogue; false restricts it to authorised users only. Metadata only. |
+| `require_services_gcp_module` | `true` | **No** | **Not forwarded by this wrapper — the foundation default applies.** Enforces that the Services_GCP module is deployed before this module. When true, the deployment fails at plan time with a clear error if no Services_GCP-managed VPC network is detected in the project. Set to false to allow standalone deployment with inline prerequisite resources. |
+| `shared_users` | `[]` | **No** | List of users who can view and deploy this module regardless of the public_access setting. Enter one or more user email addresses. Metadata only. |
+| `technical_support_users` | `[]` | **No** | List of users responsible for providing technical support for this module. Enter one or more user email addresses. The deployment portal routes support requests for this module to these users. Metadata only. |
+| `resource_creator_identity` | see `variables.tf` | Yes | Service account email used by Terraform to create and manage resources in the destination project. Must be granted the Owner role in the target project. (e.g., 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
+| `impersonation_service_account` | `""` | Yes | Service account email to impersonate when calling GCP APIs from shell scripts. Leave empty to use the runner's own credentials. (e.g., 'deployer@my-project.iam.gserviceaccount.com') |
+| `max_revisions_to_retain` | `7` | Yes | **Not forwarded by this wrapper — the foundation default applies.** Maximum number of Cloud Run revisions to keep after each deployment. Set to 0 to disable pruning. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | **Not forwarded by this wrapper — the foundation default applies.** Enforcement mode for the Binary Authorization policy. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `additional_containers` | `[]` | Yes | **Not forwarded by this wrapper — the foundation default applies.** In-pod SIDECAR containers added to the SAME Cloud Run service as the main app (multi-container revision), sharing localhost and the pod lifecycle — distinct from additional_services (separate services). Use for sidecars the app must reach over a non-HTTP/loopback protocol that Cloud Run service-to-service cannot carry, e.g. a MongoDB the app connects to at 127.0.0.1:27017. The main (ingress) container starts after every sidecar whose startup_tcp_port is set. mount_nfs mounts the shared Filestore volume (requires enable_nfs=true) at nfs_mount_path, e.g. for a database data dir. Example: [&#123; name="mongo", image="mongo:7", args=["--dbpath","/data/db"], mount_nfs=true, nfs_mount_path="/data/db", startup_tcp_port=27017 }]. |
+| `container_resources` | see `variables.tf` | Yes | **Not forwarded by this wrapper — the foundation default applies.** CPU/memory limits (optional `cpu_request`, `mem_request`). |
+| `job_execution_wait_timeout` | `900` | Yes | **Not forwarded by this wrapper — the foundation default applies.** Maximum seconds a deployment waits for an initialization or database setup job execution to finish before it aborts. Bounds the provisioners that run jobs via `gcloud run jobs execute --wait`, so a stuck job fails the apply quickly instead of hanging until the build's outer timeout. Set it to at least the job's own task timeout times (max_retries + 1), plus a margin. |
+| `module_writable_secret_ids` | `{}` | Yes | **Not forwarded by this wrapper — the foundation default applies.** Secret Manager secret IDs where the workload SA needs secretVersionAdder (write) access. Set by app modules whose post-install hooks write values back to SM. Leave empty when deploying standalone. |
+| `prereq_subnet_cidr_override` | `""` | **No** | **Not forwarded by this wrapper — the foundation default applies.** Primary subnet CIDR of the **inline** VPC (standalone mode only). Empty = a unique /24 derived per deployment. Ignored on a `Services_GCP` foundation, so this lab does not change it. |
+| `redis_auth` | `""` | Yes | **Not forwarded by this wrapper — the foundation default applies.** Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
+
 ## Summary
 
-| Task | Type | Outcome |
-|---|---|---|
-| 1 — Deploy | Automated | Module provisions a single Cloud Run service running the prebuilt TechnitiumDNS image, one config bucket, one secret |
-| 2 — Access & verify | Manual | Health check passes; first login succeeds; a zone/record survives a restart |
-| 3 — Operate | Manual | Inspect revisions, update version, manage secrets, enable IAP |
-| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose revision, storage-persistence, and access issues; confirm no-DNS-resolver scoping |
-| 6 — Tear down | Automated | Delete (Trash) removes all module resources |
+| Part | What you did |
+|---|---|
+| Lab 2 — Deployment Environment & Isolation | Add alert recipients and cost labels, and run TechnitiumDNS as its own service account instead of the tenant-shared one |
+| Lab 3 — Application Identity | Rename the app's display name/description, pin `application_version` to an exact tag and trace the new revision it produces |
+| Lab 4 — Runtime & Scaling | Size CPU/memory, keep an instance warm, read the prebuilt-image settings, and see why one instance is the ceiling |
+| Lab 5 — Ingress, VPC & IAP | Control who can reach the `run.app` URL, put Google sign-in in front of the admin console, and grant the service account an extra role |
+| Lab 6 — Environment Variables & Secrets | Inject plain and Secret Manager environment variables, watch a credential-named variable get moved into Secret Manager automatically, and label/annotate the service |
+| Lab 7 — Backup & Maintenance | See what the scheduled backup copies when there is no database, and how to copy Technitium's `/etc/dns` out of its bucket |
+| Lab 8 — CI/CD & GitHub Integration | Turn on Binary Authorization and read the policy back; walk through (or run) the GitHub → Cloud Build → Cloud Deploy pipeline |
+| Lab 9 — Custom Initialisation & SQL | See why custom SQL scripts are refused on TechnitiumDNS, and what the NFS naming fields do |
+| Lab 10 — Cloud Armor, Domains & Artifact Registry | Front the admin console with a global HTTPS load balancer, a WAF and CDN, on a nip.io or custom domain |
+| Lab 11 — Cloud Storage & NFS | Read the `/etc/dns` GCS Fuse mount back, add a bucket and a second mount, and prove a zone survives a new revision |
+| Lab 12 — Database Backend | Understand TechnitiumDNS's "no database" configuration, which database fields do nothing here, and the plan-time guards |
+| Lab 13 — Cron Jobs, Additional Services & Sidecars | Add chained initialization jobs, a scheduled job that reads the `/etc/dns` bucket, and a sibling Cloud Run service |
+| Lab 14 — Observability & Health | Read TechnitiumDNS's probes, see which probe fields are live, and add an uptime check and a custom alert |
+| Lab 15 — Access & Networking | Pin the VPC network by name instead of relying on discovery |
+| Lab 16 — Redis Cache | See what the module injects when Redis is enabled — on an app that does not use it |
+| Lab 22 — VPC Service Controls & Audit Logging | Enable detailed audit logging, and attempt a VPC-SC perimeter, reading back whether it was really created |

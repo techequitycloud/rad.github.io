@@ -64,10 +64,10 @@ export REGION="us-central1"          # the region you deploy into
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Mautic_CloudRun)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
-2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0) database
+2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.4) database
    with its Secret Manager secrets, optional NFS/Redis, builds the container image,
-   and runs a one-shot installation job that creates the Mautic schema and admin
-   user. First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
+   and runs the one-shot job `mautic-install`, which creates the Mautic schema and the
+   admin user. First deploys take roughly **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -92,8 +92,8 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/healthz"   # expect a 200 response
    ```
 
-2. Retrieve the admin password from Secret Manager and sign in at
-   `${SERVICE_URL}/s/login`:
+2. Read the admin password from the secret `secret-<tenant><hash>-mautic-admin-password`
+   and sign in at `${SERVICE_URL}/s/login`:
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -101,8 +101,8 @@ export REGION="us-central1"          # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-   The admin username defaults to the value of `mautic_admin_username` set at deploy
-   time. Mautic's own product documentation covers the admin UI and campaign features.
+   The username is `admin`, unless you set `mautic_admin_username` at deploy time.
+   Mautic's own product documentation covers the admin UI and campaign features.
 
 ---
 
@@ -126,17 +126,24 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~mautic"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # install + backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # mautic-install + backup jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. mauticdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mautic" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -154,8 +161,9 @@ export REGION="us-central1"          # the region you deploy into
 
 2. **Monitoring** — open the Cloud Run dashboard for the service and review request
    count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU
-   / memory utilisation. The module also provisions an **uptime check**; confirm it
-   is green under Monitoring → Uptime checks, and review Alerting → Policies.
+   / memory utilisation. An **uptime check** exists only if you enable it
+   (`uptime_check_config`, off by default); then confirm it is green under Monitoring →
+   Uptime checks, and review Alerting → Policies.
 
 ---
 
@@ -171,7 +179,7 @@ platform-level diagnostics and do not change with Mautic releases.
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Database connection errors:** confirm the Cloud SQL (MySQL 8.0) instance is
+- **Database connection errors:** confirm the Cloud SQL (MySQL 8.4) instance is
   `RUNNABLE`, the DB password secret exists, and the installation job completed
   successfully.
 - **Installation job failed:** list executions and read the failed one's logs:
@@ -200,7 +208,7 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.0), secrets, and runs the install job |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL 8.4), secrets, and runs the install job |
 | 2 — Access & verify | Manual | Health check passes; sign in to the admin panel |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

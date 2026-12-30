@@ -376,6 +376,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -518,7 +520,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `enable_redis` | `true` for multi-replica | High | Without Redis, each pod has an isolated cache; rate-limiting is per-pod and Directus caching breaks across replicas. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid Redis endpoint if Redis is enabled, NFS is off, and no host is set. |
 | `startup_probe.failure_threshold` | `10` or higher on first deploy | High | Too low: Directus migrations can take 1–3 minutes on a fresh database; the pod is killed before migrations complete, causing a restart loop. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the import on every apply, overwriting live data with the stale backup. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | `memory_limit` | `2Gi` | High | Too little memory causes OOM kills during schema loading or image transformation. |
 | `min_instance_count` | `1` for production | Medium | `0` in production causes 20–40 s cold starts on the first API request after an idle period. |
 | `enable_pod_disruption_budget` + `pdb_min_available` | leave headroom | Medium | `pdb_min_available = "1"` with `min_instance_count = 1` blocks node drains permanently. |

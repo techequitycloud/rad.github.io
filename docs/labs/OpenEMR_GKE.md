@@ -66,11 +66,11 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
-   Cloud SQL (MySQL 8.0) database with its Secret Manager secrets, a Filestore NFS
-   share for the `sites/` directory, optional Redis for PHP session storage, builds the
+   Cloud SQL (MySQL 8.0) database with its Secret Manager secrets, a folder on the shared
+   disk (NFS) for the `sites/` directory, Redis for PHP session storage, builds the
    container image, and runs three one-shot initialisation jobs in sequence: `nfs-init`
    (NFS directory setup), `db-init` (MySQL user and database creation), and
-   `openemr-install` (schema installation via `auto_configure.php`). **First deploys
+   `openemr-install` (installs the schema and creates the administrator `admin`). **First deploys
    take roughly 20–40 minutes** (Cloud SQL creation and OpenEMR schema installation
    both contribute).
 
@@ -81,7 +81,8 @@ export REGION="us-central1"           # the region you deploy into
    gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --project="$PROJECT"
 
    NS=$(kubectl get ns -o name | grep openemr | head -1 | cut -d/ -f2)
-   echo "Cluster: $CLUSTER   Namespace: $NS"
+   PREFIX="${NS#openemr}"     # tenant prefix: tenant_id and an 8-character hash
+   echo "Cluster: $CLUSTER   Namespace: $NS   Prefix: $PREFIX"
    kubectl get all -n "$NS"
    ```
 
@@ -89,14 +90,18 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address. By default (`enable_custom_domain = true`)
+   OpenEMR is behind a Gateway with its own IP address, a `nip.io` host name and a Google-managed
+   certificate:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get pods,svc,gateway -n "$NS"
+   IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://${IP//./-}.nip.io"
+   echo "OpenEMR: $URL"
    ```
+
+   The certificate typically takes 10–60 minutes on a new site.
 
    Each OpenEMR pod has two containers (the application and the Cloud SQL Auth Proxy
    sidecar), so `READY` shows `2/2` when fully running.
@@ -107,21 +112,23 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}" \
-     "http://${EXTERNAL_IP}/interface/login/login.php"
+     "${URL}/interface/login/login.php"
    # expect: 200
    ```
 
    Allow up to **20 minutes** after the first deploy for the `openemr-install` job and
    schema installer to complete before this check passes.
 
-3. Retrieve the admin password from Secret Manager and sign in at
-   `http://${EXTERNAL_IP}/interface/login/login.php` (username: `admin`):
+3. **Sign in.** The `openemr-install` job already created the administrator, so there is no setup
+   page. The user name is `admin`; the generated password is in the secret
+   `secret-<PREFIX>-openemr-admin-password` (output `admin_password_secret_id`):
 
    ```bash
-   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~openemr.*admin" --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   gcloud secrets versions access latest --secret="secret-${PREFIX}-openemr-admin-password" --project="$PROJECT"; echo
    ```
+
+   Open `$URL/interface/login/login.php`, sign in and change the password. The secret keeps the first
+   password; a change inside OpenEMR does not update it.
 
 ---
 
@@ -141,34 +148,40 @@ export REGION="us-central1"           # the region you deploy into
    that increasing replicas above 1 requires Redis session sharing to be operational;
    `session_affinity = ClientIP` also pins browsers to one pod.
 
-3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a rolling update replaces the pods.
+3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds, the `openemr-install` job upgrades the database, and new pods replace the old ones. An older release than the installed one is refused, and moving from OpenEMR 7 to 8 needs `allow_openemr_8_upgrade = true` and a backup first.
 
 4. **Manage secrets, storage, and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~openemr"
-   kubectl get jobs -n "$NS"          # nfs-init, db-init, openemr-install
+   kubectl get jobs -n "$NS"          # …-nfs-init, …-db-init, …-openemr-install
    ```
 
    The database password is always injected as `MYSQL_PASS` — the generic
    `db_password_env_var_name` module input is a Foundation-mirrored field this
    module does not forward, so setting it has no effect. Likewise, several other
-   Foundation-mirrored inputs (`container_port`, `database_type`,
-   `application_database_name`/`application_database_user`, and the
-   `db_host_env_var_name`/`db_user_env_var_name`/`db_name_env_var_name`/
-   `db_port_env_var_name` group) are inert for this module — see the
+   inputs (`container_port`, `database_type`,
+   `application_database_name`/`application_database_user`, `db_name`/`db_user`) change nothing:
+   the database and its user are named after the deployment. See the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) for
-   the full list and their OpenEMR-specific replacements (`db_name`, `db_user`, etc.).
+   the full list.
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. openemrdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^openemr" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -227,14 +240,17 @@ platform-level diagnostics and do not change with OpenEMR releases.
 - **Initialisation jobs failed:** inspect each job and its pod logs:
   ```bash
   kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/nfs-init
-  kubectl logs -n "$NS" job/db-init
-  kubectl logs -n "$NS" job/openemr-install
+  kubectl logs -n "$NS" "job/$NS-nfs-init"
+  kubectl logs -n "$NS" "job/$NS-db-init"
+  kubectl logs -n "$NS" "job/$NS-openemr-install"
   ```
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the
   DB password secret materialised into the namespace, and all three init jobs completed.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pod stops with `[setup] STOPPED, nothing was changed`:** OpenEMR found data in the database or on
+  the shared disk, but no installed site. It never installs over existing data; the message says what
+  to restore.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource
+  or quota issues, and `kubectl describe gateway -n "$NS"` for the address and the certificate.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -246,9 +262,9 @@ gotchas.
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload and
-namespace, Cloud SQL database, Filestore NFS instance, Secret Manager secrets, GCS
+namespace, Cloud SQL database, Secret Manager secrets, GCS
 buckets, and Artifact Registry images. Resources owned by **Services_GCP** (the VPC,
-GKE cluster, shared Cloud SQL, registry) are managed separately and are not removed here.
+GKE cluster, shared Cloud SQL, shared disk, registry) are managed separately and are not removed here.
 
 ---
 

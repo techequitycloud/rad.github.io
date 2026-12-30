@@ -95,12 +95,16 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/api/v1/flags"   # expect a JSON object with flag values
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first visit Activepieces prompts you to
-   create the initial administrator account. Fill in your name, email, and a
-   password and click **Get Started** — no pre-seeded admin credential exists in
-   Secret Manager. After the admin account is created, consider disabling open
-   sign-up by setting `AP_SIGN_UP_ENABLED = "false"` in `environment_variables`
-   and applying it via **Update**.
+2. Open `$SERVICE_URL` in a browser. Sign in as
+   `admin@example.com` (or your `admin_email`) with the generated password. The community edition has no page
+   for changing it, so protect access to this secret:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~activepieces.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Nobody else can register: Activepieces accepts only people whom you invite.
 
 ---
 
@@ -120,12 +124,9 @@ export REGION="us-central1"          # the region you deploy into
    that scaling beyond one instance requires Redis (`enable_redis = true`); without
    it each instance maintains its own in-memory queue.
 
-3. **Update the application version tag** by changing the version input in the RAD
-   platform and applying it via **Update**; a new image builds and a new revision
-   rolls out. Note this only relabels the pushed Artifact Registry tag — the
-   `Activepieces_Common` Dockerfile always builds `FROM activepieces/activepieces:latest`
-   with no version ARG, so it does not change which upstream Activepieces release
-   is actually built into the image.
+3. **Update the application version** by changing the version input in the RAD platform to an
+   Activepieces release and applying it via **Update**; a new image is built from that release
+   and a new revision rolls out.
 
 4. **Manage secrets and backups:**
 
@@ -137,11 +138,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. activepiecesdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^activepieces" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -208,7 +216,7 @@ are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, storage bucket, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; create the initial admin account in the UI |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin@example.com` with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues |

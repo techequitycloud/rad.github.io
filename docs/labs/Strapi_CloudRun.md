@@ -94,13 +94,18 @@ export REGION="us-central1"          # the region you deploy into
    The `/_health` endpoint returns 200 only when Strapi and its database connection
    are both ready.
 
-2. Open `${SERVICE_URL}/admin` in a browser. On a fresh deployment Strapi's
-   first-run wizard prompts you to create the initial administrator account. Fill in
-   the form and save your credentials securely — there is no pre-set admin password
-   stored in Secret Manager.
+2. Strapi creates the super admin `admin@example.com` before it accepts visitors. The output
+   `admin_password_secret` names the secret with its password:
+
+   ```bash
+   gcloud secrets versions access latest --secret="<admin_password_secret>" --project="$PROJECT"
+   ```
+
+   Open `${SERVICE_URL}/admin`, sign in, then set your own e-mail address and password in your
+   profile.
 
    The cryptographic secrets the module auto-generates (JWT_SECRET, ADMIN_JWT_SECRET,
-   API_TOKEN_SALT, TRANSFER_TOKEN_SALT, APP_KEYS) are internal signing keys; to list
+   API_TOKEN_SALT, TRANSFER_TOKEN_SALT, ENCRYPTION_KEY, APP_KEYS) are internal signing keys; to list
    them:
 
    ```bash
@@ -135,11 +140,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. strapidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^strapi" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -189,7 +201,7 @@ platform-level diagnostics and do not change with Strapi releases.
 - **403 / permission errors:** verify the runtime service account's IAM roles.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including the immutability of the five cryptographic secrets after first
+gotchas (including the immutability of the six cryptographic secrets after first
 deploy).
 
 ---
@@ -208,7 +220,7 @@ SQL, registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL, NFS, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; first-run wizard creates admin account |
+| 2 — Access & verify | Manual | Health check passes; sign-in as the first administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues |

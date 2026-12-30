@@ -72,7 +72,7 @@ export CLUSTER="gke-cluster"          # matches the gke_cluster input
    ```bash
    kubectl get pods -n istio-system
    istioctl version
-   istioctl verify-install
+   istioctl analyze -A
    istioctl proxy-status            # proxies synced to istiod
    ```
 
@@ -99,7 +99,7 @@ export CLUSTER="gke-cluster"          # matches the gke_cluster input
 
    ```bash
    kubectl apply -n default \
-     -f https://raw.githubusercontent.com/istio/istio/release-1.30/samples/bookinfo/platform/kube/bookinfo.yaml
+     -f https://raw.githubusercontent.com/istio/istio/release-1.32/samples/bookinfo/platform/kube/bookinfo.yaml
 
    # Sidecar mode: pods show 2/2 (app + istio-proxy). Ambient mode: pods show 1/1.
    kubectl get pods -n default
@@ -117,7 +117,7 @@ export CLUSTER="gke-cluster"          # matches the gke_cluster input
    istioctl proxy-status
    ```
 
-2. **Change the mode or Istio version** by editing `install_ambient_mesh` or `istio_version` and clicking **Update** on the deployment details page. The module owns the install, so this is a configuration change. Note that switching data-plane mode is a reinstall — plan for a maintenance window.
+2. **Change the mode or Istio version** by editing `install_ambient_mesh` or `istio_version` and clicking **Update** on the deployment details page. The module owns the install, so this is a configuration change. Both changes remove Istio and install it again — plan for a maintenance window. Afterwards apply your own Istio objects again, restart your workloads, and use the new IP of the Ingress Gateway.
 
 3. **Enforce strict mTLS** once all workloads in a namespace are enrolled, then verify:
 
@@ -174,6 +174,7 @@ Durable techniques for the failure modes you are most likely to hit. These are p
 
 - **Ingress Gateway has no external IP:** it can take 1–2 minutes; if it stays `<pending>`, check `kubectl describe svc istio-ingressgateway -n istio-system` and the project's load-balancer quota.
 - **Istio install failed during deploy:** review the deployment status-page logs. The most common cause is an invalid `istio_version` (the `istioctl` download fails) or nodes not becoming Ready in time (preemptible nodes were reclaimed). Re-run **Update** after fixing the version.
+- **`ImagePullBackOff`:** read the message with `kubectl describe pod -n <ns> <pod>`. `toomanyrequests` comes from Docker Hub, which limits downloads without a login for each internet address; nodes behind the same Cloud NAT address share that limit. Kubernetes tries again by itself, so wait, or keep a copy of the images in Artifact Registry. `Project ... has been deleted` or `403 Forbidden` from `registry.istio.io` means that an old Istio version still uses Istio's closed registry: set `istio_version` to `1.32.2` and run **Update**.
 - **Pod has no sidecar (sidecar mode):** confirm the namespace label `istio-injection=enabled` and remember that **existing pods must be restarted** (`kubectl rollout restart`) to receive a sidecar.
 - **Workload not enrolled (ambient mode):** confirm `istio.io/dataplane-mode=ambient` on the namespace and that the `ztunnel` DaemonSet has a pod on every node (`kubectl get pods -n istio-system -l app=ztunnel -o wide`).
 - **mTLS / connectivity issues:** run `istioctl analyze -A` for config validation and `istioctl proxy-status` to confirm proxies are synced to `istiod`.

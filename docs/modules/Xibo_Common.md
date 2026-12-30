@@ -63,7 +63,7 @@ The application configuration object passed to `App_GKE` via `application_config
 | `environment_variables` | Module defaults (see §4) merged with `var.environment_variables` |
 | `secret_environment_variables` | `var.secret_environment_variables` |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` |
-| `initialization_jobs` | Default `db-init` job, or `var.initialization_jobs` when non-empty — see §5 |
+| `initialization_jobs` | Default `db-init` job and your own jobs — see §5 |
 | `startup_probe` / `liveness_probe` | `var.startup_probe` / `var.liveness_probe` — see §6 |
 
 ### `secret_ids`

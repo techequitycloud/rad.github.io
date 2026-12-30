@@ -171,6 +171,8 @@ deployment wires together a focused set of Google Cloud services:
   site is set up before it can be reached, so nobody sees a setup wizard.
   Sign in as `admin` with the generated password.
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 ---
 
 

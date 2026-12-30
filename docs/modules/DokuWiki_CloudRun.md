@@ -336,7 +336,7 @@ specific to or notable for DokuWiki are listed; every other input is inherited f
 | Variable | Default | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Create the `gcs-dokuwiki<tenant-prefix>-data` bucket backing `/storage`. |
-| `gcs_volumes` | _(default set by Common)_ | The `/storage` gcsfuse mount. Leave as-is unless supplying a custom volume. |
+| `gcs_volumes` | _(default set by Common)_ | The `/storage` gcsfuse mount. Your own entries are added to it. |
 | `enable_nfs` | `false` | DokuWiki is stateless-at-the-container-level; NFS not required. |
 
 ### Group 12 — Database Backend

@@ -66,9 +66,8 @@ export REGION="us-central1"           # the region you deploy into
    and review the inputs. Configure only what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/CalibreWeb_GKE)
    documents every input by group, with defaults. The web UI is reachable externally
-   out of the box — `service_type` already defaults to `LoadBalancer` (see Task 2).
-   Set `application_domains` only if you want a custom hostname served through the
-   Gateway instead of the raw LoadBalancer IP. Click **Deploy
+   out of the box, at the `https` address of the Gateway (see Task 2).
+   Set `application_domains` only if you want your own hostname. Click **Deploy
    Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the
    deployment status page with real-time logs.
 
@@ -102,20 +101,16 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get statefulset,pods -n "$NS"
    ```
 
-2. Find how to reach it. `service_type` defaults to **`LoadBalancer`**, so an
-   external IP is provisioned out of the box. `enable_custom_domain = true` also
-   provisions a Gateway API resource, but the default empty `application_domains = []`
-   leaves it with no hostname to route — so **the LoadBalancer IP is the route in**
-   unless you set `application_domains` or switched `service_type` to
-   `LoadBalancer` before deploying:
+2. Find how to reach it. By default (`enable_custom_domain = true`) a **Gateway** publishes
+   the site, and the Service itself has no public address. With `application_domains` empty the
+   address is `https://<ip-with-dashes>.nip.io`:
 
    ```bash
    kubectl get svc,gateway,httproute -n "$NS"
-   # If service_type = LoadBalancer:
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   # If ClusterIP only, port-forward for this lab:
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   # While the certificate is still being issued, use a port-forward instead:
    kubectl port-forward -n "$NS" svc/<service-name> 8083:8083
    ```
 
@@ -123,15 +118,12 @@ export REGION="us-central1"           # the region you deploy into
    target the root path, which serves the login page unauthenticated:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP:-localhost}:8083/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200
    ```
 
-4. Open the address in a browser. Sign in with the upstream image's built-in
-   default credentials — **`admin` / `admin123`** — the auto-generated
-   `CALIBRE_ADMIN_PASSWORD` secret in Secret Manager is **not** wired into the
-   container's login flow. Immediately after first sign-in, change the admin
-   password in the Calibre-Web UI (Admin → Edit User); optionally use the
-   generated secret's value as the new password:
+4. Open the address in a browser. Sign in as `admin` with the
+   generated password from Secret Manager, then change it in the Calibre-Web UI if you like
+   (Admin → Edit User):
 
    ```bash
    SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~admin-password" \
@@ -139,9 +131,9 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
-5. Point Calibre-Web at your ebook library: use the in-app setup wizard to set the
-   library location to `/books` (empty on first run — upload or sync ebooks into it
-   afterwards).
+5. Add books. The library is ready and empty. Switch on **Enable Uploads** under Admin →
+   Edit Basic Configuration → Feature Configuration, then use the **Upload** button. The
+   books are kept in `/config/books`.
 
 ---
 
@@ -175,7 +167,7 @@ export REGION="us-central1"           # the region you deploy into
    ```
 
    The default StorageClass (`standard-rwo`) is SSD-backed and draws the tight
-   regional `SSD_TOTAL_GB` quota; consider `stateful_pvc_storage_class = "standard"`
+   regional `SSD_TOTAL_GB` quota; consider `stateful_pvc_storage_class = "rad-hdd-rwo"`
    (HDD) if you are running a campaign of stateful GKE apps in the same project.
    Scaling the workload to zero does **not** release the PVC — only deleting it
    (or the namespace) does.
@@ -185,7 +177,7 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~calibreweb"
-   kubectl get jobs -n "$NS"   # only user-supplied jobs, if any
+   kubectl get jobs -n "$NS"   # user-supplied jobs, and the last runs of the scheduled backup ("$SERVICE"-files-export)
    ```
 
 ---
@@ -222,16 +214,13 @@ platform-level diagnostics and do not change with Calibre-Web releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Login fails with the built-in credentials:** confirm you are using
-  `admin` / `admin123` (the upstream default), not the `CALIBRE_ADMIN_PASSWORD`
-  Secret Manager value — that secret is provisioned but not applied to the
-  container's actual login flow.
-- **No external access at all:** `service_type` defaults to `LoadBalancer`, so
-  check whether an external IP has been assigned yet (it can take a minute or two).
-  Empty `application_domains` only means the custom-domain path has no hostname to
-  route — the LoadBalancer IP is still the route in (see Task 2).
+- **Login fails:** use `admin` with the `CALIBRE_ADMIN_PASSWORD` value from Secret Manager. The
+  password of the upstream image, `admin123`, does not work here.
+- **No external access at all:** check whether the Gateway has an address
+  (`kubectl get gateway -n "$NS"`) and whether its certificate is active; a new one can take up
+  to an hour (see Task 2).
 - **PVC stuck `Pending` / `SSD_TOTAL_GB` quota exceeded:** check current disk usage
-  and consider switching `stateful_pvc_storage_class` to `standard` (HDD) on a
+  and consider switching `stateful_pvc_storage_class` to `rad-hdd-rwo` (HDD) on a
   quota-constrained project; remember scale-to-zero does not free existing PVCs.
   ```bash
   kubectl describe pvc -n "$NS"
@@ -272,7 +261,7 @@ not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys a StatefulSet with a per-pod block PVC at `/config`, a Secret Manager admin-password secret; no database |
-| 2 — Access & verify | Manual | Connect to the cluster; confirm/configure external access; sign in with `admin`/`admin123` and change the password immediately |
+| 2 — Access & verify | Manual | Connect to the cluster; confirm/configure external access; sign in as `admin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect the StatefulSet/PVC, keep `max_instance_count=1`, update version, watch SSD quota |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics (uptime check optional, off by default) |
 | 5 — Troubleshoot | Manual | Diagnose pod, login, ingress, PVC/quota, and image-pull issues; two known doc/source mismatches noted |

@@ -29,7 +29,7 @@ this lab deliberately does not duplicate that detail so it stays accurate over t
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running service, and claim the administrator account.
+- Access and verify the running service, and sign in as the administrator.
 - Perform day-2 operations — inspect the service, scale correctly, update the
   version, and manage the optional API key.
 - Observe the service with Cloud Logging and Cloud Monitoring.
@@ -99,12 +99,18 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser **immediately**. Gokapi has no pre-seeded
-   admin credential — on first visit it serves its own first-run setup wizard,
-   and whoever reaches it first claims the administrator account. Because
-   `ingress_settings = "all"` makes the service publicly reachable by default,
-   don't leave this step for later; if you need a delay before claiming it,
-   redeploy with `enable_iap = true` first to gate the URL behind Google sign-in.
+2. Read the generated administrator password (the secret's name is also the deployment
+   output `admin_password_secret`):
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~gokapi AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Open `$SERVICE_URL/admin` in a browser, sign in as `admin` with this password, and
+   change it. The account was created before the service was reachable, so there is no
+   setup wizard to complete. The secret keeps the old value.
 
 3. Confirm data is actually landing on the GCS Fuse mount once you've used the
    UI to upload a file:
@@ -136,12 +142,12 @@ export REGION="us-central1"          # the region you deploy into
 
 3. **Update the application version** by changing the version input in the RAD
    platform and applying it via **Update**. Gokapi's Dockerfile resolves the
-   platform's `latest` default to a pinned, known-good tag (`v1.9.6`) via an
+   platform's `latest` default to a pinned, known-good tag (`v2.2.4`) via an
    app-specific build argument, so leaving the version at `latest` is safe and
    reproducible; pin explicitly if you need a different release.
 
 4. **Manage the optional operator API key** (only present if `enable_api_key =
-   true` was set at deploy time — Gokapi has no mandatory secret):
+   true` at deploy time):
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~api-key"
@@ -199,10 +205,9 @@ platform-level diagnostics and do not change with Gokapi releases.
   to running a SQLite-backed app on Cloud Run, not a misconfiguration to fix.
   Confirm `execution_environment = "gen2"` (required for the GCS Fuse mount) and
   review the mount under Cloud Run → service → Revisions → **Volumes**.
-- **Someone else claimed the administrator account first:** because the
-  first-run setup wizard is public and unauthenticated, there is no built-in
-  recovery — redeploying with `enable_iap = true` prevents this on the next
-  deploy but does not un-claim an existing admin.
+- **The password from Secret Manager does not work:** the secret holds only the first
+  password of `admin`. It does not change when the password is changed in Gokapi, and
+  a site that was set up earlier does not use it.
 - **Optional API key secret not found:** confirm `enable_api_key` was set to
   `true` at deploy time — it defaults to `false` and no secret is created
   otherwise.
@@ -219,8 +224,8 @@ section for setting-specific gotchas (including why `max_instance_count` and
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run
 service, the Cloud Storage bucket (and with it the SQLite database and every
-uploaded file — there is no separate backup of this data by default), the
-optional API key secret, and Artifact Registry images. Resources owned by
+uploaded file), the backups bucket with the nightly files backup, the
+administrator password and optional API key secrets, and Artifact Registry images. Resources owned by
 **Services_GCP** (the VPC, Artifact Registry) are managed separately and are not
 removed here.
 
@@ -231,8 +236,8 @@ removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions a single-instance Cloud Run service, GCS Fuse-mounted storage bucket, and builds the pinned Gokapi image |
-| 2 — Access & verify | Manual | Health check passes; claim the first-run admin account immediately (public by default) |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect revisions, keep scaling at 1, update version, manage optional API key, inspect storage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
-| 5 — Troubleshoot | Manual | Diagnose revision, GCS Fuse/SQLite, admin-claim race, secret, and build issues |
+| 5 — Troubleshoot | Manual | Diagnose revision, GCS Fuse/SQLite, sign-in, secret, and build issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources, including the SQLite DB and uploads |

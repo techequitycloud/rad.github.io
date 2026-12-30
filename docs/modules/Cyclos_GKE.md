@@ -386,6 +386,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — NFS
 
 | Variable | Default | Description |
@@ -522,7 +524,7 @@ and explore the running resources.
 | `CYCLOS_OPTIONS` env var | `-Xmx3g` for 4 GiB limit | Critical | No `-Xmx`: JVM grows to consume all container memory; pod OOMKilled under load. |
 | `startup_probe.path` | `/api` | Critical | Wrong path means the probe never sees HTTP 200; GKE kills the pod before it accepts traffic. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling. |
-| `enable_backup_import` | `false` after restore | High | Leaving `true` re-runs the restore on every apply, overwriting live financial data. |
+| `enable_backup_import` | `false` after restore | High | Restores only into an empty database. On a running site the import stops, nothing is changed, and the update fails. The same file is not restored twice. |
 | `container_resources` cpu | `≥ 2000m` | High | Java GC and Cyclos startup are CPU-bound; too little CPU causes startup probe failures. |
 | `startup_probe.failure_threshold` | `≥ 5` (increase to `10` for first deploy) | High | Too low: `db-init` extension creation takes 1–3 min; pod killed before schema is ready. |
 | `min_instance_count` | `1` | High | `0` causes 45–120 s JVM cold starts; banking transactions time out waiting for warmup. |

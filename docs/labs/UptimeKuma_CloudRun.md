@@ -20,7 +20,7 @@ The lab focuses on operating the **Cloud Run module and the Google Cloud platfor
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access the service, complete the first-run admin setup, and verify health.
+- Access the service, sign in as the administrator, and verify health.
 - Explain why Uptime Kuma needs always-allocated CPU and a running instance to monitor.
 - Perform day-2 operations — inspect revisions, scale, update, and check the NFS-backed state.
 - Observe the service with Cloud Logging and Cloud Monitoring.
@@ -63,9 +63,9 @@ export REGION="us-central1"          # the region you deploy into
    custom image `FROM louislam/uptime-kuma` that patches the hardcoded SQLite
    `journal_mode` from `WAL` to `DELETE` — WAL's shared-memory locking is unsafe on
    the NFS-backed `/app/data` volume — and the built image is pushed to Artifact
-   Registry. There is **no Cloud SQL instance, no application secret, and no
-   initialization job** — this is one of the fastest modules to deploy (typically
-   **10–15 minutes**; no database provisioning).
+   Registry. One Secret Manager secret holds the first administrator password. There is
+   **no Cloud SQL instance and no initialization job** — this is one of the fastest
+   modules to deploy (typically **10–15 minutes**; no database provisioning).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
    commands keep working regardless of the deployment suffix):
@@ -91,19 +91,21 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
    ```
 
-2. Open `$SERVICE_URL` in a browser. On first access Uptime Kuma presents its
-   **setup page** — create the admin account (there are no default credentials
-   baked into the image). **Do this immediately**: until the admin account exists,
-   the setup page is publicly reachable at the `run.app` URL. The account is
-   stored in SQLite on the NFS volume, so it survives restarts and revisions.
-
-3. Add a first monitor (e.g. an HTTPS check against a site you own) and watch it
-   turn green. Note there is **no secret to retrieve** — the module creates no
-   Secret Manager entries:
+2. Read the administrator password. At its start, before the site is public, the
+   container creates the user `admin` with a generated password. The deployment's
+   **Outputs** show `admin_password_secret`, the name of the Secret Manager secret
+   that holds it:
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~uptimekuma"   # expect empty
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
    ```
+
+   Open `$SERVICE_URL` in a browser and sign in as `admin` with that password. You
+   can then change it in Uptime Kuma. The account is stored in SQLite on the NFS
+   volume, so it survives restarts and revisions.
+
+3. Add a first monitor (e.g. an HTTPS check against a site you own) and watch it
+   turn green.
 
 ---
 
@@ -223,8 +225,8 @@ separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run (CPU always allocated), NFS at `/app/data`, and builds/mirrors a custom image patched for NFS-safe SQLite — no DB, secrets, or init jobs |
-| 2 — Access & verify | Manual | Health check passes; admin account created on the first-run setup page |
+| 1 — Deploy | Automated | Module provisions Cloud Run (CPU always allocated), NFS at `/app/data`, and builds/mirrors a custom image patched for NFS-safe SQLite — no DB or init jobs |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect revisions, set min=1/max=1 for 24/7 single-writer monitoring, update version, verify NFS state |
 | 4 — Observe | Manual | Query Cloud Logging; watch instance count and CPU baseline; optionally monitor the monitor |
 | 5 — Troubleshoot | Manual | Diagnose revision, scale-to-zero gaps, NFS/data-loss, SQLite lock, egress, and IAM issues |

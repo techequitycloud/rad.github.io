@@ -441,7 +441,7 @@ behaviour and defaults.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -449,6 +449,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Targeting
 
@@ -582,7 +584,7 @@ the running resources.
 | `database_type` | `MYSQL_8_0` | Critical | Selecting a non-MySQL engine breaks the installer and every query. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `container_image_source` | `custom` | Critical | Switching to `prebuilt` bypasses the `FLARUM_VERSION` build-arg mechanism this module relies on to pin the mondedie base-image tag. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `FORUM_URL` (auto-injected) | Actual public URL | High | If you add a custom domain or load balancer, an unmatched `FORUM_URL` breaks absolute links, asset URLs, and redirects. |
 | `enable_cloudsql_volume` | `false` (TCP) or `true` (socket) — pick one deliberately | High | Left at its default with restrictive `vpc_egress_setting`/firewall changes, direct private-IP TCP to Cloud SQL can be blocked; switching to `true` requires the socket path to actually mount. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded avatars/attachments ephemeral — lost on container restart or scale-to-zero. Users, discussions and posts are in the database and stay. |

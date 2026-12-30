@@ -43,7 +43,7 @@ By the end of this lab you will be able to:
 
 ## Prerequisites
 
-- **Services_GCP** (provides the VPC, Cloud SQL, Filestore NFS/Redis, Artifact
+- **Services_GCP** (provides the VPC, Cloud SQL, shared NFS/Redis, Artifact
   Registry, and shared service accounts this module depends on). You do not need
   to deploy this yourself first — the platform automatically detects whether it
   already exists in the target project and provisions it before this module if
@@ -73,13 +73,15 @@ export REGION="us-central1"          # the region you deploy into
    status page with real-time logs.
 
 2. The platform builds a thin custom wrapper image `FROM
-   ghcr.io/maybe-finance/maybe:stable`, provisions the Cloud Run service, a
-   Cloud SQL (PostgreSQL 15) database, mounts the shared Filestore NFS volume
+   ghcr.io/maybe-finance/maybe:0.6.0`, provisions the Cloud Run service, a
+   Cloud SQL (PostgreSQL 15) database, mounts the shared NFS volume
    at `/opt/maybefinance/storage` (also the default source of the Redis
-   host), creates the `SECRET_KEY_BASE` secret in Secret Manager, provisions
-   a `storage` data bucket, and runs two chained one-shot jobs — `db-init`
-   (creates the database/user/grants and pre-creates `pgcrypto`) followed by
-   `maybefinance-migrate` (`rails db:prepare`). First deploys take roughly
+   host), creates the `SECRET_KEY_BASE` and administrator-password secrets in
+   Secret Manager, provisions a `storage` data bucket, and runs three chained
+   one-shot jobs — `db-init` (creates the database/user/grants and pre-creates
+   `pgcrypto`), `maybefinance-migrate` (`rails db:prepare`) and
+   `maybefinance-prepare` (creates the administrator and makes sign-up
+   invite-only). First deploys take roughly
    **20–35 minutes** (Cloud SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -106,11 +108,16 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/up"   # expect 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. Maybe runs with `SELF_HOSTED = "true"`,
-   so the **first visitor** to reach the deployment registers the initial
-   administrator account through the web UI — there is no pre-seeded admin
-   credential in Secret Manager. Register the admin account promptly; anyone
-   with the URL who gets there first claims that role.
+2. Open `$SERVICE_URL` in a browser. Sign in as `admin_email` (default
+   `admin@example.com`) with the password from the secret
+   `secret-<tenant><hash>-maybefinance-admin-password`. The `maybefinance-prepare` job
+   created this administrator before the site was public, and later accounts need an invite code:
+
+   ```bash
+   SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~maybefinance AND name~admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"; echo
+   ```
 
 3. Confirm the background worker is alive — Sidekiq runs in-process inside
    the same container as Rails/Puma, started only if Redis was reachable at
@@ -153,7 +160,7 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~maybefinance"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, maybefinance-migrate, scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, maybefinance-migrate, maybefinance-prepare, scheduled backup jobs
    ```
 
    Never rotate the `SECRET_KEY_BASE` secret after first boot — it invalidates
@@ -163,11 +170,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. maybefinancedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^maybefinance" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -212,12 +226,15 @@ platform-level diagnostics and do not change with Maybe releases.
   Rails' `pg` driver cannot parse the Cloud SQL socket DSN) — check that
   `PGSSLMODE=require` resolved correctly and the `db-init` job completed.
 - **Initialisation/migration job failed:** list executions and read the failed
-  one's logs, checking `db-init` before `maybefinance-migrate` (the latter
-  depends on the former):
+  one's logs in this order: `db-init`, `maybefinance-migrate`,
+  `maybefinance-prepare` (each depends on the one before). The site does not
+  start while it has no administrator:
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   gcloud run jobs executions list --job="${SERVICE}-maybefinance-migrate" \
+    --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-maybefinance-prepare" \
     --project="$PROJECT" --region="$REGION"
   ```
 - **Background jobs (account sync, imports, notifications) not firing:**
@@ -246,7 +263,7 @@ deployment from RAD's records **without** destroying the cloud resources (it
 makes RAD forget the deployment). This removes everything the module created —
 the Cloud Run service, Cloud SQL database, Secret Manager secrets, and the
 `storage`/`data` GCS buckets. Resources owned by **Services_GCP** (the VPC,
-the shared Filestore NFS/Redis VM, shared Cloud SQL host, Artifact Registry)
+the shared NFS/Redis VM, shared Cloud SQL host, Artifact Registry)
 are managed separately and are not removed here.
 
 ---
@@ -255,8 +272,8 @@ are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds a custom wrapper image, provisions Cloud Run, Cloud SQL (PostgreSQL 15), NFS/Redis wiring, secrets, storage buckets, and runs `db-init` + `maybefinance-migrate` |
-| 2 — Access & verify | Manual | `/up` health check passes; register the initial admin account in the UI; confirm Sidekiq started |
+| 1 — Deploy | Automated | Module builds a custom wrapper image, provisions Cloud Run, Cloud SQL (PostgreSQL 15), NFS/Redis wiring, secrets, storage buckets, and runs `db-init`, `maybefinance-migrate` and `maybefinance-prepare` |
+| 2 — Access & verify | Manual | `/up` health check passes; sign in with the generated administrator password; confirm Sidekiq started |
 | 3 — Operate | Manual | Inspect revisions, scale (mind the Sidekiq/scale-to-zero trade-off), update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database (SSL mode), init/migration-job, background-job, build, and IAM issues |

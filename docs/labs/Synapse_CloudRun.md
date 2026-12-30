@@ -15,7 +15,7 @@ Synapse is the reference [Matrix](https://matrix.org/) homeserver — the open-s
 server for Matrix, an open standard for decentralized, federated real-time
 communication. This lab takes you through the full operational lifecycle of the
 **Synapse on Cloud Run** module on Google Cloud: deploy it, access and verify it,
-register an admin and log in via the Matrix API, run it day-to-day, observe it, diagnose
+sign in as the administrator via the Matrix API, run it day-to-day, observe it, diagnose
 common problems, and tear it down.
 
 The lab focuses on operating the **Cloud Run module and the Google Cloud platform**, not
@@ -29,7 +29,7 @@ lab deliberately does not duplicate that detail so it stays accurate over time.
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Access and verify the running homeserver, and register an admin user.
+- Access and verify the running homeserver, and find the administrator's password.
 - Log in over the Matrix client API and connect the Element web client.
 - Perform day-2 operations — inspect, update, and manage secrets and backups.
 - Observe the service with Cloud Logging and Cloud Monitoring.
@@ -71,8 +71,8 @@ export REGION="us-central1"          # the region you deploy into
    real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15) database
-   with its Secret Manager secrets (the registration shared secret and the database
-   password), a Cloud Storage data bucket and NFS volume for the signing key and media,
+   with its Secret Manager secrets (the registration shared secret, the administrator's
+   password and the database password), a Cloud Storage data bucket and NFS volume for the signing key and media,
    builds the container image, and runs a one-shot `db-init` job that creates the
    database **with the mandatory `C` collation**. There is no separate migrate job —
    Synapse builds its own schema on first start. First deploys take roughly **20–35
@@ -92,7 +92,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify; register an admin [Manual]
+## Task 2 — Access & verify; sign in as the administrator [Manual]
 
 1. Confirm the homeserver is healthy. Synapse serves an unauthenticated `200 OK` at
    `/health`, and the Matrix client API advertises its supported spec versions:
@@ -102,24 +102,15 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/_matrix/client/versions"    # expect JSON: {"versions":["r0.0.1",...]}
    ```
 
-2. **Register the first admin user.** Open self-service registration is disabled by
-   default; you create users out-of-band with `register_new_matrix_user`, which is
-   authorised by the registration shared secret stored in Secret Manager. Read the
-   secret, then register interactively against the running service:
+2. **Read the administrator's password.** The start script created the user `admin` before the site was
+   reachable, with the generated password in the secret
+   `secret-<tenant><hash>-synapse-superuser-password` (output `admin_password_secret`). Open
+   registration is off, Synapse's default.
 
    ```bash
-   SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~synapse AND name~secret-key" --format="value(name)" --limit=1)
-   SHARED_SECRET=$(gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT")
-
-   register_new_matrix_user \
-     -u admin -p '<choose-a-strong-password>' -a \
-     -k "$SHARED_SECRET" \
-     "$SERVICE_URL"
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~synapse.*-superuser-password" --format="value(name.basename())" --limit=1)"; echo
    ```
-
-   `-a` grants admin; `-k` passes the shared secret so no `homeserver.yaml` path is
-   needed from your workstation.
 
 3. **Log in over the Matrix API** to confirm the account works end to end:
 
@@ -161,19 +152,26 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~synapse"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, create-admin (does nothing) + scheduled backup jobs
    ```
 
 5. **Open a database session** for inspection or maintenance — and confirm the
    collation:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. synapsedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^synapse" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
-   #   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = 'synapse';
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
+   #   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = '<the database name above>';
    ```
 
 ---
@@ -192,7 +190,7 @@ export REGION="us-central1"          # the region you deploy into
 2. **Monitoring** — open the Cloud Run dashboard for the service and review request
    count, request latency (P50/P95/P99), instance count, and CPU / memory utilisation.
    `uptime_check_config` defaults to `enabled = false` — no uptime check is provisioned
-   out of the box. If you enable it, note the default target path is `/`, not `/health`;
+   out of the box. If you enable it, note the default target path is `/health`;
    confirm it is green under Monitoring → Uptime checks, and review Alerting → Policies.
 
 ---
@@ -203,23 +201,25 @@ Durable techniques for the failure modes you are most likely to hit. These are
 platform-level diagnostics and do not change with Synapse releases.
 
 - **Revision unhealthy / service won't serve:** inspect the latest revision and its logs
-  for startup errors. The `startup_probe`/`liveness_probe` default to path `/` on port
-  8008 (the underlying `Synapse_Common` module's own probe variables default to
-  `/health`, but this Cloud Run variant overrides them with its own `/`-defaulting
-  variables in `synapse.tf`); a probe pointed at an authenticated Matrix path would
+  for startup errors. The `startup_probe`/`liveness_probe` default to path `/health` on port
+  8008; a probe pointed at an authenticated Matrix path would
   401/403 and never pass.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
 - **`Database has incorrect values for … collation`:** the database was not created with
-  `C` collation. Confirm the `db-init` job ran; re-run it or recreate the (empty)
+  `C` collation. Confirm the `db-init` job ran and read its log: it recreates an empty database with `C`
+  collation, copies one that holds data, and deletes nothing when it cannot. By hand, create the
   database with `LC_COLLATE='C' LC_CTYPE='C'`.
 - **Federation broken / device sessions lost after a redeploy:** the signing key was
-  regenerated because the data directory was not persistent. Ensure `enable_nfs = true`
+  regenerated (possible only with versions of this module before December 2026) because the data directory was not persistent. Ensure `enable_nfs = true`
   and `nfs_mount_path = "/data"` (both the defaults) — any other mount path does not
   match the entrypoint's data directory (`SYNAPSE_DATA_DIR = "/data"`), so the signing
   key would not land on the persistent mount. The signing key must never change.
+- **`[rad] STOPPED: …` in the log:** the start script found the disk and the database not matching (for
+  example accounts in the database and no signing key in `/data`) and changed nothing. The message says
+  what to restore.
 - **Database connection errors:** confirm the Cloud SQL instance is `RUNNABLE`, the DB
   password secret exists, and the `db-init` job completed successfully.
   ```bash
@@ -254,7 +254,7 @@ shared Cloud SQL, registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15, C collation), secrets, storage, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; register an admin with `register_new_matrix_user`; log in via the Matrix API; connect Element |
+| 2 — Access & verify | Manual | Health check passes; log in as `admin` via the Matrix API; connect Element |
 | 3 — Operate | Manual | Inspect revisions, keep warm, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, collation, signing-key, database, init-job, build, and IAM issues |

@@ -169,6 +169,8 @@ See [App_CloudRun](App_CloudRun.md) for scaling, concurrency, execution environm
 
 All Audiobookshelf state — the SQLite database, application config, cover art, and cached metadata — lives under `/data`, backed by a dedicated **Cloud Storage** bucket (suffix `storage`) mounted into the container via **GCS FUSE**. The gen2 execution environment is required for FUSE mounts. Additional media buckets (for example a read-only audiobook library) can be attached through `gcs_volumes`.
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash
@@ -326,6 +328,8 @@ All other inputs follow standard App_CloudRun behaviour.
 ### Group 8 — CI/CD & Binary Authorization
 
 Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — Custom SQL
 

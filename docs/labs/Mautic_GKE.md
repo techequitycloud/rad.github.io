@@ -66,9 +66,9 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
-   Cloud SQL (MySQL 8.0) database with its Secret Manager secrets, optional
-   NFS/Redis, builds the container image, and runs a one-shot installation job that
-   creates the Mautic schema and admin user. First deploys take roughly
+   Cloud SQL (MySQL 8.4) database with its Secret Manager secrets, optional
+   NFS/Redis, builds the container image, and runs the one-shot job `mautic-install`,
+   which creates the Mautic schema and the admin user. First deploys take roughly
    **20–35 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -89,15 +89,21 @@ export REGION="us-central1"           # the region you deploy into
 1. Confirm the workload is running and find its external address:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}/healthz"   # expect a 200 response
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/healthz"   # expect 200
    ```
 
-2. Retrieve the admin password from Secret Manager and sign in at
-   `http://${EXTERNAL_IP}/s/login`:
+   The site is published through a Gateway with an HTTPS address on `nip.io`; its Service has no
+   external IP of its own. The Gateway can take 5–15 minutes after the deploy to answer, and its
+   certificate up to an hour. Meanwhile use `kubectl port-forward -n "$NS" svc/<service-name> 8080:80`
+   and `http://localhost:8080/healthz`.
+
+2. Read the admin password from the secret `secret-<tenant><hash>-mautic-admin-password`
+   and sign in at `${URL}/s/login`. The username is `admin`, unless you set
+   `mautic_admin_username` at deploy time:
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -121,24 +127,31 @@ export REGION="us-central1"           # the region you deploy into
    the module owns the workload spec, so scaling is a configuration change, not a
    manual `kubectl scale` (a manual edit would be reverted on the next apply).
 
-3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds and a rolling update replaces the pods.
+3. **Update the application version** by changing the version input via **Update** on the deployment details page; a new image builds, the old pod stops and a new one starts (the site uses shared NFS storage), so expect a short interruption.
 
 4. **Manage secrets, storage, and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~mautic"
-   kubectl get jobs -n "$NS"          # install job and any scheduled jobs
+   kubectl get jobs -n "$NS"          # mautic-install and any scheduled jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. mauticdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mautic" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -173,16 +186,17 @@ platform-level diagnostics and do not change with Mautic releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Database connection errors:** confirm the Cloud SQL (MySQL 8.0) instance is
+- **Database connection errors:** confirm the Cloud SQL (MySQL 8.4) instance is
   `RUNNABLE`, the DB password secret materialised into the namespace, and the
   installation job completed.
-- **Installation job failed:** inspect the job and its pod logs:
+- **Installation job (`mautic-install`) failed:** inspect the job and its pod logs:
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+  or quota issues, and confirm with `kubectl get gateway -n "$NS"` that the Gateway has an
+  address and is `PROGRAMMED`.
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 
@@ -204,7 +218,7 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), secrets, and runs the install job |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.4), secrets, and runs the install job |
 | 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in to the admin panel |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |

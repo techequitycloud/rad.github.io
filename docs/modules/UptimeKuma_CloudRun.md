@@ -303,6 +303,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | `nfs_mount_path` | `/app/data` | **Must remain `/app/data`** — Uptime Kuma's writable data directory. |
 | `storage_buckets` / `gcs_volumes` | `[]` | Not needed — no GCS storage is used. |
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 All other inputs follow standard App_CloudRun behaviour.
 
 ### Group 12 — Database Backend

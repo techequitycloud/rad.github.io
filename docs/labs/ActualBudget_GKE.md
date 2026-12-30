@@ -20,7 +20,7 @@ The lab focuses on operating the **GKE module and the Google Cloud platform**, n
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Connect to the GKE cluster and access the running workload.
+- Connect to the GKE cluster, access the running workload, and sign in with the generated password.
 - Perform day-2 operations — inspect, scale, update, and manage secrets and storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -70,7 +70,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. **Retrieve the service and verify the liveness probe.** `service_type` defaults to `LoadBalancer` for this module, so an external IP is provisioned out of the box (it can take a minute or two to be assigned). While the address is still pending — or if you deliberately set `service_type = "ClusterIP"` — port-forward for a quick check:
+1. **Retrieve the service and verify the liveness probe.** By default a Gateway publishes the site with HTTPS. Its certificate can take up to an hour; until then, port-forward for a quick check:
 
    ```bash
    kubectl get svc -n "$NS"
@@ -84,14 +84,24 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:5006/"
    ```
 
-   Expect an HTTP 200 response — the same root path the deployment's own startup and liveness probes check. For durable external access, set `service_type = "LoadBalancer"` via **Update** on the deployment details page, then retrieve the external IP:
+   Expect an HTTP 200 response — the same root path the deployment's own startup and liveness probes check. Then find the public address:
 
    ```bash
-   ENDPOINT=$(kubectl get svc -n "$NS" "$SVC" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-   curl -s -o /dev/null -w "%{http_code}\n" "http://$ENDPOINT/"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"
    ```
 
-2. **Open the ActualBudget UI** in your browser (the port-forward URL, or the external IP once `service_type = LoadBalancer` is set). ActualBudget does not require initial credentials — you will be prompted to create or import a budget file on first access. No password retrieval is needed before you can begin.
+2. **Read the generated server password.** The module set it before the site was reachable; the secret's name is also the deployment output `admin_password_secret`:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~actualbudget AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+3. **Open the ActualBudget UI** in your browser (`$URL`, or the port-forward URL) and sign in with that password; there is no user name. Change the password in Actual, then create or import a budget file.
 
 ---
 
@@ -161,7 +171,7 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | GKE workload and GCS bucket provisioned; image built and deployed |
-| 2 — Access & verify | Manual | Liveness endpoint returns 200; budget UI loads in browser |
+| 2 — Access & verify | Manual | Liveness endpoint returns 200; sign in to the budget UI with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets/storage |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics |
 | 5 — Troubleshoot | Manual | Diagnose pod failures, image pull errors, and permission issues |

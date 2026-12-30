@@ -268,7 +268,7 @@ Cloud Run uses Direct VPC Egress to reach Cloud SQL's private IP. The Auth Proxy
 
 ### E. Initialization & Bootstrap
 
-A `db-init` Cloud Run Job is automatically provisioned by `Mattermost Common` when `initialization_jobs` is left as the default empty list (`[]`). It uses a `postgres`-based image and executes `Mattermost_Common/scripts/db-init.sh`, which performs the following idempotent operations:
+A `db-init` Cloud Run Job is automatically provisioned by `Mattermost Common`. It uses a `postgres`-based image and executes `Mattermost_Common/scripts/db-init.sh`, which performs the following idempotent operations:
 
 1. Connects to Cloud SQL PostgreSQL via the Auth Proxy Unix socket.
 2. Creates the `mattermost` database if it does not exist.
@@ -286,7 +286,7 @@ A second job, `create-admin`, then runs before the site is created or updated, s
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Mattermost Common` to supply the default `db-init` and `create-admin` jobs. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. Each entry: `name`, `description`, `image`, `command`, `args`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `execution_mode`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `script_path`. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `Mattermost Common` supplies the default `db-init` and `create-admin` jobs. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. Each entry: `name`, `description`, `image`, `command`, `args`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `execution_mode`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `script_path`. |
 | `cron_jobs` | 13 | `[]` | Recurring Cloud Run Jobs triggered by Cloud Scheduler. Each entry: `name`, `schedule`, `image`, `command`, `args`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `parallelism`, `mount_nfs`, `mount_gcs_volumes`, `script_path`, `paused`. |
 
 ---
@@ -317,11 +317,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled on the s
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed Mattermost images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy and attestor pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -397,7 +397,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -492,7 +492,7 @@ Common Mattermost configuration variables injected automatically by `Mattermost 
 | `enable_redis` | 21 | `false` | Has no effect. Mattermost accepts a Redis cache only with a licence that includes clustering and does not start without one, so the module does not switch it on. Sign-in sessions are kept in the database, not in Redis. |
 | `redis_host` | 21 | `""` | Redis server hostname or IP. Leave blank to use the NFS server IP when `enable_redis = true`. Override with a Memorystore instance for production. |
 | `redis_port` | 21 | `'6379'` | Redis server TCP port (string). |
-| `redis_auth` | 21 | `""` | Redis AUTH password. Leave empty if authentication is not required. Sensitive — never stored in state. |
+| `redis_auth` | 21 | `""` | Redis AUTH password. Leave empty if authentication is not required. Hidden in plans and logs, but a copy can be stored in the Terraform state. |
 
 ### D. Metrics
 
@@ -769,7 +769,7 @@ All user-configurable variables exposed by `Mattermost CloudRun`, sorted by UI g
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `binauthz_evaluation_mode` | 8 | `'ALWAYS_ALLOW'` | `'ALWAYS_ALLOW'`, `'REQUIRE_ATTESTATION'`, or `'ALWAYS_DENY'`. |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |

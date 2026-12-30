@@ -29,7 +29,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster, discover the namespace, and confirm the pod is running.
-- Access the app, verify its health endpoint, and complete the first-run "Set Password" step.
+- Access the app, verify its health endpoint, and sign in with the generated password.
 - Perform day-2 operations — inspect the workload, choose between GCS FUSE and block-PVC storage, and update the version.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -68,10 +68,10 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page
    with real-time logs.
 
-2. The platform builds a thin wrapper image over `triliumnext/notes` (mirrored into
+2. The platform builds a thin wrapper image over `triliumnext/trilium` (mirrored into
    Artifact Registry via Cloud Build) and schedules a single pod onto the GKE
-   Autopilot cluster (port 8080, 1 vCPU / 1 GiB by default), exposed via an external
-   **LoadBalancer** Service by default. The data directory is a **StatefulSet block
+   Autopilot cluster (port 8080, 1 vCPU / 1 GiB by default), published through a
+   **Gateway** by default. The data directory is a **StatefulSet block
    PVC** mounted at `/home/node/trilium-data` by default (`stateful_pvc_enabled =
    true`); setting it to `false` falls back to a GCS FUSE volume. There is **no Cloud SQL
    instance and no Redis** — Trilium's document store is entirely an embedded
@@ -94,34 +94,41 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the pod is Ready and get the external IP (the module defaults to
-   `service_type = LoadBalancer`, so Trilium is reachable from a browser out of the
-   box):
+1. Confirm the pod is Ready and get the address (a Gateway publishes the site by
+   default):
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
-   echo "http://$EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
 2. Verify the health endpoint — note this is **not** the root path:
 
    ```bash
-   curl -s "http://$EXTERNAL_IP/api/health-check"   # expect {"status":"ok"}
-   curl -s -o /dev/null -w '%{http_code}\n' "http://$EXTERNAL_IP/"   # expect 302 (redirect to setup)
+   curl -s "$URL/api/health-check"   # expect {"status":"ok"}
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/"   # expect 302 (redirect to login)
    ```
 
-   If the external IP isn't ready yet, port-forward directly to the pod instead:
+   If the certificate isn't ready yet, port-forward directly to the pod instead:
 
    ```bash
    kubectl port-forward -n "$NS" svc/"$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].metadata.name}')" 8080:8080
    curl -s http://localhost:8080/api/health-check
    ```
 
-3. Open the app in a browser. On first visit Trilium presents a **"Set Password"**
-   screen — there is no pre-seeded admin credential in Secret Manager, unlike apps
-   with an auto-generated password. Choose a strong password and complete the setup
-   immediately, since the LoadBalancer IP is public by default.
+3. Get the generated password. The module keeps it in Secret Manager and sets it
+   on a new site before the site can be reached. Trilium has one user and no
+   username:
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~trilium.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Open the app in a browser and sign in with that password. Then change it in
+   Trilium under **Options → Password**; the module never sets it again.
 
 4. Verify persistence: create a note, then reload the page and confirm it's still
    there — everything lives in the mounted volume, whichever mode is active:
@@ -152,7 +159,7 @@ export REGION="us-central1"           # the region you deploy into
    manual `kubectl edit` (a manual edit would be reverted on the next apply).
 
 3. **Keep the default storage mode.** `stateful_pvc_enabled = true` (the default)
-   mounts a per-pod block PVC (`standard`/HDD, `20Gi` by default) for real POSIX file locking on the
+   mounts a per-pod block PVC (`rad-hdd-rwo`/HDD, `20Gi` by default) for real POSIX file locking on the
    embedded SQLite database, auto-selects `StatefulSet`, and sets
    `stateful_fs_group = 1000` so the volume is writable by Trilium (uid/gid 1000).
    Switching modes is a one-way infrastructure change — plan a data copy if you need
@@ -216,15 +223,14 @@ platform-level diagnostics and do not change with Trilium releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows probe-failure details
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **App unreachable from your browser:** confirm the Service type is
-  `LoadBalancer` (the default) and that an external IP has actually been assigned —
-  it can take a minute or two after first deploy:
+- **App unreachable from your browser:** confirm that the Gateway has an address
+  and that its certificate is active (a new one can take up to an hour):
   ```bash
-  kubectl get svc -n "$NS" -o wide
+  kubectl get gateway,svc -n "$NS" -o wide
   ```
 - **PVC stuck Pending (block PVC mode):** check for `DISKS_TOTAL_GB` vs
   `SSD_TOTAL_GB` quota — the module defaults `stateful_pvc_storage_class` to
-  `"standard"` (HDD) specifically to avoid the tight SSD quota; if you overrode it
+  `"rad-hdd-rwo"` (HDD) specifically to avoid the tight SSD quota; if you overrode it
   to `standard-rwo`/`premium-rwo`, check SSD quota instead.
   ```bash
   kubectl get pvc -n "$NS"
@@ -233,15 +239,16 @@ platform-level diagnostics and do not change with Trilium releases.
 - **Data directory permission errors:** confirm `stateful_fs_group` is `1000`
   (default) for PVC mode, or the GCS `mount_options` include `uid=1000,gid=1000`
   for GCS FUSE mode — Trilium runs as uid 1000/gid 1000 (the `node` user).
-- **"Set Password" screen reappears on every visit:** the SQLite database isn't
-  persisting — confirm the volume mount survived a rollout (check for a
+- **Notes are gone after a restart and the generated password works again:** the
+  SQLite database isn't persisting, so every start makes a new site — confirm the
+  volume mount survived a rollout (check for a
   `document.db` file in the bucket or via `kubectl exec ... ls`).
 - **Image build failed:** review Cloud Build history for the failed build's log;
-  the image is a thin wrapper over `triliumnext/notes`.
+  the image is a thin wrapper over `triliumnext/trilium`.
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including the critical rule to complete "Set Password" immediately for
-any publicly reachable deployment).
+gotchas (including the advice to change the generated password after the first
+sign-in).
 
 ---
 
@@ -266,7 +273,7 @@ cluster, Artifact Registry) are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the image and provisions the GKE pod and the data storage (GCS FUSE or block PVC; no DB, no Redis) |
-| 2 — Access & verify | Manual | Health check passes on `/api/health-check`; complete the first-run "Set Password" step; verify note persistence |
+| 2 — Access & verify | Manual | Health check passes on `/api/health-check`; sign in with the generated password; verify note persistence |
 | 3 — Operate | Manual | Inspect the workload, keep single-instance scaling, choose GCS FUSE vs block PVC, update version, back up notes |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose probe-path, ingress, PVC-quota, permission, and persistence issues |

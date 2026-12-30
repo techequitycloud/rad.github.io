@@ -295,11 +295,11 @@ When `enable_iap = true`, Google identity authentication is required before requ
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed Penpot images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 10 | `false` | Enforces image attestation. Requires a Binary Authorization policy pre-configured in the project. |
+| `enable_binary_authorization` | 10 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -378,7 +378,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 10 | `false` | Provisions a Cloud Deploy pipeline. |
+| `enable_cloud_deploy` | 10 | `false` | Provisions a Cloud Deploy pipeline. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 10 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -447,7 +447,7 @@ When `enable_redis = true` and `redis_host` is not provided, the module defaults
 | `enable_redis` | 17 | `true` | Enables Redis for WebSocket pub/sub. Mandatory for multi-instance collaboration. |
 | `redis_host` | 17 | `""` | Redis server hostname or IP. Leave blank to use the NFS server IP. Use Memorystore for production. |
 | `redis_port` | 17 | `'6379'` | Redis server TCP port (string). |
-| `redis_auth` | 17 | `""` | Redis AUTH password. Sensitive — never stored in state. |
+| `redis_auth` | 17 | `""` | Redis AUTH password. Hidden in plans and logs, but a copy can be stored in the Terraform state. |
 
 ### B. Email (SMTP)
 
@@ -765,7 +765,7 @@ All user-configurable variables, sorted by UI group then order.
 | `cicd_trigger_config` | 10 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 10 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 10 | `[dev, staging, prod(approval)]` | Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 10 | `false` | Enforces image attestation. |
+| `enable_binary_authorization` | 10 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 11 | `false` | Runs SQL scripts from GCS. |
 | `custom_sql_scripts_bucket` | 11 | `""` | GCS bucket for SQL scripts. |
 | `custom_sql_scripts_path` | 11 | `""` | Path prefix within the bucket. |

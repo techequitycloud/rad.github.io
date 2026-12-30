@@ -14,7 +14,7 @@ description: "Hands-on lab: deploy Appsmith on GKE Autopilot in your own Google 
 Appsmith is an open-source low-code platform for building internal tools, admin
 panels, and dashboards — a self-hosted alternative to Retool. The Community
 Edition ships as a single "fat" container that bundles an embedded MongoDB,
-Redis, the Java backend, and the React client behind nginx, persisting all
+Redis, the Java backend, and the React client behind Caddy, persisting all
 application state on one PersistentVolumeClaim. This lab takes you through the
 full operational lifecycle of the **Appsmith on GKE Autopilot** module on
 Google Cloud: deploy it, access and verify it, run it day-to-day, observe it,
@@ -76,9 +76,9 @@ export REGION="us-central1"           # the region you deploy into
    **StatefulSet** (auto-selected because `stateful_pvc_enabled = true`),
    provisions a 20Gi PersistentVolumeClaim mounted at `/appsmith-stacks`,
    generates the Secret Manager secrets (`APPSMITH_ENCRYPTION_PASSWORD`,
-   `APPSMITH_ENCRYPTION_SALT`, `APPSMITH_SUPERVISOR_PASSWORD`), and mirrors the
-   prebuilt `appsmith/appsmith-ce` image from Docker Hub into Artifact
-   Registry. There is **no Cloud SQL instance and no database-init job** —
+   `APPSMITH_ENCRYPTION_SALT`, `APPSMITH_SUPERVISOR_PASSWORD`, and the
+   administrator's password), and builds a thin image on top of
+   `appsmith/appsmith-ce` with Cloud Build. There is **no Cloud SQL instance and no database-init job** —
    Appsmith CE runs its own embedded MongoDB and Redis and self-initialises on
    first boot. Allow **10–20 minutes** for the first deploy; the fat container
    itself is slow to boot (embedded Mongo + Redis + Java backend all start
@@ -99,16 +99,19 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address. Because
+1. Confirm the workload is running and find its address. Because
    Appsmith is a single-replica **StatefulSet**, expect exactly one pod (with a
    stable, ordinal-suffixed name):
 
    ```bash
    kubectl get statefulset,pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Appsmith exposes a health endpoint that
    responds once the embedded MongoDB, Redis, and Java backend have all come
@@ -116,16 +119,22 @@ export REGION="us-central1"           # the region you deploy into
    startup probe allows roughly a 10-minute window:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/api/v1/health"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/health"   # expect 200
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser. On first visit Appsmith prompts
-   you to create the instance admin account — fill in your name, email, and a
-   password and sign up. No pre-seeded admin credential exists in Secret
-   Manager: the three auto-generated secrets secure at-rest encryption
-   (`APPSMITH_ENCRYPTION_PASSWORD`, `APPSMITH_ENCRYPTION_SALT`) and the
-   internal supervisor panel (`APPSMITH_SUPERVISOR_PASSWORD`), not application
-   login. The first account you create becomes the workspace administrator.
+3. Sign in as the administrator. The module created the account before the site
+   was open, so nobody else can claim it. Read the password (the secret's name is
+   also the deployment output `admin_password_secret`):
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~appsmith AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Open `$URL` in a browser, sign in with the email in
+   `admin_email` (default `admin@example.com`) and this password, then change the
+   password in your profile.
 
 ---
 
@@ -146,10 +155,9 @@ export REGION="us-central1"           # the region you deploy into
    plan time, so raising it is a real footgun, not a supported scale-out path.
 
 3. **Update the application version** by changing `application_version` in the
-   RAD platform and applying it via **Update**. Because `container_image_source
-   = "prebuilt"`, this simply pulls a different `appsmith/appsmith-ce` tag from
-   Docker Hub (re-mirrored to Artifact Registry) — there is no custom build or
-   Dockerfile involved, and a rolling update replaces the single pod.
+   RAD platform and applying it via **Update**. Cloud Build rebuilds the
+   thin image on the new `appsmith/appsmith-ce` tag, and a rolling update
+   replaces the single pod.
 
 4. **Manage secrets:**
 
@@ -209,13 +217,15 @@ platform-level diagnostics and do not change with Appsmith releases.
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from a crashed container, if any
   ```
+- **`/api/v1/health` stays at `503`:** the site opens only when it has an
+  administrator. Look for the `[admin-first]` lines in the pod log.
 - **CrashLoopBackOff after the startup window:** check for a corrupted or
   undersized PVC (`stateful_pvc_size`), or an `APPSMITH_ENCRYPTION_*` secret
   that no longer matches previously-persisted encrypted data.
 - **PVC / storage issues:** confirm the PVC is `Bound`, not stuck
   `Pending` (commonly a regional SSD quota shortfall on the default
   `standard-rwo` StorageClass — override `stateful_pvc_storage_class` to
-  `standard` (HDD) if so):
+  `rad-hdd-rwo` (HDD) if so):
   ```bash
   kubectl get pvc -n "$NS"
   kubectl describe pvc -n "$NS"
@@ -224,12 +234,11 @@ platform-level diagnostics and do not change with Appsmith releases.
   above `1`, scale back down immediately and inspect which pod's PVC holds the
   data you want to keep — the other pod's PVC is a diverging, empty-started
   MongoDB and should be treated as disposable, not merged.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
-- **Image pull errors:** confirm the mirrored image exists in Artifact
-  Registry (`enable_image_mirroring = true` avoids Docker Hub rate limits) and
-  the node service account can pull it.
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
+- **Image pull errors:** confirm the Cloud Build run succeeded, the image exists
+  in Artifact Registry and the node service account can pull it.
 
 See the Configuration Guide's *Configuration Pitfalls* section for
 setting-specific gotchas (including the critical rule never to change
@@ -242,7 +251,7 @@ and never to raise `max_instance_count` above `1`).
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload,
 namespace, and PersistentVolumeClaim (and with it all embedded MongoDB/Redis
-data), Secret Manager secrets, and the mirrored Artifact Registry images.
+data), Secret Manager secrets, and the Artifact Registry images.
 Resources owned by **Services_GCP** (the VPC, GKE cluster, Artifact Registry
 repository, shared service accounts) are managed separately and are not
 removed here.
@@ -253,8 +262,8 @@ removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE StatefulSet workload, 20Gi PVC, encryption/supervisor secrets, and mirrors the prebuilt image — no Cloud SQL, no DB-init job |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; create the initial admin account in the UI |
+| 1 — Deploy | Automated | Module deploys the GKE StatefulSet workload, 20Gi PVC, encryption, supervisor and administrator secrets, and a thin custom image — no Cloud SQL, no DB-init job |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as the administrator with the password from Secret Manager |
 | 3 — Operate | Manual | Inspect the single StatefulSet pod, update version, manage secrets, inspect persisted PVC data — do not scale beyond 1 replica |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose slow-boot vs. real CrashLoop, PVC/quota, and image-pull issues |

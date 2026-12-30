@@ -430,7 +430,7 @@ running resources.
 | `DOLI_INSTANCE_UNIQUE_ID` (auto-generated) | Never change | Critical | Changing the salt after first boot invalidates signed tokens and cron URLs. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded documents/PDFs ephemeral — lost on every container recreation. |
 | `max_instance_count` | `1` | High | Raising it without shared storage + sticky routing risks split sessions, lock contention, and inconsistent document state. |
-| `enable_backup_import` | `false` unless restoring | High | Enabling without a valid `backup_file` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `DOLI_URL_ROOT` (auto-set) | Actual service URL | High | A wrong root URL breaks absolute links and the login redirect. |
 | `memory_limit` | `2Gi` | High | Below 512Mi the PHP/Apache container OOMs under load; gen2 has a 512Mi floor. |

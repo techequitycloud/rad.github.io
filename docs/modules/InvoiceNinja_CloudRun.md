@@ -271,7 +271,7 @@ Cloud Run uses Direct VPC Egress to reach Cloud SQL's internal IP. Because `enab
 
 ### E. Initialization & Bootstrap
 
-Two Cloud Run Jobs are provisioned by `InvoiceNinja Common` when `initialization_jobs` is left as the default empty list (`[]`):
+Two Cloud Run Jobs are provisioned by `InvoiceNinja Common`:
 
 **1. `db-init`** — Uses the `mysql:8.0-debian` image. Idempotent operations:
 1. Connects to Cloud SQL MySQL via the Auth Proxy Unix socket.
@@ -287,7 +287,7 @@ Additional recurring cron jobs can be defined via `cron_jobs`:
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `InvoiceNinja Common` to supply the default `db-init` and `artisan-migrate` jobs. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. `InvoiceNinja Common` supplies the default `db-init` and `artisan-migrate` jobs. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 | `scheduler_schedule` | 13 | `'* * * * *'` | How often Cloud Scheduler calls `/webcron` (cron expression, UTC). The call wakes the site and runs the work that is due: recurring invoices, reminders, automatic payments and overdue notices. Keep every minute. Empty switches it off. Needs `ingress_settings = 'all'`. |
 
@@ -319,11 +319,11 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 
 ### C. Binary Authorization
 
-When `enable_binary_authorization = true`, Cloud Run enforces that deployed images carry a valid cryptographic attestation.
+With `enable_binary_authorization = true` the image is signed and Cloud Run checks images against the project's policy. With the default policy (`ALWAYS_ALLOW`) this blocks nothing.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation. Requires a Binary Authorization policy and attestor pre-configured in the project. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. VPC Service Controls
 
@@ -396,7 +396,7 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy pipeline. Requires `enable_cicd_trigger = true`. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered promotion stages. Each: `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -475,7 +475,7 @@ When `enable_redis = true` and `redis_host` is not provided, the module defaults
 | `enable_redis` | 21 | `true` | Enables Redis. Required for background PDF generation and email queuing in production. |
 | `redis_host` | 21 | `""` | Redis server hostname or IP. Leave blank to use the NFS server IP. |
 | `redis_port` | 21 | `'6379'` | Redis server TCP port (string). |
-| `redis_auth` | 21 | `""` | Redis AUTH password. Sensitive — never stored in state. |
+| `redis_auth` | 21 | `""` | Redis AUTH password. Hidden in plans and logs, but a copy can be stored in the Terraform state. |
 
 ### B. SMTP & Email
 
@@ -521,7 +521,7 @@ When `enable_backup_import = true`, a dedicated Cloud Run Job restores an existi
 |---|---|---|---|
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated daily backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
-| `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. |
+| `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
 | `backup_uri` | 7 | `""` | Not used. The import reads `backup_file` from the module's backups bucket. |
@@ -846,7 +846,7 @@ All user-configurable variables exposed by `InvoiceNinja CloudRun`, sorted by UI
 | `secret_rotation_period` | 6 | `'2592000s'` | Secret Manager rotation notification frequency. |
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
-| `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. |
+| `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
 | `backup_uri` | 7 | `""` | Not used. The import reads `backup_file` from the module's backups bucket. |
 | `backup_format` | 7 | `'sql'` | Backup format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
@@ -857,7 +857,7 @@ All user-configurable variables exposed by `InvoiceNinja CloudRun`, sorted by UI
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger config. |
 | `enable_cloud_deploy` | 8 | `false` | Provisions a Cloud Deploy progressive delivery pipeline. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Ordered Cloud Deploy promotion stages. |
-| `enable_binary_authorization` | 8 | `false` | Enforces image attestation on deployment. |
+| `enable_binary_authorization` | 8 | `false` | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 9 | `false` | Runs SQL scripts from GCS after provisioning. |
 | `custom_sql_scripts_bucket` | 9 | `""` | GCS bucket containing SQL scripts. |
 | `custom_sql_scripts_path` | 9 | `""` | Path prefix within the bucket. |

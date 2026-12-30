@@ -401,13 +401,13 @@ gcloud deploy releases list \
 
 ### Binary Authorization
 
-When Binary Authorization is enabled, App Common ensures that only signed, attested container images can be deployed. It provisions:
+When Binary Authorization is enabled, App Common signs the container images. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run, and images are refused only when the project's policy requires attestations. It provisions:
 
 - A **Cloud KMS asymmetric signing key** used to sign image digests.
 - A **Container Analysis note** and **attestor** (`pipeline-attestor`) that the Binary Authorization policy references.
-- A **Binary Authorization policy** scoped to the project.
+- A **Binary Authorization policy** for the whole project, at the first setup only.
 
-After each successful container build, the application image is signed using the KMS key and an attestation is recorded in Container Analysis. The policy is configurable across three enforcement modes: permissive (allow all), require attestation (enforce signed images), or emergency deny (block all deployments).
+After each successful container build, the application image is signed using the KMS key and an attestation is recorded in Container Analysis. The mode of the policy is `ALWAYS_ALLOW` (default), `REQUIRE_ATTESTATION` or `ALWAYS_DENY`; it is read only at the first setup of the project.
 
 ### Exploring in GCP
 

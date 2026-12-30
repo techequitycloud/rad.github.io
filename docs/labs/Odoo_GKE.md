@@ -157,10 +157,10 @@ group you must set, so it is covered here rather than in its own lab.
 | `region` | `us-central1` | No | Fallback region; the region of the Services_GCP network wins when one is discovered. |
 
 What the defaults give you: one Odoo pod (1 vCPU / 2 GiB) autoscaled from 1 to 3 pods by an HPA;
-a Deployment with the `Recreate` update strategy (because it uses NFS); a `LoadBalancer` Service
-plus a Gateway with a reserved global IP, a Google-managed certificate and a `<ip-with-dashes>.nip.io`
-HTTPS hostname; a PostgreSQL database and user named after the service; the master password and
-database password in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<service>-data` and
+a Deployment with the `Recreate` update strategy (because it uses NFS); a `ClusterIP` Service
+behind a Gateway with a reserved global IP, a Google-managed certificate and a `<ip-with-dashes>.nip.io`
+HTTPS hostname; a PostgreSQL database and user named after the service; the administrator, master and
+database passwords in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<service>-data` and
 `gcs-<service>-backups`; a nightly database-export CronJob; and a PodDisruptionBudget.
 
 1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **Odoo (GKE)** from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and review the inputs.
@@ -171,7 +171,7 @@ database password in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<servi
    Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform deploys Services_GCP first if the project does not have it, then builds the Odoo
-   image with Cloud Build (Ubuntu Noble plus the Odoo nightly `.deb` for `application_version`),
+   image with Cloud Build (on top of the official `odoo:<application_version>` image, `odoo:20.0` by default),
    creates the database secrets, the namespace, the Kubernetes Secrets synced from Secret Manager,
    the buckets, and runs the one-shot jobs in order: the foundation's `nfs-setup` and `db-create`,
    then Odoo's own `nfs-init` (creates `/mnt/filestore`, `/mnt/sessions` and `/mnt/extra-addons`
@@ -226,17 +226,17 @@ database password in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<servi
    ```
 
    > A brand-new Google-managed certificate and Gateway can take **5–15 minutes** after the deploy
-   > finishes before HTTPS answers. Meanwhile use the Service IP over HTTP:
-   > `curl -s -o /dev/null -w "%{http_code}\n" "http://$(kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')/web/health"`.
+   > finishes before HTTPS answers, and the certificate up to an hour. Meanwhile test inside the pod:
+   > `kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8069/web/health`.
    > On the very first boot Odoo installs its base module; the startup probe allows up to 9 minutes
-   > (180 s delay + 3 × 120 s) before it gives up.
+   > (a check every 10 s) before it gives up.
 
 2. **First run: the database is already created for you.** Unlike a stock Odoo, this module does
    not ask you to create a database in the browser:
    - `db-init` creates a PostgreSQL database and role, both named after the service (hyphens
      become underscores, e.g. `odoodemo1a2b3c4d`).
-   - At first boot the container generates `/mnt/odoo.conf` on the NFS share and starts
-     `odoo -c /mnt/odoo.conf -i base`, which installs Odoo's base module into that database.
+   - At first boot the container generates `/mnt/odoo.conf` on the NFS share and
+     installs Odoo's base module into that database, once, without demo data.
    - The generated configuration sets `list_db = False`, so the browser **database manager is
      disabled** — `/web/database/manager` reports that the administrator has disabled it, and
      nobody can create, duplicate, back up or drop databases from the web. Database lifecycle is
@@ -250,27 +250,24 @@ database password in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<servi
    kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- odoo --version
    ```
 
-3. **Sign in as the administrator.** A database initialised from the command line with
-   `-i base` has Odoo's built-in administrator: login `admin`, password `admin`. Check the
-   credentials work before you open the browser (a number in `"uid"` means success; `false`
-   means they were rejected):
+3. **Sign in as the administrator.** The first start gives the `admin` user a generated password,
+   stored in the secret `secret-<tenant><hash>-odoo-admin-password` (output `admin_password_secret`).
+   Read it:
 
    ```bash
-   DB=$(kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- printenv DB_NAME)
-   curl -s -X POST "${URL}/web/session/authenticate" -H 'Content-Type: application/json' \
-     -d "{\"jsonrpc\":\"2.0\",\"params\":{\"db\":\"${DB}\",\"login\":\"admin\",\"password\":\"admin\"}}" \
-     | grep -o '"uid": *[0-9a-z]*'
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~-admin-password$" --format="value(name)" | grep -i odoo | head -1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"; echo
    ```
 
-   Then open `$URL` in a browser, sign in as `admin` / `admin`, and **change the password
-   immediately**: click your avatar (top right) → **My Profile** (called **Preferences** in older
-   releases) → **Account Security** → **Change Password**. The deployment is on the public internet
-   from the moment it is created, and `admin`/`admin` is the first thing anyone tries. Then set the
+   Then open `$URL` in a browser and sign in as `admin` with that password. You can change it under
+   your avatar (top right) → **My Profile** (called **Preferences** in older releases) →
+   **Account Security** → **Change Password**; your own password is kept across restarts, and the secret keeps the first one only. Then set the
    administrator's email and the company details under **Settings**, and install the apps you need
    from **Apps** (an install can take a minute or two on the single-process server; the page may
    look idle while it works).
 
-   > If `uid` comes back `false`, the database was not initialised by this module's first boot —
+   > If the password is rejected, the database was not initialised by this module's first boot —
    > for example a backup was imported over it (Lab 17) — and its own administrator credentials
    > apply. Task 5 shows how to reset the administrator password from the cluster.
 
@@ -301,7 +298,9 @@ database password in Secret Manager; buckets `gcs-<service>-addons`, `gcs-<servi
    gcloud storage buckets list --project="$PROJECT" --filter="name~${SERVICE}" --format="value(name)"
 
    # Database: the shared instance, your database and user
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" --filter="name~${SERVICE//-/_}"
    gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" --filter="name~${SERVICE//-/_}"
 
@@ -393,14 +392,14 @@ Set `support_users = []` and `resource_labels = {}`. The notification channel is
 | `application_name` | `odoo` | **No** | Base of every resource name (service name = this + tenant + hash). Changing it creates a completely new, empty Odoo beside the old one. |
 | `application_display_name` | `Odoo ERP` | Yes | Friendly name in the console and monitoring. |
 | `application_description` | `Odoo ERP on GKE Autopilot` | Yes | Description annotation on the workload. |
-| `application_version` | `18.0` | Yes | Odoo nightly series to build (`18.0`, `17.0`, …). Passed to the Dockerfile as `ODOO_VERSION`. |
+| `application_version` | `"20.0"` | Yes | Odoo version for a new installation (`20.0`, `19.0`, `18.0`): the official `odoo:<version>` image the build starts from, passed to the Dockerfile as `ODOO_VERSION`. An existing database stays on the version that created it. |
 
 #### Step 1 — Configure
 
 ```hcl
 application_display_name = "Odoo ERP (lab)"                    # cosmetic
-application_description  = "Odoo 18 ERP on GKE Autopilot - lab" # cosmetic
-application_version      = "18.0"                               # leave the series unchanged
+application_description  = "Odoo ERP on GKE Autopilot - lab" # cosmetic
+# application_version stays as it is: an existing database keeps the version that created it
 ```
 
 #### Step 2 — Apply
@@ -411,28 +410,31 @@ application_version      = "18.0"                               # leave the seri
 
 ```bash
 kubectl get deploy "$SERVICE" -n "$NS" -o yaml | grep -iE 'description|display' | head
-kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- odoo --version     # Odoo Server 18.0-…
+kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- odoo --version     # Odoo Server 20.0-… (your application_version)
 curl -s -o /dev/null -w "%{http_code}\n" "${URL}/web/health"           # 200
 ```
 
 #### Explore further
 
 - Compare `odoo --version` with the image tag: `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`.
-  Building again on the same series picks up the latest nightly of that series.
+  Odoo publishes the image of a version again with fixes; the module picks these up the next time it
+  builds the image.
 
 #### Watch out for
 
 - **`application_name`** is the identity of the whole deployment. Changing it does not rename
   anything — it builds a second Odoo with a new namespace, database, secrets, buckets and NFS
   directory, and the old one is destroyed. Treat it as fixed after the first deploy.
-- **`application_version` across major series.** Odoo does not migrate a database from one major
-  version to another by itself. Moving an existing 18.0 database to 17.0 (a downgrade) or to a
-  newer series without Odoo's upgrade process can leave Odoo unable to start. Change the series
-  only on a fresh deployment, or after following Odoo's upgrade procedure.
+- **`application_version` across major versions.** Odoo cannot open a database from another major
+  version, up or down. The `db-init` job compares the two and stops the update before the app is
+  replaced; the data and the running app are not changed. Set the old version back, or migrate the
+  database first with Odoo's upgrade service (`https://upgrade.odoo.com`). A site installed with an
+  earlier default, such as `18.0`, must keep `application_version = "18.0"`.
 
 #### Revert
 
-Restore `Odoo ERP` / `Odoo ERP on GKE Autopilot`.
+Restore `Odoo ERP` / `Odoo ERP on GKE Autopilot`. Leave `application_version` at the value the
+deployment was installed with (`"20.0"` by default).
 
 ---
 
@@ -457,7 +459,7 @@ Restore `Odoo ERP` / `Odoo ERP on GKE Autopilot`.
 | `enable_vertical_pod_autoscaling` | `false` | **No** | Creates a VPA that sets requests from observed usage, and removes the HPA. |
 | `container_port` | `8069` | Yes | Odoo's HTTP port. Do not change. |
 | `container_protocol` | `http1` | Yes | `h2c` is for gRPC backends; Odoo speaks HTTP/1.1. |
-| `container_resources` | `{ cpu_limit = "1000m", memory_limit = "2Gi" }` | Yes (create-time only) | CPU/memory limits and optional `cpu_request` / `mem_request`. |
+| `container_resources` | `{ cpu_limit = "1000m", memory_limit = "2Gi" }` | Yes | CPU/memory limits and optional `cpu_request` / `mem_request`. |
 | `timeout_seconds` | `300` | Yes | Gateway backend timeout (`GCPBackendPolicy.timeoutSec`). |
 | `enable_cloudsql_volume` | `true` | Yes | Adds the Cloud SQL Auth Proxy sidecar. Odoo needs it. |
 | `cloudsql_volume_mount_path` | `/cloudsql` | Yes | Where the proxy socket directory is mounted. |
@@ -506,12 +508,8 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.containers[0
 
 - **Plan-time guard:** with VPA on, set `min_instance_count = 2` and submit. The update is refused
   with an explanation — VPA removes the HPA, and nothing would then enforce the minimum.
-- **Create-time only:** change `container_resources` to `{ cpu_limit = "2000m", memory_limit = "4Gi" }`
-  on the running deployment. The update succeeds, but the `resources` printed above do not change:
-  the module ignores later changes to the container's requests and limits (GKE Autopilot rewrites
-  them, and the module would otherwise fight it on every apply). New values apply only when the
-  workload is created — at first deploy, or when Lab 7 converts it to a StatefulSet.
-  The same is true of `service_annotations` and `service_labels` on the Service.
+- **Change the size:** set `container_resources = { cpu_limit = "2000m", memory_limit = "4Gi" }` on the running deployment. The pod is replaced after a short gap (`Recreate`), and the `resources` printed above show the new size (Autopilot can round a size up to one it allows). Set it back to `{ cpu_limit = "1000m", memory_limit = "2Gi" }` afterwards. *Read from the code (`App_GKE/container_sizes.tf`).*
+- **Create-time only:** `service_annotations` and `service_labels` apply when the Service is created. A later change is accepted and changes nothing.
 - Use `kubectl top pod -n "$NS"` before and after a busy period to choose a sensible memory size.
 
 #### Watch out for
@@ -627,12 +625,12 @@ then delete the secret: `gcloud secrets delete odoo-lab-marker --project="$PROJE
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `gke_cluster_name` | `""` | Yes | Target cluster; empty auto-discovers the Services_GCP cluster. Changing it moves the app to another cluster. |
-| `namespace_name` | `""` | Yes | Namespace; empty uses the service name. Changing it moves every namespaced resource. |
+| `gke_cluster_name` | `""` | **No** | Target cluster; empty auto-discovers the Services_GCP cluster. Changing it moves the app to another cluster. |
+| `namespace_name` | `""` | **No** | Namespace; empty uses the service name. Changing it moves every namespaced resource. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
 | `workload_type` | `null` | **No** | `Deployment` or `StatefulSet`; `null` picks StatefulSet when `stateful_pvc_enabled = true` (Lab 7). |
 | `service_type` | `LoadBalancer` | **No** | Kubernetes Service type. While a Gateway is in use (custom domain, CDN or Cloud Armor — the Odoo default), `LoadBalancer` is created as `ClusterIP` so the Gateway is the only way in. `NodePort` is honoured as set. |
 | `session_affinity` | `ClientIP` | Yes | Sticky routing on the Service. |
-| `enable_multi_cluster_service` | `false` | Yes | Creates a `ServiceExport` for fleet-wide consumption. Needs a fleet with MCS. |
+| `enable_multi_cluster_service` | `false` | Yes | Creates a `ServiceExport` for fleet-wide consumption. Needs a fleet with MCS. Not shown in the form: this setting has no effect; the app runs in one cluster. |
 | `configure_service_mesh` | `false` | **No** | Labels the namespace for Istio sidecar injection. Needs Cloud Service Mesh. |
 | `deployment_strategy` | `null` | **No** | `RollingUpdate` or `Recreate`. `null` lets the foundation choose — `Recreate` here, because Odoo is NFS-backed. |
 | `enable_network_segmentation` | `false` | **No** | Creates the NetworkPolicy `<tenant-prefix>-namespace-isolation`. |
@@ -677,7 +675,7 @@ ranges, DNS, the Cloud SQL instance's private IP, the NFS server and Redis.
 
 #### Watch out for
 
-- `gke_cluster_name` and `namespace_name` are flagged update-safe but changing them relocates the
+- `gke_cluster_name` and `namespace_name` are not update-safe: changing them relocates the
   app (and recreates the Gateway and its reserved IP). If you ever pin them, pin them to the
   derived values you see today (`$CLUSTER`, `$NS`).
 - `deployment_strategy = "RollingUpdate"` briefly runs two Odoo pods on the same NFS share and database during an update. The inferred `Recreate` avoids exactly that; override it only if you accept the overlap. Check the result with `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}'`.
@@ -703,8 +701,8 @@ ranges, DNS, the Cloud SQL instance's private IP, the NFS server and Redis.
 |---|---|---|---|
 | `stateful_pvc_enabled` | `null` | **No** | Adds a per-pod PVC; with `workload_type = null` the workload becomes a StatefulSet. |
 | `stateful_pvc_size` | `10Gi` | Yes | PVC size. |
-| `stateful_pvc_mount_path` | `/data` | Yes | Where the PVC is mounted. Must not be `/mnt` (the NFS mount). |
-| `stateful_pvc_storage_class` | `standard-rwo` | Yes | `standard-rwo` is SSD-backed balanced disk; `standard` is HDD. |
+| `stateful_pvc_mount_path` | `/data` | **No** | Where the PVC is mounted. Must not be `/mnt` (the NFS mount). |
+| `stateful_pvc_storage_class` | `standard-rwo` | **No** | `standard-rwo` is SSD-backed balanced disk; `rad-hdd-rwo` is HDD. |
 | `stateful_headless_service` | `null` | **No** | Adds a headless Service for stable per-pod DNS. |
 | `stateful_pod_management_policy` | `null` | Yes | `OrderedReady` or `Parallel`. |
 | `stateful_update_strategy` | `null` | Yes | `RollingUpdate` or `OnDelete`. |
@@ -716,7 +714,7 @@ ranges, DNS, the Cloud SQL instance's private IP, the NFS server and Redis.
 stateful_pvc_enabled           = true
 stateful_pvc_size              = "10Gi"
 stateful_pvc_mount_path        = "/var/lib/odoo-block"  # OUTSIDE /mnt, where the NFS share is
-stateful_pvc_storage_class     = "standard"             # HDD: spares the tight SSD quota
+stateful_pvc_storage_class     = "rad-hdd-rwo"             # HDD: spares the tight SSD quota
 stateful_headless_service      = true
 stateful_pod_management_policy = "OrderedReady"
 stateful_update_strategy       = "RollingUpdate"
@@ -732,7 +730,7 @@ headless Service is added. The Odoo data itself is unaffected — it is on NFS a
 #### Step 3 — Verify
 
 ```bash
-kubectl get sts,pvc,svc -n "$NS"                                     # PVC Bound, 10Gi, standard
+kubectl get sts,pvc,svc -n "$NS"                                     # PVC Bound, 10Gi, rad-hdd-rwo
 POD=$(kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].metadata.name}')
 kubectl exec -n "$NS" "$POD" -c "$APP" -- df -h /var/lib/odoo-block   # a /dev/sd* block device
 
@@ -973,26 +971,16 @@ Restore the default probe objects shown in the table, `uptime_check_config = { e
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `initialization_jobs` | `[]` | Yes | One-shot Kubernetes Jobs. **Empty means "use Odoo's `nfs-init` and `db-init`". A non-empty list REPLACES them.** Fields include `needs_db` and `needs_secrets`. |
+| `initialization_jobs` | `[]` | Yes | One-shot Kubernetes Jobs. They are added to Odoo's own `nfs-init` and `db-init`; a job with one of these names replaces it. Fields include `needs_db` and `needs_secrets`. |
 | `cron_jobs` | `[]` | Yes | Kubernetes CronJobs `<service>-<name>`. |
-| `additional_services` | `[]` | Yes | Companion Deployments and Services `<service>-<name>` in the namespace. |
+| `additional_services` | `[]` | **No** | Companion Deployments and Services `<service>-<name>` in the namespace. Removing an entry that has a persistent_volume deletes that disk with its data. |
 
 #### Step 1 — Configure
 
-Restate Odoo's two jobs, then add yours (this is the tested configuration):
+Odoo's own two jobs stay without being listed. Add yours after them:
 
 ```hcl
 initialization_jobs = [
-  { # Odoo's own NFS layout job — restated because a non-empty list replaces the defaults
-    name = "nfs-init", image = "alpine:3.19", mount_nfs = true, execute_on_apply = true, needs_db = false
-    command = ["/bin/sh", "-c"]
-    args = ["mkdir -p /mnt/filestore /mnt/sessions /mnt/extra-addons && chown -R 101:101 /mnt/filestore /mnt/sessions /mnt/extra-addons && chmod -R 777 /mnt/filestore /mnt/sessions /mnt/extra-addons"]
-  },
-  { # Odoo's own database/role job — the script ships with the module
-    name = "db-init", image = "postgres:15-alpine", script_path = "../Odoo_Common/scripts/db-init.sh"
-    depends_on_jobs = ["nfs-init"], execute_on_apply = true, timeout_seconds = 600
-    secret_env_vars = { DB_PASSWORD = "DB_PASSWORD", ROOT_PASSWORD = "ROOT_PASSWORD" }
-  },
   { # your job, third in the chain
     name = "lab-probe", image = "alpine:3.19", mount_nfs = true, needs_db = false, needs_secrets = false
     depends_on_jobs = ["db-init"], execute_on_apply = true
@@ -1035,28 +1023,29 @@ kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- curl -s -o /dev/null -w "%{
 
 - **Ordering is creation, not completion.** `depends_on_jobs` orders when Jobs are *created*; a job
   only waits for its predecessor to *finish* if the predecessor has `execute_on_apply = true` (which
-  also makes the apply wait). Remove it from `db-init` and compare the jobs' start times
+  also makes the apply wait), as Odoo's own jobs have. Add a second job of your own after `lab-probe`,
+  with and without `execute_on_apply` on `lab-probe`, and compare the jobs' start times
   (`kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime`).
 - Edit only the `lab-probe` command and apply: only that Job is re-created.
 
 #### Watch out for
 
-- **Forgetting to restate `nfs-init` and `db-init`** removes them: an existing deployment keeps
-  working, but a fresh database or NFS share would never be prepared.
+- **Do not name one of your jobs `nfs-init` or `db-init`.** It would replace Odoo's own job: an existing
+  deployment keeps working, but a fresh database or NFS share would never be prepared.
 - Chains deeper than four levels are refused at plan time.
 - `needs_db = false` stops the Cloud SQL proxy sidecar being attached to a job that does not use the
   database; a job that does need it but has it off cannot connect.
 
 #### Revert
 
-Set all three lists back to `[]` (Odoo's default jobs return). Delete the manual job:
+Set all three lists back to `[]` (Odoo's own jobs stay). Delete the manual job:
 `kubectl delete job lab-cron-manual -n "$NS"`, and the marker: `kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- rm -f /mnt/lab-probe.marker`.
 
 ---
 
 ### Lab 12 — CI/CD & GitHub Integration (Group 12)
 
-> **Objective:** enforce Binary Authorization on Odoo's cluster, and understand how GitHub CI/CD and Cloud Deploy would take over image delivery.
+> **Objective:** switch Binary Authorization on for this app, and understand how GitHub CI/CD and Cloud Deploy would take over image delivery.
 
 **You will:** turn on Binary Authorization and read the cluster and project policy; walk through the CI/CD and Cloud Deploy settings.
 **Time:** 20 min (CI/CD as a read-only walkthrough) · **Cost:** small · **Prerequisites / external setup:** **[External setup required]** for CI/CD — a GitHub repository plus a personal access token (`repo`, `admin:repo_hook`) or the Cloud Build GitHub App installation. You can complete the Binary Authorization part without it.
@@ -1070,9 +1059,9 @@ Set all three lists back to `[]` (Odoo's default jobs return). Delete the manual
 | `github_token` | `""` | Yes | PAT used to create the connection (stored in Secret Manager after the first apply). |
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation id (preferred for organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | Branch pattern, included/ignored files, substitutions. |
-| `enable_cloud_deploy` | `false` | Yes | Routes releases through a Cloud Deploy pipeline. Requires the trigger. |
-| `cloud_deploy_stages` | dev, staging, prod (prod needs approval) | Yes | Pipeline stages; each stage gets its own namespace `<service>-<stage>`. |
-| `enable_binary_authorization` | `false` | **No** | Enforces the project's Binary Authorization policy on the cluster. |
+| `enable_cloud_deploy` | `false` | **No** | Routes releases through a Cloud Deploy pipeline. Requires the trigger. |
+| `cloud_deploy_stages` | dev, staging, prod (prod needs approval) | **No** | Pipeline stages; each stage gets its own namespace `<service>-<stage>`. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure
 
@@ -1090,7 +1079,7 @@ The project policy is imported/updated and the cluster enforces it. Odoo keeps r
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$REGION" --project="$PROJECT" \
-  --format="value(binaryAuthorization.evaluationMode)"          # PROJECT_SINGLETON_POLICY_ENFORCE
+  --format="value(binaryAuthorization.evaluationMode)"          # PROJECT_SINGLETON_POLICY_ENFORCE only if Services_GCP switched the check on
 gcloud container binauthz policy export --project="$PROJECT" | grep -A2 defaultAdmissionRule   # ALWAYS_ALLOW
 kubectl get pods -n "$NS"                                       # Odoo still Running
 ```
@@ -1133,10 +1122,10 @@ kubectl get pods -n "$NS"                                       # Odoo still Run
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `enable_nfs` | `true` | **No** | Mounts the Services_GCP NFS server into Odoo and its jobs. Odoo requires it. |
-| `nfs_mount_path` | `/mnt` | Yes | Mount path. Must stay `/mnt`: Odoo's config, filestore and sessions are written there. |
+| `nfs_mount_path` | `/mnt` | **No** | Mount path. Must stay `/mnt`: Odoo's config, filestore and sessions are written there. |
 | `nfs_volume_name` | `nfs-data-volume` | Yes | Name of the volume in the pod spec. |
-| `nfs_instance_name` | `""` | Yes | Use a specific NFS VM instead of discovering one. |
-| `nfs_instance_base_name` | `app-nfs` | Yes | Base name if an NFS VM had to be created inline (not with Services_GCP). |
+| `nfs_instance_name` | `""` | **No** | Use a specific NFS VM instead of discovering one. |
+| `nfs_instance_base_name` | `app-nfs` | Yes | Base name if an NFS VM had to be created inline (not with Services_GCP). Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 #### Step 1 — Configure
 
@@ -1196,7 +1185,7 @@ Re-open the contact in the browser and download the attachment: it is still ther
 
 > **Objective:** add a bucket, understand how the module's own `addons` bucket and mount are merged with yours, and learn which retention settings actually act.
 
-**You will:** add a versioned bucket; re-declare the addons mount; load an add-on file through the bucket; check image retention.
+**You will:** turn on versioning for the addons bucket; read the addons mount back; load an add-on file through the bucket; check image retention.
 **Time:** 25 min · **Cost:** small (bucket storage) · **Prerequisites / external setup:** Artifact Registry CMEK needs a Cloud KMS key — optional.
 
 #### Settings in this group
@@ -1205,7 +1194,7 @@ Re-open the contact in the browser and download the attachment: it is still ther
 |---|---|---|---|
 | `create_cloud_storage` | `true` | **No** | Create the buckets at all. |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | **No** | Buckets `gcs-<service>-<suffix>`. Merged by `name_suffix` with the module's own `addons` bucket. **Removing an entry deletes that bucket and its contents.** |
-| `gcs_volumes` | `[]` | Yes | GCS FUSE mounts. **A non-empty list REPLACES Odoo's default `addons` mount** at `/mnt/extra-addons`. |
+| `gcs_volumes` | `[]` | **No** | GCS FUSE mounts. Your entries are added to Odoo's own `addons` mount at `/mnt/extra-addons`; only an entry named `addons` replaces it, so do not use that name. |
 | `manage_storage_kms_iam` | `false` | **No** | Create a CMEK key and encrypt the buckets with it. Set at first deploy. |
 | `enable_artifact_registry_cmek` | `false` | **No** | CMEK for Artifact Registry. |
 | `max_images_to_retain` | `7` | Yes | Image-count guard — applies only to a repository this deployment created itself. |
@@ -1220,16 +1209,11 @@ storage_buckets = [
   { name_suffix = "addons", versioning_enabled = true,        # override settings of Odoo's addons bucket
     public_access_prevention = "enforced" },
 ]
-gcs_volumes = [{                                              # restate Odoo's addons mount: a list REPLACES it
-  name = "addons", mount_path = "/mnt/extra-addons", readonly = false
-  mount_options = ["implicit-dirs", "metadata-cache-ttl-secs=60"]
-}]
 ```
 
 #### Step 2 — Apply
 
-The `addons` bucket is updated in place (versioning on); the pod template is unchanged if the
-mount matches. 3–8 minutes.
+The `addons` bucket is updated in place (versioning on); the pod template is unchanged. 3–8 minutes.
 
 #### Step 3 — Verify
 
@@ -1250,8 +1234,10 @@ then **Apps → Update Apps List** (developer mode) and install it.
 #### Explore further
 
 - Writes from inside the pod run as the odoo user (uid 101). If
-  `kubectl exec … -- touch /mnt/extra-addons/x` is refused, add `"uid=101", "gid=101"` to
-  `mount_options` and apply.
+  `kubectl exec … -- touch /mnt/extra-addons/x` is refused, the mount needs
+  the options `"uid=101", "gid=101"`. This is the one reason to set an entry named `addons`
+  yourself: it replaces the module's mount, so give it `mount_path = "/mnt/extra-addons"` and the
+  full `mount_options` list (`implicit-dirs` included).
 - Image retention: `gcloud artifacts repositories list --project="$PROJECT"` — with Services_GCP the
   repository is shared and its cleanup policy belongs to Services_GCP, so the three retention fields
   above have no effect on it.
@@ -1260,8 +1246,8 @@ then **Apps → Update Apps List** (developer mode) and install it.
 
 - `storage_buckets` is **not** update-safe: dropping `data` from the list deletes
   `gcs-<service>-data` and everything in it (`force_destroy` defaults to true).
-- An empty `gcs_volumes` keeps Odoo's mount; a list that omits `addons` silently unmounts your
-  add-ons directory.
+- A `gcs_volumes` entry named `addons` replaces Odoo's own mount; with another path your add-ons
+  directory is no longer mounted.
 - `enable_artifact_registry_cmek` and `manage_storage_kms_iam` change encryption — decide at first deploy.
 
 #### Revert
@@ -1286,7 +1272,7 @@ returns to off; old object versions are then not kept for new writes. Remove the
 | `enable_redis` | `false` | Yes | Injects `ENABLE_REDIS`, `REDIS_HOST`, `REDIS_PORT`; Odoo's start script writes `redis_host`/`redis_port` into `odoo.conf` on every boot. |
 | `redis_host` | `""` | Yes | Redis host; empty uses the NFS server, which co-hosts Redis. |
 | `redis_port` | `6379` | Yes | Redis port. |
-| `redis_auth` | `""` | Yes | Redis password, injected as a secret. Setting it stops the platform injecting `REDIS_URL`. |
+| `redis_auth` | `""` | Yes | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
 
 #### Step 1 — Configure
 
@@ -1306,7 +1292,7 @@ Pod template changes; Odoo restarts. 5–8 minutes.
 kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- sh -c 'echo ENABLE_REDIS=$ENABLE_REDIS REDIS_HOST=$REDIS_HOST NFS_SERVER_IP=$NFS_SERVER_IP'
 kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- grep -E '^redis_(host|port)' /mnt/odoo.conf
 kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- python3 -c \
-  "import os,redis; print(redis.Redis(host=os.environ.get('REDIS_HOST') or os.environ['NFS_SERVER_IP'], port=int(os.environ.get('REDIS_PORT','6379')), socket_timeout=5).ping())"   # True
+  "import os,redis; e=os.environ; pw=e.get('RAD_REDIS_PASSWORD') if e.get('RAD_REDIS_AUTH_REQUIRED')=='true' else None; print(redis.Redis(host=e.get('REDIS_HOST') or e['NFS_SERVER_IP'], port=int(e.get('REDIS_PORT','6379')), password=pw, socket_timeout=5).ping())"   # True
 ```
 
 Expected: `REDIS_HOST` equal to `NFS_SERVER_IP` (or empty, with the start script falling back to
@@ -1323,6 +1309,8 @@ network path is open (with Lab 6's NetworkPolicy on, Redis has its own allow rul
 
 - The module wires Redis into Odoo's configuration; stock Odoo Community does not include a Redis
   session store, so confirm the add-on you rely on actually reads `redis_host`.
+- The Redis on the NFS server can ask for a password, which the module gives the pod as
+  `RAD_REDIS_PASSWORD` but does not write into `odoo.conf`; an add-on must take it from there.
 - `enable_redis = true` with no `redis_host` and NFS disabled is refused at plan time.
 
 #### Revert
@@ -1342,7 +1330,7 @@ network path is open (with Lab 6's NetworkPolicy on, Redis has its own allow rul
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
-| `database_type` | `POSTGRES` | Yes | Database engine. Odoo supports PostgreSQL only — do not change. |
+| `database_type` | `POSTGRES` | **No** | Database engine. Odoo supports PostgreSQL only — do not change. |
 | `application_database_name` | `gkeappdb` | Yes | **Inert**: the real database is named after the service. |
 | `application_database_user` | `gkeappuser` | Yes | **Inert**: the real user is named after the service. |
 | `database_password_length` | `32` | **No** | Length of the generated password. Set once at first deploy. |
@@ -1395,7 +1383,7 @@ Now run one rotation end to end:
 
 ```bash
 DB_SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}" --format="value(name)" \
-  | grep -v -e master-password -e github -e rotation | head -1)
+  | grep -v -e master-password -e github -e rotation -e redis-url | head -1)
 gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3
 gcloud run jobs execute "${SERVICE}-pw-rotator" --region="$REGION" --project="$PROJECT" --wait
 gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3     # a new ENABLED version, the old one DISABLED
@@ -1447,36 +1435,36 @@ the current password stays valid), all five `db_*_env_var_name` back to `""`.
 > **Objective:** schedule Odoo's database exports, run one on demand, and understand what a restore-on-deploy does.
 
 **You will:** change the backup schedule and retention; trigger a backup now and find the file; walk through a backup import.
-**Time:** 20 min (+20 min for an import) · **Cost:** small (bucket storage) · **Prerequisites / external setup:** an import needs a staged backup file; it **restores over the live database**.
+**Time:** 20 min (+20 min for an import) · **Cost:** small (bucket storage) · **Prerequisites / external setup:** an import needs a staged backup file and a second, new deployment; it goes only into an empty database.
 
 #### Settings in this group
 
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `backup_schedule` | `0 2 * * *` | Yes | Cron (UTC) for the CronJob `<service>-db-export`. |
-| `backup_retention_days` | `7` | Yes | Lifecycle rule on `gcs-<service>-backups` deleting older backups. |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives in `gcs-<service>-backups`: after a new backup is complete it removes older ones and keeps the newest three. Not a bucket lifecycle rule. |
 | `enable_backup_import` | `false` | **No** | Runs a one-time import job during the update. |
-| `backup_source` | `gcs` | Yes | `gcs` (this deployment's backups bucket) or `gdrive`. |
-| `backup_file` | `backup.sql` | Yes | A bare file name in the backups bucket (or a Drive file id). |
-| `backup_format` | `sql` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip` or `auto` (`auto` is not allowed with `gdrive`). |
+| `backup_source` | `gcs` | Yes | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_file` | `backup.sql` | Yes | A bare file name in the backups bucket. |
+| `backup_format` | `sql` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip` or `auto` . |
 
 #### Step 1 — Configure
 
 ```hcl
 backup_schedule       = "30 3 * * *"   # 03:30 UTC daily
 backup_retention_days = 14
-enable_backup_import  = false          # keep off unless you mean to overwrite the database
+enable_backup_import  = false          # keep off: this site already has data
 ```
 
 #### Step 2 — Apply
 
-The CronJob schedule and the bucket lifecycle rule are updated in place. 3–5 minutes.
+The CronJob schedule and the backup job's retention setting are updated in place. 3–5 minutes.
 
 #### Step 3 — Verify
 
 ```bash
 kubectl get cronjob "${SERVICE}-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'       # 30 3 * * *
-gcloud storage buckets describe "gs://gcs-${SERVICE}-backups" --format="yaml(lifecycle_config)"   # age: 14
+gcloud storage buckets describe "gs://gcs-${SERVICE}-backups" --format="yaml(lifecycle_config)"   # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
 
 # Take a backup now
 kubectl create job -n "$NS" --from=cronjob/"${SERVICE}-db-export" backup-now
@@ -1489,18 +1477,19 @@ gcloud storage ls -l "gs://gcs-${SERVICE}-backups/**" | tail -5
 
 1. Copy a backup **out** of the project first (Drive, or a bucket you keep) — the backups bucket is
    deleted with the deployment.
-2. To restore, put the file in `gs://gcs-<service>-backups/` and set `enable_backup_import = true`,
-   `backup_source = "gcs"`, `backup_file = "<file name only>"`, `backup_format` to match. From Drive,
-   use `backup_source = "gdrive"` and the file id.
-3. The update runs an import job (`kubectl get jobs -n "$NS" | grep -i import`) that loads the dump
-   **into the live database**. Restart Odoo afterwards and check your data and attachments — the
-   export is the database; attachments live on NFS (Lab 13).
-4. Set `enable_backup_import = false` again so later updates do not import again.
+2. A backup goes only into an **empty** database; on a site that has data the import stops and
+   changes nothing. So make a second deployment with another `application_name` and
+   `deploy_application = false`, and put the file in its `gs://gcs-<new-service>-backups/`. A copy on
+   Drive has to be uploaded to that bucket first: on GKE `gdrive` is refused at plan time.
+3. Update the second deployment with `deploy_application = true`, `enable_backup_import = true`,
+   `backup_source = "gcs"`, `backup_file = "<file name only>"` and `backup_format = "auto"`. An import
+   job (`kubectl get jobs -n "$NS" | grep -i import`) loads the dump. Then check your data and
+   attachments (Lab 13).
+4. Set `enable_backup_import = false` and update once more. The restored data stays.
 
 #### Watch out for
 
-- An import overwrites what is there. Never enable it on a deployment whose data you want to keep
-  unless the backup is newer.
+- An import never replaces the data of a running site: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Set `enable_backup_import = false` and update again.
 - `backup_file` is a file name, not a `gs://` URI.
 - `backup_schedule` is in UTC.
 
@@ -1595,7 +1584,7 @@ Expected: `Found 2 SQL script(s)`, `01-create.sql` before `02-insert.sql`, and a
 | `application_domains` | `[]` | **No** | Hostnames to serve; one managed certificate each. Empty → a `<ip-with-dashes>.nip.io` hostname. |
 | `reserve_static_ip` | `true` | Yes | Keep a stable reserved address and the derived `nip.io` hostname. |
 | `static_ip_name` | `""` | **No** | Name of the reserved global address; empty → `<service>-gateway-ip`. **Changing it creates a new address — the Gateway's IP changes.** |
-| `network_tags` | `["nfsserver"]` | Yes | **Inert**: no resource reads it; NFS works without it. |
+| `network_tags` | `["nfsserver"]` | Yes | **Inert**: no resource reads it; NFS works without it. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 #### Step 1 — Configure
 
@@ -1676,7 +1665,7 @@ Remove any DNS record you created.
 | `iap_authorized_groups` | `[]` | Yes | Groups, e.g. `group:erp@example.com`. |
 | `iap_oauth_client_id` | `""` | Yes | OAuth client id (sensitive). |
 | `iap_oauth_client_secret` | `""` | Yes | OAuth client secret (sensitive). |
-| `iap_support_email` | `""` | Yes | Support email for the consent screen. |
+| `iap_support_email` | `""` | Yes | Support email for the consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
 
 #### Step 1 — Configure
 
@@ -1882,8 +1871,8 @@ now returns entries.
    deployment details page (Lab 4). The module owns the workload spec — a manual `kubectl scale` is
    overridden by the HPA. Keep at least one pod: Odoo's scheduled actions run inside it.
 
-3. **Update the application.** Changing `application_version` (or re-running **Update** to pick up a
-   newer nightly of the same series) rebuilds the image and replaces the pod with the `Recreate`
+3. **Update the application.** Changing `application_version` within the release that created the
+   database (for example to a dated tag such as `20.0-<date>`; see Lab 3) rebuilds the image and replaces the pod with the `Recreate`
    strategy — a short outage. Do it outside business hours, and back up first (step 6).
 
 4. **Restart Odoo** without changing anything (for example after a password rotation, Lab 16):
@@ -1991,8 +1980,10 @@ every group of this module was tested on a live deployment.
   kubectl logs -n "$NS" job/"${SERVICE}-db-init" --all-containers | tail -30
   kubectl logs -n "$NS" job/"${SERVICE}-nfs-init" | tail
   ```
-  If you set `initialization_jobs`, check `nfs-init` and `db-init` are still in the list (Lab 11).
-- **A setting "did nothing".** Check the lab's table: `container_resources`, `stateful_fs_group`,
+  `this deployment's data was created by Odoo …` in the `db-init` log means `application_version` names
+  another major version than the database: nothing was changed; set the old version back (Lab 3). If you
+  set `initialization_jobs`, check that none of them is named `nfs-init` or `db-init` (Lab 11).
+- **A setting "did nothing".** Check the lab's table: `stateful_fs_group`,
   `service_annotations` and `service_labels` are create-time only; `network_tags`,
   `application_database_name`/`_user` and `cloud_armor_policy_name` are inert.
 - **Update refused at plan time.** Read the message — it names the conflicting settings (VPA with
@@ -2001,7 +1992,7 @@ every group of this module was tested on a live deployment.
 - **First deploy of a fresh cluster reports missing CRDs.** The platform runs a second apply
   automatically; if you deployed some other way, apply again.
 - **Pending pod / no external IP.** Check events for quota (`exceeded quota` → Lab 8; SSD quota →
-  use `standard` storage in Lab 7) and `gcloud compute project-info describe --project="$PROJECT"`
+  use `rad-hdd-rwo` storage in Lab 7) and `gcloud compute project-info describe --project="$PROJECT"`
   for address quotas.
 - **Locked out of the Odoo administrator account.** Reset the password from the cluster with Odoo's
   shell (replace `new-strong-password`):
@@ -2048,7 +2039,7 @@ These are never shown on the form. The platform or the module sets them; you nor
 |---|---|
 | `module_description`, `module_documentation`, `module_dependency`, `module_services` | Catalogue text, documentation link, dependency on Services_GCP, services list. |
 | `requires_services` | Which Services_GCP features this module needs (PostgreSQL, NFS VM, GKE). |
-| `credit_cost`, `require_credit_purchases`, `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Pricing, purge permission, catalogue visibility and support routing. |
+| `credit_cost`, `require_credit_purchases`, `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Pricing, a purge flag with no effect, catalogue visibility and support routing. |
 | `require_services_gcp_module` | Refuse to deploy unless a Services_GCP network exists (default `true`). |
 | `resource_creator_identity`, `impersonation_service_account` | Identity the platform deploys as / impersonates. |
 | `explicit_secret_values` | Values written into the module's Kubernetes Secret — the way to supply your own `ODOO_MASTER_PASS`. |
@@ -2067,7 +2058,7 @@ These are never shown on the form. The platform or the module sets them; you nor
 | 2 — Access & verify | Manual | `/web/health` 200; database pre-created, manager disabled; signed in as `admin` and password changed; every resource located |
 | Lab 2 — Deployment Environment | Feature | Support contacts receive alerts; labels on every resource |
 | Lab 3 — Application Identity | Feature | Display name/description changed; why name and major version are fixed |
-| Lab 4 — Runtime & Scaling | Feature | HPA range and backend timeout tuned; VPA tried; create-time-only resources understood |
+| Lab 4 — Runtime & Scaling | Feature | HPA range and backend timeout tuned; VPA tried; create-time-only settings understood |
 | Lab 5 — Environment Variables & Secrets | Feature | Plain, Secret Manager and auto-protected env vars injected and verified |
 | Lab 6 — GKE Backend & Cluster | Feature | NetworkPolicy isolates the namespace while DB, Redis and LB paths keep working |
 | Lab 7 — StatefulSet | Feature | Odoo on a StatefulSet with a PVC; persistence proven by write-delete-read |
@@ -2075,9 +2066,9 @@ These are never shown on the form. The platform or the module sets them; you nor
 | Lab 9 — Reliability Policies | Feature | PDB and zone spreading; allowed disruptions understood |
 | Lab 10 — Observability & Health | Feature | Probes tuned on pod and Gateway; uptime check and CPU alert created |
 | Lab 11 — Jobs & Scheduled Tasks | Feature | Custom init job chained after Odoo's, a CronJob, and a reachable companion service |
-| Lab 12 — CI/CD & GitHub Integration | Feature | Binary Authorization enforced; CI/CD and Cloud Deploy walked through |
+| Lab 12 — CI/CD & GitHub Integration | Feature | Binary Authorization switched on; CI/CD and Cloud Deploy walked through |
 | Lab 13 — Filesystem (NFS) | Feature | Filestore on NFS proven by an attachment surviving a restart |
-| Lab 14 — Cloud Storage & Artifact Registry | Feature | Buckets merged/overridden, addons mount restated, retention scope understood |
+| Lab 14 — Cloud Storage & Artifact Registry | Feature | Buckets merged/overridden, addons mount read back, retention scope understood |
 | Lab 15 — Redis Cache | Feature | Redis wired into env, `odoo.conf` and the network path |
 | Lab 16 — Database Backend | Feature | Extensions installed, aliases added, password rotated end to end |
 | Lab 17 — Backup & Maintenance | Feature | Backup schedule/retention set, backup taken on demand, import understood |

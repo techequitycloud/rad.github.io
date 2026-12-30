@@ -89,20 +89,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Hasura exposes a public health endpoint that returns
    200 only when the engine is up and connected to PostgreSQL:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' "http://${EXTERNAL_IP}/healthz"   # expect 200
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz"   # expect 200
    ```
 
 3. Retrieve the admin secret from Secret Manager — you need it for the console and for
@@ -115,7 +118,7 @@ export REGION="us-central1"           # the region you deploy into
    echo "Admin secret: $ADMIN"
    ```
 
-4. Open `http://${EXTERNAL_IP}/console` in a browser. Hasura prompts for the admin
+4. Open `$URL/console` in a browser. Hasura prompts for the admin
    secret — paste the value from step 3. The console opens on the **Data** tab,
    connected to your Cloud SQL database (the `default` source).
 
@@ -138,7 +141,7 @@ export REGION="us-central1"           # the region you deploy into
    header):
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/v1/graphql" \
+   curl -s "$URL/v1/graphql" \
      -H "x-hasura-admin-secret: $ADMIN" \
      -H 'Content-Type: application/json' \
      -d '{"query":"mutation { insert_todos_one(object: {title: \"Ship the docs\"}) { id title } }"}'
@@ -147,7 +150,7 @@ export REGION="us-central1"           # the region you deploy into
 4. **Run a GraphQL query** to read it back:
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/v1/graphql" \
+   curl -s "$URL/v1/graphql" \
      -H "x-hasura-admin-secret: $ADMIN" \
      -H 'Content-Type: application/json' \
      -d '{"query":"query { todos { id title } }"}'
@@ -190,13 +193,20 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. hasurademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^hasura" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^hasura" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -242,8 +252,9 @@ platform-level diagnostics and do not change with Hasura releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource or
-  quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for resource or
+  quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and the node
   service account can pull it.
 

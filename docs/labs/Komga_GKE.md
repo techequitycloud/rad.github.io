@@ -29,7 +29,7 @@ lab deliberately does not duplicate that detail so it stays accurate over time.
 By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
-- Connect to the GKE cluster, access the running workload, and complete the first-run setup wizard.
+- Connect to the GKE cluster, access the running workload, and sign in as the administrator that the module created.
 - Perform day-2 operations — inspect the StatefulSet and PVC, update, and manage storage.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -70,11 +70,12 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys Komga as a **StatefulSet** (auto-selected because
    `stateful_pvc_enabled = true`) into the GKE Autopilot cluster with a per-pod
-   block PVC mounted at `/config`, deploys the official prebuilt
-   `gotson/komga` image (optionally mirrored into Artifact Registry), and
+   block PVC mounted at `/config`, builds a thin image on top of
+   the official `gotson/komga` image with Cloud Build, and
    exposes it through the Gateway API with a reserved static IP. There is **no
    database to provision and no init job to wait on** — Komga manages its own
-   embedded SQLite database. First deploys typically finish in **8–12 minutes**.
+   embedded SQLite database. First deploys typically finish in **8–12 minutes**,
+   plus the image build.
 
 3. Connect to the cluster and discover the namespace with a name-agnostic filter:
 
@@ -95,9 +96,10 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc,gateway,httproute -n "$NS"
-   EXTERNAL_IP=$(kubectl get gateway -n "$NS" \
+   GW_IP=$(kubectl get gateway -n "$NS" \
      -o jsonpath='{.items[0].status.addresses[0].value}' 2>/dev/null)
-   echo "External IP: $EXTERNAL_IP"
+   export SERVICE_URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "Service URL: $SERVICE_URL"
    ```
 
 2. Confirm the service is healthy. Komga exposes a public, unauthenticated Spring
@@ -110,15 +112,22 @@ export REGION="us-central1"           # the region you deploy into
    ```
 
    Or, once the Gateway has an address, hit it directly:
-   `curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/actuator/health"`.
+   `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/actuator/health"`.
 
    Note: the versioned `/api/v1/actuator/health` path is a **different, auth-gated**
    endpoint and returns `401` — this is expected and not a fault.
 
-3. Open the service URL in a browser. On first visit Komga's **first-run setup
-   wizard** walks through creating the initial administrator account — there is
-   no pre-seeded admin credential in Secret Manager. Complete this promptly:
-   until the wizard runs, the service is reachable but unclaimed.
+3. Open the service URL in a browser. The module already created the
+   administrator, so nobody else can claim the site. Read the password (the
+   secret's name is also the deployment output `admin_password_secret`), sign in
+   with the email from `admin_email` (default `admin@example.com`), and change
+   the password in Komga:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~komga AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
 
 4. This module only persists Komga's **state** directory (`/config` — settings,
    the embedded SQLite database, search index, thumbnail cache) on the PVC. It
@@ -151,13 +160,13 @@ export REGION="us-central1"           # the region you deploy into
    the safer default compared with
    [Komga_CloudRun](https://docs.radmodules.dev/docs/modules/Komga_CloudRun),
    which has no block-PVC option and must use GCS Fuse. If SSD quota is tight,
-   consider `stateful_pvc_storage_class = "standard"` (HDD) — Komga's I/O
+   consider `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) — Komga's I/O
    needs don't require SSD IOPS.
 
 4. **Update the application version** by changing the `application_version`
-   input in the RAD platform and applying it via **Update** — this rolls out
-   the corresponding `gotson/komga` tag directly (a genuinely prebuilt image;
-   no rebuild needed).
+   input in the RAD platform and applying it via **Update** — Cloud Build
+   rebuilds the image on the corresponding `gotson/komga` tag and the pod is
+   replaced.
 
 5. **Inspect the (normally unmounted) storage bucket:**
 
@@ -206,7 +215,7 @@ platform-level diagnostics and do not change with Komga releases.
   ```
 - **PVC stuck `Pending`:** check for `SSD_TOTAL_GB` quota exhaustion (a common
   issue on quota-constrained projects — Komga's default `standard-rwo` class
-  is SSD-backed); switch to `stateful_pvc_storage_class = "standard"` (HDD) if
+  is SSD-backed); switch to `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) if
   needed.
 - **Library/data missing after a redeploy:** confirm the PVC (not the unmounted
   `storage` bucket) was preserved — the PVC is the entirety of Komga's durable
@@ -217,8 +226,8 @@ platform-level diagnostics and do not change with Komga releases.
   address.
 - **Slow or failing library scans:** check for OOM in the logs; raise
   `memory_limit` (and optionally `jvm_heap_max`) for very large libraries.
-- **Image pull errors:** confirm the image exists (either the public
-  `gotson/komga` registry or its Artifact Registry mirror) and the node service
+- **Image pull errors:** confirm the image exists in Artifact Registry (Cloud
+  Build builds it there, on top of `gotson/komga`) and the node service
   account can pull it.
 
 See the Configuration Guide's *Configuration Pitfalls* section for
@@ -244,7 +253,7 @@ before deleting.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys a StatefulSet with a block PVC mounted at `/config`; no database, no init job |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; complete the first-run setup wizard to create the admin account, then add a library |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in with the password from Secret Manager, then add a library |
 | 3 — Operate | Manual | Inspect the StatefulSet/PVC, keep replicas at 1, update version, manage storage class |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and optional uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, PVC/quota, memory, scheduling, and image-pull issues |

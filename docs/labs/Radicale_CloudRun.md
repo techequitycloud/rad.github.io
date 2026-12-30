@@ -29,7 +29,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Access and verify the running service, retrieve the generated admin credential, and connect a CalDAV/CardDAV client.
-- Understand why Cloud Run cannot create NEW collections via a standard client, and where the pre-seeded defaults come from.
+- Understand which NEW collections a standard client can create on Cloud Run (a calendar with `MKCALENDAR`: yes; anything with `MKCOL` and a body: no), and where the pre-seeded defaults come from.
 - Perform day-2 operations — inspect, scale, and update.
 - Observe the service with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
@@ -200,10 +200,14 @@ export REGION="us-central1"          # the region you deploy into
   frontend (GFE) rejects `MKCOL` at the edge — the request never reaches the
   Radicale container. Confirm with:
   ```bash
-  curl -s -u "admin:$ADMIN_PASSWORD" -X MKCOL "$SERVICE_URL/admin/a-new-calendar/" -o /dev/null -w '%{http_code}\n'
-  # expect a Google frontend error (400), NOT a Radicale response
+  curl -s -u "admin:$ADMIN_PASSWORD" -X MKCOL -H 'Content-Type: application/xml' \
+    --data '<?xml version="1.0"?><D:mkcol xmlns:D="DAV:"><D:set><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:set></D:mkcol>' \
+    "$SERVICE_URL/admin/a-new-calendar/" -o /dev/null -w '%{http_code}\n'
+  # expect a Google frontend error (400), NOT a Radicale response. It is the request BODY that the
+  # frontend refuses: the same MKCOL without a body reaches Radicale (which answers 403).
   ```
-  You cannot work around this from the client side, and Cloud Run has no
+  A client that creates a calendar with `MKCALENDAR` does succeed (`201`), since 2026-12-26.
+  For `MKCOL` you cannot work around this from the client side, and Cloud Run has no
   shell access for a manual fix. Use the pre-seeded Default Calendar/Address
   Book, add a custom `initialization_jobs` entry to seed more collections at
   deploy time, or switch to `Radicale_GKE`, whose LoadBalancer Service has

@@ -547,6 +547,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `enable_binary_authorization = true` and `Services_GCP` has not pre-configured
 the policy).
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
@@ -601,10 +603,10 @@ the policy).
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). **Do not disable for HIPAA-regulated deployments.** |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` | `false` | Restore from a backup on deploy. |
+| `enable_backup_import` | `false` | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `backup_source` | `gcs` | Leave at `gcs`: on GKE the import reads the backups bucket only, and `gdrive` is refused at plan time. |
 | `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket. An archive made by this module's backup job brings back the database and the files (set `backup_format = "auto"`). Read only when `enable_backup_import = true`. |
-| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with the **content** of its `sites` folder: the folder `default` must be at the top of the zip, not inside a folder `sites`, or OpenEMR does not start. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
+| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with its `sites` folder, or with the content of that folder. It must hold `default/sqlconf.php`; without that file the job stops and changes nothing. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
 | `backup_format` | `sql` | Backup file format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, or `zip`. |
 
 ### Group 18 — Custom SQL Scripts
@@ -705,7 +707,7 @@ locate and explore the running resources.
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Critical | Must match the OpenEMR sites directory path. A mismatch means `openemr-install` writes `sqlconf.php` to a location the main pod never checks — the pod waits indefinitely for setup completion. |
 | `database_type` (via OpenEMR_Common) | `MYSQL_8_0` | Critical | OpenEMR requires MySQL; PostgreSQL or `NONE` breaks the installer and all PHP database calls. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`) | Critical | Bare integers are bytes and block all pod scheduling. |
 | `backup_schedule` | `0 2 * * *` | Critical | Disabling backups for an EHR containing PHI is a HIPAA compliance violation. |
 | `ephemeral_storage_limit` | `8Gi` | Critical | OpenEMR writes PHP opcache, Apache logs, and temp files to the container layer. GKE Autopilot's default 1 GiB is insufficient — the pod is evicted during startup. |

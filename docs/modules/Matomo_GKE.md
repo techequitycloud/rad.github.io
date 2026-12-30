@@ -467,6 +467,7 @@ to locate and explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `database_type` | `null` (→ `MYSQL_8_0`) | Critical | Matomo requires MySQL/MariaDB; the engine cannot be changed to Postgres. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all analytics data. |
 | `enable_nfs` | `true` | High | Without it, plugins and files you added are lost when the pod is replaced. Only `config.ini.php` is restored from the database. |

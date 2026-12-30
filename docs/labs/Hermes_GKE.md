@@ -88,7 +88,7 @@ export REGION="us-central1"           # the region you deploy into
    into the GKE Autopilot cluster, provisions Secret Manager secrets (your
    provider key plus the auto-generated `API_SERVER_KEY` and dashboard password),
    mirrors the official `nousresearch/hermes-agent` image into Artifact Registry,
-   exposes it through a LoadBalancer Service with a reserved static IP, and
+   exposes it through a Gateway with a reserved static IP, and
    mounts the shared NFS at `/opt/data`. There is **no Cloud SQL instance, no
    database-init job, and no image build**, so first deploys typically finish in
    **10–20 minutes**.
@@ -108,16 +108,17 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   SVC_PORT=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].spec.ports[0].port}')
-   echo "External endpoint: ${EXTERNAL_IP}:${SVC_PORT}"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. The gateway's OpenAI-compatible API server authenticates every request with
    the auto-generated `API_SERVER_KEY` bearer token. Retrieve it from Secret
@@ -129,9 +130,9 @@ export REGION="us-central1"           # the region you deploy into
      --format="value(name)" --limit=1)
    KEY=$(gcloud secrets versions access latest --secret="$API_SECRET" --project="$PROJECT")
 
-   curl -s -H "Authorization: Bearer $KEY" "http://${EXTERNAL_IP}:${SVC_PORT}/v1/models"
-   curl -s -H "Authorization: Bearer $KEY" "http://${EXTERNAL_IP}:${SVC_PORT}/v1/models" | wc -c  # expect a non-zero byte count
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}:${SVC_PORT}/v1/models"  # expect 401/403
+   curl -s -H "Authorization: Bearer $KEY" "$URL/v1/models"
+   curl -s -H "Authorization: Bearer $KEY" "$URL/v1/models" | wc -c  # expect a non-zero byte count
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/v1/models"  # expect 401/403
    ```
 
    A JSON model list confirms the gateway is up. Also confirm the response body
@@ -282,7 +283,7 @@ redeploy onto the same tenant reattaches to the existing agent identity.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the single-replica GKE workload, Secret Manager secrets, image mirror, LoadBalancer, and NFS mount — no Cloud SQL, no build |
+| 1 — Deploy | Automated | Module deploys the single-replica GKE workload, Secret Manager secrets, image mirror, Gateway, and NFS mount — no Cloud SQL, no build |
 | 2 — Access & verify | Manual | Authenticated `/v1/models` call succeeds with the Secret Manager bearer token; dashboard reached via port-forward 9119 |
 | 3 — Operate | Manual | Update version (Recreate strategy), rotate keys, verify `/opt/data` state survives a redeploy |
 | 4 — Observe | Manual | Query Cloud Logging; review the single steady pod and metrics |

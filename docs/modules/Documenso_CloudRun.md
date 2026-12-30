@@ -498,6 +498,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 | Variable | Default | Description |
 |---|---|---|
 | `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Enforcement mode when `enable_binary_authorization` is true and `Services_GCP` hasn't pre-configured a policy. Not referenced — has no effect on deployment in this module. |

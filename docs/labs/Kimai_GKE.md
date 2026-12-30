@@ -70,11 +70,8 @@ export REGION="us-central1"           # the region you deploy into
    from the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set
    `project_id`, and review the inputs. Configure only what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/Kimai_GKE)
-   documents every input by group, with defaults. If your target project has
-   no reserved static IP or custom domain available, leave
-   `enable_custom_domain` and `reserve_static_ip` at their defaults or set
-   them `false` explicitly — this module's own live-verified deployment did
-   exactly that. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time
+   documents every input by group, with defaults. The defaults need no domain of
+   your own. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time
    logs.
 
 2. The platform deploys the workload into the GKE Autopilot cluster,
@@ -101,23 +98,26 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy — Kimai's login page returns **HTTP 200**:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/en/login"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/en/login"   # expect 200
    ```
 
 3. Retrieve the bootstrapped administrator credentials from Secret Manager —
-   the username is always `admin` (hardcoded by the vendor image), and the
+   the username is `admin`, and the
    password is the auto-generated `ADMINPASS` secret:
 
    ```bash
@@ -126,7 +126,7 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMINPASS_SECRET" --project="$PROJECT"
    ```
 
-4. Open `http://${EXTERNAL_IP}` in a browser (or your custom domain, if
+4. Open `$URL` in a browser (or your custom domain, if
    configured) and log in with `admin` and the password retrieved above.
 
 5. Create a test project, activity, and timesheet entry to confirm
@@ -154,7 +154,7 @@ export REGION="us-central1"           # the region you deploy into
 
 3. **Update the application version** by changing `application_version` in
    the RAD platform and applying it via **Update**; a new image builds
-   `FROM kimai/kimai2:<version>-apache` and the pod is recreated.
+   from that release and the pod is recreated.
    `kimai:install` re-runs safely against the existing schema on the new
    container's first boot — no manual migration step is needed.
 
@@ -170,11 +170,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. kimaidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^kimai" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Set up an API token or additional users.** With the admin account
@@ -228,7 +235,7 @@ are platform-level diagnostics and do not change with Kimai releases.
   ```
 - **Wrong port assumption.** If you're comparing this deployment against
   documentation or another Kimai install that assumes port 80, note this
-  module's `:apache` image variant serves on **8001** — confirmed via local
+  module's image serves on **8001** — confirmed via local
   testing and live deployment.
 - **Initialisation job failed:** inspect the job and its pod logs:
   ```bash
@@ -238,9 +245,9 @@ are platform-level diagnostics and do not change with Kimai releases.
 - **Rollout stuck on update:** check for a stuck DB connection or Auth Proxy
   sidecar handoff from the old pod if the new pod doesn't reach Ready
   promptly.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 - **Image pull errors:** confirm the image exists in Artifact Registry and
   the node service account can pull it.
 - **Forgot the admin password:** it's not lost — `ADMINPASS` is a

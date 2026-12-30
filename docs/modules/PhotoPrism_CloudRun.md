@@ -211,6 +211,8 @@ not read-only). This single mount covers everything PhotoPrism persists:
 buckets can be declared via `storage_buckets`; additional GCS FUSE mounts via
 `gcs_volumes`.
 
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
+
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash
@@ -394,6 +396,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — NFS Instance & Custom SQL
 

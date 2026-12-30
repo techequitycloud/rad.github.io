@@ -9,184 +9,1969 @@ description: "Hands-on lab: deploy Docmost on GKE Autopilot in your own Google C
 
 ## Overview
 
-**Estimated time:** 45–90 minutes
+**Estimated time:** core path (Tasks 1–2) about 45–60 minutes, most of it waiting for the first
+deploy and the certificate; each feature lab 10–40 minutes; every lab end to end about 8–9 hours.
 
-Docmost is an open-source, real-time collaborative wiki and documentation platform —
-a self-hosted Confluence/Notion alternative built on NestJS. This lab takes you
-through the full operational lifecycle of the **Docmost on GKE Autopilot** module on
-Google Cloud: deploy it, access and verify it, run it day-to-day, observe it,
-diagnose common problems, and tear it down.
+Docmost is an open-source collaborative wiki and documentation tool with real-time co-editing. The
+**Docmost on GKE Autopilot** module runs it as a Kubernetes Deployment on port 3000 behind the
+Gateway API global load balancer, backed by Cloud SQL for PostgreSQL 15 (through a Cloud SQL Auth
+Proxy sidecar on `127.0.0.1`) and by Redis, which Docmost needs for its job queue and for
+coordinating real-time collaboration. It is a thin wrapper: the Docmost-specific pieces come from
+the shared Docmost application configuration — a thin image built `FROM docmost/docmost` that adds
+only a start script, which that assembles
+`DATABASE_URL`, `REDIS_URL` and `APP_URL` from the platform's variables and waits for the database
+before starting Docmost (which runs its schema migrations on boot), a generated
+`APP_SECRET`, a `storage` bucket and a `db-init` job. Docmost's local storage driver writes uploaded
+attachments to `/app/data/storage`, which is where this module mounts the NFS share; by default
+Redis is the one co-hosted on the same NFS server VM. Everything else — networking, secrets, jobs,
+backups, security and monitoring — comes from the App_GKE foundation.
 
-The lab focuses on operating the **GKE module and the Google Cloud platform**, not
-on Docmost product features. For the complete list of provisioned services and
-every configuration input (organised by group), see the
-[Configuration Guide](https://docs.radmodules.dev/docs/modules/Docmost_GKE) —
-this lab deliberately does not duplicate that detail so it stays accurate over time.
+This lab is about operating the **GKE module and the Google Cloud platform**, not Docmost itself. It
+is many labs in one: everyone deploys and verifies a baseline, then you pick the feature labs you
+care about from the menu below.
+
+### How this lab is organised
+
+- **Part 1 — Core (Tasks 1–2).** Deploy a baseline with the defaults and verify it (including Docmost's first-run workspace setup).
+  Everyone does this.
+- **Part 2 — Feature labs.** One lab per variable group on the deployment form, numbered by
+  group (Lab 4 = Group 4). After the baseline they are independent of each other and can be run
+  in any order. Each states its objective, time, cost and prerequisites, then walks you through
+  configure → apply → verify → explore → revert.
+- **Part 3 — Operate, observe, troubleshoot, tear down (Tasks 3–6).**
+
+### What was tested, and how
+
+This lab was put together from tests of the shared Foundation code and earlier deployments of this
+catalogue. Not every step was run again on this module. Each *Verify* step says what it rests on:
+
+- *Verified on* another module: the step was run there, and this module uses the same Foundation
+  code.
+- *Code only*: the step describes what the code does and has not been run.
+
+### Lab menu
+
+| Lab | Group | Objective (what you will be able to do) | Time | Adds cost? | External setup |
+|---|---|---|---|---|---|
+| Task 1 | 1 | Deploy Docmost with defaults, sign in as the first administrator, and find every resource it created | 35–50 min | Baseline | None |
+| [Lab 2](#lab-2--deployment-identity-group-2) | 2 | Route monitoring alerts to people and stamp cost-attribution labels on every resource, then see the dashboard and alerts that appear | 15 min | No (alert/dashboard only) | None |
+| [Lab 3](#lab-3--application-identity-group-3) | 3 | Rename what operators see (dashboard, descriptions) without touching resource names, and understand which identity fields are immutable | 10 min | No | None |
+| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Size and scale the workload with the HPA, choose VPA vs HPA, and learn which runtime settings take effect only at creation | 30 min | Yes (more pods) | None |
+| [Lab 5](#lab-5--environment-variables--secrets-group-5) | 5 | Inject plain configuration and Secret Manager secrets into the pod, and watch credential-looking values get moved into a Kubernetes Secret automatically | 20 min | Negligible | None (you create one secret) |
+| [Lab 6](#lab-6--gke-backend-config-group-6) | 6 | Shape the Kubernetes Service (ports, affinity), the rollout strategy and grace period, and lock the namespace down with a NetworkPolicy without breaking traffic | 30 min | No | Service mesh needs ASM (not available in RAD-managed projects) |
+| [Lab 7](#lab-7--statefulset--pvc-group-7) | 7 | Convert the workload to a StatefulSet with a per-pod persistent disk and **prove** persistence with a write–restart–read | 35 min | Yes (a 10 GiB disk per pod) | None |
+| [Lab 9](#lab-9--reliability-group-9) | 9 | Keep the app available during node upgrades with a PodDisruptionBudget and spread replicas across zones | 20 min | Yes (a second pod) | None |
+| [Lab 10](#lab-10--observability-group-10) | 10 | Tune startup/liveness/readiness probes (which also drive the Gateway health check), and add an uptime check and a custom alert | 25 min | Small (uptime check) | None |
+| [Lab 11](#lab-11--workload-automation-group-11) | 11 | Run ordered initialization Jobs, a scheduled CronJob and a sibling service the app reaches by injected URL | 30 min | Small (one extra pod) | None |
+| [Lab 12](#lab-12--cicd-group-12) | 12 | Sign the image for Binary Authorization and read the policy; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline | 20 min (BinAuthz) | No | **CI/CD and Cloud Deploy need a GitHub repo + token** |
+| [Lab 13](#lab-13--nfs-storage-group-13) | 13 | Move the shared NFS mount, prove files survive a restart, and see why NFS is also what provides Redis | 20 min | No | None |
+| [Lab 14](#lab-14--cloud-storage-group-14) | 14 | Provision a bucket, mount it into the pod with GCS Fuse, write to it as the non-root app user, and encrypt it with CMEK | 30 min | Small (bucket, KMS key) | None |
+| [Lab 15](#lab-15--redis-cache-group-15) | 15 | Point the app at a Redis host/port and see how setting a password changes what is injected | 15 min | No | None |
+| [Lab 16](#lab-16--database-backend-group-16) | 16 | Add a PostgreSQL extension, expose the connection under extra names, and rotate Docmost's database password without breaking it | 40 min | Small (rotation job) | None |
+| [Lab 17](#lab-17--backup--maintenance-group-17) | 17 | Schedule the database export CronJob, run a backup on demand, and see what a restore needs | 25 min | Small (backup bucket) | None (a sample `backup.sql` is staged for you) |
+| [Lab 18](#lab-18--custom-sql-scripts-group-18) | 18 | Run your own ordered SQL scripts from a GCS bucket against the app database | 20 min | Negligible | You stage one bucket |
+| [Lab 19](#lab-19--access--networking-group-19) | 19 | Put the app behind the Gateway API load balancer with a zero-config `nip.io` HTTPS certificate (or your own domain) and control its static IP | 40 min | Yes (global LB + IP) | Own domain optional (DNS record) |
+| [Lab 20](#lab-20--identity-aware-proxy-group-20) | 20 | Require Google sign-in in front of the app with IAP | 30 min | Small | **OAuth consent screen + OAuth client** |
+| [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attach a Cloud Armor WAF that blocks SQLi/XSS and rate-limits, and see what `enable_cdn` does and does not do | 35 min | Yes (Armor policy, LB) | None |
+| [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Turn on project audit logging; read through a VPC Service Controls perimeter in dry-run | 15 min | Yes (log volume) | **VPC-SC needs an organisation** |
 
 ## Objectives
 
 By the end of this lab you will be able to:
 
-- Deploy the module from the RAD platform and locate the resources it provisions.
-- Connect to the GKE cluster and access the running workload.
-- Access and verify the running service and create the first workspace and admin account.
-- Perform day-2 operations — inspect, scale, update, and manage secrets and storage.
-- Understand the roles of PostgreSQL, Redis, and NFS in a collaborative-editing workload.
-- Observe the workload with Cloud Logging and Cloud Monitoring.
-- Diagnose and resolve the most common deployment and runtime issues.
-- Tear the deployment down cleanly.
+- Deploy Docmost on GKE from the RAD platform, sign in as the first administrator, and locate every resource it
+  provisions.
+- Explain how the module wires Docmost to PostgreSQL, Redis, the NFS share and its public URL.
+- Change any group of settings on a running deployment, and prove each change took effect by
+  reading the live Kubernetes object, Google Cloud resource, or the pod's own view back.
+- Recognise the settings this module shows but does not use.
+- Operate, observe, troubleshoot and tear down the deployment.
 
 ## Prerequisites
 
-- **Services_GCP** (provides the VPC, GKE Autopilot cluster, Cloud SQL, Artifact
-  Registry, and shared service accounts this module depends on). You do not need
-  to deploy this yourself first — the platform automatically detects whether it
-  already exists in the target project and provisions it before this module if
-  not (see Task 1).
+- **Services_GCP** (provides the VPC, GKE Autopilot cluster, Cloud SQL, the NFS server that also
+  hosts Redis, Artifact Registry, and shared service accounts this module depends on). You do not
+  need to deploy this yourself first — the platform automatically detects whether it already
+  exists in the target project and provisions it before this module if not (see Task 1).
 - A Google Cloud project with **billing enabled**.
-- **gcloud CLI** and **kubectl** installed; `gcloud auth login` and
+- **gcloud CLI** and **kubectl** installed, plus the `gke-gcloud-auth-plugin`
+  (`gcloud components install gke-gcloud-auth-plugin`); `gcloud auth login` and
   `gcloud auth application-default login` completed.
-- **Project Owner** (or equivalent) IAM on the project.
+- **Project Owner** (or equivalent) IAM on the project, so you can read the cluster, Secret
+  Manager and Monitoring. `kubectl` needs at least **Kubernetes Engine Developer**.
 - **Bringing your own project?** Before the first deploy into it, the deployment confirmation dialog asks you to prove you control it (**Get verification code**, run the commands it shows as a project Owner, then **Verify**) and to give the RAD deployment service account the **Owner** role. A project RAD creates for you needs neither.
-- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input in the Configuration Guide — including the scaling and version inputs in the Day-2 tasks — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
+- **Advanced mode for later changes.** The create form asks only for the first page of inputs (and, in a project RAD creates for you, little more than the tenant name and region). Every other input — including every setting in the feature labs below — is changed afterwards with **Update** on the deployment's page after ticking **Enable advanced mode**, which is open to every account while builds are included in the price (on a lab environment, only an administrator can use it). Updates never carry a module fee.
 - **RAD platform access** with permission to deploy modules into the project.
+- `curl` on your workstation.
 
-Set these shell variables once; every task below reuses them:
+Set these shell variables once; every task and lab below reuses them:
 
 ```bash
-export PROJECT="<your-gcp-project-id>"
-export REGION="us-central1"           # the region you deploy into
+export PROJECT="<your-project-id>"
+export REGION="us-central1"     # the region you deploy into
+export APP="docmost"            # application_name (Group 3) — change if you chose another
+export TENANT="demo"            # tenant_id (Group 1)
+
+# Connect to the GKE cluster provided by Services_GCP
+export CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
+export LOCATION=$(gcloud container clusters list --project="$PROJECT" --format="value(location)" --limit=1)
+gcloud container clusters get-credentials "$CLUSTER" --location="$LOCATION" --project="$PROJECT"
+
+# Derived names. The module names everything after the SERVICE NAME:
+#   service_name = application_name + tenant_id + an 8-character hash
+# and, unless you set namespace_name, the namespace has the same name.
+export NS=$(kubectl get ns -o name | cut -d/ -f2 | grep -E "^${APP}${TENANT}[0-9a-f]{8}$" | head -1)
+export SERVICE="$NS"                       # Deployment / Service / job prefix
+export PREFIX="${SERVICE#${APP}}"          # tenant prefix, e.g. demo1a2b3c4d (Gateway, PDB, NetworkPolicy)
+export WL="deploy/$SERVICE"                # Docmost runs as a Deployment by default
+echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
+```
+
+Run the derived-name block again after Task 1, once the namespace exists. Three more variables come
+from the running deployment and are set in Task 1: `HOST` (the public HTTPS hostname), `URL` and
+`DB_SECRET`.
+
+## How to change settings in the feature labs
+
+- **The Update flow.** Open the deployment from the **Deployments** page, click **Update**, tick **Enable advanced mode** so every group is shown, change only the settings the lab names, then submit. The platform re-plans and applies the module against the same deployment. The HCL snippets in each lab show the values to enter; each line maps to one form field with the same name.
+- **Update-safe vs not.** Each lab's settings table has an **Update-safe** column taken from the module's own metadata. A field flagged update-safe can be changed on a running deployment. A field **without** the flag shows a warning before you change it, because the change may destroy or replace a resource (a bucket, the workload, an IP address). When the deployment is set to **Enforce Update Safe**, unflagged fields are read-only — that is the platform protecting a production deployment, not a bug. In a lab project, read the warning, understand what will be replaced, then proceed.
+- **Some fields are hidden in RAD-managed projects.** A few settings (VPC-SC, service mesh, `protect_sensitive_environment_variables`) are removed from the form when the project is RAD-managed and are reverted server-side on update. They are still documented below; run those parts in a bring-your-own project.
+- **Plan-time validation is part of the lesson.** If a combination is invalid, the update fails at **plan** with an error naming the variables, and nothing is changed. Several labs deliberately show you one.
+- **One lab at a time.** Apply one lab, verify it, then **Revert** (or keep it if a later lab says it builds on it). Mixing labs makes it hard to tell which change caused what.
+- **Verify by reading back the deployed resource.** Every Verify step reads the live object — `kubectl get … -o jsonpath`, `gcloud … describe`, an env var inside the pod, a `curl` of the endpoint, or a write–restart–read for storage. When this module was tested group by group, several settings applied green while changing nothing (they are called out in each lab's *Watch out for*). A green apply is not proof.
+
+---
+
+## Task 1 — Deploy the baseline [Automated]
+
+The baseline is the module's defaults. Group 1 (`project_id`, `tenant_id`, `region`) is the only
+group you must set, so it is covered here rather than in its own lab.
+
+What the defaults give you: one Docmost pod (1 vCPU / 2 GiB) under a HorizontalPodAutoscaler that
+may grow to three; a Deployment with the **Recreate** strategy (because NFS is mounted); a Cloud
+SQL Auth Proxy sidecar; the NFS share at `/app/data/storage`; Redis on (`enable_redis = true`,
+served by the NFS server VM); the `pg_trgm` extension; a Gateway with a reserved global IP, a
+Google-managed certificate and a `<ip-with-dashes>.nip.io` HTTPS hostname
+(`enable_custom_domain = true`); a PodDisruptionBudget; `APP_SECRET` and the database password in
+Secret Manager, synced into the namespace; and buckets `gcs-<service>-data`,
+`gcs-<service>-storage` (added by the Docmost configuration) and `gcs-<service>-backups`.
+
+1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **Docmost (GKE)** from the **Platform Modules** list, and choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator). Set `project_id`, keep every other default, and click **Deploy Module**. Review the estimated cost in the **Deployment Confirmation** dialog and click **Submit** (if the dialog adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**). The deployment status page opens with real-time logs.
+
+2. The platform deploys Services_GCP first if the project does not have it, then builds the
+   wrapper image with Cloud Build, creates the secrets, the namespace, the Kubernetes Secrets
+   synced from Secret Manager and the buckets, runs the database jobs (the foundation's
+   `db-create`, the Docmost configuration's `db-init`, and the extension job), and creates the
+   Deployment and the Gateway. On start the entrypoint waits for PostgreSQL (up
+   to 60 tries, 3 seconds apart), then starts Docmost, which migrates its schema. A first deploy
+   takes roughly **25–40 minutes**.
+
+   > On a brand-new cluster the first apply can finish before Kubernetes custom resources (such as
+   > the Secret Manager sync) are registered. The platform's create pipeline runs a second,
+   > Kubernetes-aware apply automatically; expect two apply phases in the log.
+
+3. When the deployment shows success, re-run the derived-name block from **Prerequisites** so
+   `NS`, `SERVICE` and `PREFIX` are populated, then list what is in the namespace:
+
+   ```bash
+   kubectl get deploy,pods,svc,hpa,pdb,jobs,cronjobs -n "$NS"
+   kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
+   ```
+
+   Expect a Deployment `$SERVICE` with one pod (`2/2` — Docmost plus `cloud-sql-proxy`), an HPA
+   `1/3`, completed database jobs, a `$SERVICE-db-export` CronJob and a Gateway
+   `${PREFIX}-gateway`.
+
+4. Find the public address and the database secret:
+
+   ```bash
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   export HOST="$(echo "$GW_IP" | tr . -).nip.io"     # the dashed form is the one the certificate covers
+   export URL="https://${HOST}"
+   export DB_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~cloudsql.*-$SERVICE$" --format="value(name)" --limit=1)
+   echo "$URL  $DB_SECRET"
+   ```
+
+   The Gateway is the only public entry point: with it on, the Docmost Service is created as
+   `ClusterIP` even though `service_type` defaults to `LoadBalancer`.
+
+Group 1 settings (shown on the form, set at deploy time):
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `project_id` | *(required)* | **No** | The project ID of a Google Cloud project into which the GCP_Services module has been deployed. All resource names, IAM bindings, and API enablement are scoped to this project. (e.g., 'my-project-123') |
+| `tenant_id` | `"demo"` | **No** | Tenant identifier used in resource naming. Shared by every module deployed to the same tenant in this project — reuse it to share that tenant's cloud resources, or change it to create a separate namespace. Must be 1-7 lowercase alphanumeric characters, no hyphens (e.g. prod, dev, t1) -- the cap is set by GCP's 30-character service-account ID limit. |
+| `region` | `"us-central1"` | **No** | GCP region for resource deployment (e.g., 'us-central1'). Used as fallback when network discovery cannot determine the region from existing VPC subnets. |
+
+## Task 2 — Access & verify the baseline [Manual]
+
+1. **Health.** `/api/health` is the path of the startup, liveness and readiness probes and of the
+   Gateway health check, which needs a literal `200`:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/api/health"   # 200
+   curl -s -o /dev/null -w "%{http_code}\n" "${URL}/"             # 200
+   ```
+
+   *Observed in the 2026-09-12 baseline.*
+
+   > A brand-new Google-managed certificate and Gateway can take **5–15 minutes** after the deploy
+   > finishes before HTTPS answers, and the certificate up to an hour. Meanwhile reach the pod
+   > through a port-forward: `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:80`, then
+   > `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/health`.
+
+2. **Check how Docmost was wired** (names only for secrets):
+
+   ```bash
+   # The Docmost image has no shell, only Node, so commands inside the container use "node".
+   kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
+     'const e=process.env; for (const v of ["DB_HOST","GKE_SERVICE_URL","REDIS_HOST","NFS_SERVER_IP","STORAGE_DRIVER"]) console.log(v+"="+e[v]); console.log(Object.keys(e).filter(k=>/^(APP_SECRET|DB_PASSWORD)$/.test(k)).join("\n"))'
+   kubectl logs -n "$NS" "$WL" -c "$APP" | grep -F "[start]"
+   ```
+
+   Expected: `DB_HOST=127.0.0.1` (the proxy sidecar, so the entrypoint uses `sslmode=disable`),
+   `GKE_SERVICE_URL` the `https://…nip.io` address, `REDIS_HOST` equal to `NFS_SERVER_IP`,
+   `STORAGE_DRIVER=local`, both secret names present, and `[start] starting Docmost on port 3000`
+   in the log. The entrypoint copies `GKE_SERVICE_URL` into `APP_URL` for Docmost itself. A
+   `no Redis address given` warning would mean Redis was not injected (Lab 15).
+   *`REDIS_HOST` equal to `NFS_SERVER_IP` and a successful Redis connection were observed in the 2026-09-12 baseline.*
+
+3. **Sign in as the first administrator.** The module created `admin@example.com` before the site was
+   public. Read the password and sign in at `$URL`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter='name~docmost-admin-password' --format='value(name)' | head -1)"
+   ```
+
+   Then change the address and the password in Docmost.
+
+4. **See what the baseline provisioned:**
+
+   ```bash
+   kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p 'require("fs").readFileSync("/proc/mounts","utf8").split("\n").filter(l=>/storage/.test(l)).join("\n")'     # the NFS share
+   gcloud storage buckets list --project="$PROJECT" --filter="name~${SERVICE}" --format="value(name)"
+   gcloud secrets list --project="$PROJECT" --filter="name~docmost" --format="value(name)"
+   ```
+
+   Expect the share mounted from the NFS server, the three buckets listed in Task 1 (Docmost uses
+   none of them for attachments) and `secret-<tenant><hash>-docmost-app-secret` among the secrets.
+   **Treat `APP_SECRET` as permanent**: Docmost signs sessions and tokens with it.
+
+---
+
+## Part 2 — Feature labs
+
+### Lab 2 — Deployment Identity (Group 2)
+
+> **Objective:** Send monitoring alerts to named people and apply cost-attribution labels to every resource the module creates.
+
+**You will:** add `support_users` and see the notification channels, default alerts and GKE dashboard appear · add `resource_labels` and confirm they land on an **already existing** namespace, Deployment and bucket.
+**Time:** 15 min · **Cost:** none beyond alert/dashboard objects · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `support_users` | `[]` | Yes | Email recipients of Cloud Monitoring alerts. A non-empty list also switches monitoring on: one email notification channel per address, CPU and memory utilisation alerts, and a GKE dashboard. Grants no IAM access. |
+| `resource_labels` | `{}` | Yes | Labels merged into every resource's labels (alongside the module's own `application`, `deployment`, `tenant`, `managed-by`, `module` labels). |
+
+#### Step 1 — Configure
+
+```hcl
+support_users = ["<your-email>"]          # receives alert notifications
+resource_labels = {
+  env       = "lab"                       # overrides the default env = "dev"
+  cost-team = "platform"                  # any lowercase key/value pair
+}
+```
+
+#### Step 2 — Apply
+
+Click **Update**. Expect notification channels, two alert policies and a dashboard to be **created**, and labels to be **updated in place** on the namespace, Deployment, Service account objects and buckets. Nothing is replaced. ~5 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+# Labels reached the live Kubernetes objects (they existed before this update)
+kubectl get ns "$NS" --show-labels | tr ',' '\n' | grep -E "env=|cost-team="
+kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.labels}{"\n"}'          # contains cost-team: platform
+
+# ...and a GCS bucket
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(labels)"
+
+# Monitoring objects created by support_users
+gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,type,labels.email_address)"
+gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,enabled)"                                      # cpu- and memory-utilization-alert
+gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "GKE Dashboard"
+```
+
+Expected: both labels present on all three; a channel `$SERVICE-notification-0` with your address; `$SERVICE-cpu-utilization-alert` and `$SERVICE-memory-utilization-alert`; a dashboard `Docmost - GKE Dashboard (…)`. Google sends a verification email to new notification addresses.
+
+#### Explore further
+
+- Add a second address and confirm a second channel `…-notification-1` appears.
+- Open the dashboard in **Monitoring → Dashboards** and generate traffic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) to see request and CPU panels move.
+
+#### Watch out for
+
+- Labels must be lowercase keys/values (GCP label rules). An invalid label fails the apply on the first GCP resource that rejects it.
+- `support_users` is for alerting only. Access to the app is controlled by IAP (Lab 20), not by this list.
+
+#### Revert
+
+```hcl
+support_users   = []
+resource_labels = {}
+```
+
+Reverting deletes the channels, alerts and dashboard (unless another monitoring feature — an uptime check or `alert_policies` — keeps monitoring switched on).
+
+---
+
+### Lab 3 — Application Identity (Group 3)
+
+> **Objective:** Change what operators see about the application without disturbing any resource name, and know which identity field must never change.
+
+**You will:** set a display name and description and find where they surface · understand why `application_name` is fixed · see what `application_version` does on a custom build.
+**Time:** 10 min · **Cost:** none · **Prerequisites / external setup:** Lab 2's `support_users` makes the dashboard exist, which is where the display name shows.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `application_name` | `"docmost"` | **No** | Internal identifier for the application. Used as a base name for the Kubernetes deployment, Artifact Registry repository, and Secret Manager secrets. Must be lowercase, start with a letter, and contain no spaces. (e.g., 'docmost', 'docmost-prod') |
+| `application_display_name` | `"Docmost"` | Yes | Human-readable name for the application. Shown in the platform UI and monitoring dashboards. (e.g., 'Customer Portal', 'Docmost Knowledge Base') |
+| `application_description` | see `variables.tf` | Yes | Free-text description for the platform and documentation. |
+| `application_version` | `"latest"` | Yes | Version tag applied to the container image and used for deployment tracking. Increment this value to trigger a new image build and rollout. (e.g., 'latest', '0.82.0') |
+
+#### Step 1 — Configure
+
+```hcl
+application_display_name = "Lab Docmost"                       # shows up in the dashboard title
+application_description  = "Docmost lab deployment"            # documentation only
+```
+
+#### Step 2 — Apply
+
+**Update**. Only the dashboard is updated in place; no workload change. ~3 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Lab Docmost"
+kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
+```
+
+#### Explore further
+
+- **Version bump:** set `application_version` to a tag published for `docmost/docmost` (it is passed to the build as `DOCMOST_VERSION`, so it really selects the Docmost release; a tag that does not exist fails Cloud Build). Do not move to a release older than the running one: Docmost's migrations run forward only. Watch **Cloud Build → History** for a new build, then confirm the new tag: `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. The pods use `imagePullPolicy: Always` for custom images, so a rebuilt image under a reused tag is still pulled.
+
+#### Watch out for
+
+- A version bump rebuilds the image — it tests Cloud Build as much as the module. If the build fails the workload keeps the previous image.
+- The baseline uses the **Recreate** strategy (NFS is mounted), so a version rollout has a brief outage while the old pod stops before the new one starts.
+
+#### Revert
+
+```hcl
+application_display_name = "Docmost"
+application_description  = "Docmost - collaborative team knowledge base and wiki"
+application_version      = "latest"     # only if you bumped it; triggers another build
 ```
 
 ---
 
-## Task 1 — Deploy the module [Automated]
+### Lab 4 — Runtime & Scaling (Group 4)
 
-1. Open **Solutions → Solution Catalog → RAD modules** in the RAD platform top navigation, open **Docmost (GKE)** from
-   the **Platform Modules** list to start configuration, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id`, and
-   review the inputs. Configure only what you need — the
-   [Configuration Guide](https://docs.radmodules.dev/docs/modules/Docmost_GKE)
-   documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status
-   page with real-time logs.
+> **Objective:** Control how many pods run and how big they are, choose between horizontal (HPA) and vertical (VPA) autoscaling, and learn which runtime settings are applied only when the workload is created.
 
-2. The platform deploys the workload into the GKE Autopilot cluster (port 3000,
-   1–3 replicas via HPA), provisions a Cloud SQL (PostgreSQL 15) database with its
-   Secret Manager secrets (the auto-generated `APP_SECRET` and the database
-   password), Redis for real-time collaboration and job queues (co-located on the
-   NFS server VM by default), an NFS volume mounted at `/app/data/storage` for
-   uploaded attachments, and a GCS data bucket. It builds a custom container image
-   (wrapping `docmost/docmost:latest`) via Cloud Build and runs a one-shot
-   database-initialisation Job. First deploys take roughly **20–35 minutes** (Cloud
-   SQL creation dominates).
+**You will:** raise the HPA floor and ceiling and watch a second pod appear · lengthen the load-balancer timeout · change the size of the pod and see it replaced · see the plan refuse VPA with a minimum above 1.
+**Time:** 30 min · **Cost:** each extra pod is billed for its requested CPU/memory (Autopilot bills requests) · **Prerequisites / external setup:** none.
 
-3. Connect to the cluster and discover the namespace with name-agnostic filters:
+#### Settings in this group
 
-   ```bash
-   CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
-   gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --project="$PROJECT"
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `deploy_application` | `true` | **No** | `false` provisions the supporting infrastructure (database, storage, namespace) without the workload. |
+| `container_image_source` | `"custom"` | **No** | `custom` builds with Cloud Build; `prebuilt` deploys `container_image` as-is (plan fails if it is empty). |
+| `min_instance_count` | `1` | Yes | HPA `minReplicas`. The HPA floor is never below 1 — `0` is treated as 1 on GKE. |
+| `max_instance_count` | `3` | Yes | HPA `maxReplicas`; also the cost ceiling. Must be ≥ min (plan-time check). |
+| `container_image` | `"docmost/docmost:latest"` | Yes | Full URI of the container image to deploy to GKE. Used directly when container_image_source is 'prebuilt', or as the base image reference when mirroring. The Docmost module builds a thin custom image (image_source='custom') that wraps docmost/docmost:latest with an entrypoint that assembles DATABASE_URL/REDIS_URL. (e.g., 'docmost/docmost:latest') |
+| `container_port` | `3000` | Yes | Port the container listens on; the Service targets it. Must match the app (the sample's gunicorn binds 8080). |
+| `container_resources` | see `variables.tf` | Yes | Limits plus optional `cpu_request`, `mem_request` (note: `mem_request`, not `memory_request`), `ephemeral_storage_limit`, `ephemeral_storage_request`. Requests default to the limits. |
+| `container_build_config` | see `variables.tf` | Yes | Cloud Build settings: `dockerfile_path`, `dockerfile_content`, `context_path`, `build_args`, `artifact_repo_name`, `base_image`. |
+| `enable_image_mirroring` | `true` | **No** | Copies an external image into Artifact Registry before deploying (avoids Docker Hub rate limits). |
+| `enable_cloudsql_volume` | `true` | Yes | Adds the Cloud SQL Auth Proxy sidecar; the app reaches the DB on `127.0.0.1`. Must be `false` when `database_type = "NONE"` (plan-time check). |
+| `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Socket path setting. On GKE the proxy listens on TCP loopback and this path is not mounted into the app container, so it has no visible effect. |
+| `service_annotations` | `{}` | Yes | Custom annotations applied to the Kubernetes Service resource. Use for advanced GKE or load balancer configuration not exposed as a first-class Terraform attribute. (e.g., &#123; "cloud.google.com/neg" = "&#123;\\"ingress\\": true}" }) |
+| `service_labels` | `{}` | Yes | Custom labels applied specifically to the Kubernetes Service resource. These are in addition to resource_labels and can be used for service-level cost attribution or operational grouping. (e.g., &#123; category = "production", tier = "frontend" }) |
 
-   NS=$(kubectl get ns -o name | grep docmost | head -1 | cut -d/ -f2)
-   echo "Cluster: $CLUSTER   Namespace: $NS"
-   kubectl get all -n "$NS"
-   ```
+#### Step 1 — Configure
+
+```hcl
+min_instance_count = 2          # HPA floor: a second pod starts
+max_instance_count = 5          # HPA ceiling / cost cap
+container_resources = {
+  cpu_limit    = "2000m"        # the pod is replaced with this size (see Verify)
+  memory_limit = "3Gi"
+}
+```
+
+#### Step 2 — Apply
+
+**Update**. The HPA is updated in place and scales the Deployment to 2 pods within a minute or two. ~5 minutes.
+
+**What this wrapper passes on.** Only `cpu_limit` and `memory_limit` from `container_resources` reach
+the Docmost configuration; `cpu_request`, `mem_request` and the ephemeral-storage fields are
+dropped by the wrapper. `timeout_seconds` and `enable_vertical_pod_autoscaling` are group 0 here and
+not passed on.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
+kubectl get pods -n "$NS" -l app="$APP"                               # two pods, 2/2 Running
+
+# The size of the running pods
+kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
+"NAME:.metadata.name,CPU_REQ:.spec.containers[0].resources.requests.cpu,MEM_REQ:.spec.containers[0].resources.requests.memory,CPU_LIM:.spec.containers[0].resources.limits.cpu,MEM_LIM:.spec.containers[0].resources.limits.memory"
+```
+
+Expected: the HPA shows `2/5` and two pods run. The resource columns show the sizes you set (Autopilot can round a size up to one it allows): the pods are replaced with the new size. *Read from the code (`App_GKE/container_sizes.tf`); the linked record is older.*
+
+#### Explore further
+
+- **Two pods, one share.** Both pods mount the same NFS share and use the same Redis, which is what
+  lets Docmost run more than one replica; check `REDIS_HOST` in each pod.
+- The foundation's VPA plan guard cannot be shown here: `enable_vertical_pod_autoscaling` is not
+  passed on by this wrapper, so setting it changes nothing.
+- **Prebuilt image:** `container_image_source = "prebuilt"` runs `container_image` (default `docmost/docmost:latest`) without the thin build. That skips the entrypoint that builds `DATABASE_URL`, `REDIS_URL` and `APP_URL`, so the stock image would start without them. Keep `custom`.
+
+#### Watch out for
+
+- `service_annotations` and `service_labels` are **create-time only** on a running deployment: green apply, no diff, no change.
+- On Autopilot you pay for **requests**. Leaving requests unset makes them equal to the limits.
+- `max_instance_count` × the DB connections per pod must stay under Cloud SQL's `max_connections`.
+
+#### Revert
+
+```hcl
+min_instance_count = 1
+max_instance_count = 3
+container_resources = { cpu_limit = "1000m", memory_limit = "2Gi" }
+```
+
+The HPA scales back to one pod.
 
 ---
 
-## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+---
 
-   ```bash
-   kubectl get pods,svc,hpa -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+### Lab 5 — Environment Variables & Secrets (Group 5)
+
+> **Objective:** Deliver configuration and secrets to the pod safely — plain values as env vars, Secret Manager secrets through the GKE Secret Manager sync, and credential-looking plain values moved out of the pod spec automatically.
+
+**You will:** create a Secret Manager secret and inject it as an env var · add plain env vars · watch a value named like a token become a `secretKeyRef` · read the rotation schedule.
+**Time:** 20 min · **Cost:** negligible (one secret) · **Prerequisites / external setup:** none — you create the secret in Step 1.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `environment_variables` | `{}` | Yes | Plain-text environment variables injected into the GKE pod at runtime, merged over the module's built-in Docmost config. DATABASE_URL / REDIS_URL are assembled automatically and APP_URL / APP_SECRET are injected by the platform — do NOT set them here, and do NOT set DB_USER/DB_NAME (use application_database_user/application_database_name). Use this for optional Docmost settings such as SMTP mail (MAIL_DRIVER, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, MAIL_FROM_ADDRESS) or JWT_TOKEN_EXPIRES_IN. For sensitive values use secret_environment_variables. (e.g., &#123; MAIL_DRIVER = "smtp", SMTP_HOST = "smtp.example.com" }) |
+| `secret_environment_variables` | `{}` | Yes | Env var name → Secret Manager **secret name**. The value is synced into the namespace Secret `<PREFIX>-secrets` and injected with `secretKeyRef`; the workload SA is granted access to each named secret. |
+| `protect_sensitive_environment_variables` | `true` | Yes | Moves any `environment_variables` entry whose name ends in `PASSWORD`, `PASS`, `SECRET`, `TOKEN`, `API_KEY`, `PRIVATE_KEY`, `ACCESS_KEY`, `CLIENT_SECRET`, `CREDENTIALS`… into the Kubernetes Secret `<PREFIX>-explicit-secrets`, injected under the same name. |
+| `secret_propagation_delay` | `30` | Yes | Seconds to wait after creating/updating a secret before dependent steps run. |
+| `secret_rotation_period` | `"2592000s"` | Yes | Rotation period for secrets managed by Secret Manager. Configures a Pub/Sub notification to alert when rotation is due. Specified as a duration in seconds with an 's' suffix. Set to null to disable rotation notifications. (e.g., '2592000s' for 30 days, '7776000s' for 90 days) |
+
+#### Step 1 — Configure
+
+Create the secret first (a reference to a missing secret fails the deployment). Pin the replica to your region — RAD-managed projects refuse globally replicated secrets:
+
+```bash
+printf 'lab-secret-value' | gcloud secrets create lab-gke-api-key --project="$PROJECT" \
+  --replication-policy=user-managed --locations="$REGION" --data-file=-
+```
+
+Then in **Update**:
+
+```hcl
+environment_variables = {
+  LAB_GROUP     = "5"                       # plain config, visible in the pod spec
+  LAB_SELF_URL  = "$(GKE_SERVICE_URL)/api/health"   # sentinel replaced with the service URL
+  LAB_API_TOKEN = "not-really-secret"       # name ends in _TOKEN -> moved to a Secret
+}
+secret_environment_variables = {
+  LAB_API_KEY = "lab-gke-api-key"           # env name -> Secret Manager secret name
+}                                           # use single underscores: the sync rejects "__"
+secret_propagation_delay = 45
+```
+
+#### Step 2 — Apply
+
+**Update**. The secret is added to the SecretSync, the Kubernetes Secrets are updated and the pod is rolled. ~5 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+# Values the app sees
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p '["LAB_GROUP","LAB_SELF_URL","LAB_API_KEY","LAB_API_TOKEN"].map(k=>process.env[k]).join("\n")'
+# -> 5 / https://<a-b-c-d>.nip.io/api/health / lab-secret-value / not-really-secret
+
+# How each one is delivered in the pod spec
+kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' \
+  | grep -E "^LAB_"
+# LAB_GROUP      5
+# LAB_SELF_URL   https://<a-b-c-d>.nip.io/api/health
+# LAB_API_KEY    <PREFIX>-secrets            (synced from Secret Manager)
+# LAB_API_TOKEN  <PREFIX>-explicit-secrets   (moved out of plain text)
+
+kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data}' | tr ',' '\n' | grep -o '"LAB_API_KEY"'
+gcloud secrets get-iam-policy lab-gke-api-key --project="$PROJECT" \
+  --format="table(bindings.role,bindings.members)"                    # gke-sa-... has secretAccessor
+gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation)"
+```
+
+A pod that is `2/2 Running` is itself evidence here: an unresolvable `secretKeyRef` keeps a pod from starting.
+
+#### Explore further
+
+- Add a new version to the secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). The Secret Manager → Kubernetes sync rotates about every **120 s**, so within ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` shows `v2`. The **running** process keeps the old value — env vars are read at start — until you restart it: `kubectl rollout restart "$WL" -n "$NS"`.
+- Try a name with a double underscore (`LAB__KEY`) and observe the sync rejecting it.
+
+#### Watch out for
+
+- The referenced secret must exist before the update; otherwise the plan or the pod start fails.
+- `secret_rotation_period` does not rotate anything — it only schedules notifications.
+- Rotated values reach the Kubernetes Secret in ~2 minutes but reach the **pod** only on restart.
+
+#### Revert
+
+```hcl
+environment_variables        = {}
+secret_environment_variables = {}
+secret_propagation_delay     = 30
+```
+
+Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$PROJECT" --quiet`.
+
+---
+
+### Lab 6 — GKE Backend Config (Group 6)
+
+> **Objective:** Shape how the workload is exposed inside the cluster and how it rolls out, and isolate the namespace with a NetworkPolicy without cutting off real traffic.
+
+**You will:** switch session affinity · set the grace period · enable network segmentation and prove Docmost still serves and still reaches its database and Redis.
+**Time:** 30 min · **Cost:** none · **Prerequisites / external setup:** service mesh requires Cloud Service Mesh on the cluster and is not available in RAD-managed projects; the `prereq_*` CIDRs only apply to an inline cluster (not this lab's foundation path).
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `service_type` | `"LoadBalancer"` | **No** | `LoadBalancer` (external L4 IP), `ClusterIP` (internal), `NodePort`. While a Gateway is in use (Lab 19, CDN or Cloud Armor), `LoadBalancer` is created as `ClusterIP`, so the Gateway is the only public entry. |
+| `workload_type` | `null` | **No** | `Deployment` or `StatefulSet`. See Lab 7. |
+| `termination_grace_period_seconds` | `30` | Yes | SIGTERM → SIGKILL grace period (0–3600). |
+| `enable_network_segmentation` | `false` | **No** | Creates the NetworkPolicy `<PREFIX>-namespace-isolation` restricting ingress and egress. |
+| `namespace_name` | `""` | **No** | Explicit namespace; empty = `SERVICE`. Changing it on a running app moves every Kubernetes object to a new namespace — treat it as create-time. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `session_affinity` | `"ClientIP"` | Yes | `ClientIP` (sticky per client IP) or `None`. |
+| `deployment_strategy` | `null` | **No** | Kubernetes Deployment update strategy: 'RollingUpdate' (zero-downtime, two Pods briefly overlap) or 'Recreate' (stop the old Pod fully before starting the new one). Leave null to infer: Recreate for NFS-backed apps, RollingUpdate otherwise. Not referenced — setting this variable has no effect on deployment in this application module. |
+
+#### Step 1 — Configure
+
+```hcl
+session_affinity                 = "None"   # spread requests across pods
+termination_grace_period_seconds = 45
+enable_network_segmentation      = true
+```
+
+#### Step 2 — Apply
+
+**Update**. The Service is updated in place, a NetworkPolicy is created, and the pod template change triggers a rollout. ~5 minutes.
+
+`extra_service_ports` and `deployment_timeout` are group 0 in this module and are not passed on, so
+they are left out here.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{range .spec.ports[*]}{.name} {.port}->{.targetPort}/{.protocol}{"\n"}{end}{.spec.sessionAffinity}{"\n"}'
+# http 80->3000/TCP, None
+
+kubectl get networkpolicy -n "$NS"                                  # <PREFIX>-namespace-isolation
+kubectl describe networkpolicy "$PREFIX-namespace-isolation" -n "$NS" | head -60
+
+kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.terminationGracePeriodSeconds}{" "}{.spec.strategy.type}{"\n"}'   # 45 Recreate
+
+# The policy did not cut anything off: external traffic, the DB and Redis still work
+curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/health"            # 200 through the Gateway
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
+  'require("net").connect(5432,"127.0.0.1").on("connect",()=>{console.log("accepting connections");process.exit()}).on("error",e=>{console.log(e.message);process.exit(1)})'   # the proxy
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
+  "require('net').connect(+process.env.REDIS_PORT, process.env.REDIS_HOST).on('connect',()=>{console.log('redis reachable');process.exit(0)}).on('error',e=>{console.log(e.message);process.exit(1)})"
+```
+
+The NetworkPolicy explicitly allows the load balancer and health-check ranges, client traffic on the container port (an L4 load balancer preserves the client IP), DNS, HTTPS to Google APIs, egress to the real Cloud SQL private IP and to the Redis host.
+
+#### Explore further
+
+- Set `deployment_strategy = "RollingUpdate"` and do a version bump: two pods briefly overlap. With NFS mounted that is exactly the situation the inferred `Recreate` avoids.
+- `service_type` makes no visible difference while the Gateway is on: the Service is already created as `ClusterIP`. Reach the pod directly with `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:80`.
+- `namespace_name = "lab-shared"` (on a fresh deployment) places the app in a namespace you name; `NS` and `SERVICE` then differ.
+
+#### Watch out for
+
+- Enable segmentation only after mapping the app's real traffic. The module covers DB, Redis, DNS, Google APIs and the LB; anything else (a third-party API on a non-443 port, another namespace) is blocked.
+- Docmost's collaboration runs over a WebSocket on the same port, so no extra port is needed.
+- `configure_service_mesh = true` in a RAD-managed project fails at apply with `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
+
+#### Revert
+
+```hcl
+session_affinity                 = "ClientIP"
+termination_grace_period_seconds = 30
+enable_network_segmentation      = false
+```
+
+---
+
+
+---
+
+### Lab 7 — StatefulSet / PVC (Group 7)
+
+> **Objective:** Give each replica its own persistent block disk by switching the workload to a StatefulSet, and prove the data survives a pod replacement.
+
+**You will:** convert the Deployment to a StatefulSet with a 10 GiB HDD PVC · add a headless Service · write a marker file, delete the pod, and read the marker back from the replacement.
+**Time:** 35 min · **Cost:** one 10 GiB standard persistent disk per replica (kept until you delete it) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `stateful_pvc_enabled` | `null` | **No** | `true` adds a per-pod PVC template and auto-selects `StatefulSet` (plan fails if `workload_type = "Deployment"`). |
+| `stateful_pvc_size` | `"10Gi"` | Yes | PVC size, e.g. `"10Gi"` — required when enabled (plan-time check). |
+| `stateful_pvc_mount_path` | `"/app/data/storage"` | **No** | Filesystem path inside each pod container where the per-pod PVC is mounted. The application should read and write persistent data to this path. Only used when stateful_pvc_enabled is true. (e.g., '/var/lib/data')  SET TO /app/data/storage, matching where Docmost actually writes. The Foundation's generic default of /data was wrong here: verified on a running pod that /data DOES NOT EXIST in the image, while /app/data/storage is the path STORAGE_DRIVER=local writes to and the one nfs_mount_path already targets. Because workload_type defaults to null, stateful_pvc_enabled = true ALONE auto-selects a StatefulSet, so the PVC was reachable in one step -- and because the two paths DIFFERED, App_GKE's NFS-vs-PVC precondition could not fire, so an operator enabling the PVC would have silently received a mounted 20Gi volume the application never writes to. With both paths now equal, enabling the PVC alongside the default enable_nfs = true fails the PLAN instead, forcing a deliberate choice of ONE mechanism -- which is the better outcome, as an earlier test established on Affine. |
+| `stateful_pvc_storage_class` | `"standard-rwo"` | **No** | Kubernetes StorageClass used to provision the StatefulSet PVCs. Determines the disk type and access mode. Leave null to use the cluster's default StorageClass. For GKE Autopilot, 'standard-rwo' (Balanced PD, ReadWriteOnce) is the default. (e.g., 'standard-rwo', 'premium-rwo') |
+| `stateful_headless_service` | `null` | **No** | Creates `<SERVICE>-headless` (`clusterIP: None`) for stable per-pod DNS. |
+| `stateful_pod_management_policy` | `null` | Yes | `OrderedReady` or `Parallel`. |
+| `stateful_update_strategy` | `null` | Yes | `RollingUpdate` or `OnDelete`. |
+| `stateful_fs_group` | `0` | Yes | Pod `fsGroup`: Kubernetes makes the volume group-writable for this GID and adds it to every container's groups, so a non-root app can write. |
+
+#### Step 1 — Configure
+
+```hcl
+workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
+stateful_pvc_enabled           = true
+stateful_pvc_size              = "10Gi"
+stateful_pvc_mount_path        = "/srv/appdata"  # NOT /mnt/nfs — one path, one volume
+stateful_pvc_storage_class     = "rad-hdd-rwo"      # HDD: keeps SSD_TOTAL_GB quota free
+stateful_headless_service      = true
+stateful_pod_management_policy = "OrderedReady"
+stateful_update_strategy       = "RollingUpdate"
+stateful_fs_group              = 1000            # Docmost runs as the node user (uid 1000)
+```
+
+#### Step 2 — Apply
+
+The form warns: `workload_type` and `stateful_pvc_enabled` are not update-safe. The Deployment `$SERVICE` is **destroyed** and a StatefulSet `$SERVICE` is created, so expect a short outage. ~10 minutes. Then:
+
+```bash
+export WL="sts/$SERVICE"
+```
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
+kubectl get svc "$SERVICE-headless" -n "$NS" -o jsonpath='{.spec.clusterIP}{"\n"}'   # None
+kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{.spec.securityContext.fsGroup}{"\n"}'   # 1000
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- node -p 'require("fs").readFileSync("/proc/mounts","utf8").split("\n").filter(l=>/appdata|storage/.test(l)).join("\n")'   # a real block device + the NFS share
+
+# Persistence: write, replace the pod, read back
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- node -e 'require("fs").writeFileSync("/srv/appdata/marker.txt","lab7-marker\n")'
+kubectl delete pod "$SERVICE-0" -n "$NS"
+kubectl wait --for=condition=Ready pod/"$SERVICE-0" -n "$NS" --timeout=300s
+kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- node -p 'require("fs").readFileSync("/srv/appdata/marker.txt","utf8").trim()'   # lab7-marker
+curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/health"   # still serving
+```
+
+#### Explore further
+
+- Try `stateful_pvc_mount_path = "/app/data/storage"` (its default, which equals the NFS path) with NFS still on: the plan fails — *"A container cannot mount two volumes at one path."* The module defaults both to Docmost's attachment directory on purpose, so that whichever one you use holds the attachments.
+- **Attachments on the PVC instead of NFS** would need `enable_nfs = false` and `stateful_pvc_mount_path = "/app/data/storage"`. With Redis on and no `redis_host`, the plan then fails, because the NFS server is also the default Redis host (Lab 15). Not tested on this module.
+- Set `stateful_pvc_enabled = true` with `workload_type = "Deployment"`: the plan fails along with the size/path companions if they are missing.
+- Raise `min_instance_count` to 2: a second pod `$SERVICE-1` starts only after `-0` is Ready (`OrderedReady`) and gets its **own** PVC `data-$SERVICE-1` — per-pod storage is not shared storage (use NFS, Lab 13, for that).
+
+#### Watch out for
+
+- `stateful_fs_group` is create-time only on a StatefulSet: changing it later applies green and changes nothing.
+- Changing `stateful_pvc_storage_class` later affects only new PVCs; existing disks keep their class with no plan diff.
+- The default class is SSD-backed and the regional `SSD_TOTAL_GB` quota is small on lab projects; scaling to zero **keeps** PVCs.
+- A StatefulSet update occasionally fails with *"Missing Resource Identity After Update"* (a provider bug). The change has usually landed: run **Update** again unchanged; it completes.
+- With `/srv/appdata` Docmost writes nothing to the disk — its attachments still go to the NFS share. This lab proves the mechanism, not Docmost's use of it.
+
+#### Revert
+
+```hcl
+workload_type                  = null       # back to Deployment
+stateful_pvc_enabled           = null
+stateful_pvc_size              = "10Gi"
+stateful_pvc_mount_path        = "/app/data/storage"
+stateful_pvc_storage_class     = "standard-rwo"
+stateful_headless_service      = null
+stateful_pod_management_policy = null
+stateful_update_strategy       = null
+stateful_fs_group              = 0
+```
+
+The StatefulSet is replaced by a Deployment (`export WL="deploy/$SERVICE"`). **PVCs are not deleted with the StatefulSet** — remove them to stop paying: `kubectl delete pvc -n "$NS" -l app="$APP"` (or `kubectl delete pvc data-$SERVICE-0 -n "$NS"`).
+
+---
+
+### Lab 9 — Reliability (Group 9)
+
+> **Objective:** Keep the app serving through voluntary disruptions such as Autopilot node upgrades, and spread replicas across failure domains.
+
+**You will:** run two replicas with a PDB that allows exactly one eviction · see what the baseline PDB allows with one replica · learn which PDB values block drains forever.
+**Time:** 20 min · **Cost:** a second pod · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_pod_disruption_budget` | `true` | Yes | Creates the PDB `<PREFIX>-pdb`. Skipped automatically when `max_instance_count` is 1. |
+| `pdb_min_available` | `"1"` | Yes | Count or percentage that must stay up. A number must be strictly below `max_instance_count` (plan-time check). |
+
+#### Step 1 — Configure
+
+```hcl
+min_instance_count           = 2      # Group 4: two replicas so one can be evicted
+max_instance_count           = 5
+enable_pod_disruption_budget = true
+pdb_min_available            = "1"    # 1 of 2 must stay up -> 1 disruption allowed
+```
+
+#### Step 2 — Apply
+
+**Update**. The PDB is updated and the HPA scales to 2. `enable_topology_spread` and `topology_spread_strict` are group 0 in this module and not passed on, so this lab does not use them. ~5–10 minutes. On a StatefulSet (if you kept Lab 7) you may see the provider's "Missing Resource Identity" error — re-run **Update**.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 1
+kubectl get pods -n "$NS" -l app="$APP" -o wide            # two pods; note the NODE column
+```
+
+#### Explore further
+
+- Set `pdb_min_available = "50%"` with `min_instance_count = 1`: `ALLOWED DISRUPTIONS` is `0` — 50% of one replica rounds up to one, so a single pod can never be evicted voluntarily.
+- Set `pdb_min_available = "5"` with `max_instance_count = 5`: the plan fails — a PDB requiring every replica would block node drains permanently.
+- **The baseline PDB.** With the defaults (`max_instance_count = 3`, `pdb_min_available = "1"`) the
+  PDB exists, but while the HPA keeps one replica it allows **zero** disruptions. Check it before
+  this lab: `kubectl get pdb "$PREFIX-pdb" -n "$NS"`. This is read from the code (the PDB is skipped
+  only when `max_instance_count` is 1) and was not measured.
+
+#### Watch out for
+
+- A PDB whose minimum equals the replica count blocks every drain and GKE upgrade. Keep a margin.
+- `pdb_min_available = "1"` on a single replica allows zero disruptions; that is why the module skips the PDB when `max_instance_count` is 1.
+
+#### Revert
+
+```hcl
+min_instance_count = 1
+max_instance_count = 3
+pdb_min_available  = "1"
+```
+
+---
+
+### Lab 10 — Observability (Group 10)
+
+> **Objective:** Tune the probes that decide when a pod is started, alive and ready, and add synthetic and metric-based monitoring.
+
+**You will:** set probe timings and see them on the live pod · create an uptime check against the default `nip.io` host · add a custom alert policy.
+**Time:** 25 min · **Cost:** small (uptime check executions) · **Prerequisites / external setup:** Lab 2's `support_users` if you want the alerts to notify someone.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `health_check_config` | see `variables.tf` | Yes | Configuration for the Kubernetes liveness probe, which periodically checks whether the running container is healthy. If the probe fails failure_threshold consecutive times, Kubernetes restarts the container. Ensure the health check endpoint responds quickly and does not perform heavy operations. Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }. |
+| `startup_probe_config` | see `variables.tf` | Yes | Configuration for the Kubernetes startup probe, which determines when the container is ready to receive traffic after starting. Kubernetes will not route requests to the pod until the startup probe succeeds. Use a generous period_seconds and failure_threshold for slow-starting applications. Example: &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 10, failure_threshold = 6 }. |
+| `uptime_check_config` | see `variables.tf` | **No** | Configuration for a Google Cloud Monitoring uptime check that periodically sends HTTP requests to the application from multiple global locations. Triggers an alert if the endpoint becomes unreachable. The check_interval and timeout values must be specified in seconds with an 's' suffix. Example: &#123; enabled = true, path = "/", check_interval = "60s", timeout = "10s" }. |
+| `alert_policies` | `[]` | Yes | Custom alerts: `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (default `ALIGN_MEAN`; use `ALIGN_RATE` for counters). |
+
+**Which probe settings are live here.** This wrapper declares no `liveness_probe` variable; its
+`main.tf` passes `health_check_config` to the Docmost configuration as the liveness probe and
+`startup_probe_config` as the startup probe. So in this module both are **live**:
+`health_check_config` drives liveness, readiness and the Gateway's HealthCheckPolicy. Both default
+to HTTP `/api/health`, which Docmost serves without authentication and which returned 200 at the
+pod and through the Gateway in the 2026-09-12 baseline.
+
+#### Step 1 — Configure
+
+```hcl
+startup_probe_config = {
+  enabled               = true
+  type                  = "HTTP"
+  path                  = "/api/health"
+  initial_delay_seconds = 30
+  timeout_seconds       = 4
+  period_seconds        = 10
+  failure_threshold     = 18      # up to ~3.5 min: the entrypoint can wait 3 min for the database
+}
+health_check_config = {
+  enabled               = true
+  type                  = "HTTP"
+  path                  = "/api/health"   # must return a literal 200
+  initial_delay_seconds = 20
+  timeout_seconds       = 6
+  period_seconds        = 20
+  failure_threshold     = 5
+}
+uptime_check_config = {
+  enabled        = true
+  path           = "/"           # a real page, not the probe path
+  check_interval = "60s"         # note the field name: check_interval
+  timeout        = "10s"
+}
+alert_policies = [{
+  name               = "lab-cpu-limit"
+  metric_type        = "kubernetes.io/container/cpu/limit_utilization"   # a GAUGE metric
+  comparison         = "COMPARISON_GT"
+  threshold_value    = 0.85
+  duration_seconds   = 300
+  aggregation_period = "60s"
+}]
+```
+
+#### Step 2 — Apply
+
+**Update**. The pod template changes (a rollout), an uptime check and an alert policy are created. ~5–8 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
+# liveness/readiness: initialDelaySeconds 20, timeoutSeconds 6, periodSeconds 20, failureThreshold 5
+# startup:            initialDelaySeconds 30, timeoutSeconds 4, periodSeconds 10, failureThreshold 18
+
+gcloud monitoring uptime list-configs --project="$PROJECT" --filter="displayName~$SERVICE" \
+  --format="table(displayName,monitoredResource.labels.host,httpCheck.path,period)"
+# <SERVICE>-uptime-check   <a-b-c-d>.nip.io   /   60s
+gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName~lab-cpu-limit" \
+  --format="table(displayName,enabled)"
+```
+
+After a few minutes, **Monitoring → Uptime checks** shows the check passing from several regions.
+
+#### Explore further
+
+- Change `uptime_check_config.path` to `/api/health` and compare — it passes, but a probe path proves less than the page users load.
+- Break the liveness probe on purpose (`path = "/nope"`): the app returns 404, kubelet restarts the container every `failure_threshold × period_seconds`, and `kubectl get pods` shows restarts climbing. Revert promptly.
+
+#### Watch out for
+
+- An uptime check is only created when the endpoint has a stable public host: a LoadBalancer Service with `reserve_static_ip = true` (probed as `<ip>.nip.io` over HTTP), a custom domain, or the Gateway with `enable_custom_domain = true`. On an ephemeral IP or a ClusterIP service the check is silently skipped.
+- Keys not declared on the object (for example `period` instead of `check_interval`) are dropped without an error and the default is used. Check spelling.
+- A probe path that returns 3xx or 204 keeps kubelet happy but fails the Gateway health check (which needs a literal 200) once you reach Lab 19.
+
+#### Revert
+
+```hcl
+startup_probe_config = { enabled = true, type = "HTTP", path = "/api/health", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 10, failure_threshold = 6 }
+health_check_config  = { enabled = true, type = "HTTP", path = "/api/health", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }
+uptime_check_config  = { enabled = false, path = "/" }
+alert_policies       = []
+```
+
+---
+
+### Lab 11 — Workload Automation (Group 11)
+
+> **Objective:** Run one-off setup Jobs in a controlled order, a scheduled CronJob, and a sibling service that the app reaches by an injected URL.
+
+**You will:** add an ordered chain of init jobs (with an equal replacement of the default `db-init`) · add a CronJob and run it on demand · add an `nginx` sibling and call it from inside the app container.
+**Time:** 30 min · **Cost:** one small extra pod · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `initialization_jobs` | `[]` | Yes | Kubernetes Jobs `<SERVICE>-<name>`. Fields: `name`, `image`, `command`, `args`, `script_path`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `needs_db` (default true), `needs_secrets` (default true). Your jobs run alongside the built-in ones; the same name replaces one. |
+| `cron_jobs` | `[]` | Yes | CronJobs `<SERVICE>-<name>`: `schedule` (UTC), `image`, `command`, `args`, resources, `concurrency_policy` (`Forbid`), history limits, `suspend`, `mount_nfs`, `mount_gcs_volumes`, `script_path`. |
+| `additional_services` | `[]` | **No** | Extra Deployments + Services `<SERVICE>-<name>` in the namespace. The app gets `<NAME>_URL = http://<SERVICE>-<name>:<port>` (or `output_env_var_name`). Fields include `image`, `port`, `env_vars`, `secret_env_vars`, resources, scaling, `persistent_volume`, probes. Removing an entry that has a persistent_volume deletes that disk with its data. |
+
+#### Step 1 — Configure
+
+```hcl
+initialization_jobs = [
+  {                                   # optional: replaces the built-in db-init with an equal job
+    name             = "db-init"
+    image            = "postgres:15-alpine"
+    command          = ["/bin/sh", "/scripts/script.sh"]
+    script_path      = "../Docmost_Common/scripts/db-init.sh"   # relative to the foundation directory
+    execute_on_apply = true
+  },
+  {
+    name             = "lab-base"
+    image            = "curlimages/curl:8.11.1"
+    command          = ["sh", "-c"]
+    args             = ["echo base start; sleep 45; echo base done"]
+    execute_on_apply = true           # Terraform WAITS for it -> dependents start after it COMPLETES
+    needs_db         = false          # no Cloud SQL proxy / DB env needed
+    needs_secrets    = false
+  },
+  {
+    name            = "lab-dependent"
+    image           = "curlimages/curl:8.11.1"
+    command         = ["sh", "-c"]
+    args            = ["echo dependent start"]
+    depends_on_jobs = ["lab-base"]
+    needs_db        = false
+    needs_secrets   = false
+  }
+]
+cron_jobs = [{
+  name     = "lab-cron"
+  schedule = "0 3 * * *"              # daily 03:00 UTC
+  image    = "curlimages/curl:8.11.1"
+  command  = ["sh", "-c"]
+  args     = ["echo gke cron ran"]
+}]
+additional_services = [{
+  name  = "nginx"                     # -> Service <SERVICE>-nginx, env NGINX_URL
+  image = "nginx:alpine"
+  port  = 80
+}]
+```
+
+#### Step 2 — Apply
+
+**Update**. New Jobs, a CronJob, a Deployment + Service for `nginx`, and a rollout of the app (it gains `NGINX_URL`). The apply waits ~45 s for `lab-base`. ~8 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
+# <SERVICE>-lab-dependent START is after <SERVICE>-lab-base DONE
+kubectl logs -n "$NS" job/"$SERVICE"-lab-base --all-containers
+
+kubectl get cronjob "$SERVICE-lab-cron" -n "$NS"                         # SCHEDULE 0 3 * * *
+kubectl create job lab-cron-manual --from=cronjob/"$SERVICE"-lab-cron -n "$NS"
+kubectl wait --for=condition=complete job/lab-cron-manual -n "$NS" --timeout=180s
+kubectl logs -n "$NS" job/lab-cron-manual                                # gke cron ran
+
+kubectl get deploy,svc -n "$NS" | grep nginx                             # <SERVICE>-nginx
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p 'process.env.NGINX_URL'         # http://<SERVICE>-nginx:80
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
+  "fetch(process.env.NGINX_URL).then(async r=>console.log(r.status,(await r.text()).slice(0,60)))"
+# 200 <!DOCTYPE html>...
+```
+
+#### Explore further
+
+- Remove `execute_on_apply = true` from `lab-base` and re-run (change its `args` so the Job is re-created). Both Jobs now start in the same second: `depends_on_jobs` orders job **creation**; only `execute_on_apply = true` makes Terraform wait for **completion**.
+- Chains are supported four levels deep (base → dependent → chained → deep). A fifth level or a cycle fails the plan naming the unplaced jobs.
+- Set `suspend = true` on the CronJob and confirm `kubectl get cronjob` shows `SUSPEND True`.
+
+#### Watch out for
+
+- Jobs you list in `initialization_jobs` run **alongside** the built-in `db-init`. A job with the same name **replaces** the built-in one, so it must do the same work.
+- Jobs are re-created only when their definition or mounted script changes; an unchanged apply leaves completed Jobs alone.
+- Sibling pods are billed like any pod.
+- Delete manual test Jobs you create (`kubectl delete job lab-cron-manual -n "$NS"`); the module does not manage them.
+
+#### Revert
+
+```hcl
+initialization_jobs = []           # the Docmost configuration's db-init comes back
+cron_jobs           = []
+additional_services = []
+```
+
+---
+
+### Lab 12 — CI/CD (Group 12)
+
+> **Objective:** Switch Binary Authorization on for this app, see what it does and does not do, and understand how the GitHub-triggered Cloud Build pipeline and the Cloud Deploy promotion pipeline are configured.
+
+**You will:** enable Binary Authorization and read back the cluster setting and the project policy · see that the default policy blocks nothing · walk through the CI/CD and Cloud Deploy settings.
+**Time:** 20 min for Binary Authorization; +40 min for CI/CD if you have a repo · **Cost:** none for BinAuthz; Cloud Build minutes for CI/CD · **Prerequisites / external setup:** **[External setup required for CI/CD]** a GitHub repository containing a Dockerfile, plus a GitHub Personal Access Token (`repo`, `admin:repo_hook`) or a Cloud Build GitHub App installation. Binary Authorization needs nothing external.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cicd_trigger` | `false` | Yes | Creates a Cloud Build GitHub connection and a trigger that builds and deploys on push. Requires `github_repository_url` (plan-time check). |
+| `github_repository_url` | `""` | Yes | `https://github.com/ORG/REPO`. |
+| `github_token` | `""` | Yes | PAT used to create the connection on the first apply; stored in Secret Manager (`secret-<SERVICE>-github-token`) and reused. |
+| `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation (preferred for organisations). |
+| `cicd_trigger_config` | see `variables.tf` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
+| `enable_cloud_deploy` | `false` | **No** | Replaces direct deploys with a Cloud Deploy pipeline. Requires `enable_cicd_trigger` (plan-time check). |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
+
+#### Step 1 — Configure
+
+```hcl
+enable_binary_authorization = true
+```
+
+#### Step 2 — Apply
+
+**Update** (the form warns: not update-safe). Expect the attestor, note and KMS signing key to be created or reused, and the image to be signed. The project policy stays as it is. ~5–8 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
+  --format="value(binaryAuthorization.evaluationMode)"         # PROJECT_SINGLETON_POLICY_ENFORCE only if Services_GCP switched the check on
+gcloud container binauthz policy export --project="$PROJECT" | grep -A2 defaultAdmissionRule
+# evaluationMode: ALWAYS_ALLOW
+gcloud container binauthz attestors list --project="$PROJECT" --format="value(name)"
+kubectl get pods -n "$NS"                                      # app (and any sibling) still Running
+```
+
+**This blocks nothing by itself.** With the default policy, `ALWAYS_ALLOW`, every image runs. Images are refused only when the project's policy requires attestations **and** the cluster checks images. Both are set in `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), and then they count for every pod in the cluster.
+
+#### CI/CD walkthrough (read-only unless you have a repository)
+
+With a repository and token you would set:
+
+```hcl
+enable_cicd_trigger   = true
+github_repository_url = "https://github.com/<your-org>/<your-repo>"
+github_token          = "<your-github-pat>"           # first apply only
+cicd_trigger_config   = { branch_pattern = "^main$" }
+```
+
+Verify with `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, push a commit, and watch **Cloud Build → History** build and roll out a new image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). Adding `enable_cloud_deploy = true` creates a delivery pipeline (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) and one namespace per stage; promotions to `prod` wait for approval.
+
+#### Explore further
+
+- A policy that requires attestations (`REQUIRE_ATTESTATION`, set in `Services_GCP`) refuses every image that has not been signed by each attestor in the policy, rollbacks included. `Services_GCP` has an attestor of its own, so this app's image is refused until that one has signed it too. Only try this in a throwaway project, and check `kubectl get events -n "$NS"` for `image policy webhook` denials.
+
+#### Watch out for
+
+- The Binary Authorization policy is a **project-wide singleton**: tightening it affects every workload in every namespace of the project, not just this app.
+- Cloud Deploy without the CI/CD trigger is refused at plan time — releases come only from the pipeline.
+- Under Cloud Deploy the base-namespace Service is not created; workloads run in per-stage namespaces.
+
+#### Revert
+
+```hcl
+enable_binary_authorization = false
+```
+
+---
+
+### Lab 13 — NFS Storage (Group 13)
+
+> **Objective:** Mount the shared NFS share where the app writes, prove files survive a pod replacement, and recognise that the NFS VM also provides Redis.
+
+**You will:** rename the volume while keeping Docmost's path · write, restart, read · compare `NFS_SERVER_IP` with `REDIS_HOST`.
+**Time:** 20 min · **Cost:** none (shared NFS server) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_nfs` | `true` | **No** | Provisions a shared network folder (NFS) and mounts it into the GKE pod as a shared persistent volume. Docmost's local storage driver (STORAGE_DRIVER=local) writes uploaded attachments under nfs_mount_path so they persist across pod restarts and are shared across replicas. |
+| `nfs_mount_path` | `"/app/data/storage"` | **No** | Filesystem path inside the container where the NFS volume is mounted. Docmost's local storage driver reads and writes uploaded attachments under this path (its declared VOLUME). Only used when enable_nfs is true. (e.g., '/app/data/storage') |
+| `nfs_volume_name` | `"nfs-data-volume"` | Yes | Kubernetes volume name for the mount. |
+| `nfs_instance_name` | `""` | **No** | Use a specific NFS VM instead of discovering one. |
+| `nfs_instance_base_name` | `"app-nfs"` | Yes | Base name for an inline NFS VM (standalone deployments only). Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_nfs      = true
+nfs_mount_path  = "/app/data/storage"   # keep: Docmost writes attachments here
+nfs_volume_name = "lab-nfs-vol"
+```
+
+#### Step 2 — Apply
+
+**Update**. The pod template changes and the pod is recreated (Recreate strategy). ~5 minutes.
+
+**Do not move `nfs_mount_path`** on Docmost: its storage driver writes to `/app/data/storage`
+whatever the mount says, so a different path gives a healthy, empty share while new attachments
+land on the pod's disk and vanish on restart. `nfs_instance_name` and `nfs_instance_base_name` (also
+in this group) choose the NFS server; leave them at their defaults on a `Services_GCP` foundation —
+the server also hosts Docmost's Redis. `job_active_deadline_seconds` is group 0 here and not passed
+on.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
+# /app/data/storage   lab-nfs-vol
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p 'require("fs").readFileSync("/proc/mounts","utf8").split("\n").filter(l=>/storage/.test(l)).join("\n")'   # an NFS filesystem (server:/share/<SERVICE>)
+
+# Persistence across a pod replacement
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e 'require("fs").writeFileSync("/app/data/storage/lab13-marker.txt","lab13-marker\n")'
+kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" --timeout=300s
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p 'require("fs").readFileSync("/app/data/storage/lab13-marker.txt","utf8").trim()'   # lab13-marker
+
+# NFS also carries Redis
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p '"NFS="+process.env.NFS_SERVER_IP+" REDIS="+process.env.REDIS_HOST'   # equal
+gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
+```
+
+#### Explore further
+
+- Set `enable_nfs = false` while `enable_redis = true` and no `redis_host`: the plan fails, because the default Redis host **is** the NFS server. Equal `NFS_SERVER_IP` and `REDIS_HOST` values mean NFS is load-bearing even if the share is empty.
+- With `enable_nfs = false` (and Redis pointed elsewhere) the inferred strategy becomes `RollingUpdate` — but attachments then live on each pod's disk and are lost on restart.
+- The real test is Docmost's own: upload a file into a page, run the restart above, and open the file again. No upload was exercised in the reused test run.
+
+#### Watch out for
+
+- Mount the share where the app **actually writes**. A mount at the wrong path gives you a healthy, empty share while the data stays on the pod's ephemeral disk — only a write–restart–read proves it.
+- Lock-based stores (SQLite, LevelDB, bbolt, LMDB) misbehave on NFS; use a per-pod disk (Lab 7) for those.
+
+#### Revert
+
+```hcl
+nfs_volume_name = "nfs-data-volume"
+```
+
+The marker file stays on the share among Docmost's attachments; remove it with `kubectl exec … node -e 'require("fs").unlinkSync("/app/data/storage/lab13-marker.txt")'`, or leave it — Docmost ignores it.
+
+---
+
+### Lab 14 — Cloud Storage (Group 14)
+
+> **Objective:** Provision an application bucket, mount it into the pod with the GCS Fuse CSI driver, write to it as the non-root app user, and encrypt it with a customer-managed key.
+
+**You will:** create an `assets` bucket with versioning · mount it at `/srv/gcs` with ownership mount options · write a file from the pod and find it in the bucket · enable CMEK on the buckets.
+**Time:** 30 min · **Cost:** small (bucket storage, one KMS key version) · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `create_cloud_storage` | `true` | **No** | Master switch for the buckets in `storage_buckets`. |
+| `storage_buckets` | see `variables.tf` | **No** | Buckets named `gcs-<SERVICE>-<name_suffix>`: `location`, `storage_class`, `force_destroy` (default **true**), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention`, `uniform_bucket_level_access`, `cors`. **Removing an entry destroys that bucket and its objects.** |
+| `gcs_volumes` | `[]` | **No** | GCS Fuse mounts: `name`, `bucket_name` (empty = the `storage_buckets` entry whose `name_suffix` equals `name`), `mount_path`, `readonly`, `mount_options` (default `implicit-dirs`, `stat-cache-ttl=60s`, `type-cache-ttl=60s`). |
+| `manage_storage_kms_iam` | `false` | **No** | Creates (or reuses) a KMS keyring and `storage-key`, grants the GCS service agent access, and sets CMEK as the buckets' default key. |
+| `enable_artifact_registry_cmek` | `false` | **No** | Creates an Artifact Registry key; it is applied only to a registry this module creates itself, which it does not do on a Services_GCP foundation. |
+| `max_images_to_retain` | `7` | Yes | Image retention guard — only for a module-created registry; no effect on the shared Services_GCP registry. |
+| `delete_untagged_images` | `true` | Yes | Same scope as above. |
+| `image_retention_days` | `30` | Yes | Same scope as above. |
+
+#### Step 1 — Configure
+
+```hcl
+create_cloud_storage = true
+storage_buckets = [
+  { name_suffix = "data" },                                  # keep the default bucket
+  { name_suffix = "assets", versioning_enabled = true },     # -> gs://gcs-<SERVICE>-assets
+]
+gcs_volumes = [{
+  name       = "assets"                # matches name_suffix, so bucket_name is derived
+  mount_path = "/srv/gcs"
+  readonly   = false
+  # mount_options REPLACES the defaults, so restate them; uid/gid make the mount
+  # writable by Docmost's non-root node user (uid/gid 1000)
+  mount_options = ["implicit-dirs", "stat-cache-ttl=60s", "type-cache-ttl=60s",
+                   "uid=1000", "gid=1000", "file-mode=0664", "dir-mode=0775"]
+}]
+manage_storage_kms_iam = true          # CMEK on the module's buckets
+```
+
+#### Step 2 — Apply
+
+**Update** (warning: `storage_buckets` and `manage_storage_kms_iam` are not update-safe). A bucket and possibly a KMS key are created, and the pod is recreated with the Fuse sidecar. ~8 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
+  --format="yaml(versioning,default_kms_key,iamConfiguration.publicAccessPrevention)"
+# versioning enabled, a default_kms_key ending /cryptoKeys/storage-key, enforced
+
+kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.volumes[*].csi.driver}{"\n"}'   # gcsfuse.csi.storage.gke.io
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e 'console.log("uid "+process.getuid()); require("fs").writeFileSync("/srv/gcs/probe.txt","hello-gcs\n"); console.log("WRITE-OK")'
+gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                                    # hello-gcs
+```
+
+The write must reach the **bucket**, not just succeed in the container — the last command proves it.
+
+#### Explore further
+
+- Remove the `uid`/`gid`/mode options and write again. On a Deployment the mount is then owned by root and the uid-1000 process typically gets `Permission denied` — the GKE Fuse driver does not default to a writable owner for non-root users. (On a StatefulSet with `stateful_fs_group` set, the fsGroup makes it group-writable instead — that is how it worked in testing.)
+- Upload a file from your shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) and list it from the pod after the stat cache expires (60 s).
+- Note the backup bucket `gcs-$SERVICE-backups` (Lab 17) and the Docmost configuration's `gcs-$SERVICE-storage` exist regardless of `storage_buckets`. Docmost uses neither for attachments (its storage driver is `local`, on NFS).
+
+#### Watch out for
+
+- `storage_buckets` is **not** update-safe and `force_destroy` defaults to `true`: removing an entry deletes the bucket **with its contents**.
+- `mount_options` replaces the default list — always restate `implicit-dirs` and the cache TTLs.
+- The registry-retention settings and `enable_artifact_registry_cmek` change nothing on a Services_GCP foundation, whose shared registry owns its own policy.
+- A GCS mount path must not equal the PVC mount path (plan-time check).
+
+#### Revert
+
+```hcl
+gcs_volumes            = []
+storage_buckets        = [{ name_suffix = "data" }]   # DELETES gs://gcs-<SERVICE>-assets and its objects
+manage_storage_kms_iam = false
+```
+
+KMS keyrings and keys cannot be deleted in GCP; the key stays (unused) in the project.
+
+---
+
+
+---
+
+### Lab 15 — Redis Cache (Group 15)
+
+> **Objective:** See exactly how Docmost is pointed at Redis, and what a password or a different server would change.
+
+**You will:** read the injected Redis variables · learn how the entrypoint builds `REDIS_URL` when a password is set.
+**Time:** 15 min · **Cost:** none · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_redis` | `true` | Yes | Enables Redis as the application session store and cache backend. Docmost REQUIRES Redis, so this defaults to true; the foundation injects REDIS_URL (pointing at the NFS server IP, which co-hosts Redis, by default). Set redis_host to use an external Redis such as Memorystore. |
+| `redis_host` | `""` | Yes | Hostname or IP address of the Redis server used by the application for session storage and caching. Required when enable_redis is true. Override with an external Redis host such as a Memorystore instance. (e.g., '10.0.0.5', 'redis.example.internal') |
+| `redis_port` | `"6379"` | Yes | TCP port on which the Redis server is listening. Must match the port configured on the Redis instance. (e.g., '6379') |
+| `redis_auth` | `""` | Yes | Authentication password for the Redis server. Leave empty if the Redis instance does not require authentication. For production deployments using Memorystore with AUTH enabled, set this to the instance's auth string. Hidden in plans and logs, but a copy can be stored in the Terraform state, so restrict access to the state. Setting a value also CHANGES what the Foundation injects: while this is empty the Foundation injects REDIS_URL (redis://host:port); once it is set the Foundation injects REDIS_AUTH as a SECRET rather than a plain environment variable and STOPS injecting REDIS_URL, so the password is never placed in a URL the platform composes. A module whose app reads REDIS_URL must therefore build it itself with the password embedded. |
+
+**Docmost needs Redis.** Redis is on by default here, and Docmost uses it for its job queue and
+to coordinate real-time collaboration across pods. The entrypoint takes `REDIS_URL` as injected;
+if it is missing it builds one from `REDIS_HOST`, `REDIS_PORT` and `REDIS_AUTH`, then falls back to
+`NFS_SERVER_IP`, and only as a last resort to `127.0.0.1` with a warning (no Redis runs there). The
+default Redis, on the shared NFS server VM, has **no password and listens on 6379**, so changing
+`redis_port` or `redis_auth` against it breaks the connection while the deploy succeeds. Change
+them only when `redis_host` points at a Redis that really uses those values.
+
+#### Step 1 — Configure
+
+Keep the defaults and read what they inject:
+
+```hcl
+enable_redis = true
+redis_host   = ""          # empty = the NFS server VM
+redis_port   = "6379"
+redis_auth   = ""
+```
+
+#### Step 2 — Apply
+
+Nothing to apply if the values are unchanged.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep -E "REDIS|NFS_SERVER"
+# REDIS_HOST     10.x.x.x       (equal to NFS_SERVER_IP)
+# REDIS_PORT     6379
+# REDIS_URL      redis://10.x.x.x:6379
+kubectl logs -n "$NS" "$WL" -c "$APP" | grep -i -E "redis" | head
+```
+
+*Observed in the 2026-09-12 baseline.* The Redis connection succeeded and a `PING` returned `PONG`. The same run logged
+a warning from Docmost's queue library about the NFS server's Redis version (6.0.16) — an
+observation, not a failure.
+
+#### Explore further
+
+- `enable_redis = false` does not really remove Redis here: the entrypoint falls back to `NFS_SERVER_IP`, which is still injected while NFS is on.
+- With a password-protected Redis of your own, set `redis_host`, `redis_port` and `redis_auth` together: the module then injects `REDIS_AUTH` as a secret and withdraws `REDIS_URL`, and the entrypoint builds `redis://:<password>@<host>:<port>` itself. Read from the code; not tested.
+- Point `redis_host` at a Memorystore instance's private IP (`gcloud redis instances list --region="$REGION"`) for a managed Redis.
+
+#### Watch out for
+
+- An app that reads `REDIS_URL` must build it itself once `redis_auth` is set, because the module stops composing a URL rather than embed the password in it.
+- Pointing `redis_host` at a non-existent address deploys fine and fails only inside the app. With network segmentation (Lab 6) on, the NetworkPolicy allows egress to the configured Redis host.
+
+#### Revert
+
+```hcl
+redis_host = ""
+redis_port = "6379"
+redis_auth = ""
+```
+
+---
+
+
+---
+
+### Lab 16 — Database Backend (Group 16)
+
+> **Objective:** extend Docmost's PostgreSQL database with an extension, expose its connection under extra env-var names, and rotate its password without breaking Docmost.
+
+**You will:** add `unaccent` next to the default `pg_trgm`; add `DOCMOST_DB_*` aliases; enable automatic rotation and run one rotation end to end.
+**Time:** 40 min · **Cost:** small (a Cloud Run job and Eventarc trigger for rotation) · **Prerequisites:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_auto_password_rotation` | `false` | Yes | Deploys an automated database password rotation job using Cloud Run and Eventarc. When enabled, the database password is rotated on the schedule defined by secret_rotation_period, and the new value is propagated to the application via Secret Manager. Requires secret_rotation_period to be set. |
+| `rotation_propagation_delay_sec` | `90` | Yes | Number of seconds to wait after a database password rotation event before restarting the application to pick up the new secret value. Allows Secret Manager replication to complete before the application reconnects. (e.g., 90) |
+| `database_type` | `"POSTGRES_15"` | **No** | Cloud SQL database engine to provision. Use 'POSTGRES' or 'MYSQL' to deploy the latest supported version, a specific version such as 'POSTGRES_15' or 'MYSQL_8_0' for version-pinned deployments, or 'NONE' to skip database provisioning entirely. |
+| `application_database_name` | `"docmost"` | Yes | Name of the database to create within the Cloud SQL instance. Used by Docmost (assembled into DATABASE_URL via DB_NAME). Only used when database_type is not 'NONE'. (e.g., 'docmost', 'docmost_production') NOTE: this value does NOT name the database. Both Foundations derive the real database name from the SERVICE NAME alone (database_name_full, with hyphens replaced by underscores), so the database is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no database and renames nothing. |
+| `application_database_user` | `"docmost"` | Yes | Username of the database user created for the application. Used by Docmost (assembled into DATABASE_URL via DB_USER). Only used when database_type is not 'NONE'. (e.g., 'docmost', 'docmost_svc') NOTE: this value does NOT name the database user. Both Foundations derive the real user from the SERVICE NAME alone (database_user_full, with hyphens replaced by underscores), so the user is always named after the deployment and never after this variable. Kept for compatibility and INERT: changing it creates no user and renames nothing. |
+| `database_password_length` | `32` | **No** | Length of the generated password (16–64). **Changing it on a running deployment breaks DB authentication** until the `db-create` job is re-run. |
+| `enable_postgres_extensions` | `true` | Yes | Enables installation of PostgreSQL extensions listed in postgres_extensions after the database is provisioned. Only applies when database_type is a PostgreSQL variant (e.g., 'POSTGRES', 'POSTGRES_15'). |
+| `postgres_extensions` | `["pg_trgm"]` | Yes | List of PostgreSQL extensions to install in the application database. Only used when enable_postgres_extensions is true and database_type is a PostgreSQL variant. (e.g., ['postgis', 'uuid-ossp', 'pg_trgm']) |
+| `enable_mysql_plugins` | `false` | Yes | Enables installation of MySQL plugins listed in mysql_plugins after the database is provisioned. Only applies when database_type is a MySQL variant (e.g., 'MYSQL', 'MYSQL_8_0'). |
+| `mysql_plugins` | `[]` | Yes | List of MySQL plugins to install in the application database. Only used when enable_mysql_plugins is true and database_type is a MySQL variant. (e.g., ['audit_log', 'validate_password']) |
+| `db_host_env_var_name` | `""` | Yes | Extra env name carrying the DB host (`127.0.0.1` on GKE with the proxy). |
+| `db_name_env_var_name` | `""` | Yes | Extra env name carrying the DB name. |
+| `db_password_env_var_name` | `""` | Yes | Extra env name carrying the DB password. |
+| `db_port_env_var_name` | `""` | Yes | Extra env name carrying the DB port. |
+| `db_user_env_var_name` | `""` | Yes | Extra env name carrying the DB user. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_postgres_extensions     = true
+postgres_extensions            = ["pg_trgm", "unaccent"]   # pg_trgm is the module default; unaccent is the lab's addition
+enable_auto_password_rotation  = true
+rotation_propagation_delay_sec = 120
+db_host_env_var_name           = "DOCMOST_DB_HOST_ALIAS"
+db_port_env_var_name           = "DOCMOST_DB_PORT_ALIAS"
+db_user_env_var_name           = "DOCMOST_DB_USER_ALIAS"
+db_password_env_var_name       = "DOCMOST_DB_PASSWORD_ALIAS"
+db_name_env_var_name           = "DOCMOST_DB_NAME_ALIAS"
+```
+
+#### Step 2 — Apply
+
+Creates the extensions job, the rotation job `<service>-pw-rotator`, the Eventarc trigger
+`<service>-pw-rot-trigger`, and restarts Docmost with the alias env vars (Recreate: a short gap).
+8–15 minutes. Docmost itself does not read the aliases — its entrypoint uses the standard `DB_*`
+names — so they matter only to something else you run in the pod.
+
+#### Step 3 — Verify
+
+*Verified on `Odoo_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+# Extensions, checked from inside the Docmost container through the proxy
+kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- node -e \
+  'const e=process.env; const db=require("postgres")({host:e.DB_HOST,user:e.DB_USER,password:e.DB_PASSWORD,database:e.DB_NAME}); db.unsafe("select extname from pg_extension order by 1").then(r=>{r.forEach(x=>console.log(Object.values(x)[0]));process.exit()})'
+# Aliases equal the standard variables
+kubectl exec -n "$NS" deploy/"$SERVICE" -c "$APP" -- node -e 'const e=process.env; for (const k of ["HOST","NAME","USER"]) console.log(e["DB_"+k]+"="+e["DOCMOST_DB_"+k+"_ALIAS"])'
+# Rotation plumbing
+gcloud run jobs list --region="$REGION" --project="$PROJECT" --filter="metadata.name~${SERVICE}-pw-rotator"
+gcloud eventarc triggers list --location="$REGION" --project="$PROJECT" --filter="name~${SERVICE}"
+```
+
+Now run one rotation end to end:
+
+```bash
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3
+gcloud run jobs execute "${SERVICE}-pw-rotator" --region="$REGION" --project="$PROJECT" --wait
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --limit=3     # a new ENABLED version, the old one DISABLED
+
+# The Kubernetes Secret follows within ~2 minutes; compare fingerprints, not values
+sleep 150
+for s in $(kubectl get secret -n "$NS" -o name); do
+  kubectl get "$s" -n "$NS" -o jsonpath='{.data.DB_PASSWORD}' 2>/dev/null | base64 -d | sha256sum | sed "s|-|$s|"; done | grep -v e3b0c442
+gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT" | sha256sum
+
+# Restart Docmost so it reads the new password, then check it reconnects
+kubectl rollout restart deploy/"$SERVICE" -n "$NS" && kubectl rollout status deploy/"$SERVICE" -n "$NS" --timeout=900s
+curl -s -o /dev/null -w "%{http_code}\n" "${URL}/api/health"                          # 200
+```
+
+Docmost's entrypoint assembles `DATABASE_URL` from `DB_PASSWORD` on every start, so after the
+restart Docmost connects with the rotated password. `/api/health` is not proof of that on its own:
+sign in and open a page, which reads the database.
+
+#### Explore further
+
+- Watch the restart log lines that begin with `[start]` with `kubectl logs -n "$NS" deploy/"$SERVICE" -c "$APP" | head -40`.
+- Try `postgres_extensions = ["not_a_real_ext"]` and read the extensions job's log to see a failure
+  reported clearly.
+
+#### Watch out for
+
+- **Restart after a rotation.** The running pod keeps the password it started with; once the old
+  password is disabled, new database connections from that pod can fail until it restarts.
+- **Do not change `database_password_length` on a running deployment.** It writes a new password to
+  Secret Manager while the database keeps the old one, and the old secret version is destroyed —
+  database connections fail until the database setup job is re-run. Rotation (above) is the
+  supported way to change the password.
+- `application_database_name` / `application_database_user` change nothing; the database and user
+  are always named after the service (`node -p process.env.DB_NAME` inside the container shows the real name).
+- `database_type = "NONE"` would also require `enable_cloudsql_volume = false` (a plan-time rule),
+  and Docmost cannot run without PostgreSQL.
+
+#### Revert
+
+`postgres_extensions = ["pg_trgm"]` (keep `enable_postgres_extensions = true`, the module default;
+`unaccent` stays installed in the database — harmless), `enable_auto_password_rotation = false` (the job and trigger are deleted;
+the current password stays valid), all five `db_*_env_var_name` back to `""`.
+
+---
+
+
+---
+
+### Lab 17 — Backup & Maintenance (Group 17)
+
+> **Objective:** Schedule the database export, take a backup on demand, and know how to restore one.
+
+**You will:** move the backup CronJob schedule and retention · run an export now and find the file in the backup bucket · see what a restore needs.
+**Time:** 25 min · **Cost:** small (backup bucket storage) · **Prerequisites / external setup:** none. A restore (Step 4) needs a second deployment.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_backup_import` | `false` | **No** | Runs the import Job `<SERVICE>-db-import`, restoring `backup_file` into an **empty** database. It refuses a database that already has tables. Requires a database and a `backup_file` (plan-time checks). |
+| `backup_source` | `"gcs"` | Yes | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_file` | `"backup.sql"` | Yes | A bare **filename** in the backup bucket — the module builds the `gs://` URI itself. |
+| `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
+| `backup_schedule` | `"0 2 * * *"` | Yes | Cron expression defining when the automated database and NFS backup job runs. Uses standard Unix cron format in UTC. Leave empty to disable scheduled backups. (e.g., '0 2 * * *' for daily at 02:00 UTC, '0 */6 * * *' for every 6 hours) |
+| `backup_retention_days` | `7` | Yes | Days the backup job keeps its archives in `gcs-<SERVICE>-backups`: after a new backup is complete it removes older ones and keeps the newest three. Not a bucket lifecycle rule. |
+
+#### Step 1 — Configure
+
+```hcl
+backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
+backup_retention_days = 21
+```
+
+#### Step 2 — Apply
+
+**Update**. The CronJob schedule and the backup job's retention setting are updated. ~3 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifecycle_config)"   # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
+
+
+# Take a backup now
+kubectl create job lab-export-now --from=cronjob/"$SERVICE"-db-export -n "$NS"
+kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
+gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"            # a new timestamped export
+```
+
+#### Step 4 — A restore, if you need one
+
+A backup made by this module holds the database **and** the uploaded files. It can only be restored
+into an **empty** database; on a site that already has data the import stops and changes nothing. So
+restore into a new deployment, and keep the old one until you have checked the result:
+
+1. Copy the backup file to your computer:
+   `gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>.tar.gz" .`
+2. Create a second deployment with **another `application_name`** and `deploy_application = false`.
+   This makes the empty database and the backup bucket, but does not start Docmost.
+3. Copy the file into the new deployment's bucket:
+   `gcloud storage cp <file>.tar.gz "gs://gcs-<NEW_SERVICE>-backups/"`
+4. Update the new deployment:
+
+   ```hcl
+   deploy_application   = true
+   enable_backup_import = true
+   backup_source        = "gcs"
+   backup_file          = "<file>.tar.gz"   # the file name only
+   backup_format        = "auto"            # taken from the file name
    ```
 
-2. Confirm the service is healthy. Docmost's health path is `/api/health`, which
-   returns HTTP 200 once the app has booted and run its schema migrations (allow
-   up to ~2 minutes on a fresh deploy — the startup probe uses a 60-second initial
-   delay plus a retry window):
+5. Sign in with an account from the old site, and open a page and an attachment.
+6. Set `enable_backup_import = false` and update once more. The restored data stays.
 
-   ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/api/health"
-   ```
+#### Explore further
 
-3. Open `http://${EXTERNAL_IP}` in a browser. Docmost ships with **no default
-   credentials** — the first visitor completes the setup form and creates the
-   initial workspace and administrator account. Do this promptly after deploy so
-   no one else can claim the workspace. The auto-generated secrets can be
-   inspected if needed:
+- Download the export you just made (`gcloud storage cp gs://gcs-$SERVICE-backups/backups/<file> .`) and list what is inside (`tar tzf <file>`): `database.sql`, and the attachments under `nfs_files/`.
+- Try `enable_backup_import = true` with `backup_file = ""`: the plan fails.
 
-   ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~docmost"
-   kubectl get secret -n "$NS"
-   ```
+#### Watch out for
 
-4. Set `APP_URL` to the external address once it is known, so absolute links and
-   the collaboration WebSocket resolve correctly (the module injects the
-   internal/predicted URL by default):
+- An import never replaces the data of a running site: it stops with *"already has … tables, so the backup was not restored"*, and the update fails. Set `enable_backup_import = false` and update again.
+- `backup_file` is a filename, not a `gs://` URI.
+- Delete your manual Job afterwards: `kubectl delete job lab-export-now -n "$NS"`.
 
-   ```bash
-   kubectl set env deploy/$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}') \
-     -n "$NS" APP_URL="http://${EXTERNAL_IP}"
-   ```
+#### Revert
 
-5. Verify the collaboration wiring: create a page and open it in two browser tabs —
-   edits should appear live in both (real-time sync runs over the `APP_URL`
-   WebSocket endpoint, coordinated through Redis).
+```hcl
+backup_schedule       = "0 2 * * *"
+backup_retention_days = 7
+enable_backup_import  = false
+```
+
+---
+
+
+---
+
+### Lab 18 — Custom SQL Scripts (Group 18)
+
+> **Objective:** Run your own SQL scripts, in a guaranteed order, against the app database during deployment.
+
+**You will:** stage two scripts whose order matters · run them as the app user · read the Job log proving the order.
+**Time:** 20 min · **Cost:** negligible · **Prerequisites / external setup:** a GCS bucket you create (Step 1). The module grants the workload service account read access to it.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_custom_sql_scripts` | `false` | **No** | Runs the Job `<SERVICE>-custom-sql-scripts`, executing every `.sql` file under the prefix in lexicographic order. Requires a database, a bucket and a path (plan-time checks). |
+| `custom_sql_scripts_bucket` | `""` | Yes | Bucket holding the scripts; the module grants `roles/storage.objectViewer` on it to the workload SA. |
+| `custom_sql_scripts_path` | `""` | Yes | Prefix inside the bucket; an empty value is refused because it would silently run nothing. |
+| `custom_sql_scripts_use_root` | `false` | Yes | Run as the root DB user (for `CREATE EXTENSION`, roles…) instead of the app user. |
+
+#### Step 1 — Configure
+
+Stage two scripts where `02` fails if it runs before `01`:
+
+```bash
+export SQL_BUCKET="<your-bucket>"            # globally unique, e.g. $PROJECT-lab-sql
+gcloud storage buckets create "gs://$SQL_BUCKET" --project="$PROJECT" --location="$REGION" --uniform-bucket-level-access
+printf 'CREATE TABLE IF NOT EXISTS lab_order_check (id int);\n' > 01-create.sql
+printf 'INSERT INTO lab_order_check VALUES (1);\n' > 02-insert.sql
+gcloud storage cp 01-create.sql 02-insert.sql "gs://$SQL_BUCKET/sql/"
+```
+
+```hcl
+enable_custom_sql_scripts   = true
+custom_sql_scripts_bucket   = "<your-bucket>"   # the bucket you just created
+custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, sorted by name
+custom_sql_scripts_use_root = false             # run as the app's own DB user
+```
+
+#### Step 2 — Apply
+
+**Update** (warning on `enable_custom_sql_scripts`). A bucket IAM grant and the scripts Job are created. ~5 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
+kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
+# Found 2 SQL script(s) / 01-create.sql -> CREATE TABLE / 02-insert.sql -> INSERT 0 1
+# Executing scripts as application user / Cloud SQL Proxy shutdown signal sent
+kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
+```
+
+#### Explore further
+
+- Add `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) and change any script so the Job is re-created; the count grows on each run because `02` is not idempotent — design real scripts to be safe to re-run.
+- `custom_sql_scripts_use_root = true` and a `CREATE EXTENSION IF NOT EXISTS pg_trgm;` script shows when root is needed.
+
+#### Watch out for
+
+- Scripts run in **filename** order; prefix them `01-`, `02-`…
+- Scripts must exist before the update; a missing prefix makes the Job find nothing.
+
+#### Revert
+
+```hcl
+enable_custom_sql_scripts = false
+custom_sql_scripts_bucket = ""
+custom_sql_scripts_path   = ""
+```
+
+Then delete the staged bucket (Task 6 lists it too): `gcloud storage rm -r "gs://$SQL_BUCKET"`.
+
+---
+
+### Lab 19 — Access & Networking (Group 19)
+
+> **Objective:** Serve the app over HTTPS through the Gateway API global load balancer — with a zero-config `nip.io` certificate or your own domain — and control its static IP.
+
+**You will:** read back the Gateway the baseline already created · see the Gateway health check mirror `health_check_config` · optionally add your own domain · learn what renaming the static IP does.
+**Time:** 40 min (certificate issuance is most of it) · **Cost:** a global external Application Load Balancer and a global static IP · **Prerequisites / external setup:** none for `nip.io`; a domain and the ability to create a DNS `A` record if you use your own.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `network_tags` | `["nfsserver"]` | Yes | Network tags applied to GKE nodes and pods. Used to target VPC firewall rules. The default tag 'nfsserver' is required for NFS connectivity when enable_nfs is true. Add additional tags as needed for custom firewall rules. (e.g., ['allow-ingress', 'nfsserver']) Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
+| `enable_custom_domain` | `true` | **No** | Activates the Gateway (`gke-l7-global-external-managed`) with HTTP and HTTPS listeners and a Certificate Manager certificate. With no `application_domains`, the host is the dashed `<a-b-c-d>.nip.io` of the Gateway IP. |
+| `application_domains` | `[]` | **No** | Your hostnames; each needs a DNS `A` record to the Gateway IP before the certificate can be issued. |
+| `reserve_static_ip` | `true` | Yes | Reserves a static IP: `<SERVICE>-lb-ip` (regional) for a plain LoadBalancer, `<SERVICE>-gateway-ip` (global) for the Gateway. |
+| `static_ip_name` | `""` | **No** | Overrides the IP resource name. Renaming releases the old address and reserves a **new** one — the IP and `nip.io` host change. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_custom_domain = true      # Gateway + managed certificate
+application_domains  = []        # empty -> zero-config <a-b-c-d>.nip.io host
+reserve_static_ip    = true
+```
+
+These are Docmost's defaults, so on a baseline deployment there is nothing to apply. To use your own domain, set `application_domains = ["docs.example.com"]` and, after the apply, create an `A` record for it pointing at the Gateway IP. Docmost then needs that address as its `APP_URL`; the injected `GKE_SERVICE_URL` follows the domain, and the entrypoint copies it into `APP_URL` on the next start (read from the code; not tested).
+
+#### Step 2 — Apply
+
+**Update** (warning: `enable_custom_domain` is not update-safe). Expect a global IP `$SERVICE-gateway-ip`, a Gateway `$PREFIX-gateway`, an HTTPRoute `$PREFIX-route`, a `HealthCheckPolicy`, a `GCPBackendPolicy`, and Certificate Manager objects `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. The regional `$SERVICE-lb-ip` is **released** (the Gateway now owns the stable address). ~10 minutes, then up to an hour for the certificate.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
+export GW_IP=$(kubectl get gateway "$PREFIX-gateway" -n "$NS" -o jsonpath='{.status.addresses[0].value}')
+export HOST="${GW_IP//./-}.nip.io"
+echo "https://$HOST"
+
+gcloud certificate-manager certificates list --project="$PROJECT" --filter="name~$SERVICE" \
+  --format="table(name,managed.domains,managed.state)"        # PROVISIONING -> ACTIVE
+
+# The Gateway health check mirrors health_check_config
+kubectl get healthcheckpolicy "$PREFIX-health-check-policy" -n "$NS" -o jsonpath='{.spec.default.config}{"\n"}'   # requestPath /api/health
+
+# Once the certificate is ACTIVE (and edge propagation has finished):
+curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/"   # 200
+kubectl exec -n "$NS" "$WL" -c "$APP" -- node -p 'process.env.GKE_SERVICE_URL'   # https://<a-b-c-d>.nip.io
+```
+
+A fresh Gateway can return `404`/`502` or refuse TLS for 5–15 minutes after it reports `PROGRAMMED`, and the certificate typically takes 10–60 minutes. Do not diagnose the module during that window.
+
+#### Explore further
+
+- **Confirm there is no second door.** `kubectl get svc "$SERVICE" -n "$NS"` now shows `ClusterIP` with `EXTERNAL-IP <none>`: while the Gateway is active, a `LoadBalancer` setting is created as `ClusterIP`, so nothing reaches the pods around IAP or Cloud Armor. The old L4 IP is released when you switch the Gateway on, and a new one is assigned if you switch it off again. `NodePort` is not converted and its node ports are not behind the Gateway — avoid it with IAP or Cloud Armor.
+- With the Gateway active, add `uptime_check_config = { enabled = true, path = "/" }` (Lab 10): the check now probes `https://<a-b-c-d>.nip.io`.
+- **Static IP rename (not update-safe):** `static_ip_name = "lab-gke-ip"` re-addresses the Gateway — new IP, new `nip.io` host, new certificate. Verify with `gcloud compute addresses list --filter="name=lab-gke-ip"`.
+- Set `network_tags = ["lab-tag", "nfsserver"]` and confirm nothing changes (`kubectl get nodes -o wide` shows no new tags, NFS still mounted).
+
+#### Watch out for
+
+- Switching the Gateway on or off changes the public address: on, the regional LB IP is released; off, a new regional IP is reserved. Update DNS records and bookmarks accordingly.
+- Use the **dashed** `nip.io` form (`1-2-3-4.nip.io`); the dotted form resolves too but has no certificate.
+- A Google-managed certificate for your own domain stays `PROVISIONING` until DNS points at the Gateway IP.
+
+#### Revert
+
+```hcl
+enable_custom_domain = true
+application_domains  = []
+static_ip_name       = ""
+network_tags         = ["nfsserver"]
+```
+
+This is the module default, so the Gateway stays. Setting `enable_custom_domain = false` instead would delete the Gateway, certificate and global IP and expose Docmost on a regional L4 address over plain HTTP; Docmost's `APP_URL` would change with it. Remove any DNS record you created.
+
+---
+
+
+---
+
+### Lab 20 — Identity-Aware Proxy (Group 20)
+
+> **Objective:** Require a Google sign-in, limited to named users or groups, before anyone reaches the app.
+
+**You will:** create an OAuth client · enable IAP on the Gateway backend · see an anonymous request redirected to Google sign-in and an authorised browser session succeed.
+**Time:** 30 min · **Cost:** small · **Prerequisites / external setup:** **[External setup required]** an OAuth consent screen and an OAuth 2.0 client (Console only — programmatic creation is deprecated); the Gateway active (Lab 19's `enable_custom_domain = true`, or Lab 21's `enable_cloud_armor = true`); `enable_cdn = false`. You can read this lab without the external setup — Step 2's plan-time guards fire without it.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_iap` | `false` | Yes | Enables Identity-Aware Proxy (IAP) to require Google identity authentication before users can access the Docmost application. When enabled, configure iap_authorized_users and iap_authorized_groups to grant access. |
+| `iap_authorized_users` | `[]` | Yes | Individual users or service accounts granted access to the application through IAP. Only applies when enable_iap is true. Use the format 'user:email@example.com' or 'serviceAccount:sa@project.iam.gserviceaccount.com'. (e.g., ['user:alice@example.com']) |
+| `iap_authorized_groups` | `[]` | Yes | Google Groups granted access to the application through IAP. Only applies when enable_iap is true. Use the format 'group:name@example.com'. At least one of iap_authorized_users or iap_authorized_groups must be specified when IAP is enabled. (e.g., ['group:engineering@example.com']) |
+| `iap_oauth_client_id` | `""` | Yes | OAuth client ID. Required (plan-time check). |
+| `iap_oauth_client_secret` | `""` | Yes | Stored as the Kubernetes Secret `<SERVICE>-iap-oauth`. Required (plan-time check). |
+| `iap_support_email` | `""` | Yes | Support contact for the consent screen. Required (plan-time check). Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+#### Step 1 — External setup (Console)
+
+1. **APIs & Services → OAuth consent screen**: configure it (type *Internal* if your project is in an organisation, else *External*), with your support email.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Create it, then edit it and add the authorised redirect URI `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (substituting the new client ID).
+3. Copy the client ID and secret.
+
+#### Step 2 — Configure
+
+```hcl
+enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
+enable_cdn              = false                      # IAP and CDN are mutually exclusive
+enable_iap              = true
+iap_authorized_users    = ["user:<your-email>"]
+iap_authorized_groups   = []
+iap_oauth_client_id     = "<client-id>.apps.googleusercontent.com"
+iap_oauth_client_secret = "<client-secret>"
+iap_support_email       = "<your-email>"
+```
+
+Try it first **without** the client ID/secret: the plan fails with *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — and the companion check for an authorised identity. Then fill them in and **Update**. ~5–10 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
+gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
+  --filter="bindings.role=roles/iap.httpsResourceAccessor" --format="value(bindings.members)"
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
+# 302 https://accounts.google.com/...      (anonymous request -> Google sign-in)
+```
+
+Open `https://$HOST/` in a browser signed in as an authorised user: after the Google sign-in you reach Docmost's own sign-in page. A user not on the list sees an IAP access-denied page. Whether Docmost's real-time collaboration WebSocket works through IAP was not tested.
+
+#### Explore further
+
+- IAP adds a Google sign-in in front of Docmost; Docmost's own accounts still apply behind it.
+- Try `enable_cdn = true` with IAP on: the plan fails — *"Cloud CDN and IAP cannot be enabled together."*
+
+#### Watch out for
+
+- IAP protects only the **Gateway** path. With the Gateway on, a `LoadBalancer` Service is created as `ClusterIP`, so there is no second address (see Lab 19 *Explore further*); `service_type = "NodePort"` is not converted and is not behind IAP — don't combine them.
+- The IAP accessor role is granted at **project** level, so it also opens other IAP-protected apps in the same project to the same people.
+- An empty allowlist is refused at plan time rather than locking everyone out.
+
+#### Revert
+
+```hcl
+enable_iap              = false
+iap_authorized_users    = []
+iap_oauth_client_id     = ""
+iap_oauth_client_secret = ""
+iap_support_email       = ""
+```
+
+`curl` to `https://$HOST/` returns 200 again. Delete the OAuth client in the Console if you no longer need it.
+
+---
+
+
+---
+
+### Lab 21 — Cloud Armor & CDN (Group 21)
+
+> **Objective:** Put a Cloud Armor WAF in front of the app that blocks common attacks and rate-limits clients, and see precisely what `enable_cdn` does on GKE.
+
+**You will:** enable Cloud Armor (which activates the Gateway with a `nip.io` certificate even without Lab 19) · find the policy attached to the Gateway's backend service · watch SQLi/XSS probes turn from 200 to 403 · enable CDN out-of-band.
+**Time:** 35 min (rule propagation ~5–10 min) · **Cost:** a Cloud Armor policy (monthly + per-rule charges) and the global load balancer · **Prerequisites / external setup:** none.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_cloud_armor` | `false` | **No** | Enables a Cloud Armor Web Application Firewall (WAF) security policy fronted by a Global HTTPS Load Balancer. Provides protection against OWASP Top 10 threats, DDoS mitigation, and IP allowlist/denylist controls. When enabled, configure application_domains with your custom domain names. |
+| `admin_ip_ranges` | `[]` | Yes | List of IP CIDR ranges permitted to bypass certain network restrictions for administrative access. Use to allowlist office or VPN IP ranges for direct access to the application or Cloud SQL. (e.g., ['203.0.113.0/24', '198.51.100.0/24']) |
+| `cloud_armor_policy_name` | `"default-waf-policy"` | Yes | **Not applied.** With Armor on, the module always creates and attaches its own `<SERVICE>-waf-policy`; with Armor off, no policy is attached. |
+| `enable_cdn` | `false` | Yes | Activates the Gateway path only. The `GCPBackendPolicy` has no CDN field, so the backend service keeps `enableCDN: false` until you enable CDN yourself. Mutually exclusive with IAP. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_cloud_armor = true
+admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your office CIDR in real life
+enable_cdn         = true                   # only if IAP (Lab 20) is OFF
+```
+
+#### Step 2 — Apply
+
+**Update** (warning: `enable_cloud_armor` is not update-safe). If the Gateway was not already active (Lab 19 reverted), it is created now with a `nip.io` certificate, and the regional LB IP is released. ~10 minutes, plus certificate time.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
+  --format="table(rules.priority,rules.action,rules.description)"
+# 100 allow (admin), 1000-1003 deny(403), 2000 rate_based_ban, 2147483647 allow
+
+BS=$(gcloud compute backend-services list --project="$PROJECT" --global \
+  --filter="securityPolicy~$SERVICE-waf-policy" --format="value(name)")
+echo "Backend service: $BS"
+gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="yaml(securityPolicy,enableCDN)"
+# securityPolicy: .../<SERVICE>-waf-policy   enableCDN: false
+
+export GW_IP=$(kubectl get gateway "$PREFIX-gateway" -n "$NS" -o jsonpath='{.status.addresses[0].value}')
+export HOST="${GW_IP//./-}.nip.io"
+curl -s -o /dev/null -w "normal: %{http_code}\n" "https://$HOST/"
+curl -s -o /dev/null -w "xss:    %{http_code}\n" "https://$HOST/?q=%3Cscript%3Ealert(1)%3C/script%3E"
+curl -s -o /dev/null -w "sqli:   %{http_code}\n" "https://$HOST/?id=1%27%20OR%20%271%27=%271"
+# normal 200; xss 403; sqli 403  (allow ~5-10 minutes after the apply for the rules to take effect)
+```
+
+Enable CDN yourself (the module cannot), then confirm:
+
+```bash
+gcloud compute backend-services update "$BS" --global --project="$PROJECT" --enable-cdn
+gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
+```
+
+#### Explore further
+
+- Send 600 requests in under a minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/api/health"; done | sort | uniq -c`) — once the rate-based rule trips, responses switch to `429`.
+- Add your own public IP (`curl -s https://ifconfig.me`) as `admin_ip_ranges = ["<your-ip>/32"]`; the XSS probe then returns 200, because priority 100 allows you before the WAF rules.
+
+#### Watch out for
+
+- Rules take **5–10 minutes** to propagate; an immediate 200 on an attack probe is not a failure.
+- `cloud_armor_policy_name` does not select a policy — only the module's own policy is ever attached.
+- Armor protects only the Gateway. A remaining external L4 IP on the Service (Lab 19 *Explore further*) is not protected.
+- A CDN setting you add out-of-band is managed by GKE's Gateway controller, which may reset it when it reconciles the backend — re-check `enableCDN` after later updates.
+
+#### Revert
+
+```hcl
+enable_cloud_armor = false
+admin_ip_ranges    = []
+enable_cdn         = false
+```
+
+The policy is detached and deleted; the Gateway stays, because `enable_custom_domain = true` (Docmost's default) keeps it.
+
+---
+
+### Lab 22 — VPC Service Controls & Audit Logging (Group 22)
+
+> **Objective:** Turn on detailed Cloud Audit Logs for the project, and understand how the module builds — or honestly declines to build — a VPC Service Controls perimeter.
+
+**You will:** enable data-access audit logs and read them back · request a VPC-SC perimeter in dry-run and read the module's own report of whether it was created.
+**Time:** 15 min · **Cost:** increased Cloud Logging volume · **Prerequisites / external setup:** **[External setup required for VPC-SC]** the project must belong to an **organisation**, the deployer needs Access Context Manager admin at organisation scope, `admin_ip_ranges` must be non-empty, and a folder-nested project needs `organization_id`. In a RAD-managed project the VPC-SC fields are hidden. Audit logging needs nothing external.
+
+#### Settings in this group
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `enable_vpc_sc` | `false` | Yes | Enables VPC Service Controls perimeter enforcement for this deployment. When true, access to GCP APIs is restricted to requests originating from within the configured VPC-SC perimeter, preventing data exfiltration. Requires an existing VPC-SC perimeter in the project. |
+| `vpc_cidr_ranges` | `[]` | Yes | VPC CIDRs for the network access level; empty = discovered (fallback `10.0.0.0/8`). |
+| `vpc_sc_dry_run` | `true` | Yes | Log violations without blocking. Keep `true` until the logs are clean. |
+| `organization_id` | `""` | Yes | Needed for folder-nested projects; auto-discovered otherwise. |
+| `enable_audit_logging` | `false` | **No** | Enables detailed Cloud Audit Logs for all supported GCP services in the project. Captures DATA_READ, DATA_WRITE, and ADMIN_READ events in addition to the default ADMIN_WRITE. Recommended for compliance-sensitive environments. Increases log volume and associated Cloud Logging storage costs. |
+
+#### Step 1 — Configure
+
+```hcl
+enable_audit_logging = true
+# Only in a bring-your-own project inside an organisation:
+# enable_vpc_sc    = true
+# vpc_sc_dry_run   = true
+# admin_ip_ranges  = ["<your-ip>/32"]     # Group 21 field; required for VPC-SC
+# organization_id  = "<your-org-id>"      # if the project sits under a folder
+```
+
+#### Step 2 — Apply
+
+**Update** (warning on `enable_audit_logging`). ~3 minutes.
+
+#### Step 3 — Verify
+
+*Verified on `App_GKE`*, which calls the same Foundation code; this step was not re-run on this module.
+
+```bash
+gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
+# allServices, secretmanager.googleapis.com, cloudkms.googleapis.com with DATA_READ / DATA_WRITE / ADMIN_READ
+
+curl -s "$URL/" >/dev/null             # generate a secret read on the next pod start, or wait a few minutes
+gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --project="$PROJECT" --limit=5 \
+  --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
+```
+
+If you also requested VPC-SC, the apply log contains a warning when the perimeter is skipped, and the platform's outputs report `vpc_sc_enabled = false` with no perimeter name — the module states what happened rather than what you asked for. Where it is created: `gcloud access-context-manager perimeters list --policy=<policy-id>` and dry-run violations under `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
+
+#### Explore further
+
+- In **IAM & Admin → Audit Logs**, see the per-service checkboxes the module set.
+- With a perimeter in dry-run, review a day of violation logs before ever setting `vpc_sc_dry_run = false`.
+
+#### Watch out for
+
+- Audit configs are **project-wide**: they affect logging (and cost) for every service in the project, and another app that also manages them can overwrite or remove them.
+- Enforcing VPC-SC without reviewing dry-run logs can break image pulls, the Cloud SQL proxy and Secret Manager reads at once.
+
+#### Revert
+
+```hcl
+enable_audit_logging = false
+enable_vpc_sc        = false
+```
 
 ---
 
 ## Task 3 — Operate & keep it running (Day-2) [Manual]
 
-1. **Inspect the workload** — deployment, pods, and the horizontal autoscaler:
+1. **Inspect the workload** — controller, pods, autoscaler, disruption budget and volumes:
 
    ```bash
-   kubectl get deploy,pods,hpa,pvc -n "$NS"
-   kubectl describe deploy -n "$NS"
+   kubectl get deploy,sts,pods,hpa,pdb,pvc -n "$NS"
+   kubectl describe "$WL" -n "$NS"
+   kubectl top pods -n "$NS" --containers            # live CPU/memory per container
    ```
 
-2. **Scale** by changing the min/max instance inputs and clicking **Update** on the
-   deployment details page — the module owns the workload spec, so scaling is a
-   configuration change, not a manual `kubectl scale` (a manual edit would be
-   reverted on the next apply). `min_instance_count` defaults to `1` (GKE does not
-   support scale-to-zero, unlike the Cloud Run variant); `max_instance_count`
-   defaults to `3`. Redis is enabled by default, so multiple replicas stay
-   coordinated for real-time editing and background queues. Session affinity
-   (`ClientIP`) is set by default to keep a client's collaboration WebSocket on
-   one pod.
+2. **Scale** by changing `min_instance_count` / `max_instance_count` and clicking **Update** on the deployment details page — the module owns the workload spec and the HPA, so scaling is a configuration change, not a manual `kubectl scale` (a manual edit is overridden by the HPA or the next apply). The HPA never scales below 1 replica, so `min_instance_count = 0` does not park the app; to free cluster capacity on a lab project, delete the deployment when you are done (Task 6).
 
-3. **Update the application version** by changing the version input in the RAD
-   platform and applying it via **Update**; a new image builds and a rolling
-   deployment replaces the pods. Because attachments live on the shared NFS
-   volume, the Deployment uses the `Recreate` strategy (not rolling update) to
-   avoid two pods writing the same NFS/DB state during the transition. Docmost
-   runs its schema migrations automatically on boot — there is no separate
-   migration step.
+3. **Update the application version** by changing `application_version` via **Update** on the deployment details page; a new image builds and the pods are replaced (Recreate while NFS is mounted, so expect a short gap).
 
-4. **Manage secrets, storage, and jobs.** Treat `APP_SECRET` as immutable —
-   rotating it after first boot logs everyone out and makes data encrypted under
-   the old value unrecoverable:
+4. **Restart pods** to pick up rotated secrets or a re-pushed image:
+
+   ```bash
+   kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" --timeout=300s
+   ```
+
+5. **Manage secrets, storage and jobs:**
 
    ```bash
    kubectl get secrets -n "$NS"
-   gcloud secrets list --project="$PROJECT" --filter="name~docmost"
-   kubectl get jobs -n "$NS"          # db-init and any scheduled jobs
-   kubectl get pvc -n "$NS"
-   gcloud filestore instances list --project="$PROJECT"
+   gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE"
+   kubectl get jobs,cronjobs -n "$NS"                       # init jobs, db-export, your cron jobs
+   gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"
    ```
 
-5. **Open a database session** for inspection or maintenance:
+6. **Re-run a database setup job** (for example after a manual password change) by re-creating it from its definition:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
-   # Role and database are tenant-prefixed (e.g. docmostdemo426161cf) — not the bare app name.
-   DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
-     --format="value(name)" --filter="name~^docmost" --limit=1)
-   DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
-     --format="value(name)" --filter="name~^docmost" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
+   kubectl get job "$SERVICE-db-create" -n "$NS" -o json \
+     | python3 -c "import json,sys; j=json.load(sys.stdin); m=j['metadata']; [m.pop(k,None) for k in ('uid','resourceVersion','creationTimestamp','managedFields','ownerReferences')]; m['name']+='-rerun'; s=j['spec']; s.pop('selector',None); s['template']['metadata'].get('labels',{}).pop('controller-uid',None); s['template']['metadata'].get('labels',{}).pop('batch.kubernetes.io/controller-uid',None); j.pop('status',None); print(json.dumps(j))" \
+     | kubectl apply -f -
+   kubectl logs -n "$NS" job/"$SERVICE"-db-create-rerun --all-containers | tail -5
+   kubectl delete job "$SERVICE-db-create-rerun" -n "$NS"
+   ```
+
+7. **Inspect the database** — the shared instance uses private IP, so check it from the pod, through the proxy sidecar:
+
+   ```bash
+   kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
+     'const e=process.env; const db=require("postgres")({host:e.DB_HOST,user:e.DB_USER,password:e.DB_PASSWORD,database:e.DB_NAME}); db.unsafe("select count(*)::int from information_schema.tables where table_schema = current_schema()").then(r=>{r.forEach(x=>console.log(Object.values(x)[0]));process.exit()})'
    ```
 
 ---
@@ -196,86 +1981,178 @@ export REGION="us-central1"           # the region you deploy into
 1. **Logs** — from `kubectl` or the Logs Explorer:
 
    ```bash
-   kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" --tail=50
+   kubectl logs -n "$NS" "$WL" -c "$APP" --tail=50            # Docmost (NestJS) log
+   kubectl logs -n "$NS" "$WL" -c cloud-sql-proxy --tail=20     # proxy connections
+   kubectl get events -n "$NS" --sort-by=.lastTimestamp | tail -20
    ```
 
-   Logs Explorer filter:
-   `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
+   Logs Explorer filter (replace the namespace):
 
-2. **Monitoring** — open the GKE / Kubernetes dashboards and review pod CPU and
-   memory utilisation, restart counts, and request metrics; Cloud SQL metrics
-   live under the SQL page. The module can provision an **uptime check** (when
-   the endpoint is publicly reachable); review Monitoring → Uptime checks and
-   Alerting → Policies.
+   ```
+   resource.type="k8s_container"
+   resource.labels.namespace_name="<your-namespace>"
+   ```
+
+   Add `resource.labels.container_name="docmost"` for the app only, or `severity>=ERROR` for failures.
+
+2. **Monitoring** — with `support_users` set (Lab 2), open **Monitoring → Dashboards → Docmost - GKE Dashboard**, and review **Alerting → Policies** (CPU and memory utilisation, plus your Lab 10 alert) and **Uptime checks** (Lab 10). The **Kubernetes Engine → Workloads** page shows CPU, memory and restart counts per pod.
+
+3. **Load-balancer view** — once the Gateway is active (Labs 19–21), **Network services → Load balancing** shows request rate, latency and backend health, and Cloud Armor decisions appear in the load balancer's request logs (`resource.type="http_load_balancer"`, field `jsonPayload.enforcedSecurityPolicy`).
 
 ---
 
 ## Task 5 — Troubleshoot & debug [Manual]
 
-Durable techniques for the failure modes you are most likely to hit. These are
-platform-level diagnostics and do not change with Docmost releases.
+Durable techniques, plus the failure modes observed when this module was tested group by group on a live project.
 
-- **Pod not Ready / CrashLoopBackOff:** inspect events and logs. The startup and
-  liveness probes target `/api/health`; a connection failure to PostgreSQL (via
-  the Cloud SQL Auth Proxy sidecar on `127.0.0.1`) will keep the pod from
-  becoming Ready.
-  ```bash
-  kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
-  kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
-  ```
-- **Database connection errors:** confirm the Cloud SQL (PostgreSQL 15) instance
-  is `RUNNABLE`, the DB password secret materialised into the namespace, and the
-  `db-init` job completed. Note the pod connects through the Auth Proxy sidecar
-  over plaintext loopback (`sslmode=disable`) — this differs from the Cloud Run
-  variant, which connects over private-IP TCP with SSL.
-- **Initialisation job failed:** inspect the job and its pod logs:
-  ```bash
-  kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/<job-name>
-  ```
-- **Real-time editing broken / edits don't sync:** verify Redis is reachable
-  (`enable_redis = true`; with `redis_host` empty the NFS server VM co-hosts
-  Redis — it must be `RUNNING`), and check that `APP_URL` in the running pod
-  matches the URL users actually browse to (a mismatch breaks the collaboration
-  WebSocket and absolute links):
-  ```bash
-  kubectl exec -n "$NS" deploy/<service-name> -- env | grep -E 'APP_URL|REDIS_URL'
-  ```
-- **Attachments disappear after a restart:** verify `enable_nfs = true` (the
-  default) and that the NFS volume is mounted at `/app/data/storage`; with NFS
-  off, uploads land on ephemeral pod disk and are lost on restart / not shared
-  across replicas.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an assigned
-  IP.
-- **Image pull errors:** confirm the custom-built image exists in Artifact
-  Registry and the node service account can pull it. The image is built with the
-  `DOCMOST_VERSION` build ARG (so `application_version = "latest"` maps to a
-  pinned release); rebuilt images deploy with `imagePullPolicy=Always` so nodes
-  don't serve a stale cached layer.
+- **The apply succeeded but there is no workload (no namespace, no pods).** The module discovers the cluster and reads its status by impersonating `resource_creator_identity`; if that impersonation is denied, the status read fails. Older versions treated that as "no cluster" and skipped every Kubernetes resource while reporting success. The module now **fails the plan** with *"Cluster '…' was discovered … but its status could not be read"* and the exact `gcloud … --impersonate-service-account` command to reproduce it. Fix the impersonation grant, or (outside the platform) use the caller identity.
+- **Pod not Ready / CrashLoopBackOff:** inspect events and logs:
 
-See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
-gotchas (including the critical rule never to rotate `APP_SECRET` after first boot).
+  ```bash
+  kubectl describe pod -n "$NS" <pod>          # Events: scheduling, probe, mount, image errors
+  kubectl logs -n "$NS" <pod> -c "$APP" --previous
+  ```
+
+  `exitCode 137` with `reason: Error` is a **probe kill**, not out-of-memory (which reports `OOMKilled`). Check the probe path returns a literal 200 at the pod (Task 2, step 1).
+- **The pod restarts and the log ends with `ERROR: Database connection timeout after 60 attempts`:** confirm the `cloud-sql-proxy` sidecar is running (`kubectl get pod … -o jsonpath='{.status.containerStatuses[*].name}'`), the `db-create`/`db-init` Jobs succeeded, and `$PREFIX-secrets` exists. With network segmentation on (Lab 6), check the NetworkPolicy's Cloud SQL rule. After a password rotation, restart the pods (Lab 16).
+- **Init job failed or never ran:** `kubectl get jobs -n "$NS"` and `kubectl logs -n "$NS" job/<name> --all-containers`. A Job that hits `job_active_deadline_seconds` reports `DeadlineExceeded` — on a cold Autopilot cluster, node provisioning counts against the budget. A dependency chain deeper than four levels fails the plan rather than silently not running.
+- **Pending pod:** `kubectl describe pod` events show the reason — `exceeded quota` (a ResourceQuota someone added outside this module), `Insufficient cpu/memory` while Autopilot adds a node (wait), or `FailedScaleUp` (project CPU quota — scale down other apps). A PVC `Pending` on SSD often means the regional `SSD_TOTAL_GB` quota is exhausted; use `stateful_pvc_storage_class = "rad-hdd-rwo"`.
+- **No external IP / `<pending>`:** `kubectl describe svc "$SERVICE" -n "$NS"`; an address quota (`IN_USE_ADDRESSES`, `STATIC_ADDRESSES`) is exhausted — free unused addresses (`gcloud compute addresses list --filter="status=RESERVED"`).
+- **Gateway returns 503 / 404 / no TLS:** wait 5–15 minutes after `PROGRAMMED` and up to an hour for the certificate. If it persists, test the health path at the pod — the Gateway health check needs a literal `200`, while kubelet accepts redirects. `gcloud compute backend-services get-health` showing `EMPTY` is uninformative; trust the HTTP response through the LB.
+- **A setting "applied" but nothing changed:** check the lab's *Watch out for* — `stateful_fs_group`, `service_annotations`/`service_labels` (create-time only), `network_tags`, `application_database_name`/`user`, `cloud_armor_policy_name`, the registry retention settings (inert on a foundation), and misspelt object keys (dropped silently).
+- **StatefulSet update fails with "Missing Resource Identity After Update":** a provider bug. Run **Update** again unchanged; in testing the second run completed both times.
+- **Image build or mirror failed:** review **Cloud Build → History**; the workload keeps its previous image.
+- **403 / permission errors from the app:** the pod runs as the Kubernetes SA bound by Workload Identity to `gke-sa-<PREFIX>`; each secret the app reads must grant that SA `secretAccessor` (the module does this for secrets it knows about — check with `gcloud secrets get-iam-policy`).
+
+See the Configuration Guide's *Configuration Pitfalls* section for setting-specific gotchas.
 
 ---
 
 ## Task 6 — Tear down [Automated]
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Kubernetes workload
-and namespace, Cloud SQL database, Secret Manager secrets (including `APP_SECRET`),
-GCS buckets, the NFS-backed attachment volume, and Artifact Registry images.
-Resources owned by **Services_GCP** (the VPC, GKE cluster, shared Cloud SQL,
-registry) are managed separately and are not removed here.
+and namespace, the database and user, Secret Manager secrets, GCS buckets,
+Kubernetes Jobs, the Gateway and static IPs, the Cloud Armor policy, and monitoring objects. Resources owned by **Services_GCP**
+(the VPC, GKE cluster, shared Cloud SQL, NFS server, registry) are managed separately and are
+not removed here.
+
+**What the feature labs leave behind — remove these yourself:**
+
+| Left by | What | How to remove |
+|---|---|---|
+| Lab 5 | Secret `lab-gke-api-key` (created outside the module) | `gcloud secrets delete lab-gke-api-key --project="$PROJECT"` |
+| Lab 7 / Lab 9 | PersistentVolumeClaims (and their disks) if you reverted the StatefulSet before deleting | `kubectl get pvc -A \| grep "$SERVICE"`; delete them, then check `gcloud compute disks list --filter="name~pvc"` |
+| Lab 11 / Lab 17 | Manual Jobs (`lab-cron-manual`, `lab-export-now`) | Removed with the namespace; delete earlier with `kubectl delete job … -n "$NS"` |
+| Lab 14 | KMS keyring and `storage-key` (GCP never deletes keys) | Nothing to do; disabled/unused keys cost little. Destroy key versions in **Security → Key Management** if required |
+| Lab 18 | Your staged SQL bucket | `gcloud storage rm -r "gs://$SQL_BUCKET"` |
+| Lab 19 | DNS `A` records for your own domain | Delete them at your DNS provider |
+| Lab 20 | OAuth client and consent screen | **APIs & Services → Credentials** |
+| Lab 21 | CDN enabled out-of-band | Removed with the backend service when the Gateway is deleted |
+| Lab 12 | Binary Authorization attestor, note and signing key; project policy | Shared with other apps — leave unless the project is yours alone |
+
+After deletion, confirm:
+
+```bash
+kubectl get ns "$NS"                                                     # NotFound
+gcloud compute addresses list --project="$PROJECT" --filter="name~$SERVICE"   # empty
+gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"   # empty
+```
+
+A static IP or VPC address can take 20–30 minutes to be released after its load balancer is deleted; if a delete fails on an address still in use, wait and retry.
 
 ---
 
+### Docmost-specific notes for Tasks 3–6
+
+- **Upgrades.** Set `application_version` to a newer Docmost tag (Lab 3); the new pod migrates the
+  schema on boot. There is no separate migration job. Export the database first (Lab 17) —
+  migrations run forward only. With NFS mounted the rollout is **Recreate**, so expect a short gap.
+- **Edits do not sync between browser tabs, or queued work never finishes.** Check the log for
+  `REDIS_URL not set — using fallback`, confirm `REDIS_HOST` equals `NFS_SERVER_IP` (Task 2) and the
+  NFS server VM is `RUNNING`, and check `APP_URL` matches the address users browse to.
+- **Gateway 503 while the pod is Ready.** Test `/api/health` at the pod (`kubectl port-forward`,
+  Task 2). If someone changed `health_check_config.path` to a path that redirects, kubelet passes it
+  and the Gateway does not.
+- **Attachments disappear after a restart.** `enable_nfs` was turned off or `nfs_mount_path` moved
+  away from `/app/data/storage` (Lab 13).
+- **Never rotate `APP_SECRET`.** A new value signs everyone out.
+- **Tear-down.** Deleting the deployment drops the Docmost database, `APP_SECRET`, the namespace
+  and the module's buckets; attachments on the NFS share go with the app's share directory. Export
+  first if you need the content.
+
+
+## Appendix — Group 0 platform-wiring variables
+
+These are never shown on the form; the platform sets them.
+
+| Variable | Default | Update-safe | What it does |
+|---|---|---|---|
+| `module_description` | see `variables.tf` | **No** | The description of the module. |
+| `module_documentation` | see `variables.tf` | **No** | The URL to the module documentation. |
+| `module_dependency` | `["Services_GCP"]` | **No** | Specify the names of the modules this module depends on. |
+| `requires_services` | see `variables.tf` | **No** | Explicit map of the Services_GCP-provisioned resources this module needs, independent of whatever Services_GCP's own variable defaults currently are. The platform reads this map (not module_services, which is a human-readable list for the deployment-confirmation UI) to decide which Services_GCP create_* toggles must be enabled when auto-provisioning or updating the shared Services_GCP deployment for the destination project. Keys mirror Services_GCP's own boolean variable names 1:1. create_redis and create_filestore_nfs should stay false for the automated deployment path: the free Compute Engine NFS+Redis VM (create_network_filesystem) is what every automated deployment gets; switching to managed Cloud Memorystore/Filestore is a manual post-deployment optimisation, never something an automated dependency chain should request on its own. |
+| `module_services` | see `variables.tf` | **No** | Specify the module services. |
+| `credit_cost` | `175` | **No** | Specify the module cost. |
+| `require_credit_purchases` | `false` | **No** | Set to true to require credit purchases. |
+| `enable_purge` | `true` | **No** | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
+| `public_access` | `true` | **No** | Controls whether this module is visible to all platform users. Set to true to make it publicly listed in the catalogue; false restricts it to authorised users only. Metadata only. |
+| `require_services_gcp_module` | `true` | **No** | Enforces that the Services_GCP module is deployed before this module. When true, the deployment fails at plan time with a clear error if no Services_GCP-managed VPC network is detected in the project. Set to false to allow standalone deployment with inline prerequisite resources. |
+| `shared_users` | `[]` | **No** | List of users who can view and deploy this module regardless of the public_access setting. Enter one or more user email addresses. Metadata only. |
+| `technical_support_users` | `[]` | **No** | List of users responsible for providing technical support for this module. Enter one or more user email addresses. The deployment portal routes support requests for this module to these users. Metadata only. |
+| `resource_creator_identity` | see `variables.tf` | Yes | Service account email used by Terraform to create and manage resources. Must have the necessary IAM permissions in the target project. Override this with a project-specific service account for production deployments. (e.g., 'deployer@my-project.iam.gserviceaccount.com') |
+| `impersonation_service_account` | `""` | Yes | Service account email to impersonate when calling GCP APIs from shell scripts (discovery scripts, image mirroring, NFS setup, etc.). Required for cross-project deployments where the Terraform runner does not have direct project permissions. Leave empty to use the runner's own credentials. (e.g., 'deployer@my-project.iam.gserviceaccount.com') |
+| `enable_vertical_pod_autoscaling` | `false` | Yes | Enables Vertical Pod Autoscaling (VPA), which automatically adjusts CPU and memory requests for pods based on observed usage. Recommended for GKE Autopilot clusters, which bill by actual resource consumption — correct requests reduce cost. Leave false to manage resource requests manually via container_resources. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `timeout_seconds` | `300` | Yes | Maximum duration in seconds the load balancer waits for a backend pod response before returning a timeout error. Increase for long-running operations such as file processing or batch imports. Valid range: 0–3600. (e.g., 300) Not referenced — setting this variable has no effect on deployment in this application module. |
+| `container_protocol` | `"http1"` | Yes | HTTP protocol version used by the Kubernetes Service backend. Use 'http1' for standard HTTP/1.1 (default for most applications), or 'h2c' for HTTP/2 cleartext (required for gRPC services). Not referenced — setting this variable has no effect on deployment in this application module. |
+| `network_name` | `""` | Yes | Name of the VPC network to use for this deployment. Leave empty to auto-discover a single Services_GCP-managed network. Required when more than one Services_GCP-managed network exists in the project. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `enable_multi_cluster_service` | `false` | Yes | Enables Multi-Cluster Services (MCS) by creating a ServiceExport for the application. Allows the service to be consumed from other GKE clusters in the same fleet. Requires the GKE Hub Multi-Cluster Services feature to be enabled on the cluster. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `configure_service_mesh` | `false` | Yes | Enables Istio service mesh injection for the application namespace. When true, the module adds the 'istio-injection: enabled' label to the namespace, causing Istio to inject an Envoy sidecar into every pod. Requires Cloud Service Mesh or Anthos Service Mesh to be installed on the cluster. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `gke_cluster_name` | `""` | **No** | Name of the GKE cluster to deploy the application into. When set, targets this cluster directly. Leave empty to auto-discover a Services_GCP-managed cluster using gke_cluster_selection_mode, or allow the module to create an inline cluster if none exists. (e.g., 'gke-cluster-1') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `gke_cluster_selection_mode` | `"primary"` | Yes | Cluster Selection. Strategy for choosing target cluster. (e.g., 'explicit', 'round-robin', or 'primary') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `deployment_timeout` | `1800` | Yes | Maximum number of seconds Terraform waits for the Kubernetes Deployment or StatefulSet rollout to complete during apply. Increase for clusters that pull large images or for pods with long startup times. (e.g., 1800) Not referenced — setting this variable has no effect on deployment in this application module. |
+| `enable_resource_quota` | `false` | Yes | Creates a Kubernetes ResourceQuota in the application namespace, limiting the total CPU, memory, and object counts the application can consume. Prevents a single workload from monopolising cluster resources in shared environments. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_cpu_requests` | `""` | Yes | Total CPU requests allowed across all pods in the namespace. Leave empty to apply no CPU request quota. Only used when enable_resource_quota is true. Accepts Kubernetes CPU quantity notation. (e.g., '4', '4000m') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_cpu_limits` | `""` | Yes | Total CPU limits allowed across all pods in the namespace. Leave empty to apply no CPU limit quota. Only used when enable_resource_quota is true. Must be greater than or equal to quota_cpu_requests. (e.g., '8', '8000m') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_memory_requests` | `""` | Yes | Total memory requests allowed across all pods in the namespace. Leave empty to apply no memory request quota. Only used when enable_resource_quota is true. Accepts Kubernetes memory quantity notation. (e.g., '4Gi', '8192Mi') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_memory_limits` | `""` | Yes | Total memory limits allowed across all pods in the namespace. Leave empty to apply no memory limit quota. Only used when enable_resource_quota is true. Must be greater than or equal to quota_memory_requests. (e.g., '8Gi', '16384Mi') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_pods` | `""` | Yes | Maximum number of pods allowed in the namespace. Leave empty to apply no pod count quota. Only used when enable_resource_quota is true. (e.g., '20') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_services` | `""` | Yes | Maximum number of Kubernetes Services allowed in the namespace. Leave empty to apply no service count quota. Only used when enable_resource_quota is true. (e.g., '10') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `quota_max_pvcs` | `""` | Yes | Maximum number of PersistentVolumeClaims allowed in the namespace. Leave empty to apply no PVC count quota. Only used when enable_resource_quota is true and workload_type is 'StatefulSet'. (e.g., '5') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `sql_instance_name` | `""` | **No** | Name of an existing Cloud SQL instance to use. When set, the deployment targets this instance directly instead of auto-discovering one. Leave empty to auto-discover a Services_GCP-managed instance or use the inline instance created by this deployment. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `sql_instance_base_name` | `"app-sql"` | Yes | Base name for the inline Cloud SQL instance created when no existing instance is found. The deployment ID is appended to ensure uniqueness across deployments. (e.g., 'app-sql') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `prereq_gke_subnet_cidr` | `"10.201.0.0/24"` | **No** | CIDR range for the inline GKE subnet created when a Services_GCP VPC exists but no GKE cluster is present. Must not overlap with other subnets in the VPC. Each App_GKE deployment sharing the same VPC must use a distinct CIDR. (e.g., '10.201.0.0/24') Not referenced — setting this variable has no effect on deployment in this application module. |
+| `enable_topology_spread` | `false` | Yes | Adds Kubernetes TopologySpreadConstraints to the pod spec, distributing pods evenly across GKE node zones. Improves availability by preventing all replicas from being co-located in a single failure domain. Recommended for production deployments with min_instance_count > 1. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `topology_spread_strict` | `false` | Yes | Controls the whenUnsatisfiable behaviour of the topology spread constraint. When true, pods are rejected with 'DoNotSchedule' if the spread constraint cannot be satisfied. When false, uses 'ScheduleAnyway', allowing pods to be placed even if the spread is imperfect. Only used when enable_topology_spread is true. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | Enforcement mode for the Binary Authorization policy. Use 'ALWAYS_ALLOW' (default) for initial setup, 'REQUIRE_ATTESTATION' to enforce signed images, or 'ALWAYS_DENY' for lockdown. Only used when enable_binary_authorization is true and Services_GCP has not pre-configured the policy. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `explicit_secret_values` | `{}` | Yes | Raw sensitive values to inject directly into Kubernetes Secrets, bypassing Secret Manager data source reads. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `scripts_dir` | `""` | Yes | Path to the directory containing initialisation and utility scripts. Defaults to the module's built-in scripts directory when left blank. Override when providing custom scripts from a wrapper module. Not referenced — setting this variable has no effect on deployment in this application module. |
+| `job_execution_wait_timeout` | `900` | Yes | Maximum seconds a deployment waits for the database setup (db-create) job to complete before it aborts, so a stuck job fails the apply quickly instead of hanging until the build's outer timeout. Set it to at least the job's own runtime plus a margin. |
+| `prereq_subnet_cidr_override` | `""` | **No** | Inline VPC subnet override. Inline only. |
+| `extra_service_ports` | `[]` | Yes | Additional ports to expose on the Kubernetes Service, for a workload that speaks more than one protocol on the same pod. Mirrors the App_GKE variable to satisfy convention checks; declared but NOT forwarded by this module, so setting it has no effect here. Defaults to an empty list, which renders exactly the Service this module rendered before. |
+| `prereq_gke_master_cidr_override` | `""` | **No** | Inline cluster control-plane `/28`. Inline only. |
+| `job_active_deadline_seconds` | `3600` | Yes | Wall-clock budget for a Kubernetes Job, measured from JOB CREATION - not from pod start. On Autopilot that distinction matters: the cluster scales to zero, so the first job after an idle period waits for a node to be provisioned and that wait is deducted from this budget before any work begins. It is also a single budget shared across all backoff_limit retries. Declared here to mirror the Foundation; main.tf does not forward it, so App_GKE's own default applies - the same inert pattern as job_execution_wait_timeout. |
+
 ## Summary
 
-| Task | Type | Outcome |
-|---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (PostgreSQL 15), Redis, NFS, GCS bucket, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; `/api/health` passes; create the first workspace and admin account; verify real-time editing |
-| 3 — Operate | Manual | Inspect workload, scale (Redis-coordinated), update version (Recreate strategy), manage secrets/storage, DB access |
-| 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
-| 5 — Troubleshoot | Manual | Diagnose pod, database, init-job, Redis/collaboration, NFS, scheduling, and image-pull issues |
-| 6 — Tear down | Automated | Delete (Trash) removes all module resources |
+| Part | What you did |
+|---|---|
+| Lab 2 — Deployment Identity | Route monitoring alerts to people and stamp cost-attribution labels on every resource, then see the dashboard and alerts that appear |
+| Lab 3 — Application Identity | Rename what operators see (dashboard, descriptions) without touching resource names, and understand which identity fields are immutable |
+| Lab 4 — Runtime & Scaling | Size and scale the workload with the HPA, choose VPA vs HPA, and learn which runtime settings take effect only at creation |
+| Lab 5 — Environment Variables & Secrets | Inject plain configuration and Secret Manager secrets into the pod, and watch credential-looking values get moved into a Kubernetes Secret automatically |
+| Lab 6 — GKE Backend Config | Shape the Kubernetes Service (ports, affinity), the rollout strategy and grace period, and lock the namespace down with a NetworkPolicy without breaking traffic |
+| Lab 7 — StatefulSet / PVC | Convert the workload to a StatefulSet with a per-pod persistent disk and **prove** persistence with a write–restart–read |
+| Lab 9 — Reliability | Keep the app available during node upgrades with a PodDisruptionBudget and spread replicas across zones |
+| Lab 10 — Observability | Tune startup/liveness/readiness probes (which also drive the Gateway health check), and add an uptime check and a custom alert |
+| Lab 11 — Workload Automation | Run ordered initialization Jobs, a scheduled CronJob and a sibling service the app reaches by injected URL |
+| Lab 12 — CI/CD | Sign the image for Binary Authorization and read the policy; read through the GitHub-driven Cloud Build trigger and Cloud Deploy pipeline |
+| Lab 13 — NFS Storage | Move the shared NFS mount, prove files survive a restart, and see why NFS is also what provides Redis |
+| Lab 14 — Cloud Storage | Provision a bucket, mount it into the pod with GCS Fuse, write to it as the non-root app user, and encrypt it with CMEK |
+| Lab 15 — Redis Cache | Point the app at a Redis host/port and see how setting a password changes what is injected |
+| Lab 16 — Database Backend | Add a PostgreSQL extension, expose the connection under extra names, and rotate Docmost's database password without breaking it |
+| Lab 17 — Backup & Maintenance | Schedule the database export CronJob, run a backup on demand, and see what a restore needs |
+| Lab 18 — Custom SQL Scripts | Run your own ordered SQL scripts from a GCS bucket against the app database |
+| Lab 19 — Access & Networking | Put the app behind the Gateway API load balancer with a zero-config `nip.io` HTTPS certificate (or your own domain) and control its static IP |
+| Lab 20 — Identity-Aware Proxy | Require Google sign-in in front of the app with IAP |
+| Lab 21 — Cloud Armor & CDN | Attach a Cloud Armor WAF that blocks SQLi/XSS and rate-limits, and see what `enable_cdn` does and does not do |
+| Lab 22 — VPC Service Controls & Audit Logging | Turn on project audit logging; read through a VPC Service Controls perimeter in dry-run |

@@ -58,7 +58,7 @@ The application configuration object passed to the platform module via `applicat
 | `db_user` | Database user (default: `"paperless"`) |
 | `enable_cloudsql_volume` | Whether to mount the Cloud SQL Auth Proxy sidecar (default: `true`) |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` |
-| `gcs_volumes` | GCS Fuse volume mounts. When empty, a default `paperless-media` volume is auto-configured at `/usr/src/paperless/media` |
+| `gcs_volumes` | GCS Fuse volume mounts. A default `paperless-media` volume is auto-configured at `/usr/src/paperless/media`. Your own entries are added to it. |
 | `container_resources` | CPU: `2000m`, Memory: `2Gi` |
 | `environment_variables` | Assembled from all Paperless-ngx-specific env var inputs (see §7) |
 | `initialization_jobs` | Default `db-init` job or custom override (see §5) |
@@ -114,7 +114,7 @@ A list of GCS bucket configurations for provisioning by the platform module:
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `enable_cloudsql_volume` | `bool` | `true` | Mount Cloud SQL Auth Proxy sidecar socket |
-| `gcs_volumes` | `list(object)` | `[]` | GCS Fuse volume mounts. Empty triggers default paperless-media auto-mount at `/usr/src/paperless/media` |
+| `gcs_volumes` | `list(object)` | `[]` | GCS Fuse volume mounts. Your own entries are added to the default paperless-media mount at `/usr/src/paperless/media` |
 | `region` | `string` | `"us-central1"` | Region for the storage bucket |
 
 ### Paperless-ngx Settings
@@ -251,7 +251,7 @@ PostgreSQL initialisation script executed by the `db-init` Cloud Run Job or Kube
 
 The `paperless-media` GCS bucket is the primary persistence layer for all processed Paperless-ngx content. Unlike other modules that use NFS for application data, Paperless-ngx mounts GCS directly via GCS Fuse at `/usr/src/paperless/media`.
 
-**Default volume configuration (when `gcs_volumes = []`):**
+**Default volume configuration (your own entries are added to it):**
 
 | Field | Value |
 |---|---|

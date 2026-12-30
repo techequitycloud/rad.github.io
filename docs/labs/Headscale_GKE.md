@@ -102,20 +102,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,pvc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy. Headscale exposes a real, unauthenticated
    health endpoint:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/health"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # expect 200
    ```
 
 3. Check the boot logs for the confirmation sequence a healthy first boot
@@ -136,8 +139,10 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl exec -n "$NS" "$POD" -- /ko-app/headscale users create myuser
 
+   # --user needs the ID, which the first command shows:
+   kubectl exec -n "$NS" "$POD" -- /ko-app/headscale users list
    kubectl exec -n "$NS" "$POD" -- /ko-app/headscale preauthkeys create \
-     --user myuser --reusable --expiration 1h
+     --user 1 --reusable --expiration 1h
    ```
 
    Copy the printed pre-auth key.
@@ -146,7 +151,7 @@ export REGION="us-central1"           # the region you deploy into
    client installed):
 
    ```bash
-   tailscale up --login-server="http://${EXTERNAL_IP}" --authkey=<preauthkey-from-step-4>
+   tailscale up --login-server="$URL" --authkey=<preauthkey-from-step-4>
    # or, if a custom domain is configured:
    # tailscale up --login-server="https://<your-domain>" --authkey=<preauthkey>
    ```
@@ -233,13 +238,13 @@ are platform-level diagnostics and do not change with Headscale releases.
   reintroducing the same risk documented for `Headscale_CloudRun`).
 - **Tailscale client can't register / `tailscale up` fails:** confirm
   `enable_iap = false` (IAP requires a Google identity, which the
-  `tailscale` CLI cannot present) and that the external IP/custom domain is
+  `tailscale` CLI cannot present) and that the address is
   actually reachable:
   ```bash
   kubectl get gateway,httproute -n "$NS"
   gcloud compute addresses list --project="$PROJECT"
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
+- **Pending pod / no address:** check `kubectl describe pod` events for
   resource or quota issues, and confirm the reserved static IP and Gateway
   have both provisioned successfully.
 - **Image pull errors:** confirm the image exists in Artifact Registry and

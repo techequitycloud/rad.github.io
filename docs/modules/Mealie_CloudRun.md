@@ -336,7 +336,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile in this module — the build fails. |
 | First administrator password (`changeme@example.com`) | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known password; the next deployment replaces it. |
-| `gcs_volumes` for recipe images | Leave empty (use the module's own `/app/data` mount) | Medium | `Mealie_Common` already mounts the `data` bucket at `/app/data`. Supplying a non-empty `gcs_volumes` list replaces that mount entirely — if the replacement does not also cover `/app/data`, uploaded recipe images fall back to Cloud Run's ephemeral filesystem and do not survive a revision restart. Recipe text is unaffected. |
+| `gcs_volumes` for recipe images | Leave empty (use the module's own `/app/data` mount) | Medium | `Mealie_Common` already mounts the `data` bucket at `/app/data`. Your own `gcs_volumes` are added to it. Only an entry with the same name replaces it; if that entry does not cover `/app/data`, new files go to temporary storage and are lost at the next restart. Recipe text is unaffected. |
 | `db_*_env_var_name` variables | Leave at their Mealie-specific defaults | Critical | Changing/clearing these breaks Mealie's Postgres connection entirely — it reads `POSTGRES_*`, not `DB_*`. |
 
 ---

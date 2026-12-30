@@ -69,7 +69,7 @@ export REGION="us-central1"          # the region you deploy into
    with real-time logs.
 
 2. The platform provisions the Cloud Run service, mirrors the Grocy container image
-   into Artifact Registry, and mounts a Cloud Filestore (NFS) volume at `/config` —
+   into Artifact Registry, and mounts a shared network folder (NFS) at `/config` —
    **not** a GCS bucket; see Task 5 for why. There is no database to provision (Grocy
    uses an embedded SQLite database) and no default initialization job. A first
    deploy takes roughly **10–20 minutes**, dominated by Filestore instance creation
@@ -101,14 +101,18 @@ export REGION="us-central1"          # the region you deploy into
    # expect: <title>Login | Grocy</title>
    ```
 
-2. Open `$SERVICE_URL` in a browser. Log in with Grocy's built-in default
-   credentials — **`admin` / `admin`** — there is no pre-seeded credential in Secret
-   Manager to look up; the upstream image ships this default outright.
+2. Read the administrator password. Grocy's built-in user is `admin`; its publicly
+   known password is replaced with a generated one before the web server starts.
+   The deployment's **Outputs** show `admin_password_secret`, the name of the Secret
+   Manager secret that holds it:
 
-3. **Immediately change the admin password.** Go to the user menu → **Manage
-   users** → edit `admin` → set a new password. Because `ingress_settings = "all"`
-   is the module default (public internet access), leaving the default credentials
-   in place on a live deployment is a real exposure.
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+3. Open `$SERVICE_URL` in a browser and sign in as `admin` with that password. To
+   use a password of your own, go to the user menu → **Manage users** → edit
+   `admin`.
 
 4. Add one real item — e.g. a product under **Master data → Products**, or a chore
    under **Chores** — and confirm it appears in the relevant list view. This is the
@@ -145,10 +149,21 @@ export REGION="us-central1"          # the region you deploy into
    gcloud filestore instances list --project="$PROJECT" --zone="${REGION}-a"
    ```
 
-5. **Back up `/config` manually if needed** — there is no automated backup job
-   specific to Grocy in this module; use the platform's generic `backup_schedule` /
-   `enable_backup_import` inputs, or snapshot the Filestore instance directly via
-   the Console.
+5. **`/config` is backed up every night** — Grocy has no SQL database, so the
+   module creates the job `$SERVICE-files-export`, started by the scheduler
+   `$SERVICE-backup-schedule` (`backup_schedule`). It writes
+   `backups/backup-<time>.tar.gz` to the backups bucket: every file of `/config`
+   and a checked copy of the SQLite database. A restore (`enable_backup_import`)
+   goes into a **new** site, see the
+   [App_CloudRun guide](https://docs.radmodules.dev/docs/modules/App_CloudRun).
+   Tested live on Grocy: a backup taken while records were written, restored into
+   a new site, brought back every record accepted before the backup started. You
+   can also snapshot the Filestore instance directly via the Console.
+
+   ```bash
+   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"
+   gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" | grep "$SERVICE"
+   ```
 
 ---
 
@@ -236,7 +251,7 @@ managed separately.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, mirrors the container image, mounts `/config` over NFS |
-| 2 — Access & verify | Manual | Health check passes; log in with `admin`/`admin`, change the password, write one real item |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the generated password, write one real item |
 | 3 — Operate | Manual | Inspect revisions, update version, confirm scaling stays at 1, inspect/back up the NFS volume |
 | 4 — Observe | Manual | Query Cloud Logging (including the storage-failure signature check); review Cloud Monitoring |
 | 5 — Troubleshoot | Manual | Diagnose the GCS-FUSE-vs-NFS storage gotcha, revision, build, and IAM issues |

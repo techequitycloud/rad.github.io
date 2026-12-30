@@ -68,12 +68,12 @@ export REGION="us-central1"          # the region you deploy into
 2. The platform builds a custom Chatwoot container image (`chatwoot/chatwoot`
    wrapped with a cloud entrypoint), provisions the Cloud Run service, a Cloud
    SQL (PostgreSQL 15, with `pgvector`) database with its Secret Manager
-   secrets (`SECRET_KEY_BASE` and the database password), a Cloud Storage
-   bucket, a Filestore NFS mount for attachments, and Redis. It then runs two
-   **chained** initialization jobs — `db-init` (creates the database, role,
-   and grants, including `cloudsqlsuperuser`) followed by `chatwoot-prepare`
+   secrets (`SECRET_KEY_BASE`, the first administrator's password and the database
+   password), Cloud Storage buckets, an NFS mount for attachments, and Redis. It then
+   runs two **chained** initialization jobs — `db-init` (creates the database, role,
+   grants and PostgreSQL extensions) followed by `chatwoot-prepare`
    (`rails db:chatwoot_prepare`, using the built app image, to create the
-   schema). First deploys take roughly **20–35 minutes** (Cloud SQL creation
+   schema; it then creates the first administrator). First deploys take roughly **20–35 minutes** (Cloud SQL creation
    and the custom image build dominate).
 
 3. When it completes, discover the resources with name-agnostic filters (so the
@@ -92,11 +92,11 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the service is healthy. Chatwoot's login/onboarding page responds
-   with HTTP 200 and needs no authentication:
+1. Confirm the service is healthy. Chatwoot's health page answers with HTTP 200 and
+   needs no authentication (`/` answers with a redirect to the sign-in page):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
    ```
 
 2. Confirm the chained initialization jobs both completed successfully before
@@ -109,13 +109,21 @@ export REGION="us-central1"          # the region you deploy into
      --project="$PROJECT" --region="$REGION"
    ```
 
-3. Open `$SERVICE_URL` in a browser. On first visit Chatwoot's onboarding UI
-   prompts you to create the initial administrator account interactively — no
-   pre-seeded admin credential exists in Secret Manager. Fill in your name,
-   email, and a password to finish onboarding. `ENABLE_ACCOUNT_SIGNUP`
-   defaults to `"false"`, so afterwards only invited users can join; flip it
-   temporarily via `environment_variables` if you need public self-service
-   signup.
+3. Open `$SERVICE_URL` in a browser and **sign in as the administrator**. The job
+   `chatwoot-prepare` created the first super administrator and closed Chatwoot's public
+   setup page: the email is the `admin_email` setting (`admin@example.com` unless you
+   changed it) and the password is in the secret named by the output
+   `admin_password_secret`:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~chatwoot-admin-password" --format="value(name)" | head -1)"
+   ```
+
+   Change the email and password under your profile. A site that already had a super
+   administrator keeps its own users and passwords. `ENABLE_ACCOUNT_SIGNUP` defaults to
+   `"false"`, so only invited users can join; set it to `"true"` in
+   `environment_variables` if you need public self-service signup.
 
 ---
 
@@ -153,20 +161,27 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. chatwootdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^chatwoot" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
-6. **Check attachment persistence** — uploaded files live on Filestore NFS at
+6. **Check attachment persistence** — uploaded files live on the NFS share at
    `/opt/chatwoot/storage`, not the auto-provisioned `storage`-suffixed GCS
    bucket:
 
    ```bash
    gcloud storage buckets list --project="$PROJECT" --filter="name~chatwoot"
-   gcloud filestore instances list --project="$PROJECT"
+   gcloud compute instances list --project="$PROJECT" --filter="name~nfs"   # the shared file server
    ```
 
 ---
@@ -205,8 +220,9 @@ platform-level diagnostics and do not change with Chatwoot releases.
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
 - **Initialization job failed:** `chatwoot-prepare` depends on `db-init`
-  completing first; if schema prep fails with `must be superuser` on `CREATE
-  EXTENSION`, the `cloudsqlsuperuser` grant in `db-init` did not land. List
+  completing first; if schema prep fails with a permission error on `CREATE
+  EXTENSION`, `db-init` could not create the extension: look for its `WARNING: could
+  not create` lines. List
   executions and read the failed one's logs:
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
@@ -222,6 +238,8 @@ platform-level diagnostics and do not change with Chatwoot releases.
   Sidekiq only runs while the container is alive. Check `min_instance_count`
   and `cpu_always_allocated` — at `min=0`/`cpu_always_allocated=false`, Sidekiq
   pauses between requests and the keep-warm window.
+  The worker runs inside the container: when it ends, it is started again and the log shows
+  `the background worker ended`.
 - **Image build failed:** review Cloud Build history for the failed build's
   log. A nonexistent `application_version` tag (e.g. an inherited default from
   another app) fails the pull with `MANIFEST_UNKNOWN` — confirm the tag exists
@@ -249,8 +267,8 @@ are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module builds the custom Chatwoot image, provisions Cloud Run, Cloud SQL (PostgreSQL 15 + pgvector), secrets, storage, NFS, Redis, and runs the chained `db-init` → `chatwoot-prepare` jobs |
-| 2 — Access & verify | Manual | Health check (`GET /`) passes; init jobs confirmed successful; create the initial admin account in the UI |
+| 2 — Access & verify | Manual | Health check (`GET /health`) passes; init jobs confirmed successful; sign in as the administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/jobs, DB access, verify attachment persistence |
-| 4 — Observe | Manual | Query Cloud Logging (web + Sidekiq); review Cloud Monitoring metrics and uptime check |
+| 4 — Observe | Manual | Query Cloud Logging (web + Sidekiq); review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, init-job, database, background-delivery, build, and IAM issues |
 | 6 — Tear down | Automated | Delete (Trash) removes all module resources |

@@ -78,16 +78,22 @@ export REGION="us-central1"          # the region you deploy into
 
    A healthy Forgejo instance returns `{"status":"pass"}`. If you receive a non-200 response or connection error, check the latest revision logs (Task 5).
 
-2. **First-time setup** — Forgejo's admin account is created in one of two ways:
-   - **Web installer**: Open `$SERVICE_URL` in a browser. On the first visit Forgejo presents an installation wizard; complete it to create the admin account.
-   - **Environment variable**: If `FORGEJO_ADMIN_USER` and related env vars were configured before deployment, the admin account is created automatically and its password is stored in Secret Manager. Retrieve it:
+2. **Sign in.** There is no installer. At the first start the module creates one administrator and
+   closes registration before the site is public. Read the generated password from the secret
+   `secret-<tenant><hash>-forgejo-admin-password`:
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~forgejo AND name~password"
-   # Then retrieve the secret value:
-   gcloud secrets versions access latest \
-     --secret="<secret-name>" --project="$PROJECT"
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~forgejo.*-admin-password" --format="value(name.basename())" --limit=1)"
    ```
+
+   Open `$SERVICE_URL` and sign in as `siteadmin` (the input `admin_username`) with that password,
+   then change it in the user settings. Visitors cannot create an account; you add people under
+   **Site Administration → Accounts**. To let everybody register, set `registration = "open"`.
+
+   A site made by an older module version keeps open registration until you set
+   `registration = "closed"`. Check its user list first: the first person who registered is
+   administrator.
 
 ---
 
@@ -114,11 +120,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. forgejodemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^forgejo" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -134,7 +147,7 @@ export REGION="us-central1"          # the region you deploy into
    Logs Explorer filter:
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Monitoring** — open the Cloud Run dashboard for the service and review request count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU / memory utilisation. The module also provisions an **uptime check**; confirm it is green under Monitoring → Uptime checks, and review Alerting → Policies.
+2. **Monitoring** — open the Cloud Run dashboard for the service and review request count, request latency (P50/P95/P99), instance count (scaling behaviour), and CPU / memory utilisation. An **uptime check** exists only if you enable it (`uptime_check_config`, off by default); then confirm it is green under Monitoring → Uptime checks, and review Alerting → Policies.
 
 ---
 
@@ -171,7 +184,7 @@ On the **Deployments** page, open the deployment and click the **Trash** icon (*
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Cloud Run service, Cloud SQL (PostgreSQL 15), DB init job, and secrets provisioned |
-| 2 — Access & verify | Manual | Health check passes at `/api/healthz`; admin account created via wizard or env vars |
+| 2 — Access & verify | Manual | Health check passes at `/api/healthz`; sign in as the generated administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/storage, open DB session |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision failures, DB connection errors, and init job failures |

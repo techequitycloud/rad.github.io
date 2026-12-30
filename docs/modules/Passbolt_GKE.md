@@ -557,6 +557,7 @@ the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_backup_import` | `false` unless restoring | Critical | **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `database_type` | resolves to `MYSQL_8_0` | Critical | Passbolt's CakePHP schema is MySQL-only — any other engine breaks startup entirely. |
 | `enable_gcs_storage_volume` | `true` | Critical | Disabling loses the persistent volumes for the self-generated GPG server keypair and JWT keypair — every credential Passbolt has encrypted server-side, and every issued JWT session, becomes unrecoverable on the next pod restart. |
 | GCS Fuse `uid=33`/`gid=33` mount options | Already set in `Passbolt_Common` — do not remove if customizing `gcs_volumes` | Critical | Without them, `www-data` (the uid the vendor entrypoint's key-generation step actually runs as) gets `EACCES: permission denied` writing the GPG/JWT key files on first boot, and the pod never becomes genuinely usable even if it reports Ready. |

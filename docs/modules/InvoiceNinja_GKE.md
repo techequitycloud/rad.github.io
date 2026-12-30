@@ -274,7 +274,7 @@ secret_environment_variables = {
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_backup_import` | `false` | When `true`, runs a one-time import Kubernetes Job during deployment to restore the specified backup. |
+| `enable_backup_import` | `false` | When `true`, runs a one-time import Kubernetes Job during deployment to restore the specified backup. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
 | `backup_uri` | `""` | Not used. The import reads `backup_file` from the module's backups bucket. |
@@ -288,6 +288,8 @@ secret_environment_variables = {
 ## Group 7: CI/CD & GitHub Integration
 
 Identical to `App_GKE`. Available variables: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 **Typical use case:** `container_image_source = "prebuilt"` is the default, so CI/CD triggers are most useful when switching to `"custom"` to build an Invoice Ninja image with company-specific configuration, branding assets, or extended plugins embedded in the image.
 
@@ -324,7 +326,7 @@ Available variables: `enable_pod_disruption_budget` (default `true`), `pdb_min_a
 
 **Invoice Ninja default initialisation jobs:**
 
-When `initialization_jobs` is left as the default (empty list `[]`), `InvoiceNinja Common` supplies two jobs automatically:
+`InvoiceNinja Common` supplies two jobs automatically:
 
 | Job | Image | Purpose | Runs on Every Apply |
 |---|---|---|---|
@@ -513,7 +515,7 @@ Redis is **required for production Invoice Ninja deployments** and is enabled by
 | `enable_redis` | `true` | Enables Redis for queue, cache, and session. **Required for production.** Disable only in development environments where background job processing is not needed. |
 | `redis_host` | `""` (defaults to NFS server IP) | Redis server hostname or IP. Leave blank to use the automatically discovered NFS server IP. Override with a Memorystore for Redis instance for production reliability. Example: `"10.128.0.10"`. |
 | `redis_port` | `"6379"` | Redis TCP port string. |
-| `redis_auth` | `""` | Redis AUTH password. Sensitive — never stored in state in plaintext. Set for Memorystore instances with AUTH enabled. |
+| `redis_auth` | `""` | Redis AUTH password. Hidden in plans and logs, but a copy can be stored in the Terraform state. Set for Memorystore instances with AUTH enabled. |
 
 **Validating Redis connectivity:**
 

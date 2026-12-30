@@ -403,6 +403,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+
 ### Group 9 — NFS Instance & Custom SQL
 
 | Variable | Default | Description |
@@ -428,6 +430,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `nfs_mount_path` | `/data` | Must match Node-RED's native data directory. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Data bucket / additional buckets / GCS Fuse mounts. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
+
+On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
 
 ### Group 12 — Credential Secret
 

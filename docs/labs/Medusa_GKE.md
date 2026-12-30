@@ -112,19 +112,22 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its address:
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   A new certificate can take up to an hour. Until then `https` does not answer; use
+   `kubectl port-forward` to the Service if you do not want to wait.
 
 2. Confirm the service is healthy:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/health"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # expect 200
    ```
 
 3. Retrieve the auto-created admin credentials from Secret Manager — unlike
@@ -139,10 +142,10 @@ export REGION="us-central1"           # the region you deploy into
      --secret="$ADMIN_SECRET" --project="$PROJECT")
    echo "Admin password: $ADMIN_PASSWORD"
    # Admin email is whatever admin_email was set to at deploy time
-   # (default: admin@techequity.cloud)
+   # (default: admin@example.com)
    ```
 
-4. Open `http://${EXTERNAL_IP}/app` in a browser — Medusa serves its built-in
+4. Open `$URL/app` in a browser — Medusa serves its built-in
    Admin UI from the same process and port as the API. Sign in with the
    retrieved email/password.
 
@@ -178,7 +181,7 @@ export REGION="us-central1"           # the region you deploy into
    (~10 minutes for the build step) from source, followed by a rolling
    update of the pods. `application_version` itself doesn't even select what
    gets rebuilt (the Dockerfile has no `ARG` consuming it); only
-   `MEDUSA_STARTER_REF` (fixed to the `main` branch of `dtc-starter`)
+   `MEDUSA_STARTER_REF` (a fixed commit of `dtc-starter`)
    determines what code is pulled.
 
 4. **Manage secrets and jobs:**
@@ -192,11 +195,18 @@ export REGION="us-central1"           # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. medusademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^medusa" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -263,9 +273,9 @@ platform-level diagnostics and do not change with Medusa releases.
   hang with no diagnosable cause from logs alone, GKE's `kubectl exec` shell
   access is a genuine advantage — `kubectl exec <pod> -- ps aux` can show
   whether a slow boot step is still genuinely progressing or has stalled.
-- **Pending pod / no external IP:** check `kubectl describe pod` events for
-  resource or quota issues, and confirm the LoadBalancer Service has an
-  assigned IP.
+- **Pending pod / no address:** check `kubectl describe pod` events for
+  resource or quota issues, and confirm the Gateway has an address
+  (`kubectl get gateway -n "$NS"`).
 
 See the Configuration Guide's *Configuration Pitfalls* section for
 setting-specific gotchas.
@@ -282,8 +292,8 @@ conflict with the Terraform state), use **Purge** instead (from the same **Delet
 deployment from RAD's records **without** destroying the cloud resources (it
 makes RAD forget the deployment). This removes everything the module created —
 the Kubernetes workload and namespace, Cloud SQL database, Secret Manager
-secrets, and Artifact Registry images (plus any GCS bucket, if
-`enable_gcs_storage` was enabled). Resources owned by **Services_GCP** (the
+secrets, Artifact Registry images, and the storage bucket with every uploaded
+product picture in it. Copy the pictures out first if you want to keep them. Resources owned by **Services_GCP** (the
 VPC, GKE cluster, shared Cloud SQL, registry) are managed separately and are
 not removed here.
 

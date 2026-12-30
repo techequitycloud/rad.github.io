@@ -30,7 +30,7 @@ By the end of this lab you will be able to:
 
 - Deploy the module from the RAD platform and locate the resources it provisions.
 - Connect to the GKE cluster and access the running workload.
-- Complete the first-run setup wizard and perform day-2 operations.
+- Sign in as the administrator and perform day-2 operations.
 - Observe the workload with Cloud Logging and Cloud Monitoring.
 - Diagnose and resolve the most common deployment and runtime issues.
 - Tear the deployment down cleanly.
@@ -69,9 +69,10 @@ export REGION="us-central1"           # the region you deploy into
 2. The platform deploys the workload into the GKE Autopilot cluster, provisions a
    Cloud SQL (PostgreSQL 15) instance with **two databases** (the metadata DB and the
    ToolJet Database) and their Secret Manager secrets (`SECRET_KEY_BASE`,
-   `LOCKBOX_MASTER_KEY`, `PGRST_JWT_SECRET`, and the database password), builds the
-   container image, and runs a one-shot database-initialisation job (creating both
-   databases and the `CREATEROLE` app role). First deploys take roughly **20–35
+   `LOCKBOX_MASTER_KEY`, `PGRST_JWT_SECRET`, the administrator's password, and the
+   database password), builds the container image, and runs two one-shot jobs: `db-init`
+   (creates both databases and the `CREATEROLE` app role) and `tooljet-prepare` (creates the
+   administrator before the site is public). First deploys take roughly **20–35
    minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -89,28 +90,38 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Task 2 — Access & verify [Manual]
 
-1. Confirm the workload is running and find its external address:
+1. Confirm the workload is running and find its public address. The site is behind a
+   Gateway with an HTTPS certificate for a `nip.io` host name (`enable_custom_domain = true`),
+   and the Service is `ClusterIP`:
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get pods,svc,gateway -n "$NS"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
+
+   After a first deploy the certificate can take up to an hour to become active.
 
 2. Confirm the service is healthy. ToolJet exposes a public health endpoint that
    returns 200 once the server has finished its on-boot migrations and is listening:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' "http://${EXTERNAL_IP}/api/health"   # expect 200
+   curl -s -o /dev/null -w '%{http_code}\n' "$URL/api/health"   # expect 200
    ```
 
-3. Open `http://${EXTERNAL_IP}` (or the provisioned `nip.io` HTTPS host) in a
-   browser. On first visit ToolJet presents a **setup wizard** — because
-   `DISABLE_SIGNUPS = "true"` ships on, this is the only way to create the first
-   account. Fill in your name, email, and a password to create the initial **admin
-   user and workspace**; you then land in the ToolJet app builder. There is no
-   pre-seeded admin credential in Secret Manager.
+3. Read the administrator's password. The `tooljet-prepare` job created the
+   administrator and the workspace "My workspace"; there is no setup wizard, and nobody
+   can register (`DISABLE_SIGNUPS = "true"`). The password is in the secret
+   `secret-<tenant><hash>-tooljet-admin-password` (output `admin_password_secret`):
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~tooljet.*-admin-password" --format="value(name.basename())" --limit=1)"; echo
+   ```
+
+   Open `$URL` in a browser and sign in with the email in `admin_email` (default
+   `admin@example.com`) and that password. You land in the ToolJet app builder.
 
 ---
 
@@ -129,7 +140,8 @@ export REGION="us-central1"           # the region you deploy into
    affinity (`ClientIP`) is set by default to keep the multiplayer editor's WebSocket
    connections pinned to one pod.
 
-3. **Update the application version** by changing the version input in the RAD platform
+3. **Update the application version** by changing `application_version` in the RAD platform
+   (the default `latest` means one tested build and does not move on its own; take a backup first)
    and applying it via **Update**; a new image builds and a rolling update replaces the pods.
    The entrypoint re-runs `db:migrate:prod`, so schema changes are applied on boot.
 
@@ -138,13 +150,15 @@ export REGION="us-central1"           # the region you deploy into
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~tooljet"
-   kubectl get jobs -n "$NS"          # DB-init and any scheduled jobs
+   kubectl get jobs -n "$NS"          # db-init, tooljet-prepare and any scheduled jobs
    ```
 
 5. **Open a database session** for inspection or maintenance (note the two databases):
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # The role and the metadata database are tenant-prefixed (e.g. tooljetdemo426161cf).
    # The second "ToolJet Database" is a literal name (ToolJet_Common's tooljet_db_name),
    # so it is excluded from the metadata-DB lookup below and used verbatim.
@@ -152,8 +166,13 @@ export REGION="us-central1"           # the region you deploy into
      --format="value(name)" --filter="name~^tooljet" --limit=1)
    DB_NAME=$(gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^tooljet AND name!=tooljet_db" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database="$DB_NAME" --project="$PROJECT"
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --database=tooljet_db --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database $DB_NAME, user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
+   echo "The other database: tooljet_db, same user"
    ```
 
 ---
@@ -196,6 +215,8 @@ platform-level diagnostics and do not change with ToolJet releases.
   the app user.
 - **`permission denied to create role` when creating a workspace:** the app role is
   missing the `CREATEROLE` attribute — re-run the `db-init` job.
+- **`the site has no users yet` in the log:** ToolJet does not start without an
+  administrator. Read the `tooljet-prepare` job's log, then deploy again.
 - **Pod binds the wrong port / probe never passes:** confirm `PORT` resolves to 80
   (the entrypoint defaults it); ToolJet's built-in default is 3000, which the
   Service/probes do not target.
@@ -206,8 +227,8 @@ platform-level diagnostics and do not change with ToolJet releases.
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pending pod / no external IP:** check `kubectl describe pod` events for resource
-  or quota issues, and confirm the LoadBalancer Service has an assigned IP.
+- **Pending pod / no public address:** check `kubectl describe pod` events for resource
+  or quota issues, and confirm the Gateway has an address (`kubectl get gateway -n "$NS"`).
 
 See the Configuration Guide's *Configuration Pitfalls* section for setting-specific
 gotchas (including the critical rule never to rotate `LOCKBOX_MASTER_KEY` after first
@@ -228,8 +249,8 @@ Cloud SQL, registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (two PostgreSQL 15 databases), secrets, and runs DB init |
-| 2 — Access & verify | Manual | Connect to the cluster; health check passes; complete the setup wizard to create the admin + workspace |
+| 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (two PostgreSQL 15 databases), secrets, runs DB init and creates the administrator |
+| 2 — Access & verify | Manual | Connect to the cluster; health check passes; sign in as the administrator |
 | 3 — Operate | Manual | Inspect workload, scale, update version, manage secrets, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod, PostgREST/role, migration, database, init-job, and scheduling issues |

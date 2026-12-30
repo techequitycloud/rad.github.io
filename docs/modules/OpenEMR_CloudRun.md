@@ -451,10 +451,10 @@ specific to or notable for OpenEMR are listed; every other input is inherited fr
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). **Do not disable for HIPAA-regulated deployments.** |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` | `false` | Restore from a backup on deploy. |
+| `enable_backup_import` | `false` | Restore from a backup on deploy. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `backup_source` | `gcs` | Import source: `gcs` or `gdrive`. |
 | `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket; with `backup_source = "gdrive"` the file ID on Google Drive. An archive made by this module's backup job brings back the database and the files (set `backup_format = "auto"`). Read only when `enable_backup_import = true`. |
-| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with the **content** of its `sites` folder: the folder `default` must be at the top of the zip, not inside a folder `sites`, or OpenEMR does not start. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
+| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with its `sites` folder, or with the content of that folder. It must hold `default/sqlconf.php`; without that file the job stops and changes nothing. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
 | `backup_format` | `sql` | Backup file format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, or `zip`. |
 
 ### Group 8 — CI/CD & Binary Authorization
@@ -463,6 +463,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
 
 ### Group 9 — NFS Instance & Custom SQL
 
@@ -584,7 +586,7 @@ running resources.
 | `execution_environment` | `gen2` | Critical | `gen1` does not support NFS mounts; the service fails to start. |
 | `database_type` | `MYSQL_8_0` | Critical | OpenEMR requires MySQL; PostgreSQL or `NONE` breaks the installer and all PHP database calls. |
 | `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. **Restores only into an empty database,** so restore into a new site. On a site with data the import stops, nothing is changed, and the update fails; the error in the job's log names the one-time permission that replaces the data on purpose. |
 | `backup_schedule` | `0 2 * * *` | Critical | Disabling backups for an EHR containing PHI is a HIPAA compliance violation. |
 | `startup_probe` | TCP (default) | High | An HTTP probe fails during the first-boot installation phase when Apache has not yet started fully, causing Cloud Run to restart the container before setup completes. |
 | `enable_redis` | `true` | High | Multiple instances with isolated PHP session stores cause session loss and login failures for clinical users. |

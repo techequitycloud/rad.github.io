@@ -91,9 +91,9 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/api/heartbeat"   # expect {"ok":true}
    ```
 
-2. Open `$SERVICE_URL` in a browser. Sign in with the default credentials
-   (`admin` / `umami`) and **change the password immediately** — these defaults are
-   publicly known. Umami's own product documentation covers the dashboard and tracking
+2. Open `$SERVICE_URL` in a browser. Sign in as `admin` with the password the
+   deployment generated: `gcloud secrets versions access latest --secret=<admin_password_secret>`
+   (the secret's name is in the deployment's outputs). Umami's own product documentation covers the dashboard and tracking
    features.
 
 ---
@@ -124,11 +124,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. umamidemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^umami" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -201,7 +208,7 @@ separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL), secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes at `/api/heartbeat`; sign in and change default password |
+| 2 — Access & verify | Manual | Health check passes at `/api/heartbeat`; sign in with the generated password |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, build, and IAM issues |

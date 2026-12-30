@@ -66,7 +66,7 @@ export REGION="us-central1"          # the region you deploy into
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (PostgreSQL 15)
    database with its Secret Manager secrets (`SECRET_KEY_BASE` and the database
-   password), a Cloud Filestore NFS instance for attachment storage, builds the
+   password), a shared network folder (NFS) for attachment storage, builds the
    container image, and runs the two initialization jobs — `db-init` (role +
    database) then `db-migrate` (`rake db:migrate db:seed`, which builds the schema
    and seeds the default admin). First deploys take roughly **25–40 minutes**
@@ -97,8 +97,9 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/health_checks/default"   # expect "PASSED" / HTTP 200
    ```
 
-2. Open `$SERVICE_URL` in a browser. Sign in with the seeded credentials
-   **`admin` / `admin`** — OpenProject immediately forces you to set a new admin
+2. Open `$SERVICE_URL` in a browser. Sign in as **`admin`** with the password
+   the deployment generated (`gcloud secrets versions access latest --secret=<admin_password_secret>`;
+   the secret's name is in the deployment's outputs) — OpenProject immediately forces you to set a new admin
    password. Set a strong one and store it in your password manager. After that,
    create your first project and confirm work packages, the wiki, and attachments
    work (attachments are written to the NFS mount).
@@ -119,13 +120,14 @@ export REGION="us-central1"          # the region you deploy into
    the module owns the service spec, so scaling is a configuration change, not a
    manual `gcloud` edit (a manual edit would be reverted on the next apply). Note
    that OpenProject keeps `cpu_always_allocated = true` and `min_instance_count = 1`
-   by default so the in-process `good_job` worker and cron keep running between
+   by default so the background worker, which also runs the schedule, keeps running between
    requests.
 
 3. **Update the application version** by changing the version input in the RAD platform
    and applying it via **Update**; a new image builds, the `db-migrate` job runs any
-   new migrations, and a new revision rolls out. OpenProject publishes numeric major
-   tags only — pin to a specific major (e.g. `16`) rather than `latest`.
+   new migrations, and a new revision rolls out. OpenProject publishes no `latest`
+   tag; `latest` here means the tested release `16.6.10`. To upgrade, set the exact
+   tag of the newer release.
 
 4. **Manage secrets and backups:**
 
@@ -137,11 +139,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. openprojectdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^openproject" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -215,7 +224,7 @@ are managed separately and are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (PostgreSQL 15), secrets, Filestore, and runs `db-init` + `db-migrate` |
-| 2 — Access & verify | Manual | Health check passes; sign in as `admin`/`admin` and set a new password |
+| 2 — Access & verify | Manual | Health check passes; sign in as `admin` with the generated password and set a new one |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/backups, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, migration, database, NFS, build, and IAM issues |

@@ -72,11 +72,11 @@ export REGION="us-central1"          # the region you deploy into
    status page with real-time logs.
 
 2. The platform builds and pushes the custom chibisafe-server image (pinned to
-   `v6.5.5` unless you set a specific version), provisions the Cloud Run v2
+   `v6.7.0` unless you set a specific version), provisions the Cloud Run v2
    service, and always provisions a `storage` Cloud Storage bucket mounted at
    `/data` via GCS Fuse. No Cloud SQL instance is created — `database_type` is
-   fixed to `NONE`. If `enable_api_key = true`, a random admin-password secret
-   is also created in Secret Manager. There is no database to provision, so
+   fixed to `NONE`. A random admin-password secret is also created in Secret
+   Manager (`enable_api_key = true`, the default). There is no database to provision, so
    first deploys typically take **10–20 minutes** (the custom image build
    dominates).
 
@@ -110,12 +110,9 @@ export REGION="us-central1"          # the region you deploy into
    login, uploads, albums). The REST API is at `$SERVICE_URL/api` (the module's
    `api_url` output), which is what ShareX-style clients point at.
 
-3. **Admin credential:** log in to the dashboard as `admin`. By default
-   (`enable_api_key = false`) the first-run administrator account uses
-   Chibisafe's upstream default password (`admin`) — change it immediately
-   after first login. To avoid the well-known default entirely, redeploy with
-   `enable_api_key = true`; the module then generates a random value, stores it
-   in Secret Manager and injects it as `ADMIN_PASSWORD`. Retrieve it with:
+3. **Sign in as the administrator.** The owner account is `admin`. Its password is
+   generated (`enable_api_key = true`, the default) and kept in Secret Manager.
+   Read it, sign in to the dashboard, and change it there if you like:
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~chibisafe AND name~api-key"
@@ -227,7 +224,7 @@ setting-specific gotchas (including the persistence-model risk, the
 
 On the **Deployments** page, open the deployment and click the **Trash** icon (**Delete**). Delete runs `terraform destroy` and is irreversible (the deployment record is retained for history). If a deployment is stuck and the RAD platform can no longer manage it (for example after manual changes that conflict with the Terraform state), use **Purge** instead (from the same **Delete** dialog) — it removes the deployment from RAD's records **without** destroying the cloud resources (it makes RAD forget the deployment). This removes everything the module created — the Cloud Run service,
 the Cloud Storage data bucket (SQLite database, uploads, and logs), and the
-optional admin-password secret. There is no Cloud SQL database to remove — none
+admin-password secret. There is no Cloud SQL database to remove — none
 was ever created. Resources owned by **Services_GCP** (the VPC, Artifact
 Registry) are managed separately and are not removed here.
 
@@ -237,8 +234,8 @@ Registry) are managed separately and are not removed here.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module builds the custom image and provisions Cloud Run, a GCS data bucket (`/data` via GCS Fuse), and an optional admin secret — no Cloud SQL |
-| 2 — Access & verify | Manual | Health check at `/api/health` passes; the Chibisafe web UI loads at `/`; log in as `admin` and change the password |
+| 1 — Deploy | Automated | Module builds the custom image and provisions Cloud Run, a GCS data bucket (`/data` via GCS Fuse), and an admin-password secret — no Cloud SQL |
+| 2 — Access & verify | Manual | Health check at `/api/health` passes; the Chibisafe web UI loads at `/`; sign in as `admin` with the generated password |
 | 3 — Operate | Manual | Inspect revisions, update version, manage the admin secret, inspect SQLite/uploads/logs on the bucket; never scale past 1 instance |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and optional uptime check |
 | 5 — Troubleshoot | Manual | Diagnose probe-path, upload-size, GCS Fuse write-safety, ingress, IAM, and build issues |

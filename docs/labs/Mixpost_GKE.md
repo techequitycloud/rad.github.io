@@ -70,10 +70,11 @@ export REGION="us-central1"           # the region you deploy into
 
 2. The platform deploys the workload into the GKE Autopilot cluster (the prebuilt
    `inovector/mixpost` image — no custom build), provisions a Cloud SQL
-   (MySQL 8.0) database with its Secret Manager secrets (the Laravel `APP_KEY`
-   and the database password), a Cloud Storage bucket, mirrors the prebuilt
-   image into Artifact Registry, and runs a one-shot `db-init` job that creates
-   the application database and user via the Cloud SQL Auth Proxy sidecar. First
+   (MySQL 8.0) database with its Secret Manager secrets (the Laravel `APP_KEY`,
+   the first account's password and the database password), a Cloud Storage
+   bucket, mirrors the prebuilt image into Artifact Registry, and runs two
+   one-shot jobs: `db-init` creates the application database and user via the
+   Cloud SQL Auth Proxy sidecar, and `first-account` creates the first account. First
    deploys take roughly **15–30 minutes** (Cloud SQL creation dominates).
 
 3. Connect to the cluster and discover the namespace with name-agnostic filters:
@@ -95,9 +96,9 @@ export REGION="us-central1"           # the region you deploy into
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
    The pod-level startup and liveness probes are both **TCP on port 80**
@@ -108,15 +109,19 @@ export REGION="us-central1"           # the region you deploy into
 2. Confirm the service responds:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 200 or 302
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # expect 200 or 302
    ```
 
-3. Open `http://${EXTERNAL_IP}` in a browser and sign in. Mixpost's admin account
-   is **seeded by the image itself** and is not configurable through this
-   module — the `mixpost_admin_email` input is declared but not currently
-   injected into the running container. Use the image's documented default
-   first-login credentials (`admin@example.com` / `changeme`) and **change the
-   password immediately** after first login.
+3. Open `$URL` in a browser and sign in. The job `first-account` created
+   the only account before the site was public: the email is the input
+   `mixpost_admin_email` (default `admin@example.com`) and the password is
+   generated. Read it (the output `admin_password_secret` names the secret), and
+   change it after the first sign-in:
+
+   ```bash
+   gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" --filter="name~mixpost.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
 
 ---
 
@@ -132,6 +137,9 @@ export REGION="us-central1"           # the region you deploy into
 2. **Scale** by changing the min/max instance inputs and clicking **Update** on the deployment details page —
    the module owns the workload spec, so scaling is a configuration change, not a
    manual `kubectl scale` (a manual edit would be reverted on the next apply).
+   The maximum is 1 by default: every container runs Mixpost's scheduler and
+   queue workers, so with more than one a scheduled post can be handled more
+   than once. Raise `max_instance_count` only if you accept that.
    Session affinity (`ClientIP`) is set by default to keep a client routed to the
    same pod. Because the workload is NFS-backed, updates roll out with the
    `Recreate` strategy (the old pod is terminated before the new one starts) to
@@ -160,11 +168,18 @@ export REGION="us-central1"           # the region you deploy into
 6. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. mixpostdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^mixpost" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -216,9 +231,12 @@ platform-level diagnostics and do not change with Mixpost releases.
 - **Pending pod / no external IP:** check `kubectl describe pod` events for resource
   or quota issues, and confirm the LoadBalancer Service has an assigned IP
   (`reserve_static_ip = true` keeps it stable across redeploys).
-- **Login credentials unknown / "admin account not configured":** the admin
-  account is seeded by the image itself, not by this module's
-  `mixpost_admin_email` variable — use the image's documented default credentials.
+- **Login credentials unknown:** the job `first-account` creates the account
+  `mixpost_admin_email` with the generated password (Task 2). It does nothing on a
+  site that already has an account, and the secret does not follow a password you
+  change in Mixpost.
+- **The site does not start and its log says it has no account:** the job
+  `first-account` failed. Read its log, then run **Update** again.
 - **Image pull errors:** confirm the mirrored image exists in Artifact Registry
   and the node service account can pull it.
 
@@ -244,7 +262,7 @@ are not removed here.
 | Task | Type | Outcome |
 |---|---|---|
 | 1 — Deploy | Automated | Module deploys the GKE workload, Cloud SQL (MySQL 8.0), secrets, storage bucket, and runs `db-init` via the Auth Proxy sidecar |
-| 2 — Access & verify | Manual | Connect to the cluster; TCP probes healthy; sign in with the image's default admin credentials and change the password |
+| 2 — Access & verify | Manual | Connect to the cluster; TCP probes healthy; sign in as `mixpost_admin_email` with the generated password and change it |
 | 3 — Operate | Manual | Inspect workload, scale, update version, confirm always-on scheduling, manage secrets/storage, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and (optional) uptime check |
 | 5 — Troubleshoot | Manual | Diagnose pod probe, `db-init`, database, scheduling, and image-pull issues |
