@@ -65,7 +65,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. Stirling-PDF itself holds no database, so for a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. Stirling-PDF itself holds no database, so for a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -208,6 +208,9 @@ Stirling-PDF login configuration needed.
 
 See [App_CloudRun](App_CloudRun.md) for the IAP wiring.
 
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
+
 ### F. Cloud Logging & Monitoring
 
 Container logs flow to Cloud Logging; Cloud Run metrics flow to Cloud Monitoring,
@@ -316,7 +319,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 ### Group 7 — Backup & Restore
 
 Stirling-PDF is stateless, so backup inputs (`backup_schedule`,
-`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`,
+`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_file`,
 `backup_format`) have no application data to protect. Left at defaults.
 
 ### Group 8 — CI/CD & Binary Authorization

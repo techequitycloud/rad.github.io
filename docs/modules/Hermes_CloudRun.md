@@ -79,12 +79,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Hermes and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Hermes and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -159,6 +159,15 @@ deployment wires together a deliberately small set of Google Cloud services:
   warns when none is supplied.
 - **No init jobs, no database bootstrap** — first boot only initialises
   `/opt/data` on the NFS share.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 

@@ -181,7 +181,6 @@ A custom-mode VPC with one subnet (secondary ranges for pods and services), fire
   ```bash
   kubectl get all -n istio-system
   istioctl version
-  istioctl verify-install
   istioctl proxy-status            # all proxies synced to the control plane
   istioctl analyze -A              # configuration validation
   ```
@@ -262,12 +261,16 @@ Cluster system and workload logs flow to Cloud Logging; cluster and Managed Prom
 **Ambient mode (`install_ambient_mesh = true`):**
 
 - Istio is installed with the `ambient` profile plus a LoadBalancer Ingress Gateway, and a resource quota is applied to protect node-critical pods.
-- A `ztunnel` DaemonSet provides per-node L4 mTLS. The `default` namespace is labelled `istio.io/dataplane-mode=ambient` and a waypoint proxy is applied to it for L7 policy. Enrolment requires **no pod restart**.
+- A `ztunnel` DaemonSet provides per-node L4 mTLS. The `default` namespace is labelled `istio.io/dataplane-mode=ambient` and a waypoint proxy is applied to it and enrolled (`istio.io/use-waypoint=waypoint`), so HTTP traffic between services passes through it and L7 policy takes effect. Enrolment requires **no pod restart**.
 
 **Runtime notes:**
 
 - **Ingress IP.** After install, the Ingress Gateway's external IP takes 1–2 minutes to appear. The deploy logs print it; read it any time with `kubectl get svc istio-ingressgateway -n istio-system`. The module's `external_ip` output is best-effort and commonly reports `IP not available` — use the Service instead.
 - **No sample application.** Although a `deploy_application` toggle is present, the current module does not provision a demo workload. Deploy your own services (or the Istio Bookinfo sample bundled with the downloaded Istio release) into the already-labelled `default` namespace to exercise traffic management, mTLS, and authorization policies.
+- **Switching modes.** Changing `install_ambient_mesh` on an existing deployment removes the old mesh completely and then installs the other one. The mesh is down for a few minutes, the Ingress Gateway can get a new IP, and your own Istio objects (gateways, routes, policies) are deleted with the old installation: apply them again. Restart your workloads afterwards (`kubectl rollout restart deployment -n default`), because pods keep the sidecar of the old mesh, or lack one, until they are recreated.
+- **Updating the Istio version.** Changing `istio_version` on an existing deployment works like a switch of modes: the old installation is removed, then the new one is installed. The Update itself takes about three minutes, but your sites stay unreachable until you have applied your own Istio objects again and restarted your workloads. The Ingress Gateway gets a new IP, so change any DNS record that points to the old one.
+- **Deployments still on Istio 1.30.3.** Istio closed its old image registry (`registry.istio.io`, `gcr.io/istio-release`) for good in December 2026. The module now takes Istio's images from Docker Hub, but an installation of 1.30.3 made earlier still asks the old address: it runs on, and fails with `ImagePullBackOff` as soon as a node is replaced. Set `istio_version` to `1.32.2` and click **Update**. An Update that leaves the version unchanged does not reinstall Istio.
+- **Tracing.** Every request is traced and sent to Jaeger, which keeps traces in memory only. That suits a lab; for a busy mesh lower `randomSamplingPercentage` in the `mesh-default` `Telemetry` object in `istio-system`.
 - **Permissive mTLS by default.** The mesh accepts both plaintext and mTLS traffic until you apply a `STRICT` `PeerAuthentication` policy — intentional for incremental adoption.
 - **Teardown.** Destroy runs a graceful uninstall that removes waypoints/labels, the observability add-ons, the Istio installation, and the `istio-system` namespace before the cluster and network are torn down. Cleanup steps are best-effort and never block the destroy.
 
@@ -308,7 +311,7 @@ Grouped exactly as they appear on the deployment platform. Module-metadata setti
 
 | Variable | Default | Description |
 |---|---|---|
-| `istio_version` | `1.30.3` | Open-source Istio version to install (major.minor.patch). Must be supported by the chosen release channel. |
+| `istio_version` | `1.32.2` | Open-source Istio version to install (major.minor.patch). Must be supported by the chosen release channel. |
 | `install_ambient_mesh` | `false` | `false` installs sidecar mode (Envoy per pod); `true` installs ambient mode (per-node ztunnel + optional waypoints). |
 
 ---
@@ -332,8 +335,8 @@ Grouped exactly as they appear on the deployment platform. Module-metadata setti
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `pod_cidr_block` / `service_cidr_block` / `ip_cidr_ranges` | non-overlapping ranges | Critical | Overlapping secondary ranges (with each other or peered/on-prem networks) break cluster creation or cause routing conflicts that are hard to undo. |
-| `install_ambient_mesh` | chosen once at deploy | High | The mode is fixed at install time; switching between sidecar and ambient after deploy requires tearing the mesh down and reinstalling. |
-| `istio_version` | a real released tag (e.g. `1.30.3`) | High | An unavailable or unsupported version fails the `istioctl` download/install, leaving the cluster without a mesh. |
+| `install_ambient_mesh` | chosen once at deploy | High | Changing it later removes the mesh and installs the other one: plan for a few minutes without service, and see "Switching modes" above. |
+| `istio_version` | a real released tag (e.g. `1.32.2`) | High | An unavailable or unsupported version fails the `istioctl` download/install, leaving the cluster without a mesh. |
 | `create_cluster` / `gke_cluster` | match the real target | High | With `create_cluster = false`, an incorrect `gke_cluster` name fails the existing-cluster lookup and the install aborts. |
 | `create_network` with existing network | correct `network_name` / `subnet_name` | High | A wrong existing network/subnet name fails the lookup, or places the cluster in an unintended network. |
 | Ingress IP expectations | read from the Service, not `external_ip` | Medium | Relying on the `external_ip` output (often `IP not available`) causes confusion; the LoadBalancer IP is always on the `istio-ingressgateway` Service. |

@@ -87,7 +87,8 @@ is not wired into `initialization_jobs` by default.)
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -132,7 +133,7 @@ correctly on first boot:
 - **Port** — `SERVER_PORT = "8080"` (Tolgee's Spring Boot HTTP listener).
 - **Embedded DB** — `TOLGEE_POSTGRES_AUTOSTART_ENABLED = "false"` (use external Cloud SQL).
 - **Initial owner** — `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (default
-  `admin@techequity.cloud`); the matching password is injected from Secret Manager.
+  `admin@example.com`); the matching password is injected from Secret Manager.
 - **Auth** — `TOLGEE_AUTHENTICATION_ENABLED = "true"` enables native email/password auth;
   operators can enable additional providers (Google/OAuth2/SSO) post-deploy.
 

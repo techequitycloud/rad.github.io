@@ -92,11 +92,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Navidrome and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Navidrome and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -143,7 +143,7 @@ services than a typical database-backed app:
 | Music library | Operator-supplied GCS FUSE volume or Cloud Filestore (NFS) at `/music` | Read-only source audio files; not provisioned automatically |
 | Object storage | Cloud Storage | A `storage` bucket is always created but sits **unmounted** while the default block PVC handles `/data` |
 | Secrets | Secret Manager | An auto-generated admin password (`ND_DEVAUTOCREATEADMINPASSWORD`), injected as a native Kubernetes Secret |
-| Ingress | Kubernetes Gateway API / ClusterIP | No `LoadBalancer` by default — internal-only until a custom domain or `service_type` change is configured |
+| Ingress | Kubernetes Gateway API / ClusterIP | Public by default through a Gateway with HTTPS on `<reserved-ip>.nip.io`; own domain optional |
 
 **Sensible defaults worth knowing up front:**
 
@@ -160,7 +160,7 @@ services than a typical database-backed app:
   the tight `SSD_TOTAL_GB` regional quota documented in this repo's storage
   conventions. Navidrome's data directory is metadata/index-sized, not
   bulk-media-sized, so SSD is reasonable here — but on a quota-constrained project
-  consider `-var stateful_pvc_storage_class=standard` (HDD `pd-standard`) if you hit
+  consider `-var stateful_pvc_storage_class=rad-hdd-rwo` (HDD `pd-standard`) if you hit
   `Quota 'SSD_TOTAL_GB' exceeded` across a wider campaign of stateful apps.
 - **The music library is not mounted automatically.** `ND_MUSICFOLDER=/music` is set
   as an env var, but no volume is attached to `/music` out of the box — you must add
@@ -170,11 +170,9 @@ services than a typical database-backed app:
 - **Single replica by default.** `min_instance_count = 1`, `max_instance_count = 1`.
   Navidrome serves one shared SQLite library from one PVC; there is no
   multi-writer/clustering mode, so do not scale beyond 1.
-- **No external ingress by default.** `service_type = "ClusterIP"` and
-  `enable_custom_domain = true` but with an empty `application_domains` list — so
-  out of the box Navidrome is reachable only inside the cluster/VPC. Set
-  `application_domains` (Gateway + managed cert) or switch `service_type` to
-  `LoadBalancer` to expose it externally.
+- **Public by default.** `enable_custom_domain = true` creates a public Gateway with HTTPS. Without
+  `application_domains` it uses the address `<reserved-ip>.nip.io`. To keep the site internal, set
+  `enable_custom_domain = false` and `service_type = "ClusterIP"`; `ClusterIP` alone is not enough.
 - **Admin account is auto-created.** `enable_admin_password = true` generates a
   random password, stores it in Secret Manager, and injects it as
   `ND_DEVAUTOCREATEADMINPASSWORD` so Navidrome creates the `admin` user on first
@@ -204,7 +202,7 @@ requests.
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot scheduling and the
@@ -223,7 +221,7 @@ unaffected, since `/music` is a separate, operator-supplied mount).
 - **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
-  kubectl describe pvc -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pvc -n "$NAMESPACE" -l app=<application-name>
   gcloud compute disks list --project "$PROJECT" --filter="name~<service-name>"
   ```
 
@@ -244,7 +242,7 @@ with the Cloud Run variant but sits unmounted while the block PVC serves `/data`
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~<service-name>"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- ls /music
   ```
 
@@ -270,12 +268,9 @@ integration used by other apps' secrets.
 
 ### E. Networking & ingress
 
-By default `service_type = "ClusterIP"` and `application_domains` is empty, so
-Navidrome is reachable only from inside the VPC/cluster
-(`http://<service>.<namespace>.svc.cluster.local`). Set `application_domains` (with
-`enable_custom_domain = true`, already the module default) to provision a
-Kubernetes Gateway with a managed TLS certificate, or switch `service_type` to
-`LoadBalancer` for a plain external IP.
+By default a public Gateway with HTTPS on `<reserved-ip>.nip.io` leads to the site
+(`enable_custom_domain = true`); the Service behind it is `ClusterIP`. Set `application_domains`
+for your own domain. To keep the site internal, set `enable_custom_domain = false` and `service_type = "ClusterIP"`.
 
 - **Console:** Kubernetes Engine → Services & Ingress; Network services → Load
   balancing; VPC network → IP addresses.
@@ -344,9 +339,15 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `navidrome` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `deluan/navidrome` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`0.54.3`) at build time. |
+| `application_version` | `latest` | `deluan/navidrome` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`0.54.5`) at build time. |
 | `application_display_name` | `Navidrome Music Server` | Human-readable name shown in the platform UI. |
 | `enable_admin_password` | `true` | Auto-generates the admin password and creates the `admin` user on first boot via `ND_DEVAUTOCREATEADMINPASSWORD`. Set `false` to use the first-run web wizard instead. |
+
+> **Before the update to 0.54.5.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version 0.54.3 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "0.54.3"` and restore
+> that backup into it. This way back has not been tried.
+> The update of an old site was tested on Cloud Run, not on GKE.
 
 ### Group 4 — Runtime & Scaling
 
@@ -363,7 +364,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `workload_type` | `null` → `StatefulSet` | Auto-resolves to `StatefulSet` because `stateful_pvc_enabled = true`. |
-| `service_type` | `LoadBalancer` | Externally reachable by default — an external IP is provisioned. Set `ClusterIP` for internal-only access, in which case reach it via a custom domain or `kubectl port-forward`. |
+| `service_type` | `LoadBalancer` | Externally reachable by default — an external IP is provisioned. For internal access only, set `ClusterIP` and `enable_custom_domain = false`, and use `kubectl port-forward`. |
 | `session_affinity` | `None` | No sticky routing needed with a single replica. |
 
 ### Group 7 — StatefulSet / PVC
@@ -373,7 +374,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Provisions a real block PVC at `/data` — required so `gcsfuse` never backs the embedded SQLite DB. |
 | `stateful_pvc_size` | `20Gi` | Sized for the SQLite DB, metadata cache, and search index (not the music library, which mounts separately). |
 | `stateful_pvc_mount_path` | `/data` | Must match Navidrome's `ND_DATAFOLDER`. |
-| `stateful_pvc_storage_class` | `standard-rwo` | SSD Balanced PD by default; switch to `standard` (HDD) if `SSD_TOTAL_GB` quota is constrained. |
+| `stateful_pvc_storage_class` | `standard-rwo` | SSD Balanced PD by default; switch to `rad-hdd-rwo` (HDD) if `SSD_TOTAL_GB` quota is constrained. |
 | `stateful_fs_group` | `3000` | Matches the Navidrome Helm chart's UID 1000/GID 2000 convention, ensuring the PVC is group-writable. |
 
 ### Group 13 — NFS Storage
@@ -449,11 +450,11 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `stateful_pvc_enabled` | `true` | Critical | Disabling it (or otherwise backing `/data` with `gcsfuse`) risks corrupting SQLite's write-locking model — DB corruption, lost library metadata. |
-| `stateful_pvc_storage_class` | `standard-rwo` (or `standard` under quota pressure) | High | SSD draws the tight `SSD_TOTAL_GB` regional quota; a wide campaign of stateful apps can exhaust it — switch to HDD `standard` if so. |
+| `stateful_pvc_storage_class` | `standard-rwo` (or `rad-hdd-rwo` under quota pressure) | High | SSD draws the tight `SSD_TOTAL_GB` regional quota; a wide campaign of stateful apps can exhaust it — switch to HDD `rad-hdd-rwo` if so. |
 | `max_instance_count` | `1` | Critical | Navidrome has no multi-writer SQLite mode; scaling beyond 1 risks concurrent writes to the same PVC and DB corruption. |
 | `/music` volume (`gcs_volumes` or `enable_nfs`) | Configure explicitly | High | Nothing is mounted at `/music` by default — the library scan finds no files and Navidrome serves an empty catalogue until a volume is added. |
 | `enable_admin_password` | `true` for any externally reachable deployment | High | `false` leaves the first-run wizard exposed to whoever reaches the URL first — they become admin. |
-| `application_domains` / `service_type` | Set one to expose externally | Medium | The default `ClusterIP` + empty `application_domains` leaves Navidrome reachable only inside the VPC — expected for internal use, surprising if you wanted public access. |
+| `enable_custom_domain` | `false`, with `service_type = "ClusterIP"`, for an internal site | Medium | With the defaults the site is public. The generated administrator password protects it. |
 | `stateful_pvc_size` | `20Gi` (raise for very large libraries) | Medium | Undersizing risks the SQLite DB/cache/index filling the PVC on large libraries; the pod does not auto-expand storage. |
 | `quota_cpu_requests` / `quota_memory_requests` / etc. | N/A | Low | These `quota_*` variables are declared but **not forwarded** to the foundation by this module — setting them has no effect; only `enable_resource_quota` is wired through (falling back to App_GKE's own quota defaults). |
 | `memory_limit` | `1Gi` | Medium | Below ~512Mi the pod risks OOM while holding the search index in memory during a large library scan. |

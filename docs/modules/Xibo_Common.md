@@ -33,8 +33,8 @@ There is no Cloud Run variant: Xibo's media library needs a POSIX filesystem (Ap
 - **Image from ghcr.io, not Docker Hub.** `docker.io/xibosignage/xibo-cms` is abandoned — its newest tag is `release23` (2023-05-07) and Xibo 4.x was never published there.
 - **MySQL 8.0** (`database_type = "MYSQL_8_0"`), reached over **TCP** at the instance's private IP.
 - **Fully non-interactive install.** Xibo's own entrypoint creates the database if absent and runs the phinx install/upgrade on every boot. There is no schema job.
-- **No application secrets.** Xibo's only credential is the database account, which the Foundation creates and injects.
-- **Probes are supplied by the wrapper.** `Xibo_GKE` passes its `/login` probes into this module's `startup_probe`/`liveness_probe`.
+- **One application secret.** The first administrator's password, generated and stored in Secret Manager as `secret-<prefix>-<application_name>-admin-password`.
+- **Probes are supplied by the wrapper.** `Xibo_GKE` passes its `/clock` probes into this module's `startup_probe`/`liveness_probe`.
 
 ---
 
@@ -67,10 +67,12 @@ The application configuration object passed to `App_GKE` via `application_config
 | `startup_probe` / `liveness_probe` | `var.startup_probe` / `var.liveness_probe` — see §6 |
 
 ### `secret_ids`
-`{}` — no application secrets.
+
+Maps `XIBO_ADMIN_PASSWORD` to its Secret Manager secret.
 
 ### `secret_values` (sensitive)
-`{}`.
+
+The same key with the generated value, passed directly so that a first deployment does not wait for Secret Manager.
 
 ### `storage_buckets`
 One bucket: `name_suffix = "storage"`, `STANDARD`, `force_destroy = true`, versioning off, `public_access_prevention = "enforced"`. `Xibo_GKE` forwards it as `module_storage_buckets`, so it is created alongside the wrapper's own default `data` bucket. Xibo does not read or write it.
@@ -106,7 +108,7 @@ The module directory, used by the wrapper to locate `scripts/`.
 
 ### Declared but unused
 
-`project_id`, `resource_prefix`, `labels`, `deployment_id_suffix`, `service_url`, `admin_username`, `admin_email`, `tenant_id` (validated, not otherwise used), `region`, `enable_cloudsql_volume` (the config hardcodes `false`) and `enable_gcs_storage_volume` are declared for interface consistency but not read by `main.tf`. `admin_username` does not create or rename an account: the image seeds a fixed `xibo_admin` user on first install.
+`deployment_id_suffix`, `service_url`, `admin_username`, `admin_email`, `tenant_id` (validated, not otherwise used), `enable_cloudsql_volume` (the config hardcodes `false`) and `enable_gcs_storage_volume` are declared for interface consistency but not read by `main.tf`. `admin_username` does not create or rename an account: the image seeds a fixed `xibo_admin` user on first install.
 
 ---
 
@@ -156,7 +158,7 @@ One `db-init` job runs by default (when `initialization_jobs = []`):
 5. Verifies the application user can connect (which also primes the `caching_sha2_password` cache).
 6. Asks any Cloud SQL Proxy sidecar to exit (`/quitquitquit`, then `SIGKILL`) so the Job completes.
 
-Xibo then installs its schema itself on first boot. Overriding `initialization_jobs` with a non-empty list replaces this job; custom jobs default to a 1200s timeout.
+Xibo then installs its schema itself on first boot. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. custom jobs default to a 1200s timeout.
 
 ---
 
@@ -180,6 +182,16 @@ All supporting files are in `scripts/`, which is the Docker build context.
 - Copies `entrypoint.sh` to `/cloud-entrypoint.sh` and makes it the `ENTRYPOINT`. The vendor image has no `ENTRYPOINT` (its `CMD` is `/entrypoint.sh`), so the wrapper runs first and then `exec`s the vendor script.
 - A rebuild under an unchanged tag produces no Terraform diff and therefore no rollout — pin exact releases.
 
+### `xibo-db.php` and `patch-start-script.php`
+
+Xibo's own start script gives a new site a publicly known password. It also takes any failed query as "not installed": if the first query fails and the next ones work, it resets the name and password of user 1 and replaces the key the displays connect with. While the image is built, `patch-start-script.php` makes that script ask `xibo-db.php` instead:
+
+- Only "the table does not exist" counts as a new installation.
+- Any other failure is retried for 5 minutes (`XIBO_DB_WAIT_SECONDS`). Then the start stops and nothing is changed.
+- User 1 gets the generated password if it still has the public default one.
+
+The build fails if Xibo changes the lines being replaced.
+
 ### `entrypoint.sh`
 Maps the Foundation's `DB_*` variables onto Xibo's `MYSQL_*` names and derives `CMS_SERVER_NAME` (see §4).
 
@@ -190,7 +202,7 @@ Creates the MySQL user and database (see §5).
 
 ## 8. The Media Library
 
-`/var/www/cms/library` is the directory that matters: Xibo's entrypoint stores it as the `LIBRARY_LOCATION` setting, and it holds all uploaded media plus `certs/` (the player OAuth signing keys), `brand/`, `playersoftware/` and `temp/`. Apache serves it via XSendFile, which needs real POSIX semantics, so a StatefulSet PVC is the intended backing rather than GCS Fuse.
+`/var/www/cms/library` is the directory that matters: Xibo's entrypoint stores it as the `LIBRARY_LOCATION` setting, and it holds all uploaded media plus `certs/` (the player OAuth signing keys), `brand/`, `playersoftware/` and `temp/`. Apache serves it via XSendFile, which needs real POSIX semantics, so `Xibo_GKE` mounts the shared NFS disk there (or a disk of its own), not GCS Fuse.
 
 `Xibo_Common` itself declares no volume for this path; the PVC comes from the wrapper's `stateful_pvc_*` variables, and with `Xibo_GKE`'s defaults (`stateful_pvc_enabled = null`, `stateful_pvc_mount_path = "/data"`) nothing is mounted there. See the [Xibo GKE guide](Xibo_GKE.md#group-7-stateful-workloads) for the settings that persist it.
 

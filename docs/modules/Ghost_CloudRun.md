@@ -67,11 +67,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Ghost and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Ghost and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -139,7 +140,7 @@ All commands assume `PROJECT` and `REGION` are set. Service and resource names a
 
 ### A. Cloud Run — the Ghost service
 
-Ghost runs as a Cloud Run v2 service that autoscales by request load between the minimum and maximum instance counts. Each deployment creates an immutable revision; traffic can be split across revisions for safe rollouts.
+Ghost runs as a Cloud Run v2 service that scales by request load between the minimum and maximum instance counts. The defaults are 0 and 1: Ghost scales to zero and runs at most one instance, because Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. The maximum can be raised with `max_instance_count` if you accept that. Each deployment creates an immutable revision; traffic can be split across revisions for safe rollouts.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs, and metrics.
 - **CLI:**
@@ -160,7 +161,8 @@ Ghost stores all application data (posts, members, settings) in a managed Cloud 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -172,7 +174,7 @@ Uploaded content (images, themes, files) is written to a **Filestore (NFS)** sha
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<content-bucket>/        # bucket name is in the Outputs
   ```
@@ -186,6 +188,7 @@ Redis backs Ghost's page caching. When no external Redis host is configured and 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -235,7 +238,8 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
 - **Dynamic URL detection.** On startup the custom entrypoint queries the Cloud Run metadata API to discover the service URL and sets it as Ghost's `url` and `admin__url`. An explicit `url` environment variable always takes precedence. This ensures Ghost generates correct absolute links in membership emails and admin navigation.
 - **Database connection.** The entrypoint maps `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD`, and `DB_PORT` to Ghost's `database__connection__*` settings automatically. When `DB_HOST` starts with `/` it is treated as a Unix socket path (the Cloud SQL Auth Proxy socket).
 - **SMTP for email.** Ghost requires SMTP for member sign-ups, password resets, and newsletter delivery. Pre-populated `environment_variables` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) — configure them before inviting members.
-- **Admin login.** Ghost's admin panel is at `<url>/ghost`. On first boot Ghost creates an admin user interactively.
+- **Owner sign-in.** Ghost's admin area is at `<url>/ghost`. The module creates the owner before the site is public: sign in with `admin_email` (default `admin@example.com`) and the generated password in Secret Manager (output `admin_password_secret`), then change both under your profile. Without this, whoever opened a new site first became its owner. A site that already has an owner is never changed.
+- **Sign-in code by e-mail.** With a mail server set (`SMTP_HOST`), Ghost mails a code to the staff member's address at every sign-in from a browser it does not know, so set `admin_email` to an address you read. Without a mail server the code cannot be sent, so the module switches it off until `SMTP_HOST` is set.
 - **Health path.** Startup and liveness probes target `/`, which returns HTTP 200 when Ghost is fully initialised.
 
 ---
@@ -266,7 +270,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `application_name` | `ghost` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Ghost Publishing` | Friendly name shown in the Console. |
 | `description` | `Ghost - Professional publishing platform` | Service description. |
-| `application_version` | `6.14.0` | Ghost image version tag; increment to trigger a new revision. |
+| `application_version` | `6.83.0` | Ghost image version tag; increment to trigger a new revision. |
+| `admin_email` | `admin@example.com` | Sign-in e-mail of the owner, created with a generated password. Only used on a site that has no owner yet. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -275,8 +280,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `1000m` | CPU per instance; sized for light/typical usage — raise to `2000m` for production with heavy image processing or membership. |
 | `memory_limit` | `512Mi` | Memory per instance (Ghost's floor); raise to `1Gi`+ for production with active membership features. |
-| `min_instance_count` | `0` | Minimum instances; `0` enables scale-to-zero — set `1` to avoid cold starts with migration delays. **Known bug:** `main.tf`'s `ghost_module` local currently hardcodes `min_instance_count = 0`, silently overriding this variable regardless of what is configured (flagged by a `TODO` in `main.tf`) — see the Configuration Pitfalls entry below. |
-| `max_instance_count` | `1` | Maximum instances; caps concurrent scale-out. **Known bug:** `main.tf`'s `ghost_module` local currently hardcodes `max_instance_count = 5`, silently overriding this variable regardless of what is configured. |
+| `min_instance_count` | `0` | Minimum instances; `0` enables scale-to-zero — set `1` to avoid cold starts with migration delays. |
+| `max_instance_count` | `1` | Maximum instances; caps concurrent scale-out. Default 1: Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. |
 | `container_port` | `2368` | Ghost's native HTTP port. |
 | `container_image_source` | `custom` | `custom` builds via Cloud Build (default); `prebuilt` deploys an existing image. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy for socket connections. Required for Ghost. |
@@ -308,7 +313,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -341,8 +346,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudR
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Ghost requires MySQL 8.0 — do not change. |
-| `db_name` | `ghost` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `ghost` | Application user. Immutable after first deploy. |
+| `db_name` | `ghost` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `ghost` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names for connection details. |
@@ -396,6 +401,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the owner's generated password. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets (includes the `ghost-content` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
@@ -419,18 +425,18 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | Ghost requires MySQL 8.0; any other engine breaks startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploaded content is lost between instances/restarts. |
 | `container_port` | `2368` | Critical | Ghost's native port; mismatching it causes all health probes to fail. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `startup_probe` initial_delay_seconds | `90` | High | Reducing below 60 causes Cloud Run to kill Ghost before it finishes running migrations. |
 | `enable_redis` | `true` | High | Without Redis, Ghost serves all pages without a cache, increasing database load. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid endpoint if Redis is on but NFS is off and no host is set. |
 | `memory_limit` | `512Mi`+ | High | Too little memory causes Node.js OOM during newsletter sends or theme compilation; raise beyond the `512Mi` default for active membership/newsletter use. |
-| `environment_variables` SMTP settings | real SMTP server | High | No email delivery means no member sign-ups, no password resets, no newsletters. |
+| `environment_variables` SMTP settings | real SMTP server | High | No email delivery means no member sign-ups, no password resets, no newsletters. Without a mail server the admin sign-in is password only: Ghost's sign-in code by e-mail cannot be sent, so the module switches it off. Set a mail server (`SMTP_HOST`) to get the code back. |
 | `container_image_source` | `custom` | High | The upstream Ghost image lacks the custom entrypoint that maps DB credentials and detects the service URL. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2; gen1 cannot mount Filestore. |
-| `min_instance_count` / `max_instance_count` | `0` (default) or `1` | Medium | **Known bug:** `main.tf`'s `ghost_module` local hardcodes `min_instance_count = 0` and `max_instance_count = 5`, silently overriding these variables — setting them in `tfvars` and re-applying currently has no effect on the deployed service's scaling limits until the hardcoded override is removed from the module source. |
+| `min_instance_count` / `max_instance_count` | `0` (default) or `1` / keep `1` | Medium | Both variables apply to the deployed service. Keep `max_instance_count = 1`: Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. Raise it only if you accept that. |
 | `enable_iap` / `enable_cloud_armor` | enable for admin-facing | Medium | The Ghost admin panel (`/ghost`) is otherwise publicly reachable. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 

@@ -27,7 +27,8 @@ platform guide ([Appsmith_GKE](Appsmith_GKE.md)) and the foundation guides
 | Area | Provided by Appsmith_Common | Where it surfaces |
 |---|---|---|
 | Cryptographic secrets | Generates `APPSMITH_ENCRYPTION_PASSWORD` (32-char), `APPSMITH_ENCRYPTION_SALT` (32-char), and `APPSMITH_SUPERVISOR_PASSWORD` (24-char) and stores them in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
-| Container image | Points at the official `appsmith/appsmith-ce` Docker Hub "fat" image (`image_source = "prebuilt"`); no Dockerfile or Cloud Build step | `container_image` output of the platform deployment |
+| First administrator | Generates the password of the first administrator (`admin_email`), stores it in **Secret Manager** and creates the account before a new site is open | `admin_password_secret` output |
+| Container image | Thin custom build `FROM appsmith/appsmith-ce`, the official "fat" image (`image_source = "custom"`), adding an entrypoint; built via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **`database_type = "NONE"`** — Appsmith CE runs its own embedded MongoDB internally; no Cloud SQL instance is provisioned or wired | §Database in the platform guide |
 | Database bootstrap | None — no `db-init` job is injected; the fat image self-initialises its embedded MongoDB and Redis on first boot | `initialization_jobs` output (empty unless the caller supplies jobs) |
 | Object storage | Declares **no** Cloud Storage bucket — `storage_buckets` always returns `[]` | `storage_buckets` output |
@@ -39,9 +40,9 @@ platform guide ([Appsmith_GKE](Appsmith_GKE.md)) and the foundation guides
 
 ## 2. Cryptographic secrets in Secret Manager
 
-Three secrets are generated automatically and stored in Secret Manager — they
-are never set in plain text and must never be changed after the first
-deployment:
+Four secrets are generated automatically and stored in Secret Manager — they
+are never set in plain text. The first three must never be changed after the
+first deployment:
 
 - **`APPSMITH_ENCRYPTION_PASSWORD`** — a 32-character random alphanumeric
   string (`random_password`, `special = false`). Used together with the salt
@@ -54,6 +55,9 @@ deployment:
 - **`APPSMITH_SUPERVISOR_PASSWORD`** — a 24-character random alphanumeric
   string. Gates the container's internal `/supervisor` process-control
   panel.
+- **`RAD_ADMIN_PASSWORD`** — the password of the first administrator
+  (`admin_email`). It is read only while the site has no administrator; a
+  password changed later in Appsmith is not written back.
 
 A `time_sleep` resource waits 30 seconds after the secret versions are
 created before the service or pods are allowed to read them, giving Secret
@@ -101,24 +105,29 @@ see [Appsmith_GKE](Appsmith_GKE.md)).
 
 ```hcl
 container_image = "appsmith/appsmith-ce"
-image_source     = "prebuilt"
+image_source     = "custom"
 ```
 
-The official Community Edition "fat" image is deployed directly from Docker
-Hub — there is no Dockerfile, no `container_build_config` (explicitly
-disabled: `enabled = false`), and no custom entrypoint script shipped by this
-module (the module's `scripts/` directory is empty). The image bundles an
-embedded MongoDB, Redis, the Java backend, and the React client behind an
-internal nginx reverse proxy, all served on **port 80**
-(`container_port = 80`). `enable_image_mirroring` (default `true`, forwarded
-from the caller) copies the image into Artifact Registry so the deployment
-pulls from Google's network instead of Docker Hub directly, avoiding rate
-limits.
+Cloud Build makes a thin image `FROM appsmith/appsmith-ce:<version>` with
+`scripts/Dockerfile`; the version comes from `application_version` through the
+app-specific `APPSMITH_VERSION` build ARG. The official Community Edition "fat"
+image bundles an embedded MongoDB, Redis, the Java backend, and the React client
+behind an internal Caddy reverse proxy, all served on **port 80**
+(`container_port = 80`).
 
-Because the entrypoint is entirely upstream (unmodified from the Docker Hub
-image), there is no `DB_*`-to-native-env translation step of the kind other
-Common modules provide — Appsmith never receives external database
-connection details in the first place.
+The image adds one script, `scripts/entrypoint.sh`. It makes Caddy answer
+`/api/*` with `503` until the server confirms that there is an administrator. On
+a new site it creates `admin_email` with the generated password first. It then
+hands over to the upstream entrypoint.
+
+With `container_image_source = "prebuilt"` in the platform deployment, the
+official image runs unchanged and there is no automatic administrator.
+`enable_image_mirroring` (default `true`, forwarded from the caller) then copies
+the image into Artifact Registry, avoiding Docker Hub rate limits.
+
+Appsmith never receives external database connection details, so
+there is no `DB_*`-to-native-env translation step of the kind other
+Common modules provide.
 
 ---
 
@@ -158,8 +167,8 @@ corruption.
 ## 6. Health probe behaviour
 
 The default probes target `GET /api/v1/health` on port 80 — the endpoint the
-fat image's nginx/backend returns HTTP 200 for once the embedded MongoDB,
-Redis, and Java backend have all finished initialising.
+fat image returns HTTP 200 for once the embedded MongoDB, Redis, and Java
+backend have all finished initialising and the site has an administrator.
 
 - **Startup probe** — HTTP `/api/v1/health`, `initial_delay_seconds = 120`,
   `period_seconds = 15`, `failure_threshold = 40` (a window of roughly ten

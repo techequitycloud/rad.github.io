@@ -78,11 +78,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised GoToSocial and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised GoToSocial and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -161,10 +161,8 @@ Cloud services:
   endpoints reject any request lacking a `User-Agent` header with an
   anti-scraper `418` response — Kubernetes' built-in HTTP prober never sends
   one. Both `startup_probe` and `liveness_probe` are TCP against port 8080.
-- **The admin account is created best-effort automatically, but not
-  guaranteed.** Unlike Cloud Run, GKE's looser initialization-job ordering
-  gives the `admin-create` job's retry loop a real chance to win the race
-  against the main pod's boot — but it can still lose. See §3.
+- **The first administrator is created by itself.** The job `admin-create` waits for the server, and
+  the deployment ends well only when the account exists and is an administrator. See §3.
 
 ---
 
@@ -182,10 +180,9 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
   shows the external IP.
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector="app.kubernetes.io/name=gotosocial" 2>/dev/null \
-    || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -203,7 +200,8 @@ mandatory `C` collation by the `db-init` job. Pods reach it through the
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~gotosocial"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -290,52 +288,25 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   (`execute_on_apply = true`, `max_retries = 3`).
 - **No separate migrate job.** GoToSocial migrates its own schema
   automatically on every server start.
-- **The admin account is best-effort automatic — but confirm it, don't
-  assume it.** GoToSocial has no web-based sign-up flow and no REST endpoint
-  for the very first account. Confirmed live: the CLI panics with
-  `NewSignup: instance application not yet created, run the server at least
-  once before creating users` unless the main server has already booted
-  successfully once. On GKE, `execute_on_apply` only controls whether
-  **Terraform waits** for a job (`App_GKE/jobs.tf`:
-  `wait_for_completion = try(execute_on_apply, true)`) — the underlying Job
-  pod is still scheduled immediately, racing the main Deployment's first
-  pod. `admin-create.sh` retries up to 20 times at 15-second intervals to
-  absorb this race and often wins during the same `apply` — but it is not
-  guaranteed. Verify the account exists (Task 2 in the lab) and re-trigger
-  manually if it does not:
-  ```bash
-  kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/<admin-create-job-name>
-  kubectl create job --from=job/<admin-create-job-name> <admin-create-job-name>-retry -n "$NAMESPACE"
-  ```
-  Retrieve the generated password:
+- **The first administrator is created by itself, and the deployment checks it.** GoToSocial has no
+  sign-up page for the first account. The job `admin-create` starts beside the server, waits until a
+  server of its own version answers, creates the account and checks that it is a confirmed
+  administrator. The deployment waits for that result after the site is up. If it fails, the
+  deployment ends with an error that shows where the log is; deploy again (an update without changes)
+  and the job is repeated. The generated password:
   ```bash
   SECRET=$(gcloud secrets list --project "$PROJECT" --filter="name~superuser-password" --format="value(name)")
   gcloud secrets versions access latest --secret="$SECRET" --project "$PROJECT"
   ```
-- **Orphaned account row — a real, recurring failure mode, not a one-off.**
-  If an `admin-create` attempt fails partway through (the common case: it
-  raced the server's boot and lost mid-flow, or was interrupted), GoToSocial's
-  `NewSignup` flow can leave the `accounts` table row inserted without the
-  matching `users` row (it inserts the account first, then panics on the
-  user-row step if the instance application doesn't exist yet). A retry then
-  fails confusingly: `IsUsernameAvailable` reports "already in use" (the
-  orphaned account row exists), but `GetAccountByUsernameDomain`/
-  `GetUserByAccountID` (used by both a further `create` retry and
-  `admin account promote`) find nothing, panicking with
-  `sql: no rows in result set` — a symptom that looks like a completely
-  different bug. **Fix:** connect to the database directly (e.g. a one-off
-  `postgres:15-alpine` debug pod on GKE, using the DB credentials from Secret
-  Manager) and run:
-  ```sql
-  SELECT id, username, domain FROM accounts WHERE username='<username>';
-  DELETE FROM account_settings WHERE account_id='<the id above>';
-  DELETE FROM account_stats WHERE account_id='<id>';
-  DELETE FROM accounts WHERE id='<id>';
-  ```
-  then retry `admin-create` cleanly. This can recur on any deploy where the
-  first attempt races the boot and loses — see Task 5 of the lab for the
-  full walkthrough.
+- **Sites from earlier releases on which nobody can sign in.** The job and the server could change the
+  database at the same moment. The account was then half-created: "already in use" when created again,
+  "no rows in result set" when promoted, and the deployment still ended well. Update the site once:
+  `db-init` removes the half-created account and `admin-create` makes it again. It touches only the
+  configured name, and only on a site without any user and without a post of that account.
+- **One restart after the account is made.** The server keeps accounts in memory, also the answer "no such
+  user" to an earlier try to sign in. When `admin-create` has made or changed the account, the deployment
+  therefore restarts the site once; it is away for about two minutes. If the right password is refused all
+  the same, restart it by hand: `kubectl rollout restart deployment/<service-name> -n <namespace>`.
 - **Health path — TCP only, and why `curl` needs a `User-Agent`.** GoToSocial
   serves real, unauthenticated `/readyz` (DB `SELECT`, 500 on failure) and
   `/livez` (cheap 200) endpoints, but both reject any request without a
@@ -377,7 +348,7 @@ defaults.
 | `application_display_name` | `GoToSocial` | Human-readable name shown in the Console. |
 | `application_description` | `GoToSocial — a lightweight, self-hosted ActivityPub/Fediverse server, on GKE Autopilot` | Workload description field. |
 | `application_version` | `latest` | Docker Hub image tag. |
-| `host` | `gotosocial.local` | `GTS_HOST` — the public domain. Baked into every ActivityPub URI at creation time, **immutable after first boot**. Set your real domain before production. |
+| `host` | `""` | `GTS_HOST` — the public domain. Empty: the site uses the address the deployment gets by itself, and sign-in works. The name goes into every account and post, so set your real domain **before** production; it cannot be changed later. A site still on the old default `gotosocial.local`, where nobody could sign in, takes its own address with the next update. |
 | `account_domain` | `""` | `GTS_ACCOUNT_DOMAIN` — optional vanity handle domain, separate from `host`. Defaults to `host` when empty. Same immutability risk. |
 
 ### Group 4 — Runtime & Scaling
@@ -479,6 +450,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com; the account is admin). |
 
 ---
 
@@ -496,9 +468,8 @@ to locate and explore the running resources.
 | `database_type` | `POSTGRES_15` | Critical | Plan-time validated by `GoToSocial_GKE`'s own `validation.tf` — MySQL/SQL Server are rejected before apply. |
 | `container_port` / probe ports | `8080` everywhere | Critical | A mismatch makes the probe hit a dead port and the pod never becomes Ready even though the app is healthy. |
 | Storage IAM wiring (`google_storage_bucket_iam_member`) | Leave as shipped (references `module.app_gke.storage_buckets["storage"]`) | Critical | GoToSocial panics on boot without S3 access. A `depends_on = [module.app_gke]` alternative would deadlock the Deployment against its own IAM prerequisite. |
-| `admin-create` recovery | Follow the orphaned-account-row SQL fix if a retry panics with "no rows" | High | A partially-failed first attempt can leave an orphaned `accounts` row with no matching `users` row; naive retries fail confusingly without the cleanup SQL. |
+| `admin-create` failed | Read its log, then update without changes | High | Nobody can sign in until it has run. The update repeats the job and removes a half-created account from an earlier release. |
 | Health probes (`startup_probe`/`liveness_probe`) | Leave `type = "TCP"` | High | GoToSocial's `/readyz`/`/livez` reject any request without a `User-Agent` header (`418`); switching to `type = "HTTP"` makes the probe fail forever, since Kubernetes' prober never sends one. |
-| `admin-create` job outcome | Verify, don't assume | High | GKE's looser job ordering often lets `admin-create` win its race against the pod's boot automatically, but not always — confirm the account exists before treating the deploy as fully operational. |
 | `reserve_static_ip` | `true` (default) | Medium | Without it, `GKE_SERVICE_URL` can fall back to an unreachable internal `*.svc.cluster.local` hostname before the ephemeral LoadBalancer IP is known — a documented fleet-wide race. |
 | Manual `curl`/health checks | Always pass `-A "<agent>"` | Medium | Bare `curl` (and most default HTTP clients/monitors) get `418 I'm a teapot` from GoToSocial's anti-scraper User-Agent gate, even on "unauthenticated" endpoints. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |

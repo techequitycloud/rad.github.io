@@ -16,10 +16,10 @@ For the infrastructure that actually provisions and runs Coder, see the platform
 | Area | Provided by Coder_Common | Where it surfaces |
 |---|---|---|
 | Container image | Builds a thin custom wrapper FROM `ghcr.io/coder/coder:<version>` via Cloud Build (base image mirrored into Artifact Registry) | `container_image` output of the platform deployment |
-| Custom entrypoint | Installs `cloud-entrypoint.sh`, which assembles `CODER_PG_CONNECTION_URL` from the foundation `DB_*` env vars and sets `CODER_ACCESS_URL` before exec'ing `coder server` | Application behaviour in the platform guides |
+| Custom entrypoint | Installs `cloud-entrypoint.sh`, which assembles `CODER_PG_CONNECTION_URL` from the foundation `DB_*` env vars and sets `CODER_ACCESS_URL`, creates the first owner on a new site, and then exec's `coder server` | Application behaviour in the platform guides |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (Coder requires PostgreSQL 13+) | §Database in the platform guides |
 | Database bootstrap | Defines the `db-init` job that creates the empty database and owning role — Coder runs its own schema migrations on boot | `initialization_jobs` output |
-| Secrets | **None** — Coder self-generates its signing keys and persists them in PostgreSQL; the `secret_ids` output is empty | Secret Manager holds only the foundation-managed DB password |
+| Secrets | `RAD_ADMIN_PASSWORD`, the generated password of the first owner. Coder generates its signing keys itself and keeps them in PostgreSQL | `admin_password_secret` output of the platform deployment |
 | Object storage | Declares one **Cloud Storage** bucket (`storage` suffix) | `storage_buckets` output |
 | Core env defaults | `CODER_HTTP_ADDRESS=0.0.0.0:3000`, `CODER_TELEMETRY_ENABLE=false`, `CODER_VERBOSE=false` | Environment of the running container |
 | Health checks | Startup (`/healthz`, 60s delay, 30 failures) and liveness (`/healthz`, 60s delay) probe defaults | §Observability in the platform guides |
@@ -62,16 +62,25 @@ Coder requires **PostgreSQL 13+**; the engine is fixed at `POSTGRES_15` inside `
 Coder itself applies schema migrations on every server boot, so the job never touches the schema. Inspect the database directly:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
 
 ---
 
-## 4. Secrets — deliberately none
+## 4. Secrets — the first owner's password
 
-Unlike most application Common modules, `Coder_Common` creates **no Secret Manager secret** and its `secret_ids` output is an empty map. Coder auto-generates its signing keys on first boot and persists them in the PostgreSQL database, so container recreation, scaling, and platform migration never desync a credential. The only secret in a Coder deployment is the foundation-managed database password:
+`Coder_Common` creates one secret with `App_Common/modules/admin_password`: the password of the
+first owner, `admin_email`. Without an owner, the first visitor of a new site would become it. The
+entrypoint therefore starts Coder on `127.0.0.1` first and asks it whether a user exists. Only on a
+clear "no" does it create the owner; on an unclear answer the container stops and starts again. A
+site with users is never changed, and a password changed later in Coder is not written back.
+
+Coder generates its signing keys on first boot and keeps them in the PostgreSQL database, so
+container recreation, scaling, and platform migration never desync a credential. The other secret
+is the foundation-managed database password:
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~coder"

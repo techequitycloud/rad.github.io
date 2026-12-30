@@ -76,11 +76,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Grafana and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Grafana and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -137,9 +137,7 @@ focused set of Google Cloud services:
   falls back to SQLite even when all other `GF_DATABASE_*` variables are present.
 - **No database init job is needed.** Grafana auto-migrates its schema on first
   startup when it connects to the provisioned PostgreSQL instance.
-- **The admin password is NOT auto-generated.** Grafana ships with `admin`/`admin`
-  defaults. You must inject a strong password via `secret_environment_variables`
-  before the first deploy.
+- **The admin password is generated** and kept in Secret Manager; the user is `admin`.
 - **NFS is disabled by default** (`enable_nfs = false`). Enable it only when
   multiple instances need to share plugins or custom dashboard templates on a shared
   filesystem; requires `execution_environment = "gen2"`.
@@ -183,7 +181,8 @@ auto-migrates its schema on startup — no separate init job is required.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -217,23 +216,19 @@ state lives in PostgreSQL. Requires Gen2 execution environment.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 ### E. Secret Manager
 
 The database password is stored in Secret Manager and injected into the service at
-runtime. Grafana's admin password is not auto-generated — inject it via
-`secret_environment_variables`.
+runtime. So is Grafana's first admin password, which the module generates.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
-  # Create the admin password secret:
-  printf 'yourStrongPassword' | gcloud secrets versions add grafana-admin-password \
-    --data-file=- --project "$PROJECT"
   ```
 
 See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
@@ -274,15 +269,32 @@ startup and liveness probes, and by an optional uptime check.
   pending schema migrations on first boot. No separate Cloud Run Job is required.
   The startup probe allows ~150 seconds total tolerance (`initial_delay_seconds=30`,
   `failure_threshold=12`, `period_seconds=10`).
-- **Admin credential.** Grafana ships with default `admin`/`admin` credentials. You
-  must inject a strong password before the first deploy:
+- **Admin credential.** The module generates the password of the user `admin`, keeps it in Secret Manager and hands
+  it to Grafana, which uses it only when it first creates the user. A new version of the secret does not change the
+  password of a site that exists: change it in Grafana. To read the first password:
   ```bash
-  gcloud secrets create grafana-admin-password \
-    --replication-policy="automatic" --project "$PROJECT"
-  printf 'yourStrongPassword' | gcloud secrets versions add grafana-admin-password \
-    --data-file=- --project "$PROJECT"
-  # Then set: secret_environment_variables = { GF_SECURITY_ADMIN_PASSWORD = "grafana-admin-password" }
+  gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
+  gcloud secrets versions access latest --secret=<name from the list> --project "$PROJECT"
   ```
+- **The key for passwords saved in data sources.** Grafana encrypts them in its database.
+  - **A new site** uses a key of its own. The module generates it and keeps it in the secret that the output
+    `data_key_secrets` names. It is not in a backup. Keep its value where you keep copies of your backups, and give it
+    to a site you restore into at its first deployment: `restore_data_keys = { GRAFANA_OWN_KEY = "..." }`. With another
+    key Grafana does not start, and its log says which key is missing.
+  - **A site made before this version** keeps the key built into Grafana's public image, the same on every
+    installation, because its passwords were stored under it. Whoever can read its database or a backup of it can get at
+    them. So limit who can read the database, the backups bucket and every copy of a backup, and give each data source an
+    account that can only read. A backup of such a site can be restored into any site.
+  - The log of the container says at every start which of the two is in use (`[grafana-key]`). The choice is
+    written into the database once (table `rad_grafana_key`): do not change it by hand.
+  - From version 12.4 Grafana has a second key, for tokens such as those of Git Sync, also with a value built into the
+    public image. A site with its own key uses that one here too, unless something was already stored under the built-in
+    one; the log then says so. A site that kept the built-in key keeps it here as well: do not store a Git Sync token
+    on such a site.
+  - Do not set `GF_SECURITY_SECRET_KEY` on a site that already has data sources: their passwords can then not be read
+    any more, and the page does not say why. Taking the setting out again repairs it, **unless** somebody has run
+    `grafana cli admin secrets-migration re-encrypt` or `re-encrypt-data-keys` in between. Those commands do not
+    take the old key, and the passwords are then lost and must be entered again.
 - **`GF_DATABASE_TYPE` is injected automatically.** The module forces
   `GF_DATABASE_TYPE=postgres` into the environment. Do not override this in
   `environment_variables`.
@@ -330,7 +342,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `grafana` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Grafana Dashboards` | Friendly name shown in the Console. |
 | `description` | `Grafana - Open-source observability and analytics platform` | Service description. |
-| `application_version` | `11.4.0` | Grafana image version tag. |
+| `application_version` | `13.4.1` | Grafana image version tag. The first start of a newer version migrates the database (11.4.0 to 13.4.1 is tested); the way back is a backup made before. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -363,7 +375,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Extra non-secret `GF_*` settings. `GF_DATABASE_TYPE=postgres` is injected automatically — do not override. |
-| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use to inject `GF_SECURITY_ADMIN_PASSWORD`. |
+| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. The admin password is there already. Do not set `GF_SECURITY_SECRET_KEY` on a site that has data sources, see section 3. |
 | `secret_propagation_delay` / `secret_rotation_period` | _(set)_ | Replication wait / rotation cadence. |
 
 ### Group 7 — Backup & Restore
@@ -372,7 +384,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore a backup during deployment, only into an empty database. Set back to `false` afterwards. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the key of the site that made the backup, see section 3. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -412,8 +425,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — do not change; PostgreSQL is required. |
-| `db_name` | `grafana` | Database name. Immutable after first deploy. |
-| `db_user` | `grafana` | Application user. Immutable after first deploy. |
+| `db_name` | `grafana` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `grafana` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names under which connection details are exposed. |
@@ -480,6 +493,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -490,12 +504,12 @@ running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `GF_SECURITY_ADMIN_PASSWORD` (via `secret_environment_variables`) | strong secret | Critical | Grafana ships with `admin`/`admin` defaults. Deploying without setting a strong password exposes the admin interface. |
+| Admin password | generated by the module | Info | In Secret Manager; read it there for the first sign-in, then change it in Grafana. |
 | `GF_AUTH_ANONYMOUS_ENABLED` (via `environment_variables`) | `false` (default) | Critical | Setting to `"true"` exposes all dashboards to unauthenticated users. |
 | `database_type` | `POSTGRES_15` | Critical | PostgreSQL is required; overriding to SQLite causes data loss on every new revision — the SQLite file lives on ephemeral disk. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `GF_SERVER_ROOT_URL` (via `environment_variables`) | public URL | High | Without it OAuth redirects, email notification links, and iframes point to the wrong origin and break. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `GF_SERVER_ROOT_URL` (via `environment_variables`) | leave unset | Medium | The module gives Grafana the address of the site, for the links in alerts, invitations and sign-in through a provider, and marks the session cookie Secure on https. Set it only when people reach the site at another address than the output `service_url`. The log says which one is used (`[grafana-address]`). |
 | `enable_iap` | `true` for internal | High | Without IAP the Grafana login page is publicly reachable on the internet. |
 | `memory_limit` | `2Gi` | High | Below 512Mi Grafana OOMs on startup with large dashboard sets. |
 | `min_instance_count` | `1` | High | Scale-to-zero adds cold-start latency and risks missed alert evaluations during the startup window. |

@@ -5,6 +5,12 @@ description: "Configuration reference for deploying PostHog on GKE Autopilot wit
 
 # PostHog on GKE Autopilot
 
+> **This module does not collect events yet.** The app installs, the administrator can sign in
+> and queries run, but events sent to the site are lost: every address answers `200` and nothing
+> reaches PostHog (tested live on 25 December 2026). PostHog moved the parts that receive and
+> process events, and the feature flags, into separate services, which this module does not
+> install. Do not use it for real analytics.
+
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PostHog_GKE.png" alt="PostHog on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PostHog is an open-source product-analytics platform — event analytics, session replay,
@@ -89,11 +95,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -142,7 +148,7 @@ none of them optional:
 | Ingestion backbone | Kafka | **Mandatory.** Bundled single-node Redpanda broker by default (no standalone Kafka module in this catalogue yet) |
 | Cache / broker | Redis | **Mandatory.** Celery broker, plugin-server pub/sub, Django cache — the platform injects the NFS-server co-hosted Redis IP by default |
 | Object storage | Cloud Storage (S3-interop) | Session-replay recordings and data exports, via PostHog's native S3-compatible client — not a GCS FUSE mount |
-| Secrets | Secret Manager | Django `SECRET_KEY`, S3-interop HMAC key pair, DB password, `CLICKHOUSE_PASSWORD` (external, or generated for the inline fallback) |
+| Secrets | Secret Manager | Django `SECRET_KEY`, `ENCRYPTION_SALT_KEYS` (the site's own key for the credentials it stores), S3-interop HMAC key pair, first administrator password, DB password, `CLICKHOUSE_PASSWORD` (external, or generated for the inline fallback) |
 | Ingress | Cloud Load Balancing | External LoadBalancer service; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -168,10 +174,15 @@ none of them optional:
   (`--with-scheduler`); N replicas would run N duplicate beat schedulers, firing every
   periodic task N times.
 - **A custom image is always built.** Cloud Build extends `posthog/posthog` with a cloud
-  entrypoint and a `docker-boot.sh` override (see §3) — unlike most `latest`-tag apps in
-  this catalogue, `posthog/posthog` publishes a genuinely fresh `latest` tag tracking
-  master, so no rolling-tag substitution is needed, only the standard build-ARG naming
-  workaround.
+  entrypoint and a `docker-boot.sh` override (see §3). `latest` stands for the PostHog
+  version tested with this module.
+- **ClickHouse needs PostHog's own functions.** PostHog's migrations and funnel reports call
+  small programs from its repository. The ClickHouse in this module fetches them at its
+  first start from `raw.githubusercontent.com`, for exactly the deployed PostHog version,
+  and keeps them on its disk. With your own ClickHouse (`clickhouse_host`) you have to
+  install them there yourself (`posthog/user_scripts` and
+  `docker/clickhouse/user_defined_function.xml` in PostHog's repository), otherwise the
+  `clickhouse-migrate` job fails with "Function ... does not exist".
 - **Object storage is S3-interop, not GCS FUSE.** Session-replay/export storage goes
   through PostHog's native S3-compatible client against GCS's S3-interop API via a
   dedicated service account + HMAC key pair.
@@ -182,8 +193,20 @@ none of them optional:
   `memory_limit = "8Gi"` — both bumped after live verification of PostHog's genuinely
   heavy first boot (Django registers ~80 `products` sub-apps, plus the co-located Celery
   worker+beat).
+- **Generated administrator password.** The `create-admin` setup job creates the account
+  before the site is created or updated. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin@example.com`.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -226,7 +249,8 @@ run automatically on every container start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -255,7 +279,7 @@ kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
   sh -c 'echo "SELECT 1" | curl -s "http://$CLICKHOUSE_HOST:8123/" --data-binary @-'
 
 # If using the in-module fallback, inspect it directly:
-kubectl get pods -n "$NAMESPACE" -l app=<service-name>-clickhouse
+kubectl get pods -n "$NAMESPACE" -l component=clickhouse
 kubectl logs -n "$NAMESPACE" deploy/<service-name>-clickhouse
 ```
 
@@ -290,7 +314,7 @@ all depend on it) has nowhere to queue incoming events.
   broker.
 
 ```bash
-kubectl get pods -n "$NAMESPACE" -l app=<service-name>-kafka
+kubectl get pods -n "$NAMESPACE" -l component=kafka
 kubectl logs -n "$NAMESPACE" deploy/<service-name>-kafka --tail=50
 ```
 
@@ -303,6 +327,7 @@ media dependency of its own).
 
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info clients
   ```
@@ -344,7 +369,7 @@ insights, webhook payloads) should be set once a real hostname or static IP is
 configured; it defaults to the predicted in-cluster URL otherwise.
 
 ```bash
-kubectl get ingress,svc -n "$NAMESPACE"
+kubectl get gateway,svc -n "$NAMESPACE"
 gcloud compute addresses list --project "$PROJECT"
 ```
 
@@ -385,9 +410,8 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
   Live-verified: `/code/nodejs` is absent from `posthog/posthog` (both `:latest` and a
   6-day-old build), but the upstream boot script still retries connecting to it every 2
   seconds forever, pinning CPU at 100% and starving the process that must answer the
-  startup probe. This module's `docker-boot.sh` skips that component — core event
-  ingestion and analytics work fine; plugin-dependent features may not until upstream
-  restores it. See [PostHog_Common](PostHog_Common.md) for the full diagnosis.
+  startup probe. This module's `docker-boot.sh` skips that component. PostHog
+  now publishes it as a separate image, and without it no event is processed. See [PostHog_Common](PostHog_Common.md) for the full diagnosis.
 - **Immutable secrets generated on first boot.** `SECRET_KEY` and the S3-interop HMAC
   key pair are generated once and never regenerated on redeploy — rotating `SECRET_KEY`
   after first boot invalidates every active session.
@@ -396,9 +420,13 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
   against `posthog/health.py`) with a deliberately large `failure_threshold = 145`
   (~25 minutes) to accommodate first-boot Django migrations. `GET /_livez` (liveness) is
   the lightweight check that does not verify downstream dependencies.
-- **First run is interactive.** Visit the web UI after deploy and create the
-  administrator account on the sign-up screen — no pre-seeded admin credential exists in
-  Secret Manager.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `create-admin` setup job creates the account before the site is created or updated. A
+  site that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
+  The job also creates the organization "My organization". It runs after
+  `clickhouse-migrate` and does nothing once PostHog has an organization or a user.
 - **Single-replica by design.** `max_instance_count` is capped at `1` — the main
   container co-locates the Celery worker with its beat scheduler; running N replicas
   would fire every periodic task N times.
@@ -435,7 +463,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `posthog` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `PostHog Product Analytics` | Friendly name shown in the Console. |
-| `application_version` | `latest` | `posthog/posthog` image tag. PostHog publishes a genuinely fresh `latest` tag tracking master — used as-is, no rolling-tag substitution. |
+| `application_version` | `latest` | `latest` stands for the version tested with this module, not for Docker Hub's newest one: PostHog's database migrations only work with a ClickHouse of the same age. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -462,7 +490,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing. |
-| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity (see the `enable_nfs` note in Group 13). |
+| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity (see the `enable_nfs` note in Group 13). Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet Configuration
 
@@ -482,7 +510,7 @@ ClickHouse-resident, not local).
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` + `clickhouse-migrate` jobs. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init`, `postgres-migrate`, `clickhouse-migrate` and `create-admin` jobs. Jobs you add run alongside them; a job with the same name replaces the built-in one. |
 | `additional_services` | `[]` | Operator-supplied extra services only — the bundled Redpanda broker and optional in-module ClickHouse fallback are injected automatically and are NOT part of this list. |
 
 ### Group 13 — Filesystem (NFS)
@@ -508,7 +536,7 @@ ClickHouse-resident, not local).
 | `clickhouse_user` | `default` | ClickHouse username. |
 | `clickhouse_password_secret` | `""` | Secret Manager secret ID holding the ClickHouse password (e.g. from a separately deployed `ClickHouse_GKE`). Leave empty for the in-module fallback, which gets a generated per-deployment password in Secret Manager. |
 | `enable_inline_clickhouse` | `false` | Single-node ClickHouse as a GKE `additional_service`. **Dev/test only** — one node, data on a persistent volume (`clickhouse_disk_size`). |
-| `clickhouse_image_tag` | `26.6.1.1193` | Pinned to the exact version PostHog's own `docker-compose.base.yml` uses — a generic recent tag (e.g. `24.12-alpine`) fails a TTL-expression check in one of PostHog's own migrations. |
+| `clickhouse_image_tag` | `26.9.5.2-posthog-c73aad4ad67d` | ClickHouse used when `enable_inline_clickhouse` is true: PostHog's own build, tested with the default PostHog version. The earlier default `26.6.1.1193` is replaced by it. |
 | `enable_inline_kafka` | `true` | Single-node Redpanda broker as a GKE `additional_service` — the default. |
 | `kafka_image_tag` | `v25.1.9` | Redpanda image tag. |
 
@@ -517,8 +545,8 @@ ClickHouse-resident, not local).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES` (fixed to `POSTGRES_15` by `PostHog_Common`) | App metadata only — analytics data lives in ClickHouse. |
-| `db_name` | `posthog_db` | Database name. Immutable after first deploy. |
-| `db_user` | `posthog_user` | Application user. Immutable after first deploy. |
+| `db_name` | `posthog_db` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `posthog_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 ### Group 19 — Custom Domain, Static IP & Networking
@@ -544,6 +572,16 @@ application-specific overrides.
 
 ---
 
+### Group 17 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_SALT_KEYS`: the credentials of integrations, data sources and destinations. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on: PostHog hands on a value it cannot read and stores it a second time, which giving it the key later does not always repair. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_SALT_KEYS = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
+A site from before this setting gets a key of its own at its next update. What it stored before stays readable, and is stored under the new key when it is saved again. If you have set `ENCRYPTION_SALT_KEYS` yourself, in `environment_variables` or `secret_environment_variables`, your value stays and the module sets none.
+
 ## 5. Outputs
 
 These values are returned on a successful deployment and are the quickest way to
@@ -560,10 +598,11 @@ locate and explore the running resources.
 | `database_name` | Application database name (app metadata only). |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (S3-interop object storage). |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
-| `initialization_jobs` | Names of the `db-init` and `clickhouse-migrate` jobs. |
+| `initialization_jobs` | Names of the setup jobs (`db-init`, `postgres-migrate`, `clickhouse-migrate`, `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `kubernetes_ready` | Whether the cluster/workload is ready. `false` on first apply of a new inline cluster — re-run apply to complete deployment. |
@@ -581,16 +620,16 @@ locate and explore the running resources.
 | `clickhouse_host` / `enable_inline_clickhouse` | one must resolve | Critical | Without a reachable ClickHouse endpoint, PostHog's entire analytics event pipeline cannot function — no events, no insights, no session replay. |
 | `kafka_hosts` / `enable_inline_kafka` | one must resolve (default: inline) | Critical | Without Kafka, ingested events have nowhere to queue — the pipeline stalls. |
 | `max_instance_count` | `1` (validated, cannot exceed) | Critical | The co-located Celery beat scheduler fires every periodic task once per replica; N replicas means N-fold duplicate execution of scheduled jobs. |
-| `enable_inline_clickhouse` | `false` for production | Critical | The in-module fallback is a single node with no replication — its persistent volume survives a pod restart, but there is no redundancy or managed backup for analytics data (events, session replays, insights). |
+| `enable_inline_clickhouse` | `false` for production | Critical | The in-module fallback is a single node with no replication — its persistent volume survives a pod restart, and the scheduled backup holds a snapshot of it (`disk-backups/clickhouse/`), but there is no redundancy for analytics data (events, session replays, insights). |
 | `enable_inline_kafka` | `true` acceptable for most, `false` + external broker for durable queueing | High | The bundled Redpanda has no persistent volume — a pod reschedule loses unconsumed events (acceptable for re-sent ingestion, not for a durable queue). |
 | `redis_host` | explicit host, or leave `""` with `enable_nfs=true` | Critical | With neither set, `REDIS_HOST` is empty and PostHog fails fast at boot with a clear error. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the database/user. Note this only affects app metadata, not analytics data (ClickHouse-resident). |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `cpu_limit` / `memory_limit` | `4000m` / `8Gi` minimum | High | Below these, PostHog's genuinely heavy first boot (Django registering ~80 sub-apps, plus the co-located Celery worker+beat) live-verified to trigger startup-probe timeouts (CPU) or OOM kills (memory, confirmed at both 4Gi and 6Gi). |
-| `clickhouse_image_tag` (inline fallback) | `26.6.1.1193` — do not use a generic recent tag | High | A generic recent version (e.g. `24.12-alpine`) fails a TTL-expression validation check used by one of PostHog's own ClickHouse migrations, with no config workaround. |
+| `clickhouse_image_tag` (inline fallback) | Keep the default unless you change `application_version` too | High | An older or generic ClickHouse stops PostHog's migrations, so a new site or an update fails. Going back to an older ClickHouse is not possible with existing data. |
 | `SECRET_KEY` rotation | never rotate after first boot | Critical | Rotating Django's signing key invalidates every active session. |
-| `enable_iap` / `enable_cloud_armor` | enable for production | Medium | PostHog's web UI (and the initial admin sign-up screen) is otherwise publicly reachable. |
+| `enable_iap` / `enable_cloud_armor` | enable for production | Medium | PostHog's web UI is otherwise publicly reachable. |
 | `site_url` | set once a custom domain/static IP exists | Medium | Left at the predicted in-cluster default, dashboard links / shared insights / webhook payloads point at an unreachable internal URL once external access is configured. |
-| `application_version` | `latest` (genuinely fresh, unlike several apps in this catalogue) | Medium | Incrementing triggers an image rebuild and rolling restart; verify Postgres + ClickHouse schema compatibility for major version jumps. |
+| `application_version` | `latest` (the version tested with this module) | High | A newer PostHog needs the matching `clickhouse_image_tag` in the same update. Its migrations cannot be undone, so take a backup first. |
 
 ---
 

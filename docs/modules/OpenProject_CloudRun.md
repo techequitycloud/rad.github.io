@@ -92,13 +92,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenProject's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenProject
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenProject's backups are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to OpenProject you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,7 +148,7 @@ wires together a focused set of Google Cloud services:
 | Attachment storage | Cloud Filestore (NFS) | Durable work-package attachment storage, mounted at `/opt/openproject/storage` |
 | Secrets | Secret Manager | Auto-generated `SECRET_KEY_BASE`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
-| Background jobs | good_job (in-process, on PostgreSQL) | No Redis — the job queue lives in PostgreSQL |
+| Background jobs | good_job worker (same container, on PostgreSQL) | No Redis — the job queue lives in PostgreSQL |
 
 **Sensible defaults worth knowing up front:**
 
@@ -160,12 +160,12 @@ wires together a focused set of Google Cloud services:
   parsing), so the entrypoint connects over the instance private IP with
   `sslmode=require`.
 - **No Redis.** Background jobs run through `good_job` with the queue in PostgreSQL
-  (`GOOD_JOB_EXECUTION_MODE = async`); `enable_redis` is forwarded as `false`.
+ ; `enable_redis` is forwarded as `false`.
 - **`SECRET_KEY_BASE` is generated automatically** and stored in Secret Manager. It
   must never be rotated after first boot — rotating it makes every existing session
   and all encrypted database columns unreadable.
 - **CPU is always allocated** (`cpu_always_allocated = true`, `min_instance_count = 1`)
-  because the in-process `good_job` worker and cron scheduler must keep running
+  because the `good_job` worker (which also runs the schedule) must keep running
   without an inbound request. This defeats scale-to-zero by design; see the pitfalls
   table for the cost-first flip-back.
 - **Migrations run in a `db-migrate` job, not on boot.** The service runs web-only
@@ -174,8 +174,8 @@ wires together a focused set of Google Cloud services:
 - **Health probes are TCP / disabled.** Rails 8 Host Authorization `400`s any HTTP
   probe whose `Host` header is the pod IP, so the startup probe is TCP and the
   liveness probe is disabled.
-- **The first login is `admin` / `admin`.** OpenProject forces a password change on
-  the first sign-in — do it immediately.
+- **The first login is `admin`** with a generated password, kept in the secret named by the
+  output `admin_password_secret`. OpenProject asks for a new one on the first sign-in.
 
 ---
 
@@ -216,7 +216,8 @@ job runs `rake db:migrate db:seed` to build the schema and seed the admin accoun
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -234,7 +235,7 @@ land on the container's ephemeral disk and are lost on every revision/redeploy.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 To use GCS-compatible object storage instead, set `OPENPROJECT_FOG_*` environment
@@ -300,16 +301,17 @@ Monitoring, with optional uptime checks and alert policies.
   in Secret Manager. Changing it makes existing sessions and all encrypted columns
   unreadable. Only rotate during a planned maintenance window with a full data
   re-encryption plan.
-- **Background jobs run in-process.** `good_job` runs its worker and cron inside the
-  web container (`GOOD_JOB_EXECUTION_MODE = async`) with the queue on PostgreSQL — no
+- **Background jobs run beside the web server.** OpenProject's own worker runs in the
+  same container with the queue on PostgreSQL — no
   Redis. This is why CPU is always allocated by default.
 - **Host Authorization gates health probes.** Rails 8 returns `400 Invalid host_name`
   to any request whose `Host` header is not `OPENPROJECT_HOST__NAME`, including HTTP
   health probes (which use the pod IP). The startup probe is therefore TCP and the
   liveness probe is disabled; the readiness probe hits `/health_checks/default` where
   the platform sets the `Host` correctly.
-- **First login is `admin` / `admin`.** Seeded by `rake db:seed`. OpenProject forces a
-  password change on first sign-in.
+- **First administrator.** `rake db:seed` creates `admin` with the generated password from
+  Secret Manager. On an existing site the `db-migrate` job replaces the password only if the
+  publicly known `admin` / `admin` still works.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -346,9 +348,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `openproject` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `OpenProject` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | OpenProject image tag (`OPENPROJECT_VERSION`). `latest` is pinned to the stable major `16`; OpenProject publishes only numeric major tags. |
-| `db_name` | `openproject` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `openproject` | Application database user. |
+| `application_version` | `latest` | OpenProject release to run, as an exact tag of its image. `latest` means the tested release `16.6.10`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `16` follows every new release without a test and is not recommended. |
+| `db_name` | `openproject` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `openproject` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -357,7 +359,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `2000m` | CPU per instance; 2 vCPU recommended. |
 | `memory_limit` | `4Gi` | Memory per instance; Rails needs headroom for migrations and workers. |
-| `cpu_always_allocated` | `true` | Keeps CPU allocated so the in-process `good_job` worker + cron run without inbound requests. |
+| `cpu_always_allocated` | `true` | Keeps CPU allocated so the `good_job` worker run without inbound requests. |
 | `min_instance_count` | `1` | Keeps one instance warm for background jobs. |
 | `max_instance_count` | `5` | Autoscaling upper bound. |
 | `container_port` | `8080` | Puma's own default bind port; the module runs `./docker/prod/web` (Puma directly), bypassing the all-in-one image's Apache proxy on port 80. |
@@ -392,7 +394,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: a check value of API tokens, calendar links and two-factor backup codes, so those made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -426,8 +431,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `openproject` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `openproject` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `openproject` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `openproject` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -486,6 +491,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -499,15 +505,15 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `SECRET_KEY_BASE` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every existing session and all encrypted database columns unreadable. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Disabling it puts attachments on ephemeral disk — they are lost on every revision/redeploy. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_cloudsql_volume` | `false` on Cloud Run | High | Enabling the socket makes the Rails URL DSN unparseable (socket colons break the URL); the app fails to connect. |
 | `startup_probe.type` | `TCP` | High | An HTTP startup probe hits Rails Host Authorization (`400 Invalid host_name`) and never passes — the revision never becomes Ready even though Puma is healthy. |
 | `liveness_probe.enabled` | `false` | High | An HTTP liveness probe `400`s on Host Authorization and restart-loops a healthy container. |
-| `memory_limit` | `4Gi` | High | Migrations and in-process workers OOM below ~2 GiB. |
+| `memory_limit` | `4Gi` | High | Migrations and the worker OOM below ~2 GiB. |
 | `cpu_always_allocated` | `true` | Medium | Setting `false` throttles the `good_job` worker/cron to ~0 between requests — background emails/notifications stall. Flip-back only with an external Cloud Scheduler cron endpoint. |
-| `application_version` | Pin a major (`16`) | Medium | `latest` has no image tag on Docker Hub; the module pins it to `16`. Pin explicitly to control upgrades. |
+| `application_version` | `latest` (`16.6.10`) or an exact tag | Medium | OpenProject release to run, as an exact tag of its image. `latest` means the tested release `16.6.10`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `16` follows every new release without a test and is not recommended. |
 | `min_instance_count` | `1` | Medium | Set `0` only alongside `cpu_always_allocated = false` and an external cron — otherwise background jobs stop between requests. |
 | `enable_iap` | as needed | Medium | IAP blocks all unauthenticated access, including the API; enable only when that is intended. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

@@ -73,11 +73,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -122,7 +122,7 @@ POSIX file locking. The deployment wires together a deliberately minimal set of 
 | Database | **Embedded SQLite** | No Cloud SQL — the database lives on a block PVC at `/pb_data` |
 | Persistent storage | Persistent Disk (block PVC) | A per-pod ReadWriteOnce PVC (20 GiB default) mounted at `/pb_data` |
 | Cache & queue | **None** | PocketBase uses no Redis; `enable_redis = false` |
-| Secrets | Secret Manager | None auto-generated — auth lives inside SQLite; secrets optional for your own use |
+| Secrets | Secret Manager | The first administrator password; all other auth lives inside SQLite |
 | Ingress | Cloud Load Balancing | `LoadBalancer` by default (external); PocketBase is a public-facing backend-as-a-service, not an internal-only workload |
 
 **Sensible defaults worth knowing up front:**
@@ -142,11 +142,11 @@ POSIX file locking. The deployment wires together a deliberately minimal set of 
 - **`service_type = LoadBalancer` by default** (external access). PocketBase is a
   public-facing backend-as-a-service with an admin dashboard and REST API, so it is
   reachable from outside the cluster out of the box; set `service_type = "ClusterIP"`
-  if you want it internal-only, or add a custom domain + managed certificate.
-- **The admin account is created interactively on first run at `/_/`.** No admin password
-  is injected. Create the superuser immediately after the app is reachable.
-- **No secret is auto-generated.** PocketBase issues and stores all auth itself; Secret
-  Manager is used only if you add your own secrets.
+and `enable_custom_domain = false` if you want it internal-only, or add a custom domain + managed certificate.
+- **Generated administrator password.** The container creates the administrator
+  `admin@example.com` at its start, before the site is public. The `admin_password_secret`
+  output names the Secret Manager secret that holds the password. PocketBase issues and
+  stores all other auth itself.
 - **No Redis, no NFS.** All state is the single `/pb_data` PVC.
 
 ---
@@ -170,7 +170,7 @@ PVC across restarts.
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type (Deployment vs
@@ -210,9 +210,9 @@ See [App_GKE](App_GKE.md) for StatefulSet PVC templates, StorageClasses, and CME
 
 ### D. Secret Manager
 
-**No secret is auto-generated** for PocketBase — its auth is stored inside SQLite. Secret
-Manager is used only if you inject your own secrets (for example, SMTP credentials or
-external backup keys) via `secret_environment_variables`.
+Secret Manager holds the **first administrator password** (output `admin_password_secret`);
+all other PocketBase auth is stored inside SQLite. You can inject your own secrets (for
+example, SMTP credentials or external backup keys) via `secret_environment_variables`.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -226,14 +226,14 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration.
 ### E. Networking & ingress
 
 By default the workload is exposed via a `LoadBalancer` Service (external), reflecting
-PocketBase's role as a public-facing backend-as-a-service. To make it internal-only, set
-`service_type = ClusterIP`; a custom domain with a Google-managed certificate is also
+PocketBase's role as a public-facing backend-as-a-service. To make it internal-only, set `service_type = ClusterIP`
+and `enable_custom_domain = false`; a custom domain with a Google-managed certificate is also
 available, and a static IP can be reserved so the address survives redeploys.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -261,9 +261,36 @@ uptime checks and alert policies are available.
 - **Migrations apply automatically on start.** PocketBase runs any pending schema migrations
   itself on every startup, so upgrading `application_version` applies schema changes with no
   separate migration step. Always back up the PVC before a version bump.
-- **The admin superuser is created on first run.** Once PocketBase is reachable, open
-  `/_/` and create the administrator account. Until it exists, anyone who reaches `/_/` can
-  claim it — treat this as a time-sensitive first-run step.
+- **From 0.22 to 0.43: read this before you update.** `latest` was 0.22.21 before and is 0.43.3 now, so the next update
+  of an existing site moves it.
+  - **What comes over by itself:** records, files, users, and administrators with their passwords. Before the first start
+    of the new version the container copies the old database to a folder `before-0.23-<time>` in `/pb_data`.
+  - **What does not:** apps and scripts written for 0.22. Administrators are now records of the collection `_superusers`:
+    `/api/admins/...` no longer exists, sign-in is `/api/collections/_superusers/auth-with-password`. The JavaScript
+    library must be 0.22 or newer, and your own hooks and migrations must be adapted
+    ([the makers' list](https://pocketbase.io/v023upgrade/jsvm/)).
+  - **To stay on 0.22 for a while,** set `application_version` to `0.22.32` before you update. That is the newest 0.22 this
+    image offers. It does not have later security repairs: accounts taken over through a sign-in with another provider
+    (repaired in 0.22.42) and a crash that a visitor can cause (0.22.48). So plan the move.
+  - **The way back:** 0.22 cannot use a database that 0.43 has changed, and the container then does not start. Everything
+    written since the update is lost. `NAME` is the StatefulSet.
+    1. `kubectl scale statefulset NAME -n "$NAMESPACE" --replicas=0`, and wait until the pod is gone.
+    2. Start a helper pod with the site's own image, the command `sleep 1800`, requests of 250m and 512Mi, and the volume
+       claim `data-NAME-0` at `/pb_data`. In it, take the newest `before-0.23-*` folder that holds `complete.txt`, delete
+       `data.db*` and `auxiliary.db*` in `/pb_data`, and copy `data.db*` from the folder to their place. Delete the pod.
+    3. Update with `application_version = "0.22.32"`. It ends as successful, but **the site stays off**: an update leaves the
+       number of pods alone.
+    4. `kubectl scale statefulset NAME -n "$NAMESPACE" --replicas=1`. The site is back after about 2 minutes.
+  - The copy may be deleted once you are content. It holds all your records.
+  - **Where the program comes from:** in October 2026 the project moved from GitHub to
+    [its own site](https://ganigeorgiev.com/pocketbase/pocketbase). The image takes the program from there. For 0.43.3 the
+    build compares it with a checksum written in this module and stops if it differs.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
+  The dashboard is at `/_/`.
 - **The `/pb_data` PVC is the only durable state.** The SQLite database, uploaded files, and
   settings all live on the block PVC. It survives pod restarts and rescheduling; protect it
   and back it up on a schedule.
@@ -279,6 +306,10 @@ uptime checks and alert policies are available.
     wget -qO- http://127.0.0.1:8090/api/health
   kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- env | sort
   ```
+
+**Links in mails.** PocketBase puts its Application URL into its mails. The container stores the address of the site there at
+every start, as long as nobody has typed in another one at **Settings → Application**. With a domain name of your own,
+type it in there; it is then kept. The mail server is set at **Settings → Mail settings**.
 
 ---
 
@@ -308,7 +339,7 @@ specific to or notable for PocketBase are listed; every other input is inherited
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `pocketbase` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image tag; `latest` resolves to the pinned `0.22.21` build ARG. Pin an explicit release in production. |
+| `application_version` | `latest` | Image tag; `latest` resolves to the pinned `0.43.3` build ARG. Pin an explicit release in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -327,7 +358,7 @@ specific to or notable for PocketBase are listed; every other input is inherited
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | External by default (PocketBase is public-facing); use `ClusterIP` for internal-only access. |
+| `service_type` | `LoadBalancer` | External by default (PocketBase is public-facing); use `ClusterIP` and `enable_custom_domain = false` for internal-only access. |
 | `workload_type` | `null` → `StatefulSet` | Auto-resolves to StatefulSet because `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Single replica, so stickiness is unnecessary. |
 
@@ -397,6 +428,7 @@ explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready (false on the first apply of a new inline cluster). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 
 ---
 
@@ -419,7 +451,7 @@ explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Without a block PVC, SQLite falls back to GCS FUSE-style storage with unreliable locking → database corruption. |
 | The `/pb_data` PVC | Never delete; back up | Critical | The PVC **is** the database and file store — deleting it destroys all data. |
 | `stateful_pvc_mount_path` | `/pb_data` (fixed) | Critical | Mounting the PVC anywhere else leaves PocketBase writing its DB to ephemeral pod storage, lost on restart. |
-| Admin account at `/_/` | Create immediately after access | Critical | Until the superuser exists, anyone reaching `/_/` can claim it and own the instance. |
+| First administrator password (`admin@example.com`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in PocketBase. |
 | `application_version` bump | Back up the PVC first | High | PocketBase auto-migrates the schema on start; an interrupted upgrade can leave the SQLite DB mid-migration. |
 | `workload_type` | leave `null` (auto StatefulSet) | High | Forcing `Deployment` with `stateful_pvc_enabled = true` fails the plan-time validation. |
 | `service_type` | `LoadBalancer` (external, the default) or `ClusterIP` (internal) | High | Switching to `ClusterIP` when external access is needed leaves the app unreachable from outside the cluster. |

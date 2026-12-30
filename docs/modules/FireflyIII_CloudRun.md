@@ -80,7 +80,7 @@ If Firefly III runs in **a project RAD manages for you**, you have an option bey
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy Firefly III, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -130,14 +130,25 @@ wires together a focused set of Google Cloud services:
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`). Cold starts add
   10–30 seconds of latency to the first request after idle. Set `min_instance_count = 1`
   to keep the service warm.
-- **First run is `/register`.** No admin is pre-seeded — the first account created
-  becomes the owner/administrator. Disable open registration afterward in
-  **Administration → Settings**.
+- **Registration is closed.** The deployment creates the owner on a new site (see `admin_email`).
 - **NFS is enabled by default** to persist uploaded attachments and runtime data at
   `/var/lib/fireflyiii` across cold starts and revisions; requires the gen2 execution
   environment.
 - **Redis is off by default.** Firefly III uses the database for cache and queue; a
   single instance needs no external Redis.
+- **The owner is created for you.** On a new site the `firefly-prepare` job creates the account from `admin_email` with a generated
+  password before the site is public. Read the password from the secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Firefly III afterwards if you like; the module never resets it.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your accounts and passwords stay. Before this version anybody could claim a new site, so look under **Administration → Users** for
+  accounts you do not know.
+- **The registration page never opens to the public.** Firefly III does not start while the site has no users. The reason is in
+  the log. Restore the database from a backup, then deploy again.
 
 ---
 
@@ -177,7 +188,8 @@ initialization Job creates the application role and database and grants privileg
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -271,9 +283,7 @@ Monitoring, with optional uptime checks and alert policies.
 - **`APP_KEY` is immutable after first boot.** It is generated once and written to
   Secret Manager. Rotating it makes all previously encrypted fields unreadable. Only
   change it during a planned data-loss-aware migration.
-- **First run is `/register`.** No admin credential exists in Secret Manager. Create
-  the owner account at `/register`, then disable further registration in
-  **Administration → Settings**.
+- **Registration is closed.** The deployment creates the owner on a new site (see `admin_email`).
 - **Cron endpoint drives recurring items.** Confirm the token and trigger it:
   ```bash
   gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
@@ -318,7 +328,8 @@ specific to or notable for Firefly III are listed; every other input is inherite
 |---|---|---|
 | `application_name` | `fireflyiii` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `FireflyIII` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | `fireflyiii/core` image tag; pin to a release (e.g. `version-6.1.21`) in production. |
+| `application_version` | `latest` | Firefly III release to run, as an exact tag of its image. `latest` means the tested release `version-6.7.24`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first owner. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -329,6 +340,7 @@ specific to or notable for Firefly III are listed; every other input is inherite
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `2Gi` | Memory per instance; 512Mi floor on gen2. |
 | `min_instance_count` | `0` | `0` enables scale-to-zero; set `1` to avoid cold starts. |
+| `cpu_always_allocated` | `false` | Request-based billing. Firefly III sends webhooks once the answer is ready, so they can be late, by about a minute in a test with another app (Rallly). It marks them as sent beforehand: if the container is stopped before that, they are not sent again. Set `true` if you need them at once: the site still sleeps when idle, but you then pay for the whole time the container is up (at the default size about US$0.08 an hour, list price in us-central1, December 2026). |
 | `max_instance_count` | `1` | Maximum instances. |
 | `container_port` | `8080` | Firefly III (Apache) listens on port 8080. |
 | `execution_environment` | `gen2` | Gen2 required for NFS/GCS mounts. |
@@ -360,7 +372,10 @@ specific to or notable for Firefly III are listed; every other input is inherite
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the two-factor secrets of the users and other values Firefly III stores encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -395,8 +410,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed to PostgreSQL 15. |
-| `db_name` | `fireflyiii` | Database name, injected as `DB_DATABASE`. Immutable after first deploy. |
-| `db_user` | `fireflyiii` | Application user, injected as `DB_USERNAME`. Password auto-generated in Secret Manager. |
+| `db_name` | `fireflyiii` | Database name, injected as `DB_DATABASE`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `fireflyiii` | Application user, injected as `DB_USERNAME`. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -442,6 +457,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Default `run.app` URL of the service. |
+| `admin_password_secret` | Secret with the generated password of the first owner. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
@@ -473,14 +489,14 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all previously encrypted fields unreadable — data is effectively lost. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `PGSQL_SSL_MODE` (auto `require`) | Leave as set | High | Cloud SQL rejects unencrypted private-IP TCP; `disable` breaks the connection. |
 | `STATIC_CRON_TOKEN` / cron job | Leave the built-in `firefly-cron` job in place | High | Without a scheduled cron call, recurring transactions, bills, and auto-budgets never fire. |
 | `enable_nfs` | `true` | High | Disabling it puts attachments on ephemeral disk — uploaded files vanish on cold start / new revision. |
 | `memory_limit` | `2Gi` | High | Below 512Mi is rejected on gen2; low memory OOM-kills PHP during imports. |
 | `enable_iap` | enable for private data | High | Firefly III holds financial data; leaving it publicly reachable exposes it to anyone with the URL. |
-| First-run registration | Disable after first admin | High | Leaving registration open lets anyone with the URL create an account. |
+| Registration (in Firefly III) | Leave closed (default) | High | With open registration, anyone with the URL can create an account. |
 | `min_instance_count` | `1` for daily use | Medium | Scale-to-zero adds 10–30 s cold-start latency after idle. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cloud_armor` | enable for production | Medium | The UI and API are publicly reachable without WAF protection. |

@@ -13,7 +13,7 @@ Most configuration options in `Xibo GKE` map directly to the same options in `Ap
 
 > **GKE only:** Xibo's media library (`/var/www/cms/library`) holds every uploaded file and the player OAuth signing certificates, and Apache serves it with XSendFile, which needs real POSIX file semantics. That is why Xibo is offered on GKE, where the library can sit on a persistent volume, rather than on Cloud Run.
 
-> **Read [Group 7](#group-7-stateful-workloads) before your first deploy.** With the module's defaults the media library is **not** persisted.
+> **The media library is on the tenant's shared disk by default** (since December 2026; before that it was lost with the pod). Read [Group 7](#group-7-stateful-workloads) if you want a disk of its own instead.
 
 ---
 
@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Xibo and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Xibo and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -122,14 +122,14 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Runtime & Scaling | Group 4 — Runtime & Scaling | Custom build from `ghcr.io`; `container_port = 80`; see [Group 4](#group-4-runtime--scaling). |
 | Environment Variables & Secrets | Group 5 — Environment Variables & Secrets | Module-set `MYSQL_*` / `CMS_*` variables; see [Group 5](#group-5-environment-variables--secrets). |
 | GKE Backend Configuration | Group 6 — GKE Backend Config | `service_type = "ClusterIP"`; see [Group 6](#group-6-gke-backend-configuration). |
-| Stateful Workloads | Group 7 — StatefulSet / PVC | **Required to persist the media library**; see [Group 7](#group-7-stateful-workloads). |
+| Stateful Workloads | Group 7 — StatefulSet / PVC | Only for a library on a disk of its own; see [Group 7](#group-7-stateful-workloads). |
 | Initialization Jobs & CronJobs | Group 11 — Workload Automation | `db-init` supplied by `Xibo Common`; see [Group 11](#group-11-workload-automation). |
-| Storage — NFS | Group 13 — NFS Storage | Mounted by default at `/mnt/nfs`, unused by Xibo; see [Group 13](#group-13-nfs). |
+| Storage — NFS | Group 13 — NFS Storage | **Holds the media library**; mounted at `/var/www/cms/library`; see [Group 13](#group-13-nfs). |
 | Storage — GCS | Group 14 — Cloud Storage | Two buckets created, unused by Xibo; see [Group 14](#group-14-cloud-storage). |
 | Database Configuration | Group 16 — Database Configuration | **MySQL 8.0, fixed**; see [Group 16](#group-16-database). |
 | Backup Schedule & Retention | Group 17 — Backup & Maintenance | Identical. |
 | Custom SQL Scripts | Group 18 — Custom SQL Scripts | Identical. |
-| Observability & Health Checks | Group 10 — Observability | Probes on `/login`, and they reach the deployed container; see [Group 10](#group-10-observability--health). |
+| Observability & Health Checks | Group 10 — Observability | Probes on `/clock`, and they reach the deployed container; see [Group 10](#group-10-observability--health). |
 | Cloud Armor WAF | Group 21 — Cloud Armor & CDN | Identical. |
 | Identity-Aware Proxy | Group 20 — Identity-Aware Proxy | Players must still reach the CMS; see [Groups 20–22](#groups-2022-iap-cloud-armor-vpc-service-controls). |
 | Binary Authorization | Group 12 — CI/CD | Identical. |
@@ -156,7 +156,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 3. **TCP to the private IP, not the socket.** The wrapper entrypoint exports `MYSQL_HOST = $DB_IP`, `MYSQL_PORT = ${DB_PORT:-3306}`, `MYSQL_DATABASE`, `MYSQL_USER` and `MYSQL_PASSWORD`, then hands off to Xibo's own `/entrypoint.sh`. `DB_HOST` can be a socket directory, which Xibo cannot use. `Xibo Common` therefore fixes `enable_cloudsql_volume = false`.
 4. **Non-interactive install.** Xibo's entrypoint creates the database if absent and runs the full phinx install/upgrade on every boot. The `db-init` job exists only to create the MySQL user and database with Cloud SQL MySQL 8's `caching_sha2_password` handled correctly.
 5. **Three corrected image defaults.** `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT = "false"` (the image demands verification with no CA, so PDO refuses Cloud SQL as shipped); `CMS_PHP_COOKIE_SECURE = "On"` (the container only sees HTTP behind the TLS-terminating Gateway); `CMS_SERVER_NAME` derived from the service URL instead of the shipped `localhost`.
-6. **Probes on `/login`.** Xibo has no health endpoint; the Foundation's generic `/healthz` returns 404 and would restart a healthy pod. `/login` returns 200 and proves the CMS rendered. `Xibo GKE` forwards `startup_probe_config`/`health_check_config` into `Xibo Common`, so these are the probes actually deployed.
+6. **Probes on `/clock`.** Xibo has no health endpoint; the Foundation's generic `/healthz` returns 404 and would restart a healthy pod. `/login` redirects as soon as "Force HTTPS" is on in Xibo's settings, and Kubernetes would then restart the container again and again; `/clock` answers 200 either way. A saved `/login` is treated as `/clock`. `Xibo GKE` forwards `startup_probe_config`/`health_check_config` into `Xibo Common`, so these are the probes actually deployed.
 7. **The web Service is ClusterIP.** The CMS is published through the L7 Gateway; a `LoadBalancer` Service would spend a second external IP on the same HTTP surface.
 
 ---
@@ -193,7 +193,7 @@ Identical to `App_GKE`: `support_users` (`[]`), `resource_labels` (`{}`).
 | `container_port` | `80` | Fixed by `Xibo Common` — Apache on 80; the entrypoint never reads `$PORT`. |
 | `container_resources` | `{ cpu_limit = "1000m", memory_limit = "2Gi" }` | Only the limits are forwarded. |
 | `min_instance_count` | `1` | — |
-| `max_instance_count` | `3` | **Set to `1`.** Each replica would have its own library (see Group 7). |
+| `max_instance_count` | `3` | **Set to `1`.** Several replicas have not been tested; with a disk of its own each would have a separate library (see Group 7). |
 | `enable_cloudsql_volume` | `true` | **Has no effect.** `Xibo Common` fixes the application config to `false` and Xibo connects over TCP. |
 
 The remaining runtime variables (`deploy_application`, `container_build_config`, `enable_image_mirroring`, `cloudsql_volume_mount_path`, `service_annotations`, `service_labels`) behave as described in [App_GKE](./App_GKE.md#group-4--runtime--scaling).
@@ -230,7 +230,7 @@ The entrypoint fails fast if `DB_IP`, `DB_NAME`, `DB_USER` or `DB_PASSWORD` is m
 | `CMS_PHP_MEMORY_LIMIT` / `CMS_PHP_CLI_MEMORY_LIMIT` | Very large imports. |
 | `XMR_HOST` | Only if you run Xibo's XMR push server separately — this module does not deploy one. |
 
-**Secrets.** Xibo mints no application secrets of its own. The only credentials are the database password (`DB_PASSWORD`) and the root password used by `db-init`, both created and injected by `App GKE`. `secret_environment_variables`, `secret_rotation_period`, `secret_propagation_delay` and `protect_sensitive_environment_variables` behave as described in [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
+**Secrets.** The module generates the first administrator's password (`XIBO_ADMIN_PASSWORD`, secret `…-admin-password`). The other credentials are the database password (`DB_PASSWORD`) and the root password used by `db-init`, both created and injected by `App GKE`. `secret_environment_variables`, `secret_rotation_period`, `secret_propagation_delay` and `protect_sensitive_environment_variables` behave as described in [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
 
 ---
 
@@ -249,18 +249,13 @@ The entrypoint fails fast if `DB_IP`, `DB_NAME`, `DB_USER` or `DB_PASSWORD` is m
 
 ## Group 7: Stateful Workloads
 
-**This group decides whether uploaded media survives a pod restart.**
+**Optional: a disk of its own for the media library.**
 
 Xibo keeps everything that matters on disk under `/var/www/cms/library`: all uploaded media, the `certs/` directory holding the player OAuth signing keys, `brand/`, `playersoftware/` and `temp/`. The database stores the *location*; the files themselves are only on disk.
 
-With the module's defaults nothing is mounted at that path:
+With the module's defaults this directory is on the tenant's shared disk (`enable_nfs = true`, see [Group 13](#group-13-nfs)) and survives a restart. If you set `enable_nfs = false`, the library is on the container's own filesystem and is lost with the pod, unless you give it a disk of its own.
 
-| Variable | Default | Effect of the default |
-|---|---|---|
-| `stateful_pvc_enabled` | `null` | Resolves to `false` → the CMS runs as a `Deployment` with no PVC. |
-| `stateful_pvc_mount_path` | `"/data"` | Even with a PVC enabled, it would be mounted at `/data`, not at the library. |
-
-**Recommended settings, applied on the first deploy:**
+**For a disk of its own, set this on the first deploy:**
 
 ```hcl
 stateful_pvc_enabled       = true
@@ -270,7 +265,7 @@ stateful_pvc_storage_class = "standard-rwo"
 max_instance_count         = 1
 ```
 
-A StatefulSet's volume claim template cannot be changed in place, so choose the size and class up front. Enabling the PVC on an existing deployment replaces the `Deployment` with a `StatefulSet` whose library starts empty — re-upload media afterwards. GCS Fuse (`gcs_volumes`) is not a suitable substitute for the library because XSendFile needs POSIX semantics.
+A StatefulSet's volume claim template cannot be changed in place, so choose the size and class up front. Enabling the PVC on an existing deployment replaces the `Deployment` with a `StatefulSet` whose library starts empty; the files stay on the shared disk but Xibo no longer reads them. GCS Fuse (`gcs_volumes`) is not a suitable substitute for the library because XSendFile needs POSIX semantics.
 
 `stateful_pvc_storage_class` (`"standard-rwo"`), `stateful_headless_service`, `stateful_pod_management_policy`, `stateful_update_strategy` and `stateful_fs_group` (`0`) behave as described in [App_GKE](./App_GKE.md#group-7--statefulset--pvc).
 
@@ -288,10 +283,10 @@ A StatefulSet's volume claim template cannot be changed in place, so choose the 
 
 | Probe | Path | Initial delay | Timeout | Period | Failure threshold |
 |---|---|---|---|---|---|
-| Startup (`startup_probe_config`) | `/login` (HTTP) | 60s | 5s | 10s | 3 |
-| Liveness (`health_check_config`) | `/login` (HTTP) | 60s | 5s | 30s | 3 |
+| Startup (`startup_probe_config`) | `/clock` (HTTP) | 60s | 5s | 10s | 3 |
+| Liveness (`health_check_config`) | `/clock` (HTTP) | 60s | 5s | 30s | 3 |
 
-Do not change the path to `/healthz` — Xibo returns 404 there. `/` also passes (302 → `/login`), but `/login` returns 200 and proves the CMS rendered.
+Do not change the path to `/healthz` — Xibo returns 404 there. `/` and `/login` work only while "Force HTTPS" is off in Xibo's settings.
 
 `uptime_check_config` defaults to `{ enabled = false, path = "/" }`; `alert_policies` behaves as described in [App_GKE](./App_GKE.md#group-10--observability).
 
@@ -310,7 +305,7 @@ When `initialization_jobs` is empty, `Xibo Common` supplies one job:
 | Timeout / retries | 600s / 3 |
 | CPU / Memory | `1000m` / `512Mi` |
 
-It waits for MySQL on port 3306, creates (or re-passwords) the `xibo` user, creates the `xibo` database, grants all privileges on it, verifies the user can connect, then signals any Cloud SQL Proxy sidecar in the Job pod to exit so the Job can complete. A non-empty `initialization_jobs` list **replaces** this job. `cron_jobs` and `additional_services` behave as described in [App_GKE](./App_GKE.md#group-11--workload-automation).
+It waits for MySQL on port 3306, creates (or re-passwords) the `xibo` user, creates the `xibo` database, grants all privileges on it, verifies the user can connect, then signals any Cloud SQL Proxy sidecar in the Job pod to exit so the Job can complete. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. `cron_jobs` and `additional_services` behave as described in [App_GKE](./App_GKE.md#group-11--workload-automation).
 
 ---
 
@@ -322,7 +317,7 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-12--cicd).
 
 ## Group 13: NFS
 
-`enable_nfs` defaults to `true` and mounts the `Services_GCP` NFS share at `nfs_mount_path` (`"/mnt/nfs"`). Xibo does not read or write that path. Other variables behave as described in [App_GKE](./App_GKE.md#group-13--nfs-storage).
+`enable_nfs` defaults to `true` and mounts the `Services_GCP` NFS share at `nfs_mount_path` (`"/var/www/cms/library"`), where Xibo keeps its media library and the players' signing certificates. A deployment that still carries the old value `/mnt/nfs`, which Xibo never read, is moved to the library, unless its own disk is already mounted there. Files uploaded before that update are not brought back. Other variables behave as described in [App_GKE](./App_GKE.md#group-13--nfs-storage).
 
 ---
 
@@ -369,6 +364,9 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-19--access--networking)
 ## Groups 20–22: IAP, Cloud Armor, VPC Service Controls
 
 Identical to `App_GKE` — see [App_GKE](./App_GKE.md#group-20--identity-aware-proxy). If you enable IAP, remember that display players also call the CMS and cannot complete a Google sign-in.
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -421,6 +419,7 @@ curl -s -o /dev/null -w "%{http_code}\n" SERVICE_URL/login
 | `container_image` | Container image used for the deployment |
 | `initialization_jobs` | Created initialization job names |
 | `kubernetes_ready` | `true` when the cluster endpoint was reachable and Kubernetes resources were deployed |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: xibo_admin). |
 
 ---
 
@@ -431,20 +430,21 @@ curl -s -o /dev/null -w "%{http_code}\n" SERVICE_URL/login
 | Variable | Sensible Default | Risk | Consequence of Incorrect Value |
 |---|---|---|---|
 | `project_id` | _(required)_ | **Critical** | No default — deployment fails immediately. |
-| `stateful_pvc_enabled` + `stateful_pvc_mount_path` | `true` + `"/var/www/cms/library"` | **Critical** | Module defaults leave the library on the container filesystem: every uploaded file and the player signing certificates are lost when the pod is replaced. |
+| `stateful_pvc_enabled` + `stateful_pvc_mount_path` | off, or `true` + `"/var/www/cms/library"` | **High** | With a disk of its own at any other path, the library stays on the shared disk and the own disk is unused. Switching later starts with an empty library. |
 | `max_instance_count` | `1` | **High** | More than one replica gives each its own library; media uploaded through one pod is missing on the others. |
 | `application_database_name` / `application_database_user` | `"xibo"` | **Critical** | Changing after deployment points the CMS at a new, empty database. |
 | `database_password_length` | `32` | **High** | Changing it regenerates a live credential; a mismatch between the secret and the database grant locks the CMS out. |
 | `application_version` | `"release-4.5.2"` | **High** | Must exist on `ghcr.io/xibosignage/xibo-cms`. Re-using a tag after rebuilding produces no rollout. |
-| `startup_probe_config.path` / `health_check_config.path` | `"/login"` | **High** | `/healthz` returns 404 and the probe restarts a healthy pod in a loop. |
+| `startup_probe_config.path` / `health_check_config.path` | `"/clock"` | **High** | `/healthz` returns 404 and the probe restarts a healthy pod in a loop. |
 | `environment_variables.MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` | `"false"` (module-set) | **High** | Overriding it to `true` makes PDO refuse the Cloud SQL connection. |
 | `CMS_SERVER_NAME` on a custom domain | your domain | **Medium** | Left derived, players and outbound links use the `nip.io` host. |
 | Signing in over plain HTTP | use HTTPS | **Medium** | `CMS_PHP_COOKIE_SECURE = "On"`: the browser will not return the session cookie over HTTP, so login appears not to stick. |
-| `xibo_admin` password | change on first login | **Critical** | The image seeds a fixed administrator account; the module does not set its password. |
+| `xibo_admin` password | generated | **High** | Stored in Secret Manager (`…-admin-password`). It is only the first password: changing the secret later does not change the account. A password you chose is never changed. **Updating an existing site:** if you still sign in with the public default password, it stops working at the first start after the update; use the one from Secret Manager. |
 | `application_display_name` | `"Xibo CMS"` | **Low** | The default `"Wiki.js"` is shown in the platform. |
 | `service_type` | `"ClusterIP"` | **Medium** | `"LoadBalancer"` spends a second external IP for the same HTTP surface. |
 | `enable_cloudsql_volume` | (any) | **Low** | Has no effect for Xibo. |
-| `enable_nfs` / `create_cloud_storage` | `true` / `true` | **Low** | Provisioned but unused by Xibo — a small, avoidable cost. |
+| `enable_nfs` | `true` | **Critical** | The shared disk holds the media library. Without it, and without a disk of its own, every upload is lost with the pod. |
+| `create_cloud_storage` | `true` | **Low** | Buckets are provisioned but unused by Xibo — a small, avoidable cost. |
 | `backup_retention_days` | `7` | **Medium** | Database backups only; media on the library volume is not included. |
 
 <!-- related-guides -->

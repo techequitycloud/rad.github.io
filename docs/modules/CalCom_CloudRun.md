@@ -90,11 +90,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -164,6 +165,28 @@ focused set of Google Cloud services:
   A direct private-IP TCP connection fails Prisma's server-certificate verification
   against Cloud SQL's untrusted CA — the socket avoids this (the proxy does the mTLS).
 - **Redis is disabled by default.** Enable it only for cache / rate-limit backing.
+- **The administrator is created for you.** On a new site the `cal-prepare` job creates the account from `admin_email` with a generated
+  password before the site is public. Read the password from the secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Cal.com afterwards if you like; the module never resets it.
+  Cal.com opens its admin pages only after you turn on two-factor authentication (**Settings → Security**) and sign in again.
+- **Visitors cannot register.** A new site refuses sign-up; the administrator invites people. Without this anybody who
+  finds the address could make an account and publish booking pages on your site. To open registration, add
+  `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` to `environment_variables`. A site you already use is closed in the same way at its
+  next update; the accounts that exist stay.
+- **Reminders and workflow e-mails.** Two scheduled jobs call Cal.com's timed work: one every 5 minutes (reminders, workflow
+  e-mails, scheduled webhooks, the task queue) and one a day (clean-up). A reminder therefore goes out up to 5 minutes late.
+  They need working mail settings: `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD` and
+  `EMAIL_FROM` in `environment_variables`. The older names `EMAIL_SMTP_*` and `EMAIL_EMAIL_FROM` are still accepted.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your accounts and passwords stay. Before this version anybody could claim a new site, so look under **Settings → Admin → Users** for
+  accounts you do not know.
+- **The setup page never opens to the public.** Cal.com does not start while the site has no users. The reason is in the log.
+  Restore the database from a backup, then deploy again.
 
 ---
 
@@ -203,7 +226,8 @@ role, and Cal.com applies its schema via Prisma on boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -233,6 +257,7 @@ is true, the NFS server VM's IP is used as the Redis endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm env injected into the running revision:
@@ -307,10 +332,9 @@ Monitoring, with optional uptime checks and alert policies.
   gcloud run services describe <service-name> \
     --region "$REGION" --project "$PROJECT" --format='value(status.url)'
   ```
-- **First-run setup.** Open the service URL and complete the Cal.com onboarding to
-  create the initial administrator/owner account, then configure at least one
-  connected calendar. Self-hosted Cal.com allows self-service sign-up by default —
-  restrict it (or front the service with IAP) if the instance should not be public.
+- **First-run setup.** Open the service URL, sign in as the administrator (see section 1), complete the
+  onboarding and configure at least one connected calendar. Visitors cannot register;
+  the administrator invites people (see section 1).
 - **Startup probe is TCP, not HTTP.** The `/` endpoint only returns 2xx once Cal.com
   reports FULL readiness (DB + Redis + deps), which never passed an HTTP startup probe
   even though Next.js was already listening on the port — so the default probe is a
@@ -348,7 +372,8 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `application_name` | `calcom` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Cal.com` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Cal.com image tag (sets `CALCOM_VERSION`); pin to a specific release in production. |
+| `application_version` | `latest` | Cal.com release to run, as an exact tag of its image. `latest` means the tested release `v6.2.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 | `webapp_url` | `""` | Public URL for `NEXT_PUBLIC_WEBAPP_URL`/`NEXTAUTH_URL`. Empty → the deterministic `run.app` URL; set to a custom domain once known. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -406,8 +431,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `calcom` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `calcom` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `calcom` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `calcom` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Fixed to PostgreSQL 15; other engines are unsupported. |
 | `database_password_length` | `32` | Generated password length. |
 
@@ -428,10 +453,10 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable Redis as the cache / rate-limit backend. |
-| `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). |
-| `redis_port` | `6379` | Redis port. |
-| `redis_auth` | `""` | Optional Redis auth password (sensitive). |
+| `enable_redis` | `false` | Enable Redis as the cache / rate-limit backend. Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `redis_port` | `6379` | Redis port. Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `redis_auth` | `""` | Optional Redis auth password (sensitive). Not shown in the form: this setting has no effect; the app does not use Redis. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -444,6 +469,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 All other inputs follow standard App_CloudRun behaviour.
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `CALENDSO_ENCRYPTION_KEY`: the credentials of connected calendars and apps and the two-factor secrets of the users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -455,6 +482,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Default `run.app` URL of the service. |
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
@@ -487,13 +515,13 @@ running resources.
 |---|---|---|---|
 | `CALENDSO_ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all stored calendar/OAuth credentials undecryptable — every integration must be re-authorised. |
 | `NEXTAUTH_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | Cal.com's Prisma schema targets PostgreSQL only; any other engine breaks startup. |
 | `webapp_url` | Final public URL | Critical | A wrong or unset URL is baked into every booking/OAuth link, and the image default (`localhost:3000`) makes the server refuse to boot. |
 | `enable_cloudsql_volume` | `true` | High | Direct private-IP TCP fails Prisma's cert verification against Cloud SQL's CA — every query 500s. Keep the Auth Proxy socket. |
 | `memory_limit` | `2Gi` | High | Below 2 GiB, Next.js 16 OOM-crashes at startup and the revision never becomes Ready. |
 | `enable_iap` | only for private instances | High | IAP blocks all unauthenticated requests — including embeds and public booking pages. |
-| Open sign-up | disable for private instances | High | Self-hosted Cal.com allows self-service sign-up; leaving it open lets anyone with the URL create an account. |
+| `NEXT_PUBLIC_DISABLE_SIGNUP` | `"true"` (default) | High | With `"false"`, anyone with the URL can create an account. |
 | `min_instance_count` | `1` for latency-sensitive use | Medium | Scale-to-zero (`0`) adds cold-start delay on the first request after idle. |
 | `startup_probe` type | keep `TCP` | Medium | Switching to HTTP against `/` fails until Cal.com reports full readiness (DB + Redis + deps), wedging the rollout even though the app is already listening. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

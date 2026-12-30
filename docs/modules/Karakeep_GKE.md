@@ -91,8 +91,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Karakeep's own nightly export of its SQLite database and uploaded assets is kept in that bucket; for a default install this is the only copy of your bookmarks worth keeping.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -154,8 +153,12 @@ plus uploaded assets on the platform's shared NFS volume:
   and search is silently disabled.
 - **No custom container build.** Karakeep's SQLite journal mode already defaults
   to the NFS-safe `DELETE` mode — the official prebuilt image is deployed as-is.
-- **No admin-bootstrap credential.** The first account created through the web
-  UI's sign-up form becomes the admin.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator (`admin_email`, default `admin@example.com`) with the
+  generated password from the Secret Manager secret ending in `-admin-password`. Accounts that exist
+  are never changed; if they cannot be read, the web server does not start. Registration is closed
+  on a new site; an existing site keeps its setting. The input `registration` decides: `auto`,
+  `open` or `closed`. The administrator adds people in the admin page.
 - **`NEXTAUTH_URL` uses native Kubernetes `$(VAR)` substitution** —
   `$(GKE_SERVICE_URL)` resolves to the Foundation's own injected value at
   container start (unlike Cloud Run, where `$(VAR)` is passed through literally).
@@ -192,7 +195,7 @@ NFS-mounted `/data`.
 
 - **CLI:**
   ```bash
-  kubectl get svc -n "$NAMESPACE" -l app=meilisearch
+  kubectl get svc -n "$NAMESPACE" -l component=meilisearch
   kubectl logs -n "$NAMESPACE" deploy/<service>-meilisearch --tail=50
   ```
 
@@ -203,7 +206,7 @@ platform's shared NFS volume, mounted at `/data`.
 
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT" 2>/dev/null
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud compute instances list --project "$PROJECT" --filter="name~nfs"
   ```
 
@@ -238,8 +241,6 @@ Two secrets are generated automatically: `NEXTAUTH_SECRET` and
 
 - **No first-deploy database setup Job.** Karakeep manages its own SQLite schema
   internally at startup.
-- **No admin-bootstrap credential to retrieve.** The first account created
-  through the web UI becomes the admin.
 - **Search depends on the sidecar being reachable.** If the Meilisearch Service
   fails to start, search silently stops working; bookmarking continues.
 - **Health path.** The startup probe targets `/`; the liveness probe (`health_check_config`) targets `/api/health`, which returns a literal 200. `/` redirects to `/signin` (307), and the liveness path is mirrored into the Gateway health check, which treats a redirect as unhealthy.
@@ -257,13 +258,15 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `karakeep` | Base name for resources. |
-| `application_version` | `latest` | Maps to Karakeep's own rolling `"release"` tag. |
+| `application_version` | `latest` | Karakeep release to run, as an exact tag of its image. `latest` means the tested release `0.36.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `release` follows every new release without a test and is not recommended. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | No custom build needed. |
+| `container_image_source` | `custom` | `custom` adds the start script that creates the first account of a new site. `prebuilt` runs the official image without it: anybody can then register. |
 | `min_instance_count` / `max_instance_count` | `0` / `1` | Single-replica pinned for SQLite-over-NFS safety. |
 | `container_port` | `3000` | Karakeep's native default port. |
 
@@ -293,6 +296,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `database_instance_name` / `database_name` / `database_user` / `database_host` / `database_port` | Empty — not applicable. |
 | `storage_buckets` | Empty — Karakeep persists via NFS. |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -304,8 +308,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `max_instance_count` | `1` (pinned default) | Critical | Raising this risks SQLite corruption from concurrent NFS writers. |
-| First account created via sign-up | Create it immediately after deploy | Critical | The first account to register becomes admin. |
-| `enable_nfs` | `true` (default) | Critical | Disabling it removes all durable storage. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
+| `enable_nfs` | `true` (default) | Critical | Without it Karakeep needs its own disk (`stateful_pvc_enabled = true`, `workload_type = "StatefulSet"`). With neither, the deployment is refused. Switching between the two does not move your data. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile in this module. |
 | Meilisearch sidecar reachability | Verify `MEILI_ADDR` resolved after deploy | Medium | Search silently stops working if the sidecar fails to start. |
 | `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session. |

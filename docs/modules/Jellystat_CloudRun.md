@@ -90,8 +90,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Jellystat's own nightly export of its database is kept in that bucket; for a default install this is the only copy of your viewing-history data worth keeping.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -134,7 +133,7 @@ Google Cloud services:
 | Compute | Cloud Run v2 | Node.js service, 1 vCPU / 512 MiB by default, serverless autoscaling; scale-to-zero supported |
 | Database | Cloud SQL for PostgreSQL 15 | Required — non-standard `POSTGRES_*` env var names |
 | Object storage | Cloud Storage | A small optional `backups` bucket for database export archives |
-| Secrets | Secret Manager | Auto-generated `JWT_SECRET`; database password |
+| Secrets | Secret Manager | Auto-generated `JWT_SECRET` and setup password; database password |
 | Ingress | Cloud Run URL | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -151,6 +150,10 @@ Google Cloud services:
   #314). The variable exists for Foundation convention parity only.
 - **`JWT_SECRET` is generated automatically** and stored in Secret Manager.
   It signs Jellystat's session/auth tokens.
+- **A password protects the setup page.** Until Jellystat has an account and a
+  connected media server, the browser asks for the user name `setup` and a
+  generated password (output `setup_password_secret`). A site that is already
+  set up does not ask.
 - **No Redis support.** Jellystat has no native Redis integration;
   `enable_redis` and related variables are inert.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`). Cold
@@ -199,7 +202,8 @@ migrations automatically on startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -219,9 +223,10 @@ Jellystat's own database export/backup archive feature.
 
 ### D. Secret Manager
 
-One cryptographic secret is generated automatically and stored in Secret
-Manager: `JWT_SECRET` (used to sign Jellystat session/auth tokens). The
-database password is managed separately by the foundation.
+Two secrets are generated automatically and stored in Secret Manager:
+`JWT_SECRET` (used to sign Jellystat session/auth tokens) and the setup
+password (output `setup_password_secret`). The database password is managed
+separately by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -278,11 +283,14 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   automated by Terraform.** Jellystat has no environment variable for the
   companion Jellyfin server's URL or API key; the pairing is entirely
   UI-driven:
-  1. Open the deployed Jellystat URL and create the first admin account.
+  1. Open the deployed Jellystat URL. The browser asks for a user name and a
+     password: enter `setup` and the password from the secret named by the
+     output `setup_password_secret`. Then create the first admin account.
   2. In your Jellyfin server's own Dashboard → API Keys, generate a new API
      key for Jellystat.
   3. In Jellystat's settings, enter your Jellyfin server's URL and paste in
-     that API key.
+     that API key. From now on the setup password is no longer asked, and
+     Jellystat's own sign-in protects the site.
   If you don't already have a Jellyfin server deployed, deploy one first with
   the sibling **Jellyfin_CloudRun** module (or **Jellyfin_GKE**) — see its own
   configuration guide.
@@ -373,6 +381,7 @@ standard behaviour.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `setup_password_secret` | Secret Manager secret with the setup password. The browser asks for it (user name `setup`) until Jellystat is set up. |
 
 ---
 
@@ -388,9 +397,10 @@ standard behaviour.
 | `container_image_source` | `prebuilt` | Critical | Setting `custom` fails the Cloud Build step — there is no Dockerfile for Jellystat in this catalogue. |
 | `container_port` | `3000` (informational) | Low | Jellystat's server hardcodes port 3000 regardless of this variable's value. |
 | Jellyfin URL/API key pairing | Manual, post-deploy | High | There is no environment variable for this — skipping the manual UI step leaves Jellystat showing no data even though the deployment is healthy. |
+| `NODE_OPTIONS` in `environment_variables` | Leave unset, or add your own options | Low | The module adds its setup password check through `NODE_OPTIONS`; your options are kept and added to it. |
 | `enable_redis` | leave `false` | Low | Jellystat has no Redis integration; setting `true` has no effect. |
 | `startup_probe`/`liveness_probe` path | `/auth/isConfigured` | High | Pointing probes at an authenticated endpoint causes 401/403 and the revision never becomes Ready. |
-| `min_instance_count` | `0` (default) is fine | Low | Jellystat is a request/response dashboard with no background scheduler — no need for always-on CPU. |
+| `min_instance_count` | `1`, with `cpu_always_allocated = true`, to record everything | High | Jellystat asks Jellyfin every second who is watching and writes the history from the answers. While the site sleeps nobody asks, and that viewing is never recorded. The syncs with Jellyfin wait until the site is awake again. An always-running container costs more. |
 
 ---
 

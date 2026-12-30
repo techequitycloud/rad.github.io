@@ -29,8 +29,8 @@ raises configurable alerts.
 
 | Area | Provided by Beszel_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | **None injected.** Beszel has no application secret env vars; `secret_ids` and `secret_values` outputs resolve to empty maps. The first administrator account is created through the web UI on first run. | n/a |
-| Container image | Wraps the official `henrygd/beszel` hub image with a thin `Dockerfile` (`FROM henrygd/beszel:${BESZEL_VERSION}`); built via Cloud Build (Kaniko) and mirrored into Artifact Registry | `container_image` output of the platform deployment |
+| First administrator | Generates a password in **Secret Manager** and creates the administrator (`admin_email`) before a new site is reachable | `admin_password_secret` output of the platform deployment |
+| Container image | Copies the hub program from the official `henrygd/beszel:${BESZEL_VERSION}` image onto an Alpine base and adds an entrypoint; built via Cloud Build (Kaniko) and mirrored into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | **None** (`database_type = "NONE"`). Beszel embeds its own PocketBase/SQLite database under `/beszel_data`; no Cloud SQL instance is provisioned | §Application behaviour in the platform guides |
 | Database bootstrap | **No init job.** Beszel creates and migrates its own SQLite schema on first boot | `initialization_jobs` output (empty) |
 | Object storage | Declares one **Cloud Storage** data bucket (suffix `storage`), FUSE-mounted at `/beszel_data` on Cloud Run for persistence | `storage_buckets` output |
@@ -40,20 +40,15 @@ raises configurable alerts.
 
 ---
 
-## 2. Secrets — none required
+## 2. Secrets — the first administrator's password
 
-Beszel needs **no injected secret environment variable** for normal operation. The
-`Beszel_Common` `secret_ids` and `secret_values` outputs deliberately return empty
-maps; they exist only so the Cloud Run and GKE variants can forward them to the
-foundation as `module_secret_env_vars` / `explicit_secret_values` for compatibility.
+`Beszel_Common` generates one secret, `secret-<prefix>-<app>-admin-password`, and passes it
+to the container as `RAD_ADMIN_PASSWORD`; `RAD_ADMIN_EMAIL` holds `admin_email`. The
+entrypoint uses both only while the site has no user (see [Section 3](#3-container-image-and-build)).
+Its `secret_ids` and `secret_values` outputs carry the secret to the foundation.
 
-The initial administrator account is created **interactively through the web UI**
-the first time you open the hub (PocketBase's first-run superuser flow) — there is
-no auto-generated admin password stored in Secret Manager.
-
-Because there are no app-level secrets, a secret listing for this deployment shows
-only whatever the foundation itself creates (there is no database password secret,
-since Beszel has no Cloud SQL database):
+There is no other application secret, and no database password secret, since Beszel has no
+Cloud SQL database:
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~beszel"
@@ -65,18 +60,27 @@ See [App_Common](App_Common.md) for the shared Workload Identity model.
 
 ## 3. Container image and build
 
-The custom image is a thin wrapper over the upstream hub image:
+The custom image takes the hub program from the upstream image and puts it on a small base with a shell, which the entrypoint needs:
 
 ```dockerfile
-ARG BESZEL_VERSION=0.9.1
-FROM henrygd/beszel:${BESZEL_VERSION}
+ARG BESZEL_VERSION=0.21.2
+FROM henrygd/beszel:${BESZEL_VERSION} AS beszel
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates curl tzdata
+COPY --from=beszel /beszel /beszel
+# ... copies admin-first.sh and entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/cloud-entrypoint.sh"]
+CMD ["/beszel", "serve", "--http=0.0.0.0:8090"]
 ```
 
 - **App-specific version ARG.** The Dockerfile reads `BESZEL_VERSION`, **not** the
   generic `APP_VERSION` the foundation injects (which it forces to `latest`). When
-  `application_version = "latest"`, `Beszel_Common` pins `BESZEL_VERSION = "0.9.1"`
+  `application_version = "latest"`, `Beszel_Common` pins `BESZEL_VERSION = "0.21.2"`
   (the Dockerfile's own sane default) so the base image tag always resolves to a
   real published release; any explicit version is passed straight through.
+- **Entrypoint.** On a site without a user it starts Beszel on `127.0.0.1` only, creates the
+  administrator, stops it, and then starts Beszel normally. A site that has a user is left
+  alone. If the check gives no clear answer, the container stops and is started again.
 - **Built, not just referenced.** `image_source = "custom"` with
   `container_build_config.enabled = true`: the foundation runs a Cloud Build
   (Kaniko) that builds the wrapper and pushes it into Artifact Registry, then the
@@ -139,7 +143,7 @@ The default startup and liveness probes target **`GET /api/health`** — Beszel'
 public, unauthenticated health endpoint, which returns `200` once the hub is ready.
 
 - **Startup probe:** HTTP `/api/health`, 15-second initial delay, 10-second period,
-  10 retries — a generous window for the first-boot schema creation.
+  55 retries — a generous window for the first-boot schema creation.
 - **Liveness probe:** HTTP `/api/health`, 30-second initial delay, 30-second period,
   3 retries.
 

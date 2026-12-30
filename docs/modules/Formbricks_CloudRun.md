@@ -65,11 +65,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Formbricks and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Formbricks and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -110,7 +111,7 @@ Formbricks is an open-source survey and experience management platform. It allow
 
 **Key Capabilities:**
 *   **Compute**: Cloud Run v2 (Gen2), Next.js container on port 3000, 1 vCPU / 2 Gi by default (2 vCPU / 2 Gi recommended for production). Scale-to-zero (`min_instance_count = 0`) with `max_instance_count = 1`.
-*   **Data Persistence**: Cloud SQL **PostgreSQL 15**. NFS (GCE VM or Filestore) enabled by default. An `uploads` GCS bucket is auto-provisioned by `Formbricks Common` for S3-compatible file storage via GCS HMAC credentials.
+*   **Data Persistence**: Cloud SQL **PostgreSQL 15**. NFS (GCE VM or Filestore) enabled by default. File uploads (pictures, logos, answers with a file) are off by default. Set `enable_s3_storage = true` to switch them on: the module then creates an `uploads` bucket and an access key (HMAC) for it. Some organisations forbid such keys (`iam.disableServiceAccountKeyCreation`); the deployment then fails. While it is off, Formbricks shows "File storage not set up".
 *   **Security**: Inherits Cloud Armor WAF, IAP, Binary Authorization, and VPC Service Controls from `App CloudRun`. Multiple auto-generated application secrets (NextAuth key, encryption key, cron token, HMAC keys) are provisioned in Secret Manager by `Formbricks Common`.
 *   **Caching**: Redis **enabled by default** (`enable_redis = true`) — Formbricks uses Redis for caching and background job queues.
 *   **CI/CD**: Cloud Build custom image pipeline by default; Cloud Deploy progressive delivery optional.
@@ -127,7 +128,7 @@ Formbricks is an open-source survey and experience management platform. It allow
 | `application_name` | 3 | `string` | `'formbricks'` | Base resource name. Do not change after initial deployment. |
 | `display_name` | 3 | `string` | `'Formbricks Surveys'` | Human-readable name shown in the GCP Console. |
 | `description` | 3 | `string` | `'Formbricks - Open Source Survey and Experience Management'` | Cloud Run service description. |
-| `application_version` | 3 | `string` | `'latest'` | Formbricks image version tag. Increment to deploy a new release. |
+| `application_version` | 3 | `string` | `'5.4.11'` | Formbricks image version tag. Increment to deploy a new release. |
 | `webapp_url` | 3 | `string` | `""` | Public URL of the Formbricks instance. Set after first deploy. |
 
 **Wrapper architecture:** `Formbricks CloudRun` calls `Formbricks Common` to build an `application_config` object containing Formbricks-specific environment variables, auto-generated secrets, S3/GCS storage wiring, probe configuration, and the `db-init` job definition. `module_storage_buckets` carries the `uploads` bucket provisioned by `Formbricks Common`. `scripts_dir` is resolved to the `Formbricks_Common/scripts` directory at apply time.
@@ -135,6 +136,15 @@ Formbricks is an open-source survey and experience management platform. It allow
 **Webapp URL note:** When `webapp_url` is left empty, `main.tf` computes a deterministic Cloud Run service URL (`https://<service>-<project-number>.<region>.run.app`) and passes it to `Formbricks Common` as `WEBAPP_URL`/`NEXTAUTH_URL` — Formbricks never actually falls back to the image's `localhost:3000` default on Cloud Run (Cloud Run does not interpolate `$(VAR)` references, so the URL is computed as a plain string). Set `webapp_url` explicitly only to point OAuth callbacks and email links at a custom domain instead of the predicted `run.app` URL.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. IAM & Access Control
 
@@ -170,7 +180,13 @@ Formbricks is a Next.js application that performs Prisma database migrations on 
 
 **Startup CPU Boost** is always enabled (hardcoded in `App CloudRun`).
 
-**Container image:** `container_image_source` defaults to `'custom'`, meaning Cloud Build constructs a custom image using `Formbricks_Common`'s Dockerfile (wrapping `ghcr.io/formbricks/formbricks`). Set `container_image_source = 'prebuilt'` and `container_image = 'ghcr.io/formbricks/formbricks:latest'` to skip the build and deploy upstream directly.
+**Container image:** `container_image_source` defaults to `'custom'`, meaning Cloud Build constructs a custom image using `Formbricks_Common`'s Dockerfile (wrapping `ghcr.io/formbricks/formbricks`). Set `container_image_source = 'prebuilt'` and `container_image = 'ghcr.io/formbricks/formbricks:5.4.11'` to skip the build and deploy upstream directly.
+
+**The first account is created before the site is public.** On a site without any account, the start
+script creates `admin_email` (default `admin@example.com`), with
+the generated password from the Secret Manager secret ending in `-admin-password`. Change it after the
+first sign-in. At the first sign-in Formbricks asks this person to name the organisation; a new site has none, and surveys and API keys need one. After that, Formbricks accepts only invited people. If the accounts cannot be read,
+nothing is changed and the site does not start.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
@@ -207,8 +223,8 @@ Formbricks requires PostgreSQL. `Formbricks Common` fixes `database_type = "POST
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `db_name` | 12 | `'formbricks'` | PostgreSQL database name. **Do not change after initial deployment.** |
-| `db_user` | 12 | `'formbricks'` | PostgreSQL application user. Password auto-generated in Secret Manager. |
+| `db_name` | 12 | `'formbricks'` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 12 | `'formbricks'` | PostgreSQL application user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
@@ -221,19 +237,19 @@ Formbricks requires PostgreSQL. `Formbricks Common` fixes `database_type = "POST
 
 **NFS is enabled by default** (`enable_nfs = true`). Formbricks stores shared files on the NFS volume when multiple instances are active. Requires `execution_environment = 'gen2'`.
 
-**GCS uploads bucket:** `Formbricks Common` automatically provisions a dedicated `uploads` GCS bucket and configures Formbricks to use GCS's S3-compatible XML API via HMAC credentials. The bucket name is injected as `S3_BUCKET_NAME`, and `S3_ENDPOINT_URL=https://storage.googleapis.com` routes Formbricks's S3 client to GCS. This bucket is separate from any buckets listed in `storage_buckets`.
+**GCS uploads bucket:** File uploads (pictures, logos, answers with a file) are off by default. Set `enable_s3_storage = true` to switch them on: the module then creates an `uploads` bucket and an access key (HMAC) for it. Some organisations forbid such keys (`iam.disableServiceAccountKeyCreation`); the deployment then fails. While it is off, Formbricks shows "File storage not set up". The bucket is separate from any buckets listed in `storage_buckets`.
 
-**HMAC key injection:** `S3_ACCESS_KEY` and `S3_SECRET_KEY` are auto-generated GCS HMAC credentials stored in Secret Manager and injected as secret environment variables at runtime.
+**HMAC key injection:** with `enable_s3_storage = true`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` are created, stored in Secret Manager and given to the container.
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
 | `enable_nfs` | 11 | `true` | Provisions an NFS volume for shared file storage. Requires `gen2`. |
 | `nfs_mount_path` | 11 | `'/mnt/nfs'` | Container path where the NFS share is mounted. |
-| `create_cloud_storage` | 11 | `true` | Set `false` to skip additional bucket creation. The `uploads` bucket is always provisioned. |
-| `storage_buckets` | 11 | `[{ name_suffix = "data" }]` | Additional GCS buckets beyond the auto-provisioned uploads bucket. |
+| `create_cloud_storage` | 11 | `true` | Set `false` to skip additional bucket creation. The `uploads` bucket depends only on `enable_s3_storage`. |
+| `storage_buckets` | 11 | `[{ name_suffix = "data" }]` | Additional GCS buckets beyond the uploads bucket. |
 | `gcs_volumes` | 11 | `[]` | GCS buckets to mount via GCS Fuse (requires `gen2`). |
 | `nfs_instance_name` | 9 | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | 9 | `'app-nfs'` | Base name for an inline NFS GCE VM. Deployment ID is appended. |
+| `nfs_instance_base_name` | 9 | `'app-nfs'` | Base name for an inline NFS GCE VM. Deployment ID is appended. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `manage_storage_kms_iam` | 11 | `false` | Creates a CMEK KMS keyring and enables CMEK on all storage buckets. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Creates an Artifact Registry KMS key for at-rest image encryption. |
 
@@ -279,6 +295,9 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 | `enable_iap` | 5 | `false` | Enables IAP natively on the Cloud Run service. |
 | `iap_authorized_users` | 5 | `[]` | Users/service accounts granted access. Format: `'user:email'` or `'serviceAccount:sa@...'`. |
 | `iap_authorized_groups` | 5 | `[]` | Google Groups granted access. Format: `'group:name@example.com'`. |
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### C. Binary Authorization
 
@@ -391,7 +410,7 @@ Formbricks exposes `/api/v2/health` — a dedicated health endpoint that returns
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `startup_probe` | 14 | `{ enabled=true, type="TCP", path="/api/v2/health", initial_delay_seconds=30, timeout_seconds=5, period_seconds=20, failure_threshold=10 }` | Startup readiness probe. **TCP by design** — see explanation above. Container receives no traffic until this succeeds. |
+| `startup_probe` | 14 | `{ enabled=true, type="TCP", path="/api/v2/health", initial_delay_seconds=0, timeout_seconds=1, period_seconds=1, failure_threshold=230 }` | Startup readiness probe. **TCP by design** — see explanation above. Container receives no traffic until this succeeds. |
 | `liveness_probe` | 14 | `{ enabled=false, type="HTTP", path="/api/v2/health", initial_delay_seconds=15, timeout_seconds=5, period_seconds=30, failure_threshold=3 }` | Liveness probe. **Disabled by default** — see explanation above. Enable only if you understand the restart-loop risk against `/api/v2/health` before full readiness. |
 | `startup_probe_config` | 14 | `{ enabled=true, type="TCP" }` | App_CloudRun-level service startup probe, independent of the Formbricks-specific `startup_probe` above. |
 | `health_check_config` | 14 | `{ enabled=true, type="HTTP", path="/" }` | App_CloudRun-level service liveness probe, independent of the Formbricks-specific `liveness_probe` above. |
@@ -458,9 +477,12 @@ When `enable_backup_import = true`, a dedicated Cloud Run Job restores an existi
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated daily backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (full GCS URI) or `'gdrive'` (Drive file ID). |
-| `backup_uri` | 7 | `""` | Full GCS URI (e.g., `'gs://my-bucket/formbricks-2024.sql'`) or Google Drive file ID. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 | `backup_format` | 7 | `'sql'` | Backup file format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_KEY`: the two-factor secrets of the users and the credentials of the integrations saved in Formbricks. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 
@@ -471,8 +493,8 @@ The following behaviours are applied automatically by `Formbricks CloudRun` rega
 | Behaviour | Implementation | Detail |
 |---|---|---|
 | **PostgreSQL 15 required** | `database_type = "POSTGRES_15"` fixed by `Formbricks Common` | Formbricks requires PostgreSQL. MySQL and SQL Server are not supported. |
-| **S3-compatible storage via GCS** | `STORAGE_PROVIDER=s3`, `S3_ENDPOINT_URL=https://storage.googleapis.com` injected automatically | Formbricks's S3 file upload client is pointed at GCS via the XML API. HMAC credentials in Secret Manager authenticate the connection. |
-| **GCS uploads bucket** | `uploads` bucket provisioned by `Formbricks Common` via `module_storage_buckets` | A dedicated GCS bucket for Formbricks file uploads is provisioned separately from `storage_buckets`. |
+| **S3-compatible storage via GCS** | `STORAGE_PROVIDER=s3`, `S3_ENDPOINT_URL=https://storage.googleapis.com` with `enable_s3_storage = true` | Formbricks's S3 file upload client is pointed at GCS via the XML API. HMAC credentials in Secret Manager authenticate the connection. |
+| **GCS uploads bucket** | `uploads` bucket with `enable_s3_storage = true` | A dedicated GCS bucket for Formbricks file uploads is provisioned separately from `storage_buckets`. |
 | **Auto-generated secrets** | `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, `HUB_API_KEY`, `CUBEJS_API_SECRET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | All application-level secrets are created once by `Formbricks Common` and remain stable. |
 | **NFS enabled by default** | `enable_nfs = true` default | Shared NFS storage is provisioned. Requires `execution_environment = 'gen2'`. |
 | **Redis enabled by default** | `enable_redis = true` default | Redis caching is on by default. When `redis_host` is blank, the NFS server IP is used. |
@@ -509,7 +531,7 @@ After deployment, use the GCP Console to observe and operate the Formbricks depl
 - The **Operations** tab logs all administrative actions including user creation and password changes.
 
 **Cloud Storage:**
-- Navigate to **Cloud Storage → Buckets** and look for the `uploads` bucket (named with the app and deployment prefix).
+- With `enable_s3_storage = true`: navigate to **Cloud Storage → Buckets** and look for the `uploads` bucket (named with the app and deployment prefix).
 - Survey response file attachments uploaded by users appear as objects under the bucket.
 - The **Permissions** tab confirms the HMAC service account has `roles/storage.objectAdmin` on the bucket.
 - The **Configuration** tab shows the CMEK status if `manage_storage_kms_iam = true`.
@@ -533,11 +555,11 @@ After deployment, use the GCP Console to observe and operate the Formbricks depl
 
 ## 11. Exploring with gcloud
 
-The following commands are useful for day-to-day operations of a Formbricks Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, and `DEPLOYMENT_ID` with your values.
+The following commands are useful for day-to-day operations of a Formbricks Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, `SERVICE_NAME` and `RESOURCE_PREFIX` with your values (see [App_CloudRun](App_CloudRun.md#finding-your-sites-names)).
 
 **Describe the Cloud Run service and retrieve the URL:**
 ```bash
-gcloud run services describe appformbricks<DEPLOYMENT_ID> \
+gcloud run services describe SERVICE_NAME \
   --region=REGION \
   --project=PROJECT_ID \
   --format="yaml(status.url, spec.template.spec.containers[0].resources)"
@@ -546,7 +568,7 @@ gcloud run services describe appformbricks<DEPLOYMENT_ID> \
 **List all Cloud Run revisions and their traffic splits:**
 ```bash
 gcloud run revisions list \
-  --service=appformbricks<DEPLOYMENT_ID> \
+  --service=SERVICE_NAME \
   --region=REGION \
   --project=PROJECT_ID \
   --format="table(metadata.name, status.conditions[0].status, spec.containerConcurrency, metadata.creationTimestamp)"
@@ -555,7 +577,7 @@ gcloud run revisions list \
 **Tail live Cloud Run container logs:**
 ```bash
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="appformbricks<DEPLOYMENT_ID>"' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME"' \
   --project=PROJECT_ID \
   --freshness=10m \
   --format="table(timestamp, textPayload)" \
@@ -573,7 +595,7 @@ gcloud secrets list \
 **View the latest version of a specific secret (metadata only — not the value):**
 ```bash
 gcloud secrets versions describe latest \
-  --secret=formbricks-nextauth-secret \
+  --secret=secret-RESOURCE_PREFIX-formbricks-nextauth-secret \
   --project=PROJECT_ID
 ```
 
@@ -587,7 +609,7 @@ gcloud run jobs list \
 
 **Execute the db-init job manually (e.g., after a schema change):**
 ```bash
-gcloud run jobs execute formbricks-db-init-<DEPLOYMENT_ID> \
+gcloud run jobs execute SERVICE_NAME-db-init \
   --region=REGION \
   --project=PROJECT_ID \
   --wait
@@ -652,7 +674,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `application_name` | 3 | `'formbricks'` | Base resource name. Do not change after initial deployment. |
 | `display_name` | 3 | `'Formbricks Surveys'` | Human-readable name shown in the GCP Console. |
 | `description` | 3 | `'Formbricks - Open Source Survey and Experience Management'` | Service description. |
-| `application_version` | 3 | `'latest'` | Container image tag. Increment to deploy a new release. |
+| `application_version` | 3 | `'5.4.11'` | Container image tag. Increment to deploy a new release. |
 | `webapp_url` | 3 | `""` | Public URL of the Formbricks instance. **Set after first deploy.** |
 | `deploy_application` | 4 | `true` | Set `false` for infrastructure-only deployment. |
 | `container_image_source` | 4 | `'custom'` | `'custom'` (Cloud Build) or `'prebuilt'` (existing image). |
@@ -692,8 +714,8 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (full URI) or `'gdrive'` (file ID). |
-| `backup_uri` | 7 | `""` | Full GCS URI or Google Drive file ID. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 | `backup_format` | 7 | `'sql'` | Backup format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
 | `enable_cicd_trigger` | 8 | `false` | Provisions a Cloud Build GitHub trigger. |
 | `github_repository_url` | 8 | `""` | Full HTTPS URL of the GitHub repository. |
@@ -708,7 +730,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `custom_sql_scripts_path` | 9 | `""` | Path prefix within the bucket. |
 | `custom_sql_scripts_use_root` | 9 | `false` | Run scripts as the root DB user. |
 | `nfs_instance_name` | 9 | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | 9 | `'app-nfs'` | Base name for inline NFS VM. |
+| `nfs_instance_base_name` | 9 | `'app-nfs'` | Base name for inline NFS VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `enable_cloud_armor` | 10 | `false` | Provisions Global HTTPS LB + Cloud Armor WAF. |
 | `admin_ip_ranges` | 10 | `[]` | CIDR ranges exempted from WAF rules. |
 | `application_domains` | 10 | `[]` | Custom domains with Google-managed SSL certificates. |
@@ -723,15 +745,15 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `gcs_volumes` | 11 | `[]` | GCS buckets to mount via GCS Fuse. |
 | `manage_storage_kms_iam` | 11 | `false` | Creates CMEK KMS key and enables CMEK on storage buckets. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Creates Artifact Registry KMS key for at-rest image encryption. |
-| `db_name` | 12 | `'formbricks'` | PostgreSQL database name. Do not change after initial deployment. |
-| `db_user` | 12 | `'formbricks'` | PostgreSQL application user. |
+| `db_name` | 12 | `'formbricks'` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 12 | `'formbricks'` | PostgreSQL application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | 12 | `'POSTGRES_15'` | Database engine. Do not change — Formbricks requires PostgreSQL. |
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
 | `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Formbricks Common` to supply the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring scheduled Cloud Run Jobs. |
-| `startup_probe` | 14 | `{ path="/api/v2/health", initial_delay_seconds=30, failure_threshold=10 }` | Startup probe targeting Formbricks health endpoint. |
+| `startup_probe` | 14 | `{ type="TCP", initial_delay_seconds=0, period_seconds=1, failure_threshold=230 }` | Startup probe on the container port. |
 | `liveness_probe` | 14 | `{ path="/api/v2/health", initial_delay_seconds=15, failure_threshold=3 }` | Liveness probe. |
 | `startup_probe_config` | 14 | `{ enabled=true, type="TCP" }` | App_CloudRun-level service startup probe. |
 | `health_check_config` | 14 | `{ enabled=true, type="HTTP", path="/" }` | App_CloudRun-level service liveness probe. |
@@ -768,6 +790,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `container_image` | Container image used for the deployment. |
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -779,11 +802,11 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 |---|---|---|---|
 | `project_id` | _(required)_ | **Critical** | No default — deployment fails immediately. |
 | `webapp_url` | `""` (auto-computed) | **Medium** | When left empty, `main.tf` computes a deterministic Cloud Run service URL and injects it as `WEBAPP_URL`/`NEXTAUTH_URL` — Formbricks does not actually fall back to `localhost:3000` on this platform. Set `webapp_url` explicitly to point OAuth redirect URIs and email links at a custom domain instead of the predicted `run.app` URL. |
-| `db_name` | `"formbricks"` | **Critical** | Immutable after first deployment — changing this causes the database to be recreated, destroying all survey definitions, responses, and user data. |
-| `db_user` | `"formbricks"` | **Critical** | Immutable after first deployment — changing this recreates the PostgreSQL user and invalidates all stored credentials. |
+| `db_name` | `"formbricks"` | **Critical** | ment — changing this causes the database to be recreated, destroying all survey definitions, responses, and user data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"formbricks"` | **Critical** | ment — changing this recreates the PostgreSQL user and invalidates all stored credentials. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | `true` | **High** | Redis is enabled by default. When `redis_host = ""` the module falls back to the NFS server IP. If `enable_nfs = false` and `redis_host` is also empty, Formbricks cannot initialise its caching layer and will fail at startup. |
 | `redis_host` | `""` (auto-resolves to NFS IP) | **High** | Relies on NFS server IP when blank. If NFS is also disabled, Redis connectivity fails at boot. |
-| `enable_nfs` | `true` | **High** | Without NFS, uploaded survey assets and file attachments are stored on the ephemeral container filesystem. All uploads are lost on every new Cloud Run revision. Multiple instances will serve inconsistent file content. |
+| `enable_nfs` | `true` | Low | Formbricks keeps its files in the `uploads` bucket (`enable_s3_storage = true`), not on the shared disk. |
 | `memory_limit` | `"2Gi"` | **High** | Formbricks's Next.js runtime and Prisma ORM require significant heap. Reducing below `512Mi` causes OOM crashes under normal survey traffic. `2Gi` is the recommended minimum for production. |
 | `min_instance_count` | `0` | **Medium** | Scale-to-zero causes cold starts of 15–20 seconds. Users visiting a survey immediately after an idle period will experience this delay. Set to `1` for any production survey with SLA requirements. |
 | `cpu_always_allocated` | `false` | **Medium** | Request-based billing by default — the response pipeline (notification emails, webhooks, integrations) only runs while an instance is serving a request. If you run live surveys that need real-time notifications/webhooks delivered without waiting for the next request to wake the instance, set `true` (instance-based billing, higher cost). |
@@ -791,7 +814,7 @@ All user-configurable variables exposed by `Formbricks CloudRun`, sorted by UI g
 | `enable_cloud_armor` | `false` | **Medium** | Without Cloud Armor, the Formbricks admin panel is accessible from the public internet protected only by Formbricks's own authentication. Enable for any production deployment. |
 | `backup_retention_days` | `7` | **Medium** | Seven days is insufficient for active survey deployments. Increase to 30+ days for any production Formbricks instance collecting valuable survey responses. |
 | `container_port` | `3000` | **Critical** | Formbricks binds to port 3000. Changing this without matching the application server configuration causes all Cloud Run health probes to fail and the service to be marked unhealthy. |
-| `enable_backup_import` | `false` | **Critical** | Requires `backup_uri` to be a valid, accessible GCS or Drive path. Enabling with an empty `backup_uri` causes the restore job to fail during apply. |
+| `enable_backup_import` | `false` | **Critical** | Requires `backup_file` to name a file in the backups bucket. A missing file causes the restore job to fail during apply. |
 | `secret_propagation_delay` | `30` | **Low** | Occasionally insufficient in multi-region setups. Increase to 60–90s if Formbricks secrets are not found during apply. |
 
 ---

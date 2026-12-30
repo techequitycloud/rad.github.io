@@ -66,7 +66,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If your rooms and message history matter to you, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If your rooms and message history matter to you, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -105,17 +105,13 @@ Google Cloud services:
   `LC_COLLATE='C' LC_CTYPE='C'` — Synapse refuses to start against any other collation.
 - **Synapse self-manages its schema.** There is no separate migrate job; Synapse creates
   and upgrades its own schema automatically on every start.
-- **`homeserver.yaml` and the signing key are generated on first boot.** The cloud
-  entrypoint generates the config plus a persistent signing key into the data directory
-  and wires the platform PostgreSQL before starting Synapse.
-- **The signing key must persist.** Regenerating it breaks federation and invalidates
-  all device sessions, so the data directory is backed by persistent NFS storage
-  (`enable_nfs = true` by default). For per-pod durability a StatefulSet PVC can be used.
-- **`server_name` is fixed at `matrix.local`.** It is the domain in every user ID
-  (`@user:server_name`) and in federation. `Synapse_GKE` does not expose a
-  `server_name` input — the value always comes from `Synapse_Common`'s default, so a
-  production deployment needing a real domain currently requires overriding the Common
-  module directly. It is immutable after first boot.
+- **The start script writes `homeserver.yaml` and the signing key once**, to the shared disk `/data`.
+  It never makes a new key for a site with accounts: if the key is missing, or a known site has an
+  empty database, Synapse does not start, nothing is changed and the log says what to restore. To go
+  on with a new key on purpose, set `SYNAPSE_NEW_SIGNING_KEY = "true"` in `environment_variables`.
+- **Set `server_name` before the first deploy.** It is the domain in every user ID
+  (`@user:server_name`) and in federation. The default `matrix.local` works only as a private
+  server. A site with accounts keeps its name; a different value is then ignored, with a note in the log.
 - **The container port and all probes must be 8008.** Synapse's client + federation
   listener is set to `8008` in the generated config; the container port and the
   Kubernetes startup/liveness/readiness probes must all target `8008` or the pod never
@@ -127,11 +123,15 @@ Google Cloud services:
   pod.
 - **Redis is not used.** Synapse runs a single main process backed entirely by
   PostgreSQL.
-- **The first admin user is created for you.** Open self-service registration is off by
-  default, but the `create-admin` init job registers the `admin` account via
-  `register_new_matrix_user` using the registration shared secret and the generated
-  superuser password (both in Secret Manager). Further users are created the same way,
-  out-of-band.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin` with the generated password from the Secret Manager secret ending in
+  `-superuser-password`. Nobody can register. Create more users as this administrator, or with
+  `register_new_matrix_user` and the registration shared secret.
+- **One instance only.** Several Synapse main processes on one database damage it, so the module always
+  runs one; `max_instance_count` has no effect.
+- **Visitor addresses.** Sign-in limits use the address that Google recorded, so a visitor cannot forge
+  it to block other people. The Synapse log goes to Cloud Logging.
+
 
 ---
 
@@ -173,7 +173,8 @@ collation** and the application user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Verify the mandatory collation:
   #   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = '<db-name>';
   ```
@@ -193,7 +194,7 @@ the NFS (Filestore) volume mounted at the configured mount path.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"          # if using a StatefulSet PVC
   ```
 
@@ -225,7 +226,7 @@ static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -254,15 +255,13 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **No migrate job — schema self-managed.** Synapse creates and upgrades its schema on
   every start, so upgrading the application version applies schema changes without a
   separate migration step.
-- **Config + signing key generated on first boot.** The cloud entrypoint generates
-  `homeserver.yaml` and a persistent signing key into `/data`, writes a `conf.d` snippet
-  wiring PostgreSQL (via the `127.0.0.1` Auth Proxy sidecar) and the `0.0.0.0:8008`
-  listener, then execs Synapse. The signing key is generated only once — keep `/data` on
-  a persistent volume (NFS by default, or a StatefulSet PVC).
-- **`server_name` is immutable after first boot.** `Synapse_GKE` does not expose a
-  `server_name` input (it always uses the `Synapse_Common` default `matrix.local`);
-  changing the underlying value later invalidates every user ID, device session, and
-  federation relationship.
+- **The start script writes `homeserver.yaml` and the signing key once**, to the shared disk `/data`.
+  It never makes a new key for a site with accounts: if the key is missing, or a known site has an
+  empty database, Synapse does not start, nothing is changed and the log says what to restore. To go
+  on with a new key on purpose, set `SYNAPSE_NEW_SIGNING_KEY = "true"` in `environment_variables`.
+- **Set `server_name` before the first deploy.** It is the domain in every user ID
+  (`@user:server_name`) and in federation. The default `matrix.local` works only as a private
+  server. A site with accounts keeps its name; a different value is then ignored, with a note in the log.
 - **Container port and probes must be 8008.** The Deployment container port and the
   startup/liveness/readiness probes all target `8008`; a mismatch means the probe hits a
   dead port and the pod never becomes Ready.
@@ -274,15 +273,10 @@ Monitoring. Optional uptime checks and alert policies are available.
     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
   curl -s "http://${EXTERNAL_IP}/_matrix/client/versions"
   ```
-- **The `create-admin` job registers the first admin user.** It runs after `db-init`,
-  polls `http://<service-name>/health` (the Service listens on port 80 regardless of
-  the container's 8008), then runs `register_new_matrix_user -u admin -a` with the
-  registration shared secret and the generated superuser password. It is safe to
-  re-run ("User ID already taken" is tolerated). Read the password with:
-  ```bash
-  gcloud secrets versions access latest \
-    --secret=secret-<prefix>-synapse-superuser-password --project "$PROJECT"
-  ```
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin` with the generated password from the Secret Manager secret ending in
+  `-superuser-password`. Nobody can register. Create more users as this administrator, or with
+  `register_new_matrix_user` and the registration shared secret.
 - **Create further users** with the same tool from inside a pod:
   ```bash
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -318,7 +312,7 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 |---|---|---|
 | `application_name` | `synapse` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Synapse Helpdesk` | Human-readable name. |
-| `application_version` | `latest` | Synapse image tag; pin to a specific release (e.g. `v1.119.0`) in production. |
+| `application_version` | `latest` | Synapse image tag; pin to a specific release (e.g. `v1.167.1`) in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -327,7 +321,8 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `container_port` | `8008` | Synapse's client + federation listener. Probes must match this. |
 | `min_instance_count` | `1` | Minimum replicas; keep at 1 so the homeserver is always reachable for federation. |
-| `max_instance_count` | `5` | Maximum replicas. |
+| `max_instance_count` | `5` | No effect: the module always runs one instance. |
+| `server_name` | `matrix.local` | Domain in every user ID. Set it before the first deploy. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for connections. |
 | `container_image_source` | `custom` | Thin custom build `FROM matrixdotorg/synapse`. |
 | `enable_image_mirroring` | `true` | Mirror the Synapse base image into Artifact Registry. |
@@ -349,7 +344,7 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 | `service_type` | `LoadBalancer` | External IP for Matrix client + federation traffic. |
 | `workload_type` | `null` (auto) | `Deployment` or `StatefulSet`; when unset, resolves to `Deployment` unless `stateful_pvc_enabled = true` (then `StatefulSet`). |
 | `session_affinity` | `ClientIP` | Sticky routing keeps a client on the same pod. |
-| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -376,8 +371,8 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` on 8008, 60s initial delay | Startup probe. Allow first-boot schema setup time. |
-| `liveness_probe` | HTTP `/` on 8008, 60s initial delay | Liveness probe. |
+| `startup_probe` | HTTP `/health` on 8008, 60s initial delay | Startup probe. Allow first-boot schema setup time. |
+| `liveness_probe` | HTTP `/health` on 8008, 60s initial delay | Liveness probe. |
 | `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
 
@@ -385,7 +380,7 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in jobs: `db-init` (C-collation database + role) and `create-admin` (registers the `admin` superuser). |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in job: `db-init` (C-collation database + role). |
 | `cron_jobs` | `[]` | Scheduled Kubernetes CronJobs. |
 | `additional_services` | `[]` | Sidecar or helper services deployed alongside Synapse. |
 
@@ -435,7 +430,8 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore a backup during deployment, only into an empty database. Set back to `false` afterwards. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -450,7 +446,7 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate (should match `server_name`). |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Firewall tags; `nfsserver` required for NFS. |
+| `network_tags` | `["nfsserver"]` | Firewall tags; `nfsserver` required for NFS. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -463,6 +459,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_iap` | `false` | Require Google sign-in in front of Synapse. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -514,6 +513,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -526,11 +526,11 @@ and explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `server_name` (fixed `matrix.local`) | Not exposed as a `Synapse_GKE` input | Critical | Real federation and durable user IDs need a custom domain; this module has no `server_name` variable, so production use currently requires overriding `Synapse_Common` directly. Changing the underlying value after first boot invalidates every user ID, device session, and federation relationship. |
-| Signing key persistence (`enable_nfs` / StatefulSet PVC) | persistent | Critical | If the data directory is not persistent, a pod restart regenerates the signing key, breaking federation and invalidating all device sessions. |
+| `server_name` | Your domain, before the first deploy | Critical | It is in every user ID and cannot be changed on a site with accounts. `matrix.local` cannot federate. |
+| Signing key persistence (`enable_nfs`) | `true` | Critical | Without a persistent `/data`, uploads are lost and Synapse does not start again after a restart. |
 | Database collation (`db-init`) | `C` (automatic) | Critical | Synapse refuses to start against any non-`C` collation; do not bypass the `db-init` job. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `container_port` / probe port | `8008` | High | Probes on any other port hit a dead port and the pod never becomes Ready even though Synapse is healthy. |
 | Probe path | `/` (default) or `/health` | High | Pointing a probe at an authenticated Matrix API path returns 401/403 and the pod never becomes Ready. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | High | Below 2 GiB Synapse OOMs under real room/federation load. |

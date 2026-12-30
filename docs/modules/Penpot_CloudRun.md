@@ -83,13 +83,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Penpot's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Penpot
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Penpot's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Penpot you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -152,7 +152,7 @@ Penpot is an open-source design and prototyping platform — a self-hosted alter
 | `application_name` | 3 | `string` | `'penpot'` | Base resource name. Do not change after initial deployment. |
 | `display_name` | 3 | `string` | `'Penpot - Open Source Design Tool'` | Human-readable name shown in the GCP Console. |
 | `description` | 3 | `string` | `'Penpot - Open-source design and prototyping tool for teams'` | Cloud Run service description. |
-| `application_version` | 3 | `string` | `'latest'` | Penpot image version tag applied to all three services. |
+| `application_version` | 3 | `string` | `'latest'` | Penpot image version tag applied to all three services. `latest` installs 2.20.0, the release this module was tested with. |
 
 **Wrapper architecture:** `Penpot CloudRun` calls `Penpot Common` to build the application configuration object containing Penpot-specific environment variables, probe configuration, and multi-service definitions for the backend, frontend, and exporter. `module_storage_buckets` carries the `penpot-assets` bucket provisioned by `Penpot Common`. `scripts_dir` resolves to `abspath("${module.penpot_app.path}/scripts")` at apply time.
 
@@ -214,7 +214,9 @@ Penpot's backend is a Clojure JVM application. Cold starts require the JVM to in
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `penpot_flags` | 5 | `'enable-registration enable-login disable-demo-users'` | Space-separated Penpot feature flags. Key flags: `enable-registration` (allow self-registration), `disable-registration` (invite-only), `enable-login-with-password`, `enable-oidc-<provider>`. |
+| `penpot_flags` | 5 | `'disable-registration enable-login disable-demo-users'` | Space-separated Penpot feature flags. A registration flag is ignored: `registration_open` decides. Key flags: `enable-login-with-password`, `enable-oidc-<provider>`. |
+| `admin_email` | 5 | `'admin@example.com'` | Email address of the first account, made by the module on a site without an account; its password is in the secret `admin_password_secret`. |
+| `registration_open` | 5 | `false` | Whether visitors can create an account themselves. Decides over a registration flag in `penpot_flags`. |
 | `jvm_max_heap` | 5 | `'1g'` | JVM maximum heap. Set to roughly half of `memory_limit`. For a 2 Gi container, `'1g'` is appropriate; for 4 Gi, use `'2g'`. |
 | `jvm_min_heap` | 5 | `'512m'` | JVM initial heap. Controls how much memory the JVM reserves at startup. |
 
@@ -224,8 +226,8 @@ Penpot requires **PostgreSQL 15**. `database_type = "POSTGRES_15"` is the defaul
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `db_name` | 13 | `'penpot'` | PostgreSQL database name. **Do not change after initial deployment.** |
-| `db_user` | 13 | `'penpot'` | PostgreSQL application user. Password auto-generated and stored in Secret Manager. |
+| `db_name` | 13 | `'penpot'` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 13 | `'penpot'` | PostgreSQL application user. Password auto-generated and stored in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | 13 | `'POSTGRES_15'` | Cloud SQL database engine. Do not change — Penpot requires PostgreSQL. |
 | `database_password_length` | 13 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 6 | `false` | Automated zero-downtime password rotation. |
@@ -287,6 +289,9 @@ When `enable_iap = true`, Google identity authentication is required before requ
 | `enable_iap` | 8 | `false` | Enables IAP natively on the Cloud Run service. |
 | `iap_authorized_users` | 8 | `[]` | Users/service accounts granted access. Format: `'user:email'` or `'serviceAccount:sa@...'`. |
 | `iap_authorized_groups` | 8 | `[]` | Google Groups granted access. Format: `'group:name@example.com'`. |
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### C. Binary Authorization
 
@@ -448,6 +453,8 @@ When `enable_redis = true` and `redis_host` is not provided, the module defaults
 
 Penpot uses SMTP for team invitations and password resets. `smtp_enabled` must be set to `true` to activate email sending. Unlike other modules, SMTP is disabled by default in Penpot CloudRun — it must be explicitly enabled.
 
+**Sign-in without a mail server.** Penpot asks every new account to confirm its e-mail address and refuses the sign-in until then. While `smtp_enabled` is `false` that message can never be sent, so the module switches the confirmation off (`disable-email-verification` is added to the flags) and a new account can sign in at once. To keep the confirmation, set `smtp_enabled = true` with a working mail server, or put `enable-email-verification` into `penpot_flags` yourself. An account that registered while the confirmation was still asked for stays unconfirmed after the update: register it again with another address, or confirm it in the database.
+
 | Variable | Group | Default | Description |
 |---|---|---|---|
 | `smtp_enabled` | 7 | `false` | Enables SMTP email sending. Must be `true` for invitations and password resets to work. |
@@ -476,9 +483,12 @@ When `enable_backup_import = true`, a dedicated Cloud Run Job restores an existi
 | `backup_schedule` | 9 | `'0 2 * * *'` | Cron expression (UTC) for automated daily backups. |
 | `backup_retention_days` | 9 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 9 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. |
-| `backup_source` | 9 | `'gcs'` | `'gcs'` (full GCS URI) or `'gdrive'` (Drive file ID). |
-| `backup_uri` | 9 | `""` | Full GCS URI (e.g., `'gs://my-bucket/penpot-2024-01.sql'`) or Google Drive file ID. |
+| `backup_source` | 9 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
+| `backup_uri` | 9 | `""` | Not used. The import reads `backup_file`: a file name in the backups bucket, or the file ID when `backup_source = "gdrive"`. |
 | `backup_format` | 9 | `'sql'` | Backup file format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `PENPOT_SECRET_KEY`: access tokens are signed with it, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { PENPOT_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### D. Custom SQL Scripts
 
@@ -551,7 +561,7 @@ Navigate to **Artifact Registry**. The Penpot backend, frontend, and exporter im
 
 ## 10. Exploring with gcloud
 
-The following gcloud commands are useful for inspecting and troubleshooting the Penpot Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, and `SERVICE_NAME` with your actual values.
+The following gcloud commands are useful for inspecting and troubleshooting the Penpot Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, and `SERVICE_NAME` with your actual values (see [App_CloudRun](App_CloudRun.md#finding-your-sites-names)).
 
 **List all Penpot Cloud Run services in the project:**
 ```bash
@@ -564,7 +574,7 @@ gcloud run services list \
 
 **Describe the Penpot backend service (shows env vars, scaling, traffic split):**
 ```bash
-gcloud run services describe penpot-backend \
+gcloud run services describe SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
   --format=yaml
@@ -575,13 +585,13 @@ gcloud run services describe penpot-backend \
 gcloud run revisions list \
   --project=PROJECT_ID \
   --region=REGION \
-  --service=penpot-backend \
+  --service=SERVICE_NAME \
   --format="table(metadata.name,status.observedGeneration,spec.containerConcurrency,status.conditions[0].status)"
 ```
 
 **Tail live logs from the Penpot backend:**
 ```bash
-gcloud run services logs tail penpot-backend \
+gcloud run services logs tail SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION
 ```
@@ -589,7 +599,7 @@ gcloud run services logs tail penpot-backend \
 **Fetch recent logs filtered to errors only:**
 ```bash
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="penpot-backend" AND severity>=ERROR' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME" AND severity>=ERROR' \
   --project=PROJECT_ID \
   --limit=50 \
   --format="table(timestamp,jsonPayload.message)"
@@ -611,7 +621,8 @@ gcloud sql databases list \
 
 **Connect to the Penpot PostgreSQL database (requires Cloud SQL Auth Proxy or Cloud Shell):**
 ```bash
-gcloud sql connect INSTANCE_NAME \
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
   --user=penpot \
   --database=penpot \
   --project=PROJECT_ID
@@ -619,7 +630,7 @@ gcloud sql connect INSTANCE_NAME \
 
 **List the penpot-assets GCS bucket contents by prefix:**
 ```bash
-gcloud storage ls gs://penpot-assets-PROJECT_ID/thumbnails/ --recursive
+gcloud storage ls gs://gcs-SERVICE_NAME-assets/thumbnails/ --recursive
 ```
 
 **Check Secret Manager secrets for this deployment:**
@@ -633,7 +644,7 @@ gcloud secrets list \
 **Fetch the current database password (for diagnostic purposes only):**
 ```bash
 gcloud secrets versions access latest \
-  --secret=penpot-db-password \
+  --secret=DATABASE_PASSWORD_SECRET \
   --project=PROJECT_ID
 ```
 
@@ -664,7 +675,7 @@ gcloud artifacts docker images list \
 
 **Verify the Cloud Run SA has storage access to the assets bucket:**
 ```bash
-gcloud storage buckets get-iam-policy gs://penpot-assets-PROJECT_ID \
+gcloud storage buckets get-iam-policy gs://gcs-SERVICE_NAME-assets \
   --format="table(bindings.role,bindings.members)"
 ```
 
@@ -717,7 +728,9 @@ All user-configurable variables, sorted by UI group then order.
 | `traffic_split` | 4 | `[]` | Canary/blue-green traffic allocation. |
 | `service_annotations` | 4 | `{}` | Advanced Cloud Run annotations. |
 | `service_labels` | 4 | `{}` | Labels applied to the Cloud Run service. |
-| `penpot_flags` | 5 | `'enable-registration enable-login disable-demo-users'` | Penpot feature flags. |
+| `penpot_flags` | 5 | `'disable-registration enable-login disable-demo-users'` | Penpot feature flags. |
+| `admin_email` | 5 | `'admin@example.com'` | Email address of the first account, made by the module on a site without an account; its password is in the secret `admin_password_secret`. |
+| `registration_open` | 5 | `false` | Whether visitors can create an account themselves. Decides over a registration flag in `penpot_flags`. |
 | `jvm_max_heap` | 5 | `'1g'` | JVM maximum heap. ~50% of `memory_limit`. |
 | `jvm_min_heap` | 5 | `'512m'` | JVM initial heap. |
 | `environment_variables` | 6 | `{}` | Plain-text env vars. |
@@ -743,7 +756,7 @@ All user-configurable variables, sorted by UI group then order.
 | `backup_retention_days` | 9 | `7` | Days to retain backup files. |
 | `enable_backup_import` | 9 | `false` | Triggers a one-time restore on apply. |
 | `backup_source` | 9 | `'gcs'` | `'gcs'` or `'gdrive'`. |
-| `backup_uri` | 9 | `""` | Full GCS URI or Google Drive file ID. |
+| `backup_uri` | 9 | `""` | Not used. The import reads `backup_file`: a file name in the backups bucket, or the file ID when `backup_source = "gdrive"`. |
 | `backup_format` | 9 | `'sql'` | Backup format. |
 | `enable_cicd_trigger` | 10 | `false` | Provisions a Cloud Build GitHub trigger. |
 | `github_repository_url` | 10 | `""` | Full HTTPS GitHub URL. |
@@ -762,13 +775,13 @@ All user-configurable variables, sorted by UI group then order.
 | `enable_nfs` | 12 | `true` | Provisions NFS shared storage. |
 | `nfs_mount_path` | 12 | `'/mnt/nfs'` | Container NFS mount path. |
 | `nfs_instance_name` | 12 | `""` | Existing NFS VM name. |
-| `nfs_instance_base_name` | 12 | `'app-nfs'` | Base name for inline NFS VM. |
+| `nfs_instance_base_name` | 12 | `'app-nfs'` | Base name for inline NFS VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `gcs_volumes` | 12 | `[]` | GCS Fuse volume mounts. |
 | `manage_storage_kms_iam` | 12 | `false` | CMEK KMS key for storage buckets. |
 | `enable_artifact_registry_cmek` | 12 | `false` | CMEK for Artifact Registry images. |
 | `database_type` | 13 | `'POSTGRES_15'` | Cloud SQL engine. Do not change. |
-| `db_name` | 13 | `'penpot'` | PostgreSQL database name. Immutable. |
-| `db_user` | 13 | `'penpot'` | PostgreSQL application user. Immutable. |
+| `db_name` | 13 | `'penpot'` | PostgreSQL database name. Immutable. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 13 | `'penpot'` | PostgreSQL application user. Immutable. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | 13 | `32` | Auto-generated password length. |
 | `enable_cloud_armor` | 14 | `false` | Provisions Global HTTPS LB + Cloud Armor WAF. |
 | `admin_ip_ranges` | 14 | `[]` | CIDR ranges exempted from WAF rules. |
@@ -816,6 +829,7 @@ All user-configurable variables, sorted by UI group then order.
 | `container_image` | Container image used for the backend deployment. |
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
+| `admin_password_secret` | Secret Manager secret holding the first account's password. Sign in with admin_email. |
 
 ---
 
@@ -833,9 +847,9 @@ All user-configurable variables, sorted by UI group then order.
 | `enable_redis` | `true` | **High** | Disabling Redis breaks real-time collaboration under any load balancing. Single-instance deployments survive without Redis but scaling becomes impossible. |
 | `jvm_max_heap` | `"1g"` | **High** | Must be set below `memory_limit`. Setting `jvm_max_heap = "2g"` on a `memory_limit = "2Gi"` container leaves no headroom for the JVM's off-heap memory, causing OOMKill. A safe ratio is 50% of `memory_limit`. |
 | `memory_limit` | `"2Gi"` | **High** | Penpot's JVM requires headroom for off-heap memory, NIO buffers, and metaspace. Reducing below `1Gi` causes frequent OOMKill under real workloads. |
-| `db_name` | `"penpot"` | **Critical** | Immutable after deployment. Changing causes Terraform to recreate the database, destroying all Penpot designs, files, and team data. |
-| `db_user` | `"penpot"` | **Critical** | Immutable after deployment. Changing recreates the Cloud SQL user and breaks all database connections. |
-| `penpot_flags` | `"enable-registration enable-login disable-demo-users"` | **Medium** | Leaving `enable-registration` active on a public deployment allows anyone to create an account. Use `disable-registration` for closed-team deployments and invite users via email. |
+| `db_name` | `"penpot"` | **Critical** | Immutable after deployment. Changing causes Terraform to recreate the database, destroying all Penpot designs, files, and team data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"penpot"` | **Critical** | Immutable after deployment. Changing recreates the Cloud SQL user and breaks all database connections. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `penpot_flags` | `"disable-registration enable-login disable-demo-users"` | **Medium** | Who can create an account is decided by `registration_open` (default `false`), not by a flag here; the module makes the first account (`admin_email`, password in the secret `admin_password_secret`). |
 | `smtp_enabled` | `false` | **High** | With SMTP disabled, Penpot cannot send team invitations or password reset emails. New team members can only be added by an admin through direct account creation. |
 | `application_domains` | `[]` | **Medium** | Without a custom domain, the `PENPOT_PUBLIC_URI` is set to the predicted `*.run.app` URL. If users access Penpot via a custom domain without updating `PENPOT_PUBLIC_URI`, invitation email links point to the wrong URL. |
 | `backup_retention_days` | `7` | **Medium** | Insufficient for active design teams. Increase to 30+ days. A week of designs and files can represent significant creative work. |

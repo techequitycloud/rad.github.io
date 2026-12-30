@@ -9,13 +9,25 @@ description: "Configuration reference for deploying Paperless-ngx on Google Clou
 
 This document provides a comprehensive reference for the `modules/Paperless_CloudRun` module. It covers architecture, IAM, configuration variables, Paperless-ngx-specific behaviours, and operational patterns for deploying Paperless-ngx on Google Cloud Run (v2).
 
+> **With the default settings, one Paperless-ngx container runs all the time.** The Paperless-ngx worker and
+> scheduler (mail check, document processing, the nightly index and sanity jobs) run inside the web container,
+> so they need it to run and to have CPU when nobody visits. The defaults are therefore
+> `min_instance_count = 1` and `cpu_always_allocated = true`. One instance is billed around the clock: about
+> $105 a month for 2 CPUs and 2 GiB (list price, calculated, not taken from a bill).
+> To let the site sleep when idle, set both `min_instance_count = 0` and `cpu_always_allocated = false`. That
+> is much cheaper, but that work then waits for the next visit. Seen on 28 December 2026: with a minimum
+> of 0 a document sent by mail was still not collected after 20 minutes, two mail checks later; with the default
+> it was collected and read without a visit. A site that saved its own values for these two
+> settings keeps them, also a saved 0. A site that never saved a value gets the new default, and its cost, at its
+> next update: set `min_instance_count = 0` and `cpu_always_allocated = false` before the update if you do not want that.
+
 ---
 
 ## What Paperless costs on RAD, and how that compares
 
-**For an office archive, Paperless on RAD's Cloud Run module costs about US$99 a month with no per-user licence.** A self-managed server is cheaper in cash, but then you run the database, backups, security patches and upgrades yourself. Figures are as at 8 October 2026; sources are listed at the end of this section.
+**For an office archive, Paperless on RAD's Cloud Run module costs about US$175 a month with the default settings (one container always on), or about US$99 a month if you let it sleep when idle, with no per-user licence.** A self-managed server is cheaper in cash, but then you run the database, backups, security patches and upgrades yourself. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
-If you only need it occasionally — studying for a certification, a demo, a seasonal business — a RAD-managed project can be deleted and restored within 30 days at no extra charge, so that US$99 becomes a few dollars a month instead. See **Pause it for free**, below.
+If you only need it occasionally — studying for a certification, a demo, a seasonal business — a RAD-managed project can be deleted and restored within 30 days at no extra charge, so that bill becomes a few dollars a month instead. See **Pause it for free**, below.
 
 ### What you pay on RAD
 
@@ -23,18 +35,18 @@ If you only need it occasionally — studying for a certification, a demo, a sea
 |---|---|---|
 | Module fee, once per deployment | 110 credits (US$11 at the top-up price) | 99 credits (10% lower) |
 | Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | Billed by Google to your own billing account (table below) | Metered hourly in credits; RAD publishes **67 credits a day**, about 2,010 a month (about US$201 at the top-up price) |
+| Google Cloud running cost | Billed by Google to your own billing account (table below) | Metered hourly in credits; about **67 credits a day**, 2,010 a month (about US$201 at the top-up price), if the site sleeps when idle; more with the always-on default |
 | Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
 Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
 
 10 credits cost US$1 on a one-off top-up, and less on a monthly plan. In a project RAD manages, the database, file server and network are shared by every application in the project, so a second application does not add a second database.
 
-**Default running cost in your own project** (us-central1, Google list prices):
+**Running cost in your own project, for a site that sleeps when idle** (us-central1, Google list prices):
 
 | Resource (module default) | Per month |
 |---|---|
-| Cloud Run, 2x vCPU / 2 GiB (scaleToZero) | US$28.37 |
+| Cloud Run, 2x vCPU / 2 GiB with `min_instance_count = 0` and `cpu_always_allocated = false` (scaleToZero, not the default) | US$28.37 |
 | Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
 | NFS/cache file server (small VM) | US$13.43 |
 | Cloud NAT and networking | US$5 |
@@ -42,7 +54,7 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 | **Total** | **about US$99** |
 
 - Cloud SQL and Cloud Run cost the same in africa-south1 (Johannesburg); the VM costs about 10% more.
-- **Scale-to-zero is the default.** The Cloud Run line above already reflects that cost; setting `min_instance_count = 1` keeps an instance warm and raises this line, in exchange for no cold starts.
+- **One container stays on by default**, and the table does not include that. With `min_instance_count = 1` and `cpu_always_allocated = true` the Cloud Run line is about US$105 (list price) instead of US$28.37, which makes the total about US$175 a month. In exchange, OCR, the mail check and scheduled tasks run on an idle site, and there are no cold starts.
 - **Avoid Filestore for a small deployment.** The module uses a small NFS/cache VM by default. Filestore's smallest instance is 1 TiB, which costs about US$164 a month on its own.
 
 ### How it compares
@@ -50,7 +62,7 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 - No vendor sells an official hosted "Paperless-ngx Cloud" with public pricing, so this compares against a bare server.
 - A bare VPS sized close to Paperless-ngx's own footprint — Hetzner CPX22 or a DigitalOcean 2 vCPU/4 GB Droplet, both about US$24/month, or a GCP Compute Engine e2-standard-2 (2 vCPU/8 GB) at about US$49/month — is cheaper in cash than either RAD figure above.
 - The difference is what RAD manages: the GCS-backed document store, Cloud SQL backups and point-in-time recovery, Redis for the OCR/consumption queue, and Secret Manager for the admin password — all included rather than self-administered.
-- If Paperless needs to stay up without scaling to zero, or run beside other Kubernetes workloads, see the [GKE guide](Paperless_GKE.md) instead — about US$143 a month in your own project, or 3,390 credits (about US$271–339) a month in one RAD manages.
+- If Paperless needs to run beside other Kubernetes workloads, see the [GKE guide](Paperless_GKE.md) instead — about US$143 a month in your own project, or 3,390 credits (about US$271–339) a month in one RAD manages.
 
 ### Pause it for free: delete a RAD-managed project, restore it when you need it
 
@@ -73,7 +85,7 @@ continuously.
   everything came back. Because nothing was individually destroyed, that Update finds
   the same resources already there — it is a check, not a rebuild, and an Update never
   charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
-- **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.**
+- **So a month of occasional use can cost a few dollars, not the full monthly cost of keeping it running.**
   Deploy Paperless, use it for a while, delete the project. Restore it next time you
   want it, confirm with Update, and delete it again when you're done. You pay only for
   the module fee once and whatever time Paperless was actually live.
@@ -83,22 +95,23 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Paperless's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Paperless
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Paperless's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Paperless you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
-Cloud Run already scales to zero between requests. The option above only applies to a RAD-managed project; **in your own project, or once the 30-day window has passed, the way to stop paying is to delete the deployment and deploy it again when you need it.**
+You can let the site sleep between visits with `min_instance_count = 0` and `cpu_always_allocated = false`; the database and the file server still cost the same. The option above only applies to a RAD-managed project; **in your own project, or once the 30-day window has passed, the way to stop paying is to delete the deployment and deploy it again when you need it.**
 
 - **What a redeploy costs.** The module fee again (builds are included): 110 credits (US$11.00), because RAD recreates the project and shared
   services before Paperless. Deleting saves money only once Paperless would otherwise
   sit unused for about 4 days or more, both in your own project (about
-  US$3.29 a day) and in a RAD-managed one (67 credits a day).
+  US$3.29 a day) and in a RAD-managed one (67 credits a day). These rates are for a site that
+  sleeps when idle; with the always-on default, deleting pays off sooner.
 - **Most of the running cost is usually the database and the shared file/cache VM.**
   They stop only when nothing else in the project uses
   them, so deleting Paperless while something else shares the
@@ -132,7 +145,7 @@ ZAR, by card, bank transfer or mobile money.
 Paperless-ngx is a community-supported open-source document management system that transforms paper documents into a searchable digital archive. `Paperless CloudRun` is a **wrapper module** built on top of `App CloudRun`. It uses `App CloudRun` for all GCP infrastructure provisioning and injects Paperless-ngx-specific application configuration, database initialisation, and storage configuration via `Paperless Common`.
 
 **Key Capabilities:**
-*   **Compute**: Cloud Run v2 (Gen2), Python/gunicorn container, 2 vCPU / 2 Gi by default. `min_instance_count = 0` by default (scale-to-zero) — set to `1` or more to keep the background consumption pipeline warm and avoid cold-start delays on document uploads.
+*   **Compute**: Cloud Run v2 (Gen2), Python/gunicorn container, 2 vCPU / 2 Gi by default. `min_instance_count = 1` and `cpu_always_allocated = true` by default, so the background consumption pipeline keeps running on an idle site. Set `0` and `false` to let the site sleep; documents then wait for the next visit.
 *   **OCR & Classification**: Tesseract OCR engine with configurable language packs (`ocr_language`). Machine learning document classification, full-text search, tags, correspondents, document types, and custom fields.
 *   **Data Persistence**: Cloud SQL **PostgreSQL 15**. GCS FUSE volume auto-mounted at `/usr/src/paperless/media` for persistent document storage (processed documents, thumbnails, originals).
 *   **Task Queue**: Redis **required** (not optional). Paperless-ngx uses Redis as a Celery message broker for background OCR processing, document classification, consumption pipeline, and async tasks.
@@ -184,7 +197,7 @@ For the complete role tables and IAP, password rotation, and public access detai
 
 Paperless-ngx is a Python Django/gunicorn application with background Celery workers. It performs OCR using Tesseract, which is CPU-intensive on document ingestion. `Paperless CloudRun` exposes `cpu_limit` and `memory_limit` as dedicated top-level variables with production-ready defaults.
 
-**`min_instance_count = 0` and `cpu_always_allocated = false` by default.** Like most modules in this repository, Paperless-ngx scales to zero and bills on a request basis by default (cost-first). The trade-off: the background document consumer + OCR worker only run while an instance is warm, so documents dropped into the consumption directory may sit unprocessed until the next request wakes the service. Setting `min_instance_count = 1` alone is **not sufficient** to restore continuous processing — request-based billing (`cpu_always_allocated = false`) still throttles CPU to near-zero between requests. Set **both** `cpu_always_allocated = true` **and** `min_instance_count = 1` or more to keep the consumption pipeline continuously listening with allocated CPU.
+**`min_instance_count = 1` and `cpu_always_allocated = true` by default.** The document consumer, the OCR worker and the scheduler run inside the web container, often for minutes after an upload, so one container stays on with its CPU allocated. It is billed around the clock. The two settings belong together: with `min_instance_count = 1` alone, request-based billing (`cpu_always_allocated = false`) still throttles CPU to near-zero between requests. To let the site sleep when idle, set `min_instance_count = 0` **and** `cpu_always_allocated = false`. That is much cheaper, but new documents, mail and scheduled tasks then wait for the next visit.
 
 **Startup CPU Boost** is always enabled (hardcoded in `App CloudRun`).
 
@@ -199,9 +212,9 @@ Paperless-ngx is a Python Django/gunicorn application with background Celery wor
 | `container_image` | — | `""` | Override image URI. Leave empty for Cloud Build to manage. |
 | `cpu_limit` | 4 | `'2000m'` | CPU per instance. 2 vCPU recommended for OCR workloads. |
 | `memory_limit` | 4 | `'2Gi'` | Memory per instance. 2 Gi minimum; increase for large document batches. |
-| `cpu_always_allocated` | 4 | `false` | `false` = cost-first cold-start (request-based billing); document consumer + OCR worker stop processing when scaled to zero. Set `true` **and** `min_instance_count >= 1` together to restore continuous operation. |
-| `min_instance_count` | 4 | `0` | Minimum running instances. Scale-to-zero by default; set to `1`+ **and** `cpu_always_allocated = true` to keep the consumption pipeline active. |
-| `max_instance_count` | 4 | `3` | Maximum running instances. Cost ceiling. |
+| `cpu_always_allocated` | 4 | `true` | The container keeps its CPU between requests, so the document worker (OCR), mail check and scheduled tasks can work without a visitor. Set `false` together with `min_instance_count = 0` to pay only while the site is used; OCR, the mail check and scheduled tasks wait for the next visit. |
+| `min_instance_count` | 4 | `1` | Minimum instances. One container runs, and is billed, around the clock, so the document worker (OCR), mail check and scheduled tasks keep working on an idle site. Set `0` with `cpu_always_allocated = false` to let the site sleep when idle: cheaper, but OCR, the mail check and scheduled tasks wait for the next visit. The always-on container costs about US$105 a month (2 CPUs, 2 GiB; list price, calculated). |
+| `max_instance_count` | 4 | `1` | Maximum running instances. Cost ceiling. Default 1: every container runs Paperless's task scheduler, mail fetcher and folder consumer, so with more than one the same mail or document can be taken in more than once. Raise it only if you accept that. |
 | `container_port` | 4 | `8000` | Paperless-ngx gunicorn port. Do not change without matching the Dockerfile. |
 | `execution_environment` | 4 | `'gen2'` | Gen2 required for GCS Fuse volume mounts. |
 | `timeout_seconds` | 4 | `300` | Max request duration. OCR on large documents can be slow; 300s or higher recommended. |
@@ -231,8 +244,8 @@ Paperless-ngx requires **PostgreSQL**. `Paperless Common` fixes `database_type =
 | Variable | Group | Default | Description |
 |---|---|---|---|
 | `database_type` | 12 | `'POSTGRES_15'` | PostgreSQL 15. Do not change — Paperless-ngx requires PostgreSQL. |
-| `db_name` | 12 | `'paperless'` | PostgreSQL database name. **Do not change after initial deployment.** |
-| `db_user` | 12 | `'paperless'` | PostgreSQL application user. Password auto-generated and stored in Secret Manager. |
+| `db_name` | 12 | `'paperless'` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 12 | `'paperless'` | PostgreSQL application user. Password auto-generated and stored in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
@@ -253,7 +266,7 @@ Paperless-ngx requires **PostgreSQL**. `Paperless Common` fixes `database_type =
 | `enable_nfs` | 11 | `true` | Provisions NFS server. Used as the Redis host when `redis_host` is blank. Requires `gen2`. |
 | `nfs_mount_path` | 11 | `'/mnt/nfs'` | Container path for the NFS mount. |
 | `nfs_instance_name` | 11 | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover or provision inline. |
-| `nfs_instance_base_name` | 11 | `'app-nfs'` | Base name for an inline NFS GCE VM. Deployment ID is appended. |
+| `nfs_instance_base_name` | 11 | `'app-nfs'` | Base name for an inline NFS GCE VM. Deployment ID is appended. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `manage_storage_kms_iam` | 11 | `false` | Creates a CMEK KMS keyring and enables CMEK on all storage buckets. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Creates an Artifact Registry KMS key for at-rest image encryption. |
 
@@ -273,7 +286,7 @@ A `db-init` Cloud Run Job is automatically provisioned by `Paperless Common` whe
 3. Creates the `paperless` database if it does not exist.
 4. Grants the application user full privileges on the database.
 
-Override `initialization_jobs` with a non-empty list to replace this default with custom jobs. When `initialization_jobs` is non-empty, `Paperless Common` does not inject the default `db-init` job.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. 
 
 Additional recurring cron jobs and additional sidecar Cloud Run services (e.g., Gotenberg for office document conversion, Tika for content extraction) can be configured via `cron_jobs` and `additional_services`:
 
@@ -305,6 +318,9 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 | `enable_iap` | 5 | `false` | Enables IAP natively on the Cloud Run service. |
 | `iap_authorized_users` | 5 | `[]` | Users/service accounts granted access. Format: `'user:email'` or `'serviceAccount:sa@...'`. |
 | `iap_authorized_groups` | 5 | `[]` | Google Groups granted access. Format: `'group:name@example.com'`. |
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### C. Binary Authorization
 
@@ -396,9 +412,9 @@ When `enable_cloud_deploy = true` (requires `enable_cicd_trigger = true`), the C
 
 ### A. Scaling & Concurrency
 
-`min_instance_count = 0` and `max_instance_count = 3` are configurable via variables (unlike Ghost's hardcoded values). Paperless-ngx OCR tasks run asynchronously via Celery workers backed by Redis — the web UI remains responsive during heavy OCR jobs. Multiple Cloud Run instances can run concurrently with documents stored in GCS.
+`min_instance_count = 1` and `max_instance_count = 1` are the defaults; both are variables. Paperless-ngx OCR tasks run asynchronously via Celery workers backed by Redis — the web UI remains responsive during heavy OCR jobs. One instance is the default: every container runs Paperless's task scheduler, mail fetcher and folder consumer, so with more than one the same mail or document can be taken in more than once. Raise `max_instance_count` only if you accept that.
 
-> **Consumption pipeline note:** The background document consumption pipeline requires at least one running instance. Setting `min_instance_count = 0` means uploaded documents will not be processed until the next request warms the instance.
+> **Consumption pipeline note:** The background document consumption pipeline requires at least one running instance, which the default provides. Setting `min_instance_count = 0` means uploaded documents will not be processed until the next request warms the instance.
 
 ### B. Traffic Splitting
 
@@ -503,8 +519,8 @@ When `enable_backup_import = true`, a dedicated Cloud Run Job restores an existi
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated daily backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (full GCS URI) or `'gdrive'` (Drive file ID). |
-| `backup_uri` | 7 | `""` | Full GCS URI (e.g., `'gs://my-bucket/paperless-backup.sql'`) or Google Drive file ID. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Not used. The import reads `backup_file`: a file name in the backups bucket, or the file ID when `backup_source = "gdrive"`. |
 | `backup_format` | 7 | `'sql'` | Backup format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
 
 ### E. Observability & Alerting
@@ -530,14 +546,14 @@ The **URL** field on the service overview is the direct `*.run.app` address for 
 
 **Secret Manager**
 Navigate to **Security → Secret Manager**. Filter by the `application_name` prefix. You will see:
-- `paperless-admin-password-<deployment-id>` — the initial admin password.
-- `paperless-secret-key-<deployment-id>` — the Django application secret key.
-- `paperless-db-password-<deployment-id>` — the PostgreSQL application user password.
+- `secret-<resource_prefix>-paperless-admin-password` — the initial admin password.
+- `secret-<resource_prefix>-paperless-key` — the Django application secret key.
+- `secret-<database instance>-<service name>` (output `database_password_secret`) — the PostgreSQL application user password.
 
 Click any secret and select **View secret value** (latest version) to retrieve the credential.
 
 **Cloud SQL**
-Navigate to **SQL → Instances**. The Paperless-ngx instance is named `app<name><tenant><id>` following the repo naming convention. Click the instance, then:
+Navigate to **SQL → Instances**. The name of the instance is the output `database_instance_name`, normally a shared one such as `cloudsql-<resource_prefix>-postgres`. Click the instance, then:
 - **Databases** tab: confirms the `paperless` database was created by `db-init`.
 - **Users** tab: confirms the `paperless` user was created.
 - **Connections** tab: shows active connections from the Cloud Run Auth Proxy sidecar.
@@ -559,7 +575,7 @@ Navigate to **Cloud Build → History**. Each deployment run appears here with b
 
 ## 10. Exploring with gcloud
 
-The following commands are useful for inspecting and operating a Paperless-ngx Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, and `DEPLOYMENT_ID` with your values.
+The following commands are useful for inspecting and operating a Paperless-ngx Cloud Run deployment. Replace `PROJECT_ID`, `REGION`, `SERVICE_NAME` and `RESOURCE_PREFIX` with your values (see [App_CloudRun](App_CloudRun.md#finding-your-sites-names)).
 
 ```bash
 # List all Cloud Run services in the project
@@ -569,14 +585,14 @@ gcloud run services list \
   --format="table(name,status.url,status.latestReadyRevisionName,status.conditions[0].status)"
 
 # Describe the Paperless-ngx service and show the current URL
-gcloud run services describe paperless-DEPLOYMENT_ID \
+gcloud run services describe SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
   --format="value(status.url)"
 
 # Stream live logs from the Paperless-ngx service (last 5 minutes)
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="paperless-DEPLOYMENT_ID"' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME"' \
   --project=PROJECT_ID \
   --freshness=5m \
   --format="table(timestamp,textPayload)" \
@@ -586,17 +602,17 @@ gcloud logging read \
 gcloud run revisions list \
   --project=PROJECT_ID \
   --region=REGION \
-  --service=paperless-DEPLOYMENT_ID \
+  --service=SERVICE_NAME \
   --format="table(name,status.conditions[0].status,spec.containers[0].image,metadata.creationTimestamp)"
 
 # Get the admin password from Secret Manager
 gcloud secrets versions access latest \
-  --secret="paperless-admin-password-DEPLOYMENT_ID" \
+  --secret="secret-RESOURCE_PREFIX-paperless-admin-password" \
   --project=PROJECT_ID
 
 # Get the Django secret key from Secret Manager
 gcloud secrets versions access latest \
-  --secret="paperless-secret-key-DEPLOYMENT_ID" \
+  --secret="secret-RESOURCE_PREFIX-paperless-key" \
   --project=PROJECT_ID
 
 # List all secrets created for this deployment
@@ -627,10 +643,10 @@ gcloud storage buckets list \
   --format="table(name,location,storageClass,timeCreated)"
 
 # List objects in the paperless-media bucket (document store)
-gcloud storage ls gs://paperless-media-DEPLOYMENT_ID/
+gcloud storage ls gs://gcs-SERVICE_NAME-media/
 
 # List objects in the media/documents directory
-gcloud storage ls gs://paperless-media-DEPLOYMENT_ID/documents/
+gcloud storage ls gs://gcs-SERVICE_NAME-media/documents/
 
 # Check Memorystore Redis instance (if using dedicated Redis)
 gcloud redis instances list \
@@ -645,13 +661,13 @@ gcloud run jobs list \
   --format="table(name,status.latestCreatedExecution.name,metadata.creationTimestamp)"
 
 # Execute the db-init job manually (e.g., for re-initialisation)
-gcloud run jobs execute paperless-db-init-DEPLOYMENT_ID \
+gcloud run jobs execute SERVICE_NAME-db-init \
   --project=PROJECT_ID \
   --region=REGION
 
 # Get the execution status of a Cloud Run Job
 gcloud run jobs executions list \
-  --job=paperless-db-init-DEPLOYMENT_ID \
+  --job=SERVICE_NAME-db-init \
   --project=PROJECT_ID \
   --region=REGION \
   --format="table(name,completionStatus,startTime,completionTime)"
@@ -667,19 +683,19 @@ gcloud artifacts docker images list REGION-docker.pkg.dev/PROJECT_ID/paperless \
   --format="table(package,version,tags,createTime)"
 
 # Update the Cloud Run service's traffic to a specific revision (canary)
-gcloud run services update-traffic paperless-DEPLOYMENT_ID \
+gcloud run services update-traffic SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
-  --to-revisions=paperless-DEPLOYMENT_ID-REVISION=10,LATEST=90
+  --to-revisions=SERVICE_NAME-REVISION=10,LATEST=90
 
 # Send all traffic back to latest
-gcloud run services update-traffic paperless-DEPLOYMENT_ID \
+gcloud run services update-traffic SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
   --to-latest
 
 # Check IAM bindings on the Cloud Run service
-gcloud run services get-iam-policy paperless-DEPLOYMENT_ID \
+gcloud run services get-iam-policy SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION
 ```
@@ -697,9 +713,9 @@ The following behaviours are applied automatically by `Paperless CloudRun` regar
 | **Django secret key auto-generated** | `PAPERLESS_SECRET_KEY` secret provisioned by `Paperless Common` | Required for Django session signing. Regenerating this key invalidates all existing user sessions. |
 | **GCS Fuse auto-mounted** | `paperless-media` bucket mounted at `/usr/src/paperless/media` | When `gcs_volumes = []`, `Paperless Common` automatically provisions and mounts the media bucket. Requires `gen2`. |
 | **Redis required** | `enable_redis = true` default | Paperless-ngx will not start without Redis. When `redis_host = ""`, the NFS server IP is used. |
-| **min_instance_count = 0, cpu_always_allocated = false** | Default in `variables.tf` (scale-to-zero, request-based billing) | Cost-first default. Set **both** `cpu_always_allocated = true` and `min_instance_count = 1`+ to keep the consumption pipeline alive without cold-start delay — `min_instance_count` alone is not sufficient. |
+| **min_instance_count = 1, cpu_always_allocated = true** | Default in `variables.tf` (one container always on, instance-based billing) | Keeps the consumption pipeline, OCR and scheduled tasks running on an idle site. Set **both** `min_instance_count = 0` and `cpu_always_allocated = false` to pay only while the site is used; that work then waits for the next visit. |
 | **Image mirroring enabled** | `enable_image_mirroring = true` default | GHCR images are mirrored to Artifact Registry to avoid rate limits and to satisfy Binary Authorization requirements. |
-| **Default db-init job** | Supplied by `Paperless Common` when `initialization_jobs = []` | PostgreSQL database and user are created automatically. Override with a non-empty list to replace. |
+| **Default db-init job** | Supplied by `Paperless Common` when `initialization_jobs = []` | PostgreSQL database and user are created automatically. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | **Scripts directory** | `scripts_dir = abspath("${module.paperless_app.path}/scripts")` | Initialization scripts are sourced from `Paperless Common`, not from the deployment directory. |
 
 ---
@@ -722,9 +738,9 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `deploy_application` | 4 | `true` | Set `false` for infrastructure-only deployment. |
 | `cpu_limit` | 4 | `'2000m'` | CPU per instance. 2 vCPU recommended for OCR. |
 | `memory_limit` | 4 | `'2Gi'` | Memory per instance. |
-| `cpu_always_allocated` | 4 | `false` | Cost-first cold-start default. Set `true` together with `min_instance_count >= 1` to restore continuous consumer/OCR processing. |
-| `min_instance_count` | 4 | `0` | Minimum instances. Scale-to-zero by default; set to `1`+ **and** `cpu_always_allocated = true` to keep consumption pipeline alive. |
-| `max_instance_count` | 4 | `3` | Maximum instances. Cost ceiling. |
+| `cpu_always_allocated` | 4 | `true` | The container keeps its CPU between requests, so the document worker (OCR), mail check and scheduled tasks can work without a visitor. Set `false` together with `min_instance_count = 0` to pay only while the site is used; OCR, the mail check and scheduled tasks wait for the next visit. |
+| `min_instance_count` | 4 | `1` | Minimum instances. One container runs, and is billed, around the clock, so the document worker (OCR), mail check and scheduled tasks keep working on an idle site. Set `0` with `cpu_always_allocated = false` to let the site sleep when idle: cheaper, but OCR, the mail check and scheduled tasks wait for the next visit. The always-on container costs about US$105 a month (2 CPUs, 2 GiB; list price, calculated). |
+| `max_instance_count` | 4 | `1` | Maximum instances. Cost ceiling. Default 1: every container runs Paperless's task scheduler, mail fetcher and folder consumer, so with more than one the same mail or document can be taken in more than once. Raise it only if you accept that. |
 | `container_port` | 4 | `8000` | Paperless-ngx gunicorn port. |
 | `execution_environment` | 4 | `'gen2'` | Gen2 required for GCS Fuse. |
 | `timeout_seconds` | 4 | `300` | Max request duration. Increase for large document OCR. |
@@ -748,8 +764,8 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (full URI) or `'gdrive'` (file ID). |
-| `backup_uri` | 7 | `""` | Full GCS URI or Google Drive file ID. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Not used. The import reads `backup_file`: a file name in the backups bucket, or the file ID when `backup_source = "gdrive"`. |
 | `backup_format` | 7 | `'sql'` | Backup format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
 | `enable_cicd_trigger` | 8 | `false` | Provisions a Cloud Build GitHub trigger. |
 | `github_repository_url` | 8 | `""` | Full HTTPS URL of the GitHub repository. |
@@ -775,13 +791,13 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `enable_nfs` | 11 | `true` | Provisions NFS server. Used as Redis host when `redis_host` is blank. |
 | `nfs_mount_path` | 11 | `'/mnt/nfs'` | Container path for NFS mount. |
 | `nfs_instance_name` | 11 | `""` | Existing NFS GCE VM name. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | 11 | `'app-nfs'` | Base name for inline NFS VM. |
+| `nfs_instance_base_name` | 11 | `'app-nfs'` | Base name for inline NFS VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `gcs_volumes` | 11 | `[]` | GCS Fuse volume mounts. Empty auto-mounts paperless-media at /usr/src/paperless/media. |
 | `manage_storage_kms_iam` | 11 | `false` | Creates CMEK KMS key for storage buckets. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Creates Artifact Registry KMS key. |
 | `database_type` | 12 | `'POSTGRES_15'` | PostgreSQL version. Do not change — Paperless-ngx requires PostgreSQL. |
-| `db_name` | 12 | `'paperless'` | PostgreSQL database name. Do not change after initial deployment. |
-| `db_user` | 12 | `'paperless'` | PostgreSQL application user. |
+| `db_name` | 12 | `'paperless'` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | 12 | `'paperless'` | PostgreSQL application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting. |
@@ -827,6 +843,7 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `container_image` | Container image used for the deployment. |
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_user, default admin). |
 
 ---
 
@@ -843,10 +860,10 @@ All user-configurable variables exposed by `Paperless CloudRun`, sorted by UI gr
 | `enable_nfs` | `true` | **High** | The NFS server IP is used as the default Redis host. Disabling NFS without providing an explicit `redis_host` causes Redis connection failures at startup. |
 | `execution_environment` | `'gen2'` | **Critical** | GCS Fuse requires Gen2. Switching to `'gen1'` while GCS volumes are mounted causes Cloud Run revisions to fail to start. The `paperless-media` GCS Fuse volume is always mounted when `gcs_volumes = []`. |
 | `gcs_volumes` | `[]` (auto-mounts paperless-media) | **Critical** | The `paperless-media` bucket is the sole persistent storage for all Paperless-ngx documents. If the auto-mount is overridden incorrectly, documents are written to the ephemeral container filesystem and lost on the next revision deployment or instance restart. |
-| `min_instance_count` | `0` (default; scale-to-zero) | **High** | When the instance is cold, uploaded documents are not consumed until the next request warms the service. For unattended consumption directory workflows, this can result in hours of unprocessed documents — set to `1`+ if this matters. |
-| `cpu_always_allocated` | `false` (default; request-based billing) | **High** | Even with `min_instance_count >= 1`, request-based billing throttles CPU to near-zero between requests, so the document consumer + OCR worker effectively stall. Set `true` **together with** `min_instance_count >= 1` to fully restore continuous background processing. |
-| `db_name` | `"paperless"` | **Critical** | Immutable after first deployment — changing this causes Terraform to recreate the database, destroying all document metadata, tags, correspondents, and settings. Physical document files in GCS survive but become unreferenced. |
-| `db_user` | `"paperless"` | **Critical** | Immutable after first deployment — changing this recreates the Cloud SQL user and invalidates all stored credentials. |
+| `min_instance_count` | `1` (default) | **High** | With `0`, uploaded documents are not consumed while the instance is stopped, until the next request starts it. For unattended consumption directory workflows, this can result in hours of unprocessed documents. Use `0` only if that is acceptable. |
+| `cpu_always_allocated` | `true` (default) | **High** | With `false`, request-based billing throttles CPU to near-zero between requests even with `min_instance_count >= 1`, so the document consumer + OCR worker effectively stall. Use `false` only together with `min_instance_count = 0`, to let the site sleep. |
+| `db_name` | `"paperless"` | **Critical** | ment — changing this causes Terraform to recreate the database, destroying all document metadata, tags, correspondents, and settings. Physical document files in GCS survive but become unreferenced. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"paperless"` | **Critical** | ment — changing this recreates the Cloud SQL user and invalidates all stored credentials. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_version` | `"latest"` | **Medium** | Using `latest` means each Cloud Build run may pull a new Paperless-ngx version, which can include database migrations or breaking changes. Pin to a specific version (e.g., `"2.13.5"`) for production deployments. |
 | `ocr_language` | `"eng"` | **Medium** | Set to match the primary language of scanned documents. Incorrect language codes result in poor OCR quality and failed full-text indexing. Multiple languages (`"eng+deu"`) increase OCR time. |
 | `time_zone` | `"UTC"` | **Medium** | Incorrect timezone causes document date parsing errors during OCR — dates on scanned documents may be assigned to the wrong day. Set to match your organisation's timezone. |

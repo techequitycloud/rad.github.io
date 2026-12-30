@@ -97,13 +97,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Matomo and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Matomo and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -141,8 +140,8 @@ card, bank transfer or mobile money.
 
 ## 1. Overview
 
-Matomo runs as a single PHP/Apache web workload built from the official prebuilt
-image. The deployment wires together a focused set of Google Cloud services:
+Matomo runs as a single PHP/Apache web workload built from the official
+Matomo image with this module's start script. The deployment wires together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
@@ -151,7 +150,7 @@ image. The deployment wires together a focused set of Google Cloud services:
 | File persistence | Cloud Filestore (NFS) | Matomo's document root (`/var/www/html`) persists here, shared across pods |
 | Cache | Redis (NFS-VM co-hosted or Memorystore) | Optional object cache; connectivity only — see [Section 6](#6-configuration-pitfalls--sensible-defaults) |
 | Object storage | Cloud Storage | A `data` bucket provisioned automatically |
-| Secrets | Secret Manager | Auto-generated Cloud SQL application-user password only |
+| Secrets | Secret Manager | Database password, first owner's password and configuration key, all generated |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -159,40 +158,27 @@ image. The deployment wires together a focused set of Google Cloud services:
 - **MySQL 8.0 is mandatory.** The database engine is fixed by the shared
   application layer (`Matomo_Common` hard-codes `database_type = "MYSQL_8_0"`);
   other engines are not supported.
-- **The prebuilt official image is used by default.** `container_image_source =
-  "prebuilt"` deploys `matomo:<application_version>` (default `5-apache`)
-  directly — no Cloud Build step. The image is mirrored into Artifact Registry
-  (`enable_image_mirroring = true`) to avoid Docker Hub rate limits.
+- **The image is built by Cloud Build** from the official
+  `matomo:<application_version>` image. It adds a start script that installs,
+  updates and repairs the site and keeps the web installer closed.
 - **Cloud SQL is reached via the Auth Proxy sidecar on loopback.** GKE injects
   `enable_cloudsql_volume = true` by default; a cloud-sql-proxy sidecar listens
   on `127.0.0.1:3306`, and the platform maps the deployment-scoped DB
-  credentials onto `MATOMO_DATABASE_HOST`/`USERNAME`/`DBNAME`/`PASSWORD` — the
-  exact env vars Matomo's `EnvironmentVariables` plugin reads to pre-fill the
-  web installer's database screen.
+  credentials onto `MATOMO_DATABASE_HOST`/`USERNAME`/`DBNAME`/`PASSWORD`.
 - **NFS is enabled by default** (`enable_nfs = true`, mounted at
   `/var/www/html`), persisting Matomo's config (`config.ini.php`), installed
-  plugins, and generated assets. The official image's entrypoint populates an
-  empty volume from `/usr/src/matomo` on first start.
+  plugins, and generated assets. The start script copies Matomo to an empty
+  volume.
 - **Single replica by default.** `min_instance_count = 1`, `max_instance_count
   = 1`. `session_affinity = ClientIP` keeps a client's requests on the same
   pod; the NFS-backed workload deploys with the `Recreate` update strategy so
   a rolling update never runs two pods against the same NFS volume and shared
   DB simultaneously.
-- **No application secrets are auto-generated.** Unlike apps that mint an
-  admin-password or instance-salt secret, Matomo's only managed secret is the
-  Cloud SQL application-user password. The Matomo super-user account is
-  created interactively through the web installer on first browse — there is
-  no init job that provisions it.
-- **`db-init` creates only the empty database + user; the web installer does
-  the rest.** There is no headless schema-migration job — Matomo's own
-  installer wizard, reached at the service URL, creates the schema and the
-  first admin account.
+- The database password, the first owner's password and the key of the configuration copy are generated automatically and stored in Secret Manager.
 - **Redis connectivity is wired but not auto-consumed.** `enable_redis = true`
   by default injects `REDIS_HOST`/`REDIS_PORT` into the pod, but nothing in
   this module edits Matomo's `config.ini.php` `[Cache]` backend — using Redis
   as Matomo's object cache still requires manual post-deploy configuration.
-  {/* TODO: verify whether the official Matomo image or a plugin auto-detects
-  REDIS_HOST; not confirmed from this repo's sources. */}
 
 ---
 
@@ -217,7 +203,7 @@ volume and shared DB and deadlock).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -229,7 +215,7 @@ Matomo stores all analytics data (sites, visits, log tables, reports, users)
 in a managed Cloud SQL for MySQL 8.0 instance. Pods reach it through the
 **Cloud SQL Auth Proxy** sidecar on `127.0.0.1:3306`; no public IP is exposed.
 On first deploy the `db-init` job creates the application database, user, and
-grants; Matomo's own web installer then creates the schema.
+grants; the `matomo-setup` job then creates the tables.
 
 - **Console:** SQL → select the instance for connections, backups, flags,
   metrics.
@@ -237,7 +223,8 @@ grants; Matomo's own web installer then creates the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -256,7 +243,7 @@ there across pod restarts.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~-data"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -264,9 +251,8 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### D. Secret Manager
 
-The only application secret Matomo consumes is the Cloud SQL application-user
-password, generated and managed by the foundation's shared secrets module (no
-Matomo-specific admin-password or salt secret is minted). On GKE, secrets are
+The database password, the first owner's password (`-admin-password`) and the
+key of the configuration copy (`-config-key`) are generated and stored here. On GKE, secrets are
 projected into pods via the Secret Store CSI driver.
 
 - **Console:** Security → Secret Manager.
@@ -288,7 +274,7 @@ enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -318,17 +304,12 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   can connect, then shuts down the proxy sidecar cleanly (`quitquitquit`, so
   the job exits `0` and is not retried under `restartPolicy: OnFailure`). The
   job is safe to re-run (`execute_on_apply = true`, `max_retries = 3`).
-- **No headless schema install.** Matomo does not run a migration job on
-  boot. The empty database created by `db-init` is populated by Matomo's own
-  installer wizard, reached by browsing to the service URL — it walks through
-  system-check, database connection (pre-filled from `MATOMO_DATABASE_*`),
-  and creation of the first super-user account.
-- **DB env vars pre-fill, not auto-complete, the installer.** The platform
-  injects `MATOMO_DATABASE_HOST` (`127.0.0.1` via the proxy sidecar),
-  `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_DBNAME`, and
-  `MATOMO_DATABASE_PASSWORD` — read by Matomo's `EnvironmentVariables` plugin
-  to pre-populate the installer's database-connection screen. You still need
-  to walk through the installer to finish setup and create the admin account.
+- **Installation without the web installer.** The `matomo-setup` job creates the tables, the first owner and a first website named "My website". Sign in as `admin` with the password from the Secret Manager secret that ends in `-admin-password`, then change the password, the e-mail address and the website's name and address. To choose other values before the first deployment, set `MATOMO_ADMIN_USER`, `MATOMO_ADMIN_EMAIL`, `MATOMO_FIRST_SITE_NAME` and `MATOMO_FIRST_SITE_URL` in `environment_variables`. The generated password is used only for a database without tables. A site that already has an owner keeps its users and passwords.
+- **The web installer is always closed.** The image answers 503 while `config/config.ini.php` is missing or incomplete. Without this, Matomo shows its installer to every visitor, with a link that deletes all tables.
+- **A lost configuration is restored.** Each start keeps an encrypted copy of `config.ini.php` in the database; its key is in the secret that ends in `-config-key`. If the file or the whole shared disk is lost, the next start copies the program again and restores the file. If there is no copy yet, a new file is written: all data stays, but API tokens must be created again, and settings that were only in the old file (mail server, trusted hosts, extra plugins) must be set again.
+- **When the start stops.** If the database cannot be reached, a query fails, or the database is empty although the site was installed before, the container stops and changes nothing. The reason is in the log, in lines that start with `[matomo-setup]`.
+- **Updates.** Applying a newer `application_version` updates the program on the shared disk and then the database. During the update, which takes a few minutes, the site answers 503 and does not count visits. On the test site the step from 5.14 to 6.0 took seven minutes. A site last updated before 26 December 2026 may answer 500 instead of 503 during its next update; the stored data is not affected. Plugins, logos and settings you added stay. An older release is never installed over a newer one. The next major version (5 to 6) needs `allow_matomo_major_upgrade = true`; check your plugins and back up first. The log shows the time just before each database upgrade, for a point-in-time restore of Cloud SQL.
+- **Visitor addresses.** With the default HTTPS address, Matomo stores the address that Google's load balancer reports. A visitor cannot choose it with a forged `X-Forwarded-For` header. Do not add `proxy_client_headers` to `config.ini.php`. **Without HTTPS** (`enable_custom_domain`, `enable_cdn` and `enable_cloud_armor` all `false`), Matomo sees the address of a cluster node instead of the visitor's.
 - **Table prefix and adapter are fixed.** `MATOMO_DATABASE_ADAPTER=mysql` and
   `MATOMO_DATABASE_TABLES_PREFIX=matomo_` are set by `Matomo_Common` and are
   not exposed as module variables.
@@ -337,14 +318,9 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   NFS volume and DB locks.
 - **Health probes.** Startup probe is **TCP** on `/` with a generous
   30s initial delay, 15s period, and a 40-attempt failure threshold (~10.5min
-  total) — giving the image entrypoint time to populate the NFS-mounted
-  document root from `/usr/src/matomo` and reach the database on first boot.
-  The threshold was raised from 20 (~5.5min) after a confirmed failure mode:
-  the extraction is not always finished within 5.5 minutes on the NFS-mounted
-  document root, and a startup-probe SIGKILL mid-extraction leaves a
-  partially copied, root-owned tree that does not self-heal on restart (see
-  Configuration Pitfalls). Liveness probe is **HTTP** `GET /` with a 300s
-  initial delay (200/302 to the installer counts as healthy).
+  total) — enough for the first copy of the program to the shared disk.
+  Liveness probe is **HTTP** `GET /` with a 300s
+  initial delay (200 once Matomo is installed).
 - **Inspect the init job and running config:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -374,13 +350,14 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `matomo` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `5-apache` | Tag of the official Matomo image to deploy. Use an Apache variant tag (e.g. `5.11-apache`, `latest`). |
+| `application_version` | `6-apache` | Tag of the official Matomo image to build on. `6-apache` is the newest Matomo 6, `5-apache` the newest Matomo 5. |
+| `allow_matomo_major_upgrade` | `false` | Allows an existing site to move to the next major Matomo version. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | `prebuilt` deploys the official Matomo image directly; `custom` builds via Cloud Build. |
+| `container_image_source` | `custom` | Builds this module's image. `prebuilt` deploys the image in `container_image`; with an empty value or the official Matomo image, this module's image is still used. |
 | `container_port` | `80` | Matomo/Apache listens on port 80. |
 | `cpu_limit` | `1000m` | CPU limit for the Matomo container. |
 | `memory_limit` | `2Gi` | Memory limit; Matomo with common plugins typically needs at least 512Mi. |
@@ -404,14 +381,14 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe` | TCP `/`, 30s delay, 15s period, 40 failures (~10.5min) | Matomo-specific override with a generous threshold for first-boot NFS population + DB connection. |
-| `liveness_probe` | HTTP `/`, 300s delay, 60s period, 3 failures | Confirms Apache/PHP is serving (200/302 to the installer counts as healthy). |
+| `liveness_probe` | HTTP `/`, 300s delay, 60s period, 3 failures | Confirms Apache/PHP is serving (200 once Matomo is installed). |
 
 ### Group 13 — Filesystem (NFS)
 
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS is on by default so `config.ini.php`, plugins, and generated assets persist and are shared. |
-| `nfs_mount_path` | `/var/www/html` | Matomo's document root; the image entrypoint populates an empty volume from `/usr/src/matomo` on first start. |
+| `nfs_mount_path` | `/var/www/html` | Matomo's document root; the start script copies Matomo to an empty volume. |
 
 ### Group 15 — Redis
 
@@ -470,6 +447,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -491,7 +469,7 @@ to locate and explore the running resources.
 |---|---|---|---|
 | `database_type` | `null` (→ `MYSQL_8_0`) | Critical | Matomo requires MySQL/MariaDB; the engine cannot be changed to Postgres. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all analytics data. |
-| `enable_nfs` | `true` | High | Disabling it makes `config.ini.php`, installed plugins, and generated assets ephemeral — lost on pod recreation, breaking the site after the first restart. |
+| `enable_nfs` | `true` | High | Without it, plugins and files you added are lost when the pod is replaced. Only `config.ini.php` is restored from the database. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:3306` is required for DB connectivity on GKE. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-storage/session behaviour risks split sessions and NFS/DB lock contention during archive processing. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, requests bounce between pods and disrupt the admin UI session. |
@@ -501,7 +479,7 @@ to locate and explore the running resources.
 | `enable_redis` | `true`, with a real cache backend configured post-deploy | Medium | The env vars alone do not configure Matomo's `[Cache]` backend — leaving Redis "enabled" with no reachable service (e.g. blank `redis_host` and no co-hosted Redis) can surface connection errors without an actual caching benefit. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any bookmarked/embedded tracking URLs. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention of historical analytics backups. |
-| `startup_probe.failure_threshold` | `40` (~10.5min) | Critical | The image entrypoint `tar`-populates the NFS-mounted document root from `/usr/src/matomo` as root, `chown -R`ing only after extraction completes; a too-tight threshold SIGKILLs the container mid-copy, leaving a permanently corrupted, partially root-owned document root (composer/vendor "not installed" errors) that does **not** self-heal on restart — recovery requires manually clearing `/var/www/html` on the NFS volume and letting the entrypoint re-populate it. |
+| `startup_probe.failure_threshold` | `40` (~10.5min) | High | A lower value can stop the container during the first copy of the program. The next start copies it again. |
 
 ---
 

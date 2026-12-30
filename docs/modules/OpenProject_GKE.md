@@ -92,13 +92,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenProject's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenProject
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenProject's backups are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to OpenProject you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,7 +148,7 @@ a focused set of Google Cloud services:
 | Attachment storage | Cloud Filestore (NFS) | Durable work-package attachment storage, mounted at `/opt/openproject/storage` |
 | Secrets | Secret Manager | Auto-generated `SECRET_KEY_BASE`; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
-| Background jobs | good_job (in-process, on PostgreSQL) | No Redis — the job queue lives in PostgreSQL |
+| Background jobs | good_job worker (same container, on PostgreSQL) | No Redis — the job queue lives in PostgreSQL |
 
 **Sensible defaults worth knowing up front:**
 
@@ -158,7 +158,7 @@ a focused set of Google Cloud services:
   listens on `127.0.0.1` and the entrypoint's loopback branch composes `DATABASE_URL`
   without SSL (the proxy terminates TLS).
 - **No Redis.** Background jobs run through `good_job` with the queue in PostgreSQL
-  (`GOOD_JOB_EXECUTION_MODE = async`); `enable_redis` is forwarded as `false`.
+ ; `enable_redis` is forwarded as `false`.
 - **`SECRET_KEY_BASE` is generated automatically** and stored in Secret Manager. It
   must never be rotated after first boot — rotating it makes every existing session
   and all encrypted database columns unreadable.
@@ -173,8 +173,8 @@ a focused set of Google Cloud services:
   no scale-to-zero); a PodDisruptionBudget keeps pods serving through node upgrades.
 - **NFS-backed rollouts use the `Recreate` strategy** to avoid two pods writing the
   same attachment volume during an update.
-- **The first login is `admin` / `admin`.** OpenProject forces a password change on the
-  first sign-in — do it immediately.
+- **The first login is `admin`** with a generated password, kept in the secret named by the
+  output `admin_password_secret`. OpenProject asks for a new one on the first sign-in.
 
 ---
 
@@ -218,7 +218,8 @@ exposed. On first deploy the `db-init` job creates the database and user, and th
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -236,7 +237,7 @@ durable and shared across pods.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc,pv -n "$NAMESPACE"
   ```
 
@@ -275,7 +276,7 @@ because a Cloud Run `*.run.app` URL is always HTTPS.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -309,14 +310,15 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **`SECRET_KEY_BASE` is immutable after first boot.** It is generated once and stored
   in Secret Manager. Changing it makes existing sessions and all encrypted columns
   unreadable. Only rotate during a planned maintenance window.
-- **Background jobs run in-process.** `good_job` runs its worker and cron inside each
-  pod (`GOOD_JOB_EXECUTION_MODE = async`) with the queue on PostgreSQL — no Redis.
+- **Background jobs run beside the web server.** OpenProject's own worker runs in each
+  pod with the queue on PostgreSQL — no Redis.
 - **Host Authorization gates health probes.** Rails 8 returns `400 Invalid host_name`
   to any request whose `Host` header is not `OPENPROJECT_HOST__NAME`, including the
   kubelet's HTTP health probes (which use the pod IP). Both the startup and liveness
   probes are therefore TCP; the readiness probe hits `/health_checks/default`.
-- **First login is `admin` / `admin`.** Seeded by `rake db:seed`. OpenProject forces a
-  password change on first sign-in.
+- **First administrator.** `rake db:seed` creates `admin` with the generated password from
+  Secret Manager. On an existing site the `db-migrate` job replaces the password only if the
+  publicly known `admin` / `admin` still works.
 - **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -352,7 +354,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `openproject` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `OpenProject` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | OpenProject image tag (`OPENPROJECT_VERSION`). `latest` is pinned to the stable major `16`; pin explicitly in production. |
+| `application_version` | `latest` | OpenProject release to run, as an exact tag of its image. `latest` means the tested release `16.6.10`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `16` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -383,7 +385,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `null` (Deployment) | `Deployment` (default) or `StatefulSet`. |
 | `session_affinity` | `ClientIP` | Sticky routing for UI sessions. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -464,7 +466,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: a check value of API tokens, calendar links and two-factor backup codes, so those made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -481,6 +486,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of OpenProject. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -532,6 +540,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -547,15 +556,15 @@ locate and explore the running resources.
 | `SECRET_KEY_BASE` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every existing session and all encrypted database columns unreadable. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `enable_nfs` | `true` | Critical | Disabling it puts attachments on ephemeral pod storage — they are lost when a pod is rescheduled. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `startup_probe.type` / `liveness_probe.type` | `TCP` | High | An HTTP probe hits Rails Host Authorization (`400 Invalid host_name`, Host = pod IP) and never passes — a healthy pod never becomes Ready, or a TCP-healthy pod restart-loops. |
 | `enable_cloudsql_volume` | `true` on GKE | High | The Auth Proxy sidecar provides the loopback PostgreSQL connection; disabling it is blocked by a plan-time validation guard. |
-| `memory_limit` (via `container_resources`) | `4Gi` | High | Migrations and in-process workers OOM below ~2 GiB. |
+| `memory_limit` (via `container_resources`) | `4Gi` | High | Migrations and the worker OOM below ~2 GiB. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, UI sessions may route to different pods between requests. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance — with NFS `Recreate`, this drops the service. |
-| `application_version` | Pin a major (`16`) | Medium | `latest` has no image tag on Docker Hub; the module pins it to `16`. Pin explicitly to control upgrades. |
+| `application_version` | `latest` (`16.6.10`) or an exact tag | Medium | OpenProject release to run, as an exact tag of its image. `latest` means the tested release `16.6.10`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `16` follows every new release without a test and is not recommended. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

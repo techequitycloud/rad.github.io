@@ -85,7 +85,8 @@ DB initialization and migrations," while `app_db_user` is the "application datab
 user with limited privileges."
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -129,9 +130,10 @@ application comes up correctly on first boot:
   is set per-platform to the computed frontend URL (never a runtime placeholder — Cloud
   Run/GKE do not interpolate `$(VAR)` in env values, so this must be a real string
   known at plan time).
-- **Signup control** — `SPARKY_FITNESS_DISABLE_SIGNUP` (default `false`).
-- **Admin bootstrap** — `SPARKY_FITNESS_ADMIN_EMAIL` (default empty; elevates an
-  EXISTING user, does not create one).
+- **First administrator** — created by the start script on a site without any account
+  (`admin_email`, generated password in Secret Manager), before the web server starts.
+- **Registration** — `registration` (default `auto`): closed on a new site, unchanged on an existing
+  one. The start script sets `SPARKY_FITNESS_DISABLE_SIGNUP` from it.
 - **SMTP** — off by default; when `smtp_enabled = true`, all `SPARKY_FITNESS_EMAIL_*`
   fields are set together (host/port/secure/user/from) — the password
   (`SPARKY_FITNESS_EMAIL_PASS`) is deliberately NOT set here; supply it via the

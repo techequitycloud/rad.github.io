@@ -67,12 +67,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Umami and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Umami and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -131,13 +131,13 @@ Umami is a privacy-focused, lightweight, open-source web analytics platform — 
 | `application_name` | 3 | `string` | `'umami'` | Base resource name. Do not change after initial deployment. |
 | `application_display_name` | 3 | `string` | `'Umami'` | Human-readable name shown in the GCP Console. |
 | `application_description` | 3 | `string` | `'Umami Analytics on Cloud Run'` | Cloud Run service description. |
-| `application_version` | 3 | `string` | `'postgresql-latest'` | Umami image version tag. Use a `postgresql-` prefixed tag (e.g., `postgresql-latest`, `postgresql-v2.11.3`). |
+| `application_version` | 3 | `string` | `'3.5.1'` | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
 
 **Wrapper architecture:** `Umami CloudRun` calls `Umami Common` to build an `application_config` object containing Umami-specific environment variables, probe configuration, and the `db-init` job definition. `module_secret_env_vars` carries `APP_SECRET` from `Umami Common`. The `DATABASE_URL` is constructed at runtime from the DB_* platform variables injected by `App CloudRun`. `scripts_dir` is resolved to `abspath("${module.umami_app.path}/scripts")` at apply time.
 
 **PostgreSQL note:** Umami requires **PostgreSQL 15**. `database_type = "POSTGRES_15"` is the default and should not be changed.
 
-**Default admin credentials:** On first deployment, log in with username `admin` and password `umami`. Change these immediately after first login.
+**First administrator:** The deployment replaces the publicly known password `umami` of the user `admin` with a generated one, kept in the secret named by the output `admin_password_secret`. A password you chose yourself is never changed.
 
 ---
 
@@ -208,8 +208,8 @@ Umami requires **PostgreSQL 15**. The module provisions a Cloud SQL PostgreSQL 1
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
-| `enable_postgres_extensions` | 12 | `false` | Enables installation of PostgreSQL extensions after provisioning. |
-| `postgres_extensions` | 12 | `[]` | PostgreSQL extensions to install (e.g., `['uuid-ossp']`). |
+| `enable_postgres_extensions` | 12 | `false` | Enables installation of PostgreSQL extensions after provisioning. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
+| `postgres_extensions` | 12 | `[]` | PostgreSQL extensions to install (e.g., `['uuid-ossp']`). Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 
 ### C. Storage (GCS)
 
@@ -247,7 +247,7 @@ Umami itself runs its own Prisma-based database migrations on first startup — 
 
 | Variable | Group | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Umami Common` to supply the default `db-init` job. Non-empty list replaces it entirely. |
+| `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Umami Common` to supply the default `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | 13 | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 | `additional_services` | 13 | `[]` | Additional Cloud Run services deployed alongside the main application. |
 
@@ -275,6 +275,9 @@ When `enable_iap = true`, Cloud Run's native IAP integration is enabled directly
 | `iap_authorized_groups` | 5 | `[]` | Google Groups granted access. Format: `'group:name@example.com'`. |
 
 **Note:** IAP protects the Umami dashboard. The tracking script (`/script.js`) and event endpoint (`/api/send`) must remain publicly accessible for tracked websites to report data. If applying IAP, ensure tracking paths are exempted or use a separate ingress configuration.
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### C. Binary Authorization
 
@@ -429,7 +432,7 @@ When `enable_backup_import = true`, a dedicated Cloud Run Job restores an existi
 | `backup_schedule` | 7 | `'0 2 * * *'` | Cron expression (UTC) for automated daily backups. |
 | `backup_retention_days` | 7 | `7` | Days to retain backup files in GCS. |
 | `enable_backup_import` | 7 | `false` | Triggers a one-time restore on apply. Set `false` after a successful import. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (full GCS URI) or `'gdrive'` (Drive file ID). |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (the backups bucket) or `'gdrive'` (Google Drive). |
 | `backup_file` | 7 | `'backup.sql'` | Filename of the backup to import. |
 | `backup_format` | 7 | `'sql'` | Backup file format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
@@ -587,7 +590,7 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `application_name` | 3 | `'umami'` | Base resource name. Do not change after initial deployment. |
 | `application_display_name` | 3 | `'Umami'` | Human-readable name shown in the GCP Console. |
 | `application_description` | 3 | `'Umami Analytics on Cloud Run'` | Service description. |
-| `application_version` | 3 | `'postgresql-latest'` | Umami container image tag. Use `postgresql-` prefixed tags. |
+| `application_version` | 3 | `'3.5.1'` | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
 | `deploy_application` | 4 | `true` | Set `false` for infrastructure-only deployment. |
 | `container_image_source` | 4 | `'custom'` | `'custom'` (Cloud Build) or `'prebuilt'` (existing image). |
 | `container_image` | 4 | `'ghcr.io/umami-software/umami'` | Container image URI. |
@@ -656,8 +659,8 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `database_password_length` | 12 | `32` | Auto-generated password length. Range: 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Automated zero-downtime password rotation. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Seconds to wait after rotation before restarting the service. |
-| `enable_postgres_extensions` | 12 | `false` | Enables installation of PostgreSQL extensions. |
-| `postgres_extensions` | 12 | `[]` | PostgreSQL extensions to install. |
+| `enable_postgres_extensions` | 12 | `false` | Enables installation of PostgreSQL extensions. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
+| `postgres_extensions` | 12 | `[]` | PostgreSQL extensions to install. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 | `initialization_jobs` | 13 | `[]` | One-shot Cloud Run Jobs. Leave empty for `Umami Common` to supply the default `db-init` job. |
 | `cron_jobs` | 13 | `[]` | Recurring scheduled Cloud Run Jobs. |
 | `additional_services` | 13 | `[]` | Additional Cloud Run services deployed alongside Umami. |
@@ -695,6 +698,7 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `container_image` | Container image used for the deployment. |
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin. |
 
 ---
 
@@ -710,8 +714,8 @@ All user-configurable variables exposed by `Umami CloudRun`, sorted by UI group 
 | `application_database_user` | `"umami"` | **Critical** | Immutable after first deployment — changing this recreates the Cloud SQL user, invalidating all stored credentials and breaking Umami's database connection. |
 | `container_port` | `3000` | **Critical** | Umami listens on port 3000. Changing this without matching the container's bound port causes Cloud Run health probes to fail and the service to be marked unhealthy. |
 | `container_image_source` | `"custom"` | **High** | The `custom` mode builds a wrapper image that assembles `DATABASE_URL` from DB_* variables. Using `"prebuilt"` with the official Umami image requires manually providing `DATABASE_URL` as an environment variable — without it, Umami cannot connect to PostgreSQL and will crash on startup. |
-| `application_version` | `"postgresql-latest"` | **Medium** | Always use a `postgresql-` prefixed tag (e.g., `postgresql-latest`, `postgresql-v2.11.3`). Plain version tags (e.g., `latest`) are not published for the PostgreSQL variant of Umami and will result in a container pull error. |
-| `admin_password` | _(change on first login)_ | **Critical** | The default Umami admin credentials are `admin` / `umami` — widely known. Failure to change these on first login exposes your analytics dashboard and all tracked data to anyone who knows the URL. |
+| `application_version` | `"3.5.1"` | **Medium** | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
+| `admin` password | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known `umami`; deploy again to replace it. |
 | `enable_iap` | `false` | **Medium** | Without IAP, anyone who knows the Cloud Run URL can access the Umami dashboard login page. Umami's own authentication is the only barrier. Enable IAP or ensure `ingress_settings = "internal"` for private deployments. |
 | `ingress_settings` | `"all"` | **Medium** | `"all"` exposes Umami publicly. The tracking script endpoint must be publicly accessible for tracked websites to report data, but the admin dashboard should be restricted for sensitive deployments. Consider using IAP or a custom domain with restricted access for the admin paths. |
 | `min_instance_count` | `0` | **Low** | Scale-to-zero is safe for Umami — cold starts are fast (a few seconds). However, the first request after a cold start will experience slight latency. Set to `1` for time-sensitive analytics dashboards. |

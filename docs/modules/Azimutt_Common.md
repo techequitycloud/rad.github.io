@@ -33,7 +33,7 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Container image | Wraps the official `ghcr.io/azimuttapp/azimutt` image with a thin cloud entrypoint; builds via Cloud Build and mirrors into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (`POSTGRES_15`) as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the role, database, and grants | `initialization_jobs` output |
-| Object storage | Declares a **Cloud Storage** bucket (`storage` suffix) | `storage_buckets` output |
+| Object storage | Declares a **Cloud Storage** bucket (`storage` suffix) and mounts it at `/app/uploads` by default | `storage_buckets` output; `gcs_volumes` in the `config` output |
 | Core settings | Sets the baseline Azimutt environment: `PHX_SERVER`, `FILE_STORAGE_ADAPTER`, fixed port 4000 | Application behaviour in the platform guides |
 | Runtime DB wiring | The cloud entrypoint composes `DATABASE_URL`, `DATABASE_ENABLE_SSL`, and `PHX_HOST` at container start | §Application behaviour in the platform guides |
 | Health checks | Supplies the default readiness probe targeting `/` | §Observability in the platform guides |
@@ -92,7 +92,8 @@ schema migrations (`/app/bin/migrate`) on every container start. The job is safe
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -107,7 +108,8 @@ into Artifact Registry, and a Cloud Build produces the wrapped image. The Docker
 uses an app-specific build ARG (`AZIMUTT_VERSION`) rather than the generic
 `APP_VERSION` — the Foundation injects `APP_VERSION` into `build_args` and would
 otherwise clobber the base tag. `application_version = "latest"` is mapped to
-Azimutt's rolling **`main`** tag (Azimutt publishes no `:latest` tag).
+the tested build of Azimutt's **`main`** tag, fixed by digest (Azimutt publishes no
+numbered releases).
 
 The `cloud-entrypoint.sh` runs before Azimutt's own command and:
 
@@ -126,6 +128,9 @@ The `cloud-entrypoint.sh` runs before Azimutt's own command and:
 - **Defaults `PORT=4000`** (on Cloud Run `PORT` is auto-injected; on GKE it is not),
   sets `PHX_SERVER=true`, then **hands off to the image's own
   `/app/bin/migrate && /app/bin/server`** command (Ecto migrations run first).
+- **Links `/app/bin/uploads` to `/app/uploads`.** Azimutt writes project files to
+  `uploads` below its working directory, and `/app/bin/server` changes to `/app/bin`
+  first. The link makes both paths reach the mounted bucket.
 
 ---
 
@@ -137,9 +142,10 @@ comes up correctly on first boot:
 - **`PHX_SERVER = "true"`** — starts the Phoenix HTTP server (the image defaults it
   to `false`).
 - **`FILE_STORAGE_ADAPTER`** — defaults to `"local"`. This is a hard-required
-  (`fetch_env!`) variable in Azimutt's `runtime.exs`; `"local"` writes uploads to the
-  container's local disk and avoids the `S3_BUCKET` requirement. Azimutt's project
-  data (schemas, diagrams, layouts) lives in **PostgreSQL**, not in file storage.
+  (`fetch_env!`) variable in Azimutt's `runtime.exs`; `"local"` writes to `./uploads`,
+  where the storage bucket is mounted, and avoids the `S3_BUCKET` requirement. The
+  content of every project that is "stored in Azimutt" is a file there; **PostgreSQL**
+  holds only the project's row.
 - **Fixed port 4000** — Azimutt's Phoenix endpoint listens on `PORT` (4000); this is
   not overridable via `environment_variables` (`PORT` is reserved on Cloud Run).
 - **`SECRET_KEY_BASE`** is injected from Secret Manager as a secret env var.
@@ -169,17 +175,27 @@ The per-variant `startup_probe` / `liveness_probe` inputs can override these.
 
 A dedicated **Cloud Storage** bucket (`storage` name suffix, `STANDARD`,
 `public_access_prevention = enforced`) is declared here and provisioned by the
-foundation, which also grants the workload service account access. Note that with the
-default `FILE_STORAGE_ADAPTER = "local"`, Azimutt writes uploads to the container's
-local disk rather than to this bucket; the bucket is provisioned for operators who
-switch Azimutt to an S3-compatible file adapter. List it with:
+foundation, which also grants the workload service account access. This layer mounts
+it at `/app/uploads` by default (the bucket is `gcs-<application_name><prefix>-storage`), on
+Cloud Run and GKE, so the content of projects "stored in Azimutt" survives a restart.
+The owner's own `gcs_volumes` are added to it. The mount is left out only when something
+else already sits at `/app/uploads`: an owner's volume with that `mount_path`, the shared
+disk (NFS) or, on GKE, a persistent disk. Project files then live on that mount instead
+(checked in a plan, not on a running site).
+Tested on real sites on 25 December 2026: with the earlier code on Cloud Run a stored
+project could not be opened after a restart; with the mount, on Cloud Run and GKE, a new
+project was still there, identical, after a restart and after a second apply.
+
+**Existing sites:** project files saved before this update are inside the container. They are lost when the update replaces the container. Nothing copies them. Download every stored project from Azimutt before you apply the update.
+
+List the bucket with:
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
 ```
 
-On **GKE** the variant additionally enables NFS (`enable_nfs = true`) so Azimutt
-attachment storage survives pod restarts — see [Azimutt_GKE](Azimutt_GKE.md).
+At its default `nfs_mount_path`, `enable_nfs` has no effect on Azimutt, on Cloud Run or GKE — see
+[Azimutt_GKE](Azimutt_GKE.md).
 
 ---
 

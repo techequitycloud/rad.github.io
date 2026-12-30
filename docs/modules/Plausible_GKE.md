@@ -82,11 +82,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -129,7 +129,7 @@ wires together a focused set of Google Cloud services:
 | Compute | GKE Autopilot | Plausible pods, 1 vCPU by default, horizontally autoscaled 1–10 replicas |
 | Config database | Cloud SQL for PostgreSQL 15 | Accounts, sites, and settings ONLY — no analytics events |
 | Event store | ClickHouse ([ClickHouse_GKE](ClickHouse_GKE.md)) | **Mandatory** — every pageview/event lands here; deploy it first |
-| Secrets | Secret Manager | Auto-generated `SECRET_KEY_BASE` and `TOTP_VAULT_KEY`; DB password; the ClickHouse password (owned by ClickHouse_GKE) |
+| Secrets | Secret Manager | Auto-generated `SECRET_KEY_BASE` and `TOTP_VAULT_KEY`; first administrator password; DB password; the ClickHouse password (owned by ClickHouse_GKE) |
 | Image build | Cloud Build + Artifact Registry | Thin custom build FROM `ghcr.io/plausible/community-edition` |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
@@ -154,9 +154,12 @@ wires together a focused set of Google Cloud services:
   in Secret Manager. Both must remain stable: rotating `SECRET_KEY_BASE` invalidates
   all sessions and logs every user out; rotating `TOTP_VAULT_KEY` breaks every
   enrolled 2FA device.
-- **Registration is open by default.** Create the first account at
-  `<service URL>/register`, then set `DISABLE_REGISTRATION = "true"` (or
-  `"invite_only"`) via `environment_variables`.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin@example.com`.
+- **Registration is open by default.** Anyone who finds the URL can create an ordinary
+  account. Set `DISABLE_REGISTRATION = "true"` (or `"invite_only"`) via
+  `environment_variables` to close it.
 - **Port 8000; probes on `/api/health`.** The health endpoint responds without
   authentication, so startup/liveness probes never see a 401/403.
 - **The shipped default is 512Mi memory**, not 1Gi — `container_resources` defaults
@@ -208,7 +211,8 @@ application role and database; Plausible's own migrations run at container start
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 **Analytics events are NOT here.** If you query PostgreSQL looking for pageviews you
@@ -234,12 +238,13 @@ applies the ClickHouse schema.
 
 ### D. Secret Manager
 
-Four secrets matter to a running Plausible:
+Five secrets matter to a running Plausible:
 
 | Secret | Owner | Purpose |
 |---|---|---|
 | `secret-<prefix>-plausible-secret-key-base` | Plausible_Common | Phoenix session signing — **never rotate** (logs everyone out) |
 | `secret-<prefix>-plausible-totp-vault-key` | Plausible_Common | Encrypts 2FA TOTP secrets at rest — **never rotate** (breaks all 2FA) |
+| `secret-<prefix>-plausible-admin-password` | Plausible_Common | First password of `admin@example.com` |
 | DB password secret | App_GKE foundation | Cloud SQL application-user password |
 | ClickHouse password secret | ClickHouse_GKE | Injected as `CLICKHOUSE_PASSWORD`; Plausible's SA is granted `secretAccessor` |
 
@@ -285,7 +290,7 @@ can additionally set `service_type = "ClusterIP"` to need no external IP at all.
 
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT" --filter="name~plausible"
   ```
 
@@ -316,11 +321,15 @@ Monitoring. An optional uptime check targets `/api/health`.
   runtime the entrypoint exits 1 with an explicit error naming the fix (deploy
   ClickHouse_GKE and set `clickhouse_url`). In practice you never see this because
   the plan-time validation catches it first.
-- **First account via `/register`.** There are no seeded credentials. Open
-  `<service URL>/register`, create the first account, add your site, and Plausible
-  shows the tracking snippet
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
+- **First site.** After signing in, add your site, and Plausible shows the tracking snippet
   (`<script defer data-domain="yourdomain.com" src=".../js/script.js"></script>`).
-  After that, close registration with `DISABLE_REGISTRATION = "true"` (or
+- **Open registration.** Visitors can still create ordinary accounts at
+  `<service URL>/register`. Close registration with `DISABLE_REGISTRATION = "true"` (or
   `"invite_only"`) in `environment_variables` and apply via **Update**.
 - **`BASE_URL` matters for correctness.** It drives the snippet URL and email links.
   The entrypoint defaults it to the platform-predicted service URL
@@ -386,7 +395,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra settings — e.g. `{ DISABLE_REGISTRATION = "true" }` after the first account. Do not set `DATABASE_URL`, `CLICKHOUSE_DATABASE_URL`, `SECRET_KEY_BASE`, or `TOTP_VAULT_KEY` here. |
+| `environment_variables` | `{}` | Extra settings — e.g. `{ DISABLE_REGISTRATION = "true" }` to close registration. Do not set `DATABASE_URL`, `CLICKHOUSE_DATABASE_URL`, `SECRET_KEY_BASE`, or `TOTP_VAULT_KEY` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `gke_cluster_name` / `namespace_name` | `""` | Empty auto-discovers the Services_GCP cluster / auto-generates the namespace. |
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
@@ -404,7 +413,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job (`postgres:15-alpine` + `create-db-and-user.sh`). |
+| `initialization_jobs` | `[]` | Jobs you add run alongside the built-in `db-init` job (`postgres:15-alpine` + `create-db-and-user.sh`). |
 | `cron_jobs` / `additional_services` | `[]` | Scheduled CronJobs / helper services. |
 
 ### Group 15 — Redis
@@ -425,6 +434,8 @@ Groups 5 (IAP), 7 (backup/StatefulSet), 8 (ResourceQuota), 9 (custom SQL/PDB),
 domain/static IP), 21 (Cloud Armor/CDN), and 22 (VPC-SC/audit logging) are standard
 App_GKE inputs — see [App_GKE](App_GKE.md).
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `TOTP_VAULT_KEY`: the two-factor secrets of the Plausible accounts. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { TOTP_VAULT_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -438,10 +449,11 @@ locate and explore the running resources.
 | `namespace` | Namespace the workload runs in. |
 | `service_cluster_ip` / `stage_service_cluster_ips` | In-cluster ClusterIP(s). |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
-| `service_url` | URL to reach Plausible (open `/register` here first). |
+| `service_url` | URL to reach Plausible (sign in here). |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user (config store only). |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (empty for Plausible). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -477,7 +489,7 @@ locate and explore the running resources.
 | `TOTP_VAULT_KEY` (auto-generated) | Never rotate | Critical | Rotation makes every enrolled 2FA device unusable; affected users are locked out of 2FA login. |
 | `clickhouse_url` | ClickHouse_GKE's `clickhouse_internal_endpoint` | High (blocked) | Left empty, the deploy is **blocked at plan time** by the validation guard — deploy ClickHouse_GKE first and paste its output. A wrong-but-nonempty URL fails at runtime (entrypoint/migrations cannot reach the event store). |
 | `clickhouse_password_secret` | ClickHouse_GKE's `clickhouse_password_secret_id` | High | Missing or wrong secret → `CLICKHOUSE_PASSWORD` is absent and ClickHouse authentication fails; pods crash-loop on migrate. |
-| `DISABLE_REGISTRATION` | `"true"` (or `"invite_only"`) after the first account | Medium | Registration stays **open by default** — anyone who finds the URL can create an account on your analytics instance. |
+| `DISABLE_REGISTRATION` | `"true"` (or `"invite_only"`) on a public site | Medium | Registration stays **open by default** — anyone who finds the URL can create an account on your analytics instance. |
 | `application_version` | `latest` (pins `v3.2.1`) or an explicit CE tag | High | CE publishes no `latest` tag; without the pin the build would fail `MANIFEST_UNKNOWN`. Pin explicit versions in production. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and orphans account/site config. |
 | `container_resources.memory_limit` | `1Gi` | High | Below the BEAM + in-process Oban floor, pods OOM under load or during migrations. |
@@ -505,4 +517,4 @@ entrypoint, database bootstrap) is described in
 
 - [Hands-on lab: Plausible Analytics on GKE Autopilot](../labs/Plausible_GKE.md) — deploy it step by step, with the console screens and commands at each stage.
 - [Plausible Common — Shared Application Configuration](Plausible_Common.md) — the configuration shared by both deployment targets.
-- Deployed alongside [ClickHouse on GKE Autopilot](ClickHouse_GKE.md), [PostHog on GKE Autopilot](PostHog_GKE.md), [Metabase on GKE Autopilot](Metabase_GKE.md) in the **Product Analytics** solution.
+- Deployed alongside [ClickHouse on GKE Autopilot](ClickHouse_GKE.md), [Metabase on GKE Autopilot](Metabase_GKE.md) in the **Product Analytics** solution.

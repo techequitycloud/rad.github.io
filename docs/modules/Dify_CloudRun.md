@@ -19,6 +19,23 @@ Google Cloud Console and the command line. For the mechanics common to every Clo
 Binary Authorization, VPC Service Controls, backups, and the deployment lifecycle — refer to the
 [App_CloudRun foundation guide](App_CloudRun.md) rather than repeating them here.
 
+> **With the default settings, Dify runs its background jobs only while somebody uses the site.** Cloud Run
+> gives the container CPU only while it answers a request, and stops it when nobody visits. Dify's Celery
+> worker (indexing uploaded documents) and Celery beat (the scheduler of periodic tasks such as schedule triggers
+> of workflows) run inside the API container and stand still in
+> between. A large document may stay "indexing" until somebody uses the site again. To keep them running, set
+> both `min_instance_count = 1` and `cpu_always_allocated = true`. Then one instance runs and is billed all
+> the time: about $116 a month for 2 CPUs and 4 GiB (list price, calculated, not taken from a bill). This
+> follows from how Cloud Run bills and from where the worker runs in this module; it was measured on Zammad on
+> 25 December 2026 (a job due every 30 seconds had not run for 11 minutes). On Dify, on the same day, indexing
+> a three-line text file took 99 seconds with the default settings; the worker moved only while the status page
+> was being polled.
+
+> **Code and Template steps in workflows do not work.** Dify runs them in a separate sandbox service, and this
+> module does not install it. A workflow with such a step fails at that step with "Failed to execute code, which
+> is likely a network issue, please check if the sandbox service is running" (measured on Dify 1.19.0, 25
+> December 2026). All other step types, knowledge bases and chat apps are not affected.
+
 ---
 
 ## What Dify costs on RAD, and how that compares
@@ -66,7 +83,7 @@ If Dify runs in **a project RAD manages for you**, you have a second option that
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy Dify, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Dify and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Dify and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -88,7 +105,7 @@ Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, 
 
 ## 1. Overview
 
-Dify runs as a Python/Flask API container (with an embedded Celery worker under supervisord) plus
+Dify runs as a Python/Flask API container (with an embedded Celery worker and Celery beat scheduler under supervisord) plus
 a separate Next.js web frontend service. The deployment wires together a focused set of Google
 Cloud services:
 
@@ -121,6 +138,19 @@ Cloud services:
 - **Database migrations run on every instance start** (via `MIGRATION_ENABLED=true`), so version
   upgrades apply schema changes automatically.
 - **gen2 execution environment is required** for NFS mounts and GCS Fuse volumes.
+- **The administrator is created for you.** On a new site the `dify-prepare` job creates the account from `admin_email` with a generated
+  password before the site is public. Read the password from the secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Dify afterwards if you like; the module never resets it.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your accounts and passwords stay. Before this version anybody could claim a new site, so look under **Settings → Members** for
+  accounts you do not know.
+- **The setup page is closed.** If the database is ever empty, Dify asks for the generated password before anybody can set it up
+  again. Restore the database from a backup instead.
 
 ---
 
@@ -160,7 +190,8 @@ installed automatically so the same instance serves as the vector store.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See
@@ -178,7 +209,7 @@ file is needed.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/
   ```
@@ -201,6 +232,7 @@ For production, point `redis_host` at a dedicated Memorystore for Redis instance
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -256,10 +288,12 @@ with optional uptime checks and alert policies.
 - **Migrations on start.** Each instance runs Dify's Flask-Migrate database migrations on startup
   (`MIGRATION_ENABLED=true`), so upgrading the application version applies schema changes
   automatically. No separate migration job is needed.
-- **API + worker in one container.** The custom container wraps `langgenius/dify-api` with
-  supervisord. Both the gunicorn API server (port 5001) and the Celery worker run inside the same
+- **API, worker and scheduler in one container.** The custom container wraps `langgenius/dify-api` with
+  supervisord. The gunicorn API server (port 5001), the Celery worker and Celery beat run inside the same
   container — they share the CPU and memory allocation. Size accordingly: 2 vCPU and 4 GiB is
-  the recommended minimum.
+  the recommended minimum. Beat is the scheduler of Dify's periodic tasks (schedule triggers of
+  workflows, clean-up, dataset maintenance). Every instance runs one, so `max_instance_count`
+  defaults to 1: with more instances each periodic task runs once per instance.
 - **Web frontend.** A `langgenius/dify-web` Cloud Run service is deployed automatically and wired
   to the API service's computed (predicted) Cloud Run URL via `CONSOLE_API_URL`/`APP_API_URL`.
   Access Dify through the `web_url` output.
@@ -305,6 +339,7 @@ to or notable for Dify are listed; every other input is inherited from
 | `display_name` | `Dify - LLM Application Platform` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Service description. |
 | `application_version` | `0.15.0` | Dify image version tag; applies to both API and web containers. Pin to a specific version in production. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -314,7 +349,7 @@ to or notable for Dify are listed; every other input is inherited from
 | `cpu_limit` | `2000m` | CPU per instance; 2 vCPU minimum — gunicorn and Celery share this allocation. |
 | `memory_limit` | `4Gi` | Memory per instance; 4 GiB recommended for LLM workflow caching and document processing. |
 | `min_instance_count` | `0` | Minimum instances (scale-to-zero). Set ≥ 1 so the Celery worker maintains its Redis broker connection. |
-| `max_instance_count` | `3` | Maximum instances. Acts as a cost ceiling. |
+| `max_instance_count` | `1` | Maximum instances. Acts as a cost ceiling. Default 1: every instance runs Dify's scheduler of periodic tasks (beat), so with more than one each periodic task runs once per instance. |
 | `cpu_always_allocated` | `false` | Cost-first cold-start default (request-based billing, paired with `min_instance_count=0`): CPU is billed only while serving a request. Trade-off — Celery async pipelines (dataset embedding, scheduled/batch jobs) stop while scaled to zero; interactive chat and apps still work on-request. Set `true` together with `min_instance_count >= 1` to restore continuous operation. |
 | `container_port` | `5001` | Dify API server listens on port 5001. |
 | `execution_environment` | `gen2` | **Required** — gen2 is needed for NFS mounts and GCS Fuse. |
@@ -345,7 +380,15 @@ to or notable for Dify are listed; every other input is inherited from
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY`: in newer Dify releases the OAuth clients set up for the whole system (the release installed by default stores nothing under it). It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
+> **The backup and Dify's plugins.** The backup also holds the plugin daemon's database (`<database>_plugin`), so a
+> restored site knows which plugins are installed. The plugins themselves lie in the storage bucket: copy the folder
+> `files/` of the old backups bucket too, not only the archive, or the plugins are listed and do not run. Backups made
+> before this hold no plugin database: install the plugins again after restoring one.
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -358,7 +401,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. See [App_CloudRun](App_CloudRun.md). |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -384,8 +427,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Required — do not change. Dify supports PostgreSQL only. |
-| `db_name` | `dify_db` | Database name. **Immutable after first deploy.** |
-| `db_user` | `dify_user` | Application user. **Immutable after first deploy.** |
+| `db_name` | `dify_db` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `dify_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | _(set)_ | Names under which connection details are injected (optional overrides). |
@@ -394,7 +437,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Provide a non-empty list to replace it entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 
 ### Group 14 — Observability & Health
@@ -432,6 +475,7 @@ running resources.
 
 | Output | Description |
 |---|---|
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `service_name` | Cloud Run service name (Dify API). |
 | `web_url` | URL of the Dify web frontend — open this in a browser to access the Dify console. |
 | `api_url` | URL of the Dify API service (consumed by the web UI and external integrations). |
@@ -466,8 +510,8 @@ running resources.
 | `enable_redis` | `true` (required) | Critical | All Celery tasks (workflow execution, document indexing, async LLM calls) fail silently without Redis. |
 | `enable_cloudsql_volume` | `true` (required) | Critical | The Auth Proxy sidecar is the only path to PostgreSQL; disabling it breaks all database connectivity. |
 | `SECRET_KEY` (auto-generated) | immutable once set | Critical | All instances must share the same key; rotating it logs out all users and invalidates active sessions. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the database and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `secret_environment_variables` for LLM keys | always use secret refs | Critical | Plain env vars expose API keys in Cloud Run revision metadata visible in the Console. |
 | `enable_redis` + `enable_nfs` | both `true` if no external Redis | Critical | Without NFS, there is no Redis host when `redis_host` is empty — Celery fails to start. |
 | `redis_host` | correct host | High | Incorrect host produces a malformed Celery broker URL; all async tasks queue indefinitely. |

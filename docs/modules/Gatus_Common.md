@@ -154,7 +154,7 @@ This has a direct consequence for persistence options:
   history on Cloud Run**.
 - **GKE:** `stateful_pvc_enabled = true` provisions a real block device (not
   gcsfuse) — this is the **one option in this catalogue verified safe** for Gatus's
-  WAL-mode SQLite file. Pair it with `stateful_pvc_storage_class = "standard"` (HDD)
+  WAL-mode SQLite file. Pair it with `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD)
   since Gatus's history store needs no SSD IOPS, and HDD avoids the tight regional
   `SSD_TOTAL_GB` quota that the SSD-backed default class draws on.
 

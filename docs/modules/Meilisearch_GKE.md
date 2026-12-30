@@ -77,12 +77,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,8 +144,8 @@ services:
   GCS FUSE at `/meili_data`. Setting the PVC skips the FUSE mount to avoid a
   double-mount.
 - **LoadBalancer by default.** `service_type = "LoadBalancer"` exposes the search
-  API externally. Set `service_type = "ClusterIP"` to keep it inside the cluster
-  instead, or use the Gateway (`enable_custom_domain`, also on by default) for a
+  API externally. Set `service_type = "ClusterIP"` and `enable_custom_domain = false`
+to keep it inside the cluster instead, or use the Gateway (`enable_custom_domain`, also on by default) for a
   custom domain with a managed certificate.
 - **Single replica.** `max_instance_count = 1`. Meilisearch is single-writer;
   multiple pods sharing one PVC (RWO) or bucket corrupt the index. Scale vertically.
@@ -222,7 +222,8 @@ See [App_GKE](App_GKE.md) for the secret injection model and rotation.
 ### D. Networking & ingress
 
 By default the workload is exposed as a LoadBalancer Service, reachable externally.
-Set `service_type = "ClusterIP"` to restrict it to inside the cluster instead. A
+Set `service_type = "ClusterIP"` and `enable_custom_domain = false`
+to restrict it to inside the cluster instead. A
 custom domain with a Google-managed certificate can be enabled through the Gateway
 API (`enable_custom_domain`, on by default), and a static IP is reserved by default
 (`reserve_static_ip = true`) so the address survives redeploys.
@@ -409,7 +410,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_nfs` | `false` | Meilisearch uses GCS or a PVC for storage; NFS is off by default. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -425,9 +426,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the files backup: with no SQL database the CronJob `<service>-files-export` archives a snapshot of the data disk into the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup/dump on deploy (`backup_format` defaults to `tar`). |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | restore options | Restore a files backup of the data disk into a new site (see [App_GKE](App_GKE.md), Group 17). `backup_uri` is not passed to the foundation. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -448,6 +449,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Meilisearch (requires `enable_custom_domain`). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 

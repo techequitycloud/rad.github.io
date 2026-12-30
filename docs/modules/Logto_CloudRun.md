@@ -90,13 +90,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Logto and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Logto and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -149,11 +148,10 @@ focused set of Google Cloud services:
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
   application layer; a plan-time guard rejects any non-PostgreSQL `database_type`.
-- **Logto core is published on port 3001; the admin console (3002) is not.** Cloud Run
-  publishes a single port, so only the core API / OIDC endpoint (3001) is reachable.
-  The admin console — where the first admin account and applications are registered —
-  runs on 3002 and is **not** exposed through the `run.app` URL. Plan a separate path
-  to 3002 for first-run setup (see §3).
+- **The site is public, the admin console is private.** The site (port 3001) signs your
+  users in. The console, where the first person who opens it becomes the administrator,
+  is a second Cloud Run service, `<service-name>-console`, that only people with a right
+  in the project can open, from their own computer (see §3).
 - **There is no application secret to protect.** Logto generates its OIDC signing keys
   on first boot and stores them **in the database**. Nothing in Secret Manager needs to
   be guarded or rotated except the foundation-managed DB password. Protecting Logto's
@@ -162,9 +160,9 @@ focused set of Google Cloud services:
   path of every login, so one instance is kept warm to avoid cold-start latency on
   OIDC requests. All state is in Postgres, so `0` (scale-to-zero) is data-safe if you
   prefer to trade cold starts for cost.
-- **`cpu_always_allocated = false` (request-based billing).** Logto core is a
-  request/response OIDC provider with no in-process background worker that must run
-  without an inbound request, so CPU is billed only while serving.
+- **`cpu_always_allocated = false` (request-based billing).** CPU is billed only
+  while serving. Signing in is not affected. Webhooks are delivered from a queue in the
+  database by a timer, so on an idle site they wait until the next request.
 - **The connection bypasses the Cloud SQL socket.** `enable_cloudsql_volume = true`
   still injects the Auth Proxy sidecar, but Logto's `slonik` driver cannot parse the
   Unix-socket DSN form — the entrypoint connects over the injected **private IP**
@@ -218,7 +216,8 @@ form. On first deploy an initialization Job creates the application database and
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database (`logto`), user (`logto`), and password secret are in the
@@ -302,12 +301,27 @@ useful when diagnosing connection or issuer-URL problems.
   previously issued tokens and registered clients.
 - **No application secret to rotate.** There is no encryption key or JWT secret in
   Secret Manager — only the foundation-managed DB password.
-- **Admin console (3002) is not published.** Cloud Run exposes only the core (3001).
-  The admin console — where you create the first administrator and register
-  applications — runs on 3002 and is not reachable through the `run.app` URL. Complete
-  first-run setup by fronting Logto with a proxy that routes to 3002, or by temporarily
-  exposing 3002 through a dedicated deployment. `ADMIN_ENDPOINT` defaults to the same
-  host as `ENDPOINT` for URL consistency.
+- **Opening the admin console.** Run the command in the output `admin_console_command`
+  on your own computer and open `http://localhost:3002`:
+  ```bash
+  gcloud run services proxy <service-name>-console --project "$PROJECT" --region "$REGION" --port 3002
+  ```
+  On a new site, do it straight away: the first person who opens the console creates the
+  administrator account. Then register your applications there.
+  - **Who can open it.** The module gives nobody the right. Project owners and editors
+    have it already; give it to someone else with the role *Cloud Run Invoker*
+    (`roles/run.invoker`) on the service `<service-name>-console`. Never give it to
+    `allUsers`. Whoever gets in still needs a Logto administrator account.
+  - **Port 3002 on your computer must be free.** The console answers at
+    `http://localhost:3002` only.
+  - **Cost and limits.** The console service starts when it is opened and stops again.
+    While it runs it uses 1 vCPU and 1 GiB of the project's Cloud Run quota.
+  - **The public address never answers for the console**, whatever name a request
+    carries. Sites deployed before this change served the console on the public address
+    too, where any visitor could create the administrator. After the update, open the
+    console and check the list of administrators.
+  - Leave `ADMIN_ENDPOINT` alone. It is `http://localhost:3002`; another value moves the
+    console away from the tunnel.
 - **`ENDPOINT` must match the browser-facing host.** Logto builds its OIDC issuer and
   redirect URLs from `ENDPOINT`; the entrypoint sets it from `CLOUDRUN_SERVICE_URL`.
   For a custom domain, set `ENDPOINT` in `environment_variables` before deploying.
@@ -319,6 +333,9 @@ useful when diagnosing connection or issuer-URL problems.
   curl -s "$(gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)')/api/status"
   ```
+- **After a restore into a new site.** Logto uses one database account per tenant, and accounts are not in a
+  backup. The `db-init` job makes them again for the new site, with passwords of their own, and leaves the old
+  site's accounts alone. Its log then says "The database accounts of the tenants were set up for this site."
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -355,7 +372,7 @@ specific to or notable for Logto are listed; every other input is inherited from
 | `application_name` | `logto` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Logto` | Human-readable name shown in the Console. |
 | `description` | `Logto - open-source Auth0-alternative identity provider (OIDC)` | Service description. |
-| `application_version` | `latest` | Logto image tag (`svhd/logto:<tag>`); pin to a specific release (e.g. `1.33`) in production. |
+| `application_version` | `latest` | Logto release to run, as an exact tag of its image. `latest` means the tested release `1.47.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -365,10 +382,10 @@ specific to or notable for Logto are listed; every other input is inherited from
 | `container_image_source` | `custom` | Logto is built as a thin wrapper `FROM svhd/logto` — keep `custom`. |
 | `cpu_limit` | `2000m` | CPU per instance. |
 | `memory_limit` | `4Gi` | Memory per instance; Logto needs at least 2 GiB for reliable operation. |
-| `cpu_always_allocated` | `false` | Request-based billing (CPU billed only while serving). Logto has no background worker to keep alive. |
+| `cpu_always_allocated` | `false` | Request-based billing. Signing in is not affected. Logto delivers webhooks from a queue in the database by a timer; with the default they wait until the next request. For work on time, set `true` with `min_instance_count = 1`. |
 | `min_instance_count` | `1` | Keep 1 warm so OIDC/login requests never hit a cold start; `0` is data-safe (all state in Postgres). |
 | `max_instance_count` | `5` | Cost ceiling; must be ≥ `min_instance_count`. |
-| `container_port` | `3001` | Logto core listens on 3001; the admin console (3002) is not published. |
+| `container_port` | `3001` | Logto core listens on 3001. The admin console has a private service of its own (see §3). |
 | `execution_environment` | `gen2` | Gen2 recommended. |
 | `timeout_seconds` | `300` | Maximum request duration. |
 | `enable_cloudsql_volume` | `true` | Injects the Auth Proxy sidecar; Logto still connects via `DB_IP` (socket DSN unsupported by slonik). |
@@ -417,8 +434,8 @@ Logto needs no shared filesystem.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `logto` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `logto` | Application database user (granted `CREATEROLE`). Immutable after first deploy. |
+| `db_name` | `logto` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `logto` | Application database user (granted `CREATEROLE`). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 
 ### Group 13 — Jobs & Scheduled Tasks
@@ -492,14 +509,14 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | Cloud SQL database | Back up; never wipe | Critical | Logto's OIDC signing keys live in the DB. Wiping it regenerates new keys and invalidates every issued token and registered client. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and destroys all identity data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | MySQL/other engines are rejected at plan time; Logto only runs on PostgreSQL. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. |
 | `ENDPOINT` | Actual browser-facing host | High | A mismatched issuer breaks OIDC discovery, redirect URIs, and every OAuth callback. |
-| `container_port` | `3001` | High | The core listens on 3001; a wrong port makes every probe and request fail. Admin console (3002) is intentionally unpublished. |
+| `container_port` | `3001` | High | The core listens on 3001; a wrong port makes every probe and request fail. The admin console has a private service of its own. |
 | `enable_iap` | `false` for a public IdP | High | IAP blocks all unauthenticated requests, including the OIDC/login flows Logto exists to serve. |
 | `memory_limit` | `4Gi` (≥ 2 GiB) | High | Below ~2 GiB Logto is prone to OOM under load. |
-| Admin console access (3002) | Plan a route before go-live | High | The first-admin/setup UI is on 3002, unreachable via the `run.app` URL — first-run setup stalls without a separate path. |
+| Who may call `<service-name>-console` | Named people only, never `allUsers` | Critical | The first person who opens the console of a new site becomes the administrator. |
 | `enable_cloudsql_volume` | `true` | Medium | The proxy sidecar is injected for parity, but Logto connects via `DB_IP`; disabling it removes the sidecar without harming the app's private-IP path. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency to the first login after idle (data-safe otherwise). |
 | `enable_redis` | `false` | Low | Logto does not use Redis; enabling it wires an unused dependency. |

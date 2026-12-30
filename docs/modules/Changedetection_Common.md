@@ -30,7 +30,7 @@ platform guides ([Changedetection_GKE](Changedetection_GKE.md),
 | Persistent datastore | Sets `DATASTORE_PATH = /datastore` and mounts the datastore at `/datastore` (GCS FUSE on Cloud Run, block PVC on GKE) | §Persistence in the platform guides |
 | Core settings | Sets the baseline environment: datastore path, container port, and (on Cloud Run) the `BASE_URL` notification-link host | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probes targeting the web UI at `/` (HTTP 200) | §Observability in the platform guides |
-| Secrets | **None** — changedetection.io has no env-injected secret; its optional REST API token is generated inside the web UI | `secret_ids` / `secret_values` outputs are intentionally empty |
+| Secrets | The first password of a new site; the optional REST API token is generated inside the web UI | `secret_ids` / `secret_values` / `admin_password_secret_id` outputs |
 
 ---
 
@@ -42,7 +42,7 @@ directly; it ships a thin wrapper `Dockerfile` so the Foundation can build and m
 a project-local copy into Artifact Registry:
 
 ```dockerfile
-ARG CHANGEDETECTION_VERSION=0.50.19
+ARG CHANGEDETECTION_VERSION=0.71.5
 FROM ghcr.io/dgtlmoon/changedetection.io:${CHANGEDETECTION_VERSION}
 ```
 
@@ -51,7 +51,7 @@ FROM ghcr.io/dgtlmoon/changedetection.io:${CHANGEDETECTION_VERSION}
   Artifact Registry repository.
 - **App-specific version ARG.** The Dockerfile reads **`CHANGEDETECTION_VERSION`**,
   not the generic `APP_VERSION` the Foundation injects (which is forced to `latest`).
-  When `application_version = "latest"`, the build pins a known-good tag (`0.50.19`);
+  When `application_version = "latest"`, the build pins a known-good tag (`0.71.5`);
   otherwise it uses the requested version. This avoids resolving a non-existent
   `:latest`-derived base tag.
 - **Mirroring.** `enable_image_mirroring` defaults to `true` to avoid registry rate
@@ -128,18 +128,17 @@ up correctly on first boot:
 
 ---
 
-## 6. Secrets — none injected
+## 6. Secrets — the first password
 
-changedetection.io needs **no env-injected secret**. Its optional REST API access
-token is generated and managed inside the web UI (**Settings → API**), not through an
-environment variable, so no Secret Manager secret is created here. The
-`api_key_secret_id`, `secret_ids`, and `secret_values` outputs are retained (as
-constant empty values) only so the Cloud Run/GKE wrappers can wire them into
-`module_secret_env_vars` / `explicit_secret_values` without special-casing.
+changedetection.io starts without a password of its own. A new site therefore gets a generated one before it can be
+reached; it is in Secret Manager (`admin_password_secret_id`). It is set only on a site without data: a password that
+the owner sets, changes or removes under **Settings → General** stays, and a site from before this is not changed.
 
-The datastore itself is unencrypted at the application layer; protect the web UI by
-setting a password in **Settings → General** and fronting the service with IAP or
-Cloud Armor where appropriate (see the platform guides).
+The access token of the optional REST API is generated and managed inside the web UI (**Settings → API**), not here;
+`api_key_secret_id` is always empty.
+
+The datastore itself is unencrypted at the application layer. IAP or Cloud Armor can be put in front of the service
+(see the platform guides).
 
 ---
 

@@ -24,7 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 | Area | Provided by DokuWiki_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | **None.** DokuWiki stores its admin credentials in the flat-file data dir (created via `/install.php`), not in a runtime secret env var — `secret_ids` is an empty map | n/a |
+| Cryptographic secrets | Generates the password of the first administrator (`admin`) in **Secret Manager**; the account is created before a new wiki is reachable | `admin_password_secret` output of the platform deployment |
 | Container image | Thin custom build **FROM `dokuwiki/dokuwiki`** with a wrapper entrypoint; built via Cloud Build (Kaniko) | `container_image` output of the platform deployment |
 | Database engine | **None** (`database_type = "NONE"`). DokuWiki is a flat-file wiki — no Cloud SQL, no MySQL, no PostgreSQL | §Database in the platform guides |
 | Database bootstrap | **None.** `initialization_jobs = []` — there is no schema to create | n/a |
@@ -34,7 +34,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ---
 
-## 2. No cryptographic secrets, no database
+## 2. One secret, no database
 
 DokuWiki is a **lightweight, flat-file wiki**: it stores *all* of its state — pages,
 media, plugins, users, and configuration — under a single persistent directory
@@ -45,13 +45,11 @@ media, plugins, users, and configuration — under a single persistent directory
   variants carry a plan-time validation guard that rejects any non-`NONE`
   `database_type`.
 - **No Redis or in-memory cache.**
-- **No runtime secret env vars.** `secret_ids` and `secret_values` are both empty
-  maps. The administrator account is **not** injected from Secret Manager — it is
-  created interactively on the first visit to `/install.php` (see §5).
+- **One secret.** `RAD_ADMIN_PASSWORD`, the generated password of the first
+  administrator, stored as `secret-<prefix>-<app>-admin-password`. The entrypoint reads
+  it only while the wiki has no administrator (see §5).
 
-Because there are no generated secrets or database passwords, the usual
-`gcloud secrets` retrieval flow does not apply to DokuWiki. All durable state lives
-in the `/storage` volume alone.
+All durable state lives in the `/storage` volume.
 
 ---
 
@@ -78,8 +76,9 @@ ENTRYPOINT ["/usr/local/bin/dokuwiki-entrypoint.sh"]
   app-specific `DOKUWIKI_VERSION` (not the generic `APP_VERSION`, which the
   Foundation injects into `build_args` and would otherwise overwrite with `latest`).
 - **Wrapper entrypoint (`dokuwiki-entrypoint.sh`):** does *not* replace the upstream
-  entrypoint. It only ensures the mounted data dir (`/storage`) exists and is
-  writable — freshly-provisioned volumes can be empty or root-owned — then hands off
+  entrypoint. It ensures the mounted data dir (`/storage`) exists and is
+  writable — freshly-provisioned volumes can be empty or root-owned — creates the
+  administrator of a new wiki (see §5), then hands off
   unchanged to the stock `/dokuwiki-entrypoint.sh`, which seeds `/storage` with the
   default wiki content on first run and starts Apache on 8080. If the stock
   entrypoint is absent it falls back to `docker-php-entrypoint apache2-foreground`.
@@ -110,13 +109,15 @@ restarts. The two platform variants back it differently:
 
 ---
 
-## 5. First-run setup and health probes
+## 5. First administrator and health probes
 
-- **First-run installer.** On the first visit, open `/install.php` to create the
-  administrator account, set the wiki title, and choose the ACL policy. After the
-  admin account exists, **delete or disable `install.php`** (DokuWiki refuses to run
-  the installer again once a config exists, but removing it is best practice). All of
-  this is written into `/storage`, so it persists for the life of the volume.
+- **First administrator.** On a wiki without configuration and users, the entrypoint runs
+  DokuWiki's own installer on `127.0.0.1` only: administrator `admin` with the generated
+  password, everybody may read, signed-in users may write, no self-registration. The
+  result is written into `/storage`, so it persists for the life of the volume.
+  `/install.php` is not needed. If the installer fails, the container stops and is
+  started again. With `container_image_source = "prebuilt"` and the stock image this step
+  does not run, and `/install.php` is open until you complete it.
 - **No auto-migrations.** There is no database and no migration job; upgrading the
   image simply ships new PHP/wiki engine code that reads the same `/storage` data.
 - **Health probes.** The default startup, liveness, and readiness probes are all

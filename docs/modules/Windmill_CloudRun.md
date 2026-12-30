@@ -66,11 +66,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Windmill and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Windmill and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -156,7 +156,8 @@ Windmill stores all application data — scripts, flows, variables, resources, s
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -258,7 +259,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `application_name` | `windmill` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Windmill` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Windmill image version tag; set to a specific release (e.g. `1.400.0`) for production. |
+| `application_version` | `latest` | Windmill release to run, as an exact tag of its image. `latest` means the tested release `1.921.2`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -301,7 +302,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -311,7 +312,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudR
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -338,8 +339,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudR
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_16` | Fixed — Windmill requires PostgreSQL 16. Do not change. |
-| `db_name` | `windmill` | Database name. Immutable after first deploy. |
-| `db_user` | `windmill` | Application user. Immutable after first deploy. |
+| `db_name` | `windmill` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `windmill` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names under which connection details are injected. |
@@ -405,6 +406,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the password for the superadmin admin@windmill.dev. |
 
 ---
 
@@ -416,9 +418,9 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_16` | Critical | Windmill requires PostgreSQL 16; using an older version causes the init job to fail and the database to remain uninitialised. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all scripts, flows, and job history. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `true` | Critical | Windmill connects via the Auth Proxy Unix socket; disabling this causes immediate database failure and container crashes on startup. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `cpu_limit` | `2000m` | High | Combined mode runs 3 workers in-process; insufficient CPU throttles all script execution. Each worker needs ~500m. |
 | `memory_limit` | `2Gi` | High | Windmill workers execute arbitrary user scripts; OOM kills mid-execution produce silent failures in the UI. |
 | `min_instance_count` | `1` (the default) | High | Lowering to `0` lets Cloud Run reap the instance when idle, and with it the worker pool — scheduled flows stop firing until a request wakes the service. |

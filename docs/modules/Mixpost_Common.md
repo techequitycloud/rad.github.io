@@ -101,8 +101,7 @@ not supported. On the first deployment a one-shot job (`db-init`, image
    (Cloud Run) path there is no proxy sidecar, so this step is skipped.
 
 There is **no separate migration job** — the prebuilt `inovector/mixpost`
-image's own supervisord entrypoint runs `php artisan migrate --force` and
-seeds the admin account on every container boot, so schema upgrades apply
+image's own supervisord entrypoint runs `php artisan migrate --force` on every container boot, so schema upgrades apply
 automatically the next time the app starts after `application_version`
 changes. The `db-init` job is safe to re-run (`execute_on_apply = true`,
 `max_retries = 1`).
@@ -110,7 +109,8 @@ changes. The `db-init` job is safe to re-run (`execute_on_apply = true`,
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -145,11 +145,7 @@ nginx + PHP-FPM under supervisord — are handled entirely inside the official
   predicted/actual service URL straight into Laravel's native `APP_URL`
   variable; the image consumes it as-is at boot without any entrypoint-side
   rewriting.
-- The initial administrator account (default `admin@example.com` / `changeme`)
-  is seeded by the image itself and is **not** influenced by this module's
-  `mixpost_admin_email` variable, which is declared for convention/forwarding
-  parity but is not currently wired into any environment variable the image
-  reads.
+- The first account is created by the job `first-account`, before the site is public: sign-in email `mixpost_admin_email`, password generated and kept in Secret Manager (output `admin_password_secret`). Without it the first visitor would create the only account on Mixpost's installation page. The site does not start while it has no account; a site that has one is never changed.
 
 ---
 
@@ -180,16 +176,14 @@ Platform-specific adjustments happen entirely in the variant modules, not
 here:
 
 - **Cloud Run** defaults `min_instance_count = 0` and
-  `cpu_always_allocated = false` — cold-start, request-based billing. This
-  means the in-container Laravel scheduler and queue worker (run by the
-  image's supervisord) only execute while an instance happens to be warm or
-  serving a request, so **scheduled social-post publishing is not reliable
-  out of the box**. There is no Cloud Scheduler resource wired up by
-  `Mixpost_Common` or the CloudRun module automatically — the documented fix
-  is an operator-configured Cloud Scheduler job hitting a cron endpoint every
-  minute (using the generic `cron_jobs` foundation variable, or an external
-  scheduler), or overriding `cpu_always_allocated = true` with
-  `min_instance_count >= 1` to keep the scheduler running continuously.
+  `cpu_always_allocated = false` — cold-start, request-based billing. The
+  in-container Laravel scheduler and queue worker (run by the image's
+  supervisord) stop while the site is scaled to zero. `Mixpost_CloudRun`
+  therefore creates a timed Cloud Run job, `<service>-mixpost-publish`, that
+  publishes the posts that are due every 5 minutes (`scheduler_schedule`).
+  Statistics of connected accounts are refreshed only while the site is in use.
+  With `cpu_always_allocated = true` and `min_instance_count = 1` the scheduler
+  runs all the time, and the job can be turned off with `scheduler_schedule = ""`.
 - **GKE** defaults `min_instance_count = 1`, so at least one pod is always
   running and the supervisord-managed scheduler/queue worker operate without
   any external cron wiring.
@@ -203,11 +197,9 @@ default to **HTTP on `/`** (startup: 90s initial delay, 15s period, 30-retry
 threshold; liveness: 120s initial delay, 30s period, 3-retry threshold), but
 each platform variant overrides the probe actually applied to the workload:
 
-- **Cloud Run** overrides the startup probe to **TCP** on port 80 in its own
-  `main.tf` (Cloud Run health checks arrive over plain HTTP from a
-  Google-internal address, and confirming the port is listening is enough);
-  the liveness probe stays **HTTP** on `/`, which Mixpost/nginx answers
-  directly with `200`.
+- **Cloud Run** sets both probes to **HTTP** on `/` in its own `main.tf`. Mixpost
+  answers with a redirect to its login page, which Cloud Run accepts. A check of the
+  port alone passes several seconds before the app answers.
 - **GKE** overrides **both** probes to **TCP** on port 80
   (`startup_probe_config` / `health_check_config`, the variables the
   Foundation actually wires into the Deployment's probes) — Mixpost answers

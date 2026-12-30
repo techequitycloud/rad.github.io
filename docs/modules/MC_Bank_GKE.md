@@ -139,16 +139,17 @@ The module stands up an entire multi-cluster platform from nothing and then depl
 | TLS | Google-managed certificate | Auto-provisioned for an `sslip.io` domain derived from the global IP |
 | Networking | Shared VPC, per-cluster subnets, Cloud Router + Cloud NAT, firewall rules | Global-routing VPC; a Cloud Router + Cloud NAT per cluster region. Clusters are **not** private — the module declares no `private_cluster_config`, so nodes and the control-plane endpoint use GKE's default public configuration |
 | Observability | Cloud Logging, Cloud Monitoring, Managed Service for Prometheus, Cloud Trace | Aggregated across the whole fleet |
-| Application | Bank of Anthos (v0.6.10) | 9 microservices (Python + Java) plus two in-cluster PostgreSQL databases |
+| Application | Bank of Anthos (v0.6.12) | 9 microservices (Python + Java) plus two in-cluster PostgreSQL databases |
 
 **Things to know up front:**
 
 - **This is genuinely multi-cluster.** `cluster_size` (default `2`) clusters are created and each is placed in a region from `available_regions` in round-robin order. With the defaults you get two clusters: `gke-cluster-1` in `us-west1` and `gke-cluster-2` in `us-east1`. Adding more regions or raising `cluster_size` spreads further (e.g. 2 regions + 4 clusters cycles `us-west1`, `us-east1`, `us-west1`, `us-east1`).
 - **Cluster names are 1-indexed** — `gke-cluster-1`, `gke-cluster-2`, …, `gke-cluster-N`. `cluster1` is always the **primary / config cluster** in `available_regions[0]`.
-- **The databases live on the primary cluster only.** The `accounts-db` and `ledger-db` PostgreSQL StatefulSets are deployed only on `gke-cluster-1`. Non-primary clusters run the stateless services plus the database *Services* and *ConfigMaps*, but not the database pods — they are designed to reach the primary cluster's databases through the fleet. Losing the primary cluster takes the data tier offline.
+- **The databases live on the primary cluster only.** The `accounts-db` and `ledger-db` PostgreSQL StatefulSets are deployed only on `gke-cluster-1`. Non-primary clusters run the stateless services plus the database *Services* and *ConfigMaps*, but not the database pods — they are designed to reach the primary cluster's databases through the fleet. Losing the primary cluster takes the data tier offline. The data lives inside the database pods only: new accounts and payments are lost whenever such a pod is recreated, which includes an update to another Bank of Anthos version.
 - **One global IP, one domain.** A single global address is reserved and the app is published at `https://boa.<GLOBAL_IP>.sslip.io`, with TLS issued automatically. `sslip.io` resolves any `<ip>.sslip.io` name to that IP, so no DNS zone is required.
 - **The mesh is multi-primary.** Cloud Service Mesh is enabled at the fleet level with automatic management; every cluster runs a managed control plane and shares one trust domain (`<project>.svc.id.goog`), so sidecars in any cluster mutually authenticate.
 - **No Cloud SQL, Memorystore, or Secret Manager are used by the app.** Bank of Anthos runs its own in-cluster PostgreSQL and a Kubernetes-Secret JWT key pair. (Some related project APIs are enabled, but the application does not depend on those managed services.)
+- **Two clusters in one region need more than the smallest quotas.** In a project with 500 GB of `SSD_TOTAL_GB` per region, two Autopilot clusters in the same region used up to 462 GB, and single pods stayed `Pending` with "GCE quota exceeded". The app kept working, because the other cluster served that part. Spread the clusters over several regions or ask for more quota.
 - **First deploy is long.** Creating multiple clusters, registering the fleet, provisioning the managed mesh, and bringing up the global load balancer with a managed certificate typically takes **40–60 minutes**.
 
 ---
@@ -230,15 +231,15 @@ The mesh is enabled fleet-wide with automatic management — Google runs the Ist
 
 ### E. Multi-cluster gateway & global load balancing
 
-A single global IP (`bank-of-anthos`) is reserved and a `MultiClusterIngress` (`bank-of-anthos-mci`) on the config cluster provisions a global external Application Load Balancer whose backends span every cluster. Google's network routes each user to the nearest healthy cluster. Note that the `MultiClusterIngress` manifest carries no `networking.gke.io/static-ip` or `networking.gke.io/pre-shared-certs` annotation, so the load balancer does **not** adopt the reserved global address, and the `ManagedCertificate` and `FrontendConfig` (HTTP→HTTPS 301) objects applied to the config cluster are not referenced by it — the single-cluster `Ingress` manifest that would bind them (`manifests/ingress.yaml`) is generated but never applied. Read the load balancer's actual address from the `MultiClusterIngress` status (`kubectl get mci -n bank-of-anthos -o jsonpath='{.items[0].status.VIP}'`).
+A single global IP (`bank-of-anthos`) is reserved and a `MultiClusterIngress` (`bank-of-anthos-mci`) on the config cluster provisions a global external Application Load Balancer whose backends span every cluster. Google's network routes each user to the nearest healthy cluster. The `MultiClusterIngress` is tied to the reserved address by its `networking.gke.io/static-ip` annotation and to the Google-managed certificate `bank-of-anthos` by `networking.gke.io/pre-shared-certs`, so the address never changes and HTTPS works once the certificate is active. Plain HTTP on the same address stays open: the module applies a `FrontendConfig`, but the ingress does not use it, so there is no redirect from HTTP to HTTPS. Bank of Anthos itself builds its links with `http://` (`SCHEME` in its `frontend` manifest), so the browser returns to plain HTTP after signing in: use demo data only. The manifest `manifests/ingress.yaml` (an ordinary single-cluster Ingress) is generated but not applied.
 
 - **Console:** Network Services → Load balancing shows the global load balancer, its frontends, the backend service, and the health of each per-cluster Network Endpoint Group.
 - **CLI:**
   ```bash
   gcloud compute addresses list --global --project "$PROJECT" --filter="name~bank"
   kubectl --context cluster1 get multiclusteringress -n bank-of-anthos
-  kubectl --context cluster1 get managedcertificate -n bank-of-anthos \
-    -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.certificateStatus}{"\n"}{end}'
+  gcloud compute ssl-certificates describe bank-of-anthos --global --project "$PROJECT" \
+    --format="value(managed.status)"
   # Backend health per cluster NEG:
   BACKEND=$(gcloud compute backend-services list --global --project "$PROJECT" \
     --filter="name~bank-of-anthos" --format="value(name)" | head -1)
@@ -290,16 +291,16 @@ Bank of Anthos is a retail-banking simulation: sign up, log in, view balances, a
 
 **What gets deployed on apply.** The module enables the required project APIs, creates (or reuses) the shared VPC and per-cluster subnets/NAT/firewalls, then creates `cluster_size` GKE clusters across the chosen regions. Each cluster is registered into the fleet and the module waits for every membership to reach `READY` (polled up to ~10 minutes) before continuing. If the mesh is enabled, it is turned on at the fleet level and per membership in automatic-management mode, and the module waits for the mesh to configure on each cluster.
 
-**Application rollout across clusters.** With `deploy_application = true`, the module downloads the pinned Bank of Anthos release (v0.6.10), creates the `bank-of-anthos` namespace (labelled for sidecar injection) on each cluster, applies the JWT secret, and applies the workload manifests:
+**Application rollout across clusters.** With `deploy_application = true`, the module downloads the pinned Bank of Anthos release (v0.6.12), creates the `bank-of-anthos` namespace (labelled for sidecar injection) on each cluster, applies the JWT secret, and applies the workload manifests:
 
 - On the **primary cluster** (`cluster1`) the full manifest set is applied, **including** the `accounts-db` and `ledger-db` StatefulSets.
 - On **every other cluster** the same manifests are applied but the database StatefulSets are stripped out — the stateless services and the database Services/ConfigMaps are still created so other pods can resolve them, and they are designed to use the databases on the primary cluster across the fleet. Any pre-existing DB StatefulSets on non-primary clusters are removed.
 
 The module waits for deployments to become available on each cluster before reporting success.
 
-**Global ingress.** After the app is running, the module enables the Multi-Cluster Ingress fleet feature (config cluster = `cluster1`) and applies, on the config cluster, the `MultiClusterService` (frontend backends across clusters), the `MultiClusterIngress` (the global load balancer), a NodePort service + BackendConfig (load-balancer health checks), the managed certificate for `boa.<GLOBAL_IP>.sslip.io`, the FrontendConfig (HTTPS redirect), and a mesh telemetry ConfigMap in `istio-system`. Traffic then flows: user → global anycast IP → nearest healthy cluster's NEG → frontend pod (Envoy sidecar) → downstream services over mesh mTLS.
+**Global ingress.** After the app is running, the module enables the Multi-Cluster Ingress fleet feature (config cluster = `cluster1`) and applies, on the config cluster, the `MultiClusterService` (frontend backends across clusters), the `MultiClusterIngress` (the global load balancer), a NodePort service + BackendConfig + FrontendConfig, and a mesh telemetry ConfigMap in `istio-system`. Traffic then flows: user → global anycast IP → nearest healthy cluster's NEG → frontend pod (Envoy sidecar) → downstream services over mesh mTLS.
 
-**Manual follow-up.** The Google-managed certificate provisions asynchronously and can take **10–60 minutes** to become `Active`; until then HTTPS may warn or fail. Use the demo credentials shown on the Bank of Anthos sign-in page to log in. To enable CDN, custom domains, IAP, or cross-cluster traffic policies (VirtualService/DestinationRule), apply the relevant Kubernetes resources after deployment.
+**Manual follow-up.** The Google-managed certificate for `boa.<GLOBAL_IP>.sslip.io` provisions asynchronously and can take **10–60 minutes** to become `Active`; until then HTTPS may warn or fail. Use the demo credentials shown on the Bank of Anthos sign-in page to log in. To enable CDN, custom domains, IAP, or cross-cluster traffic policies (VirtualService/DestinationRule), apply the relevant Kubernetes resources after deployment.
 
 **Runtime notes.** Each app pod runs `2/2` (app + sidecar). The mesh shares one trust domain, so cross-cluster calls are mutually authenticated. Because the data tier lives only on the primary cluster, scaling the primary to zero or losing its region affects the databases — the stateless frontends on other clusters stay reachable through the global load balancer but depend on the primary for data.
 

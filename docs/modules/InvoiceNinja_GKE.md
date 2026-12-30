@@ -84,8 +84,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Invoice Ninja's own nightly export of the database and uploaded documents is kept in that bucket; copy it out first if you want a restorable snapshot beyond the project's own 30 days.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -126,7 +125,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Project & Identity | Identical to `App_GKE`. |
 | Application Identity | Invoice Ninja-specific defaults for `application_name`, `application_display_name`, and `application_version`; see [Group 3: Application Identity](#group-3-application-identity). |
 | Runtime & Scaling | Invoice Ninja-specific defaults for `container_port`, `cpu_limit`, `memory_limit`, and `container_resources`; see [Group 4: Runtime & Scaling](#group-4-runtime--scaling). |
-| Environment Variables & Secrets | `DB_CONNECTION=mysql`, `TRUSTED_PROXIES=*`, and snappdf variables injected automatically; see [Group 5: Environment Variables & Secrets](#group-5-environment-variables--secrets). |
+| Environment Variables & Secrets | `DB_CONNECTION=mysql`, `TRUSTED_PROXIES` and snappdf variables set automatically; see [Group 5: Environment Variables & Secrets](#group-5-environment-variables--secrets). |
 | Networking & Network Policies | Identical to `App_GKE`. |
 | Initialization Jobs & CronJobs | `db-init` MySQL job and `artisan-migrate` supplied automatically by `InvoiceNinja Common`; see [Group 11: Jobs & Scheduled Tasks](#group-11-jobs--scheduled-tasks). |
 | Storage — NFS | `enable_nfs` defaults to `true`; see [Group 16: Storage — NFS](#group-16-storage--nfs). |
@@ -149,8 +148,8 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 
 1. **MySQL 8.0 is required.** Invoice Ninja's Laravel application only supports MySQL. The `database_type` default is `"MYSQL_8_0"`.
 2. **`DB_CONNECTION=mysql` is injected automatically.** Laravel requires this environment variable to select the MySQL PDO driver.
-3. **`TRUSTED_PROXIES=*` is injected automatically.** Without this, Laravel generates `http://` links behind the GKE load balancer even when clients access via HTTPS, breaking invoice links.
-4. **snappdf PDF generation variables are injected.** `PDF_GENERATOR=snappdf` and `SNAPPDF_EXECUTABLE_PATH=/usr/local/bin/chrome` are set automatically. The `invoiceninja/invoiceninja:5` container ships Chromium at this path.
+3. **`TRUSTED_PROXIES` is set at start.** Set at start: Google's load balancers, the address Cloud Run requests arrive from, and the site's own public address. Invoice Ninja then sees each visitor's own address and `https`. A value of your own is kept. With `*`, all visitors would count as one: they would share the limit of 15 views a minute for the client portal's sign-in page, and signatures would record the load balancer's address.
+4. **snappdf PDF generation variables are injected.** `PDF_GENERATOR=snappdf` and `SNAPPDF_EXECUTABLE_PATH=/usr/bin/chromium` are set automatically. The `invoiceninja/invoiceninja:5.14.1-1` container ships Chromium at this path.
 5. **`APP_KEY` is auto-generated and stored in Secret Manager.** `InvoiceNinja Common` creates the Laravel encryption key on first apply and injects it at runtime. It is never written to state in plaintext.
 6. **A `data` GCS bucket is provisioned automatically.** `InvoiceNinja Common` provides a `data` bucket definition for document storage.
 7. **Two initialisation jobs run on first deployment.** `db-init` creates the MySQL schema and user; `artisan-migrate` runs Laravel migrations including initial seed data. Both run on every apply (`execute_on_apply = true`) so version upgrades automatically apply schema changes.
@@ -190,9 +189,9 @@ Identical to `App_GKE`.
 | `application_name` | `"invoiceninja"` | `"gkeapp"` | Base name for GCP and Kubernetes resources. **Do not change after deployment.** |
 | `application_display_name` | `"Invoice Ninja"` | `"App GKE Application"` | Shown in the platform UI and dashboards. |
 | `application_description` | `"Invoice Ninja Invoicing on GKE Autopilot"` | `"App GKE Custom Application…"` | Descriptive label. |
-| `application_version` | `"5"` | `"1.0.0"` | The Invoice Ninja release version to deploy. |
-| `display_name` | `"Invoice Ninja"` | *(not in App GKE)* | Human-readable alias. |
-| `description` | `"Invoice Ninja - Open-source invoicing platform on GKE Autopilot"` | *(not in App GKE)* | Description passed to `InvoiceNinja Common` for init job metadata. |
+| `application_version` | `"latest"` | `"1.0.0"` | Release to install. `latest`, and the older saved value `5`, install the tested release 5.14.1-1. You can also enter an exact 5.x release. |
+| `display_name` | `"Invoice Ninja"` | *(not in App GKE)* | Not used. Set `application_display_name`. |
+| `description` | `"Invoice Ninja - Open-source invoicing platform on GKE Autopilot"` | *(not in App GKE)* | Not used. Set `application_description`. |
 
 ---
 
@@ -204,11 +203,11 @@ Identical to `App_GKE`.
 |---|---|---|---|
 | `container_port` | `80` | `8080` | Invoice Ninja uses nginx on port 80. Do not change unless your custom Dockerfile binds nginx to a different port. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "2Gi" }` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Invoice Ninja requires 2 vCPU / 2 Gi minimum for Chromium PDF generation. |
-| `cpu_limit` | `"2000m"` | — | Shorthand alias for `container_resources.cpu_limit`. Passed to `InvoiceNinja Common`. |
-| `memory_limit` | `"2Gi"` | — | Shorthand alias for `container_resources.memory_limit`. Minimum 2 Gi for Chromium. |
+| `cpu_limit` | `"2000m"` | — | Shorthand alias for `container_resources.cpu_limit`. Passed to `InvoiceNinja Common`. Used only at the first install: a later change has no effect. |
+| `memory_limit` | `"2Gi"` | — | Shorthand alias for `container_resources.memory_limit`. Minimum 2 Gi for Chromium. Used only at the first install: a later change has no effect. |
 | `min_instance_count` | `1` | `1` | Same as `App_GKE`'s own default — Invoice Ninja is kept warm. Cold starts involve PHP-FPM + Laravel bootstrap + optional migration. |
-| `max_instance_count` | `5` | `3` | Higher ceiling for invoice processing bursts. |
-| `container_image_source` | `"prebuilt"` | `"custom"` | The official `invoiceninja/invoiceninja:5` image is production-ready without customisation. |
+| `max_instance_count` | `1` | `3` | Default 1: every container runs Invoice Ninja's scheduler, so with more than one recurring invoices and reminders can be handled more than once. |
+| `container_image_source` | `"prebuilt"` | `"custom"` | The official `invoiceninja/invoiceninja:5.14.1-1` image is production-ready without customisation. |
 | `enable_cloudsql_volume` | `true` | `true` | Cloud SQL Auth Proxy sidecar required for MySQL Unix socket connection. |
 | `session_affinity` | `"ClientIP"` | `"None"` | **Important for Invoice Ninja.** Without `"ClientIP"`, admin users are logged out on requests routed to a different pod because PHP sessions are not shared across replicas. |
 | `timeout_seconds` | `300` | `300` | Increase to `600` for high-volume deployments where PDF generation or batch report exports may take longer. |
@@ -228,9 +227,9 @@ The following variables are injected automatically by `InvoiceNinja Common` and 
 | `APP_ENV` | `"production"` | Laravel environment mode. |
 | `APP_DEBUG` | `"false"` | Disables Laravel debug output. |
 | `DB_CONNECTION` | `"mysql"` | Laravel database driver. |
-| `TRUSTED_PROXIES` | `"*"` | Correct X-Forwarded-For and X-Forwarded-Proto handling behind the GKE load balancer. |
+| `TRUSTED_PROXIES` | set at start | Set at start: Google's load balancers, the address Cloud Run requests arrive from, and the site's own public address. Invoice Ninja then sees each visitor's own address and `https`. A value of your own is kept. |
 | `PDF_GENERATOR` | `"snappdf"` | Invoice Ninja PDF renderer selection. |
-| `SNAPPDF_EXECUTABLE_PATH` | `"/usr/local/bin/chrome"` | Path to bundled Chromium in the container. |
+| `SNAPPDF_EXECUTABLE_PATH` | `"/usr/bin/chromium"` | Path to bundled Chromium in the container. |
 | `MAIL_FROM_NAME` | `var.mail_from_name` | Email sender display name. |
 | `MAIL_FROM_ADDRESS` | `var.mail_from_address` | Email sender address. |
 
@@ -276,10 +275,13 @@ secret_environment_variables = {
 | Variable | Default | Description |
 |---|---|---|
 | `enable_backup_import` | `false` | When `true`, runs a one-time import Kubernetes Job during deployment to restore the specified backup. |
-| `backup_source` | `"gcs"` | `"gcs"` imports from a Cloud Storage URI; `"gdrive"` imports from a Google Drive file ID. |
-| `backup_uri` | `""` | Full GCS URI (e.g., `"gs://my-bucket/invoiceninja.sql"`) or Google Drive file ID. |
-| `backup_file` | `"backup.sql"` | Filename of a backup in the module-managed GCS backups bucket. Alternative to `backup_uri`. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file` from the module's backups bucket. |
+| `backup_file` | `"backup.sql"` | Filename of a backup in the module-managed GCS backups bucket. |
 | `backup_format` | `"sql"` | Format of the backup file: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the credentials of payment gateways and the other encrypted fields saved in Invoice Ninja. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -297,7 +299,7 @@ Identical to `App_GKE`.
 
 Available variables: `enable_pod_disruption_budget` (default `true`), `pdb_min_available` (default `"1"`), `enable_topology_spread` (default `false`), `topology_spread_strict` (default `false`).
 
-> **Note:** With `pdb_min_available = "1"` and a single replica, the PDB prevents voluntary disruptions indefinitely. Use at least 2 replicas in production to allow rolling maintenance.
+> **Note:** With the default `max_instance_count = 1` the module creates no PodDisruptionBudget, because a PDB with `pdb_min_available = "1"` on a single replica would block voluntary disruptions indefinitely. Two or more replicas allow rolling maintenance, but every container runs Invoice Ninja's scheduler, so recurring invoices and reminders can then be handled more than once.
 
 ---
 
@@ -327,11 +329,11 @@ When `initialization_jobs` is left as the default (empty list `[]`), `InvoiceNin
 | Job | Image | Purpose | Runs on Every Apply |
 |---|---|---|---|
 | `db-init` | `mysql:8.0-debian` | Creates MySQL database and user with correct charset and privileges | Yes |
-| `artisan-migrate` | `invoiceninja/invoiceninja:5` | Runs `php artisan migrate --seed --force` to apply schema and seed data | Yes |
+| `artisan-migrate` | `invoiceninja/invoiceninja:5.14.1-1` | Runs `php artisan migrate --force` and `php artisan db:seed --force` to apply schema and seed data | Yes |
 
 `artisan-migrate` depends on `db-init` and runs after it completes. Running on every apply is intentional — Invoice Ninja version upgrades include database migrations that must be applied when `application_version` is incremented.
 
-Override `initialization_jobs` with a non-empty list to replace both default jobs with custom jobs.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one.
 
 **CronJobs** are available and behave as described in the App_GKE documentation. CronJob fields use Kubernetes CronJob semantics (`restart_policy`, `concurrency_policy`, `failed_jobs_history_limit`, `successful_jobs_history_limit`, `starting_deadline_seconds`, `suspend`) rather than Cloud Run-style fields.
 
@@ -354,7 +356,7 @@ Invoice Ninja's PHP-FPM initialisation, Laravel bootstrap, and first-boot databa
   | `startup_probe` | `{ enabled=true, type="HTTP", path="/", initial_delay_seconds=90, timeout_seconds=10, period_seconds=15, failure_threshold=20 }` |
   | `liveness_probe` | `{ enabled=true, type="HTTP", path="/", initial_delay_seconds=120, timeout_seconds=10, period_seconds=30, failure_threshold=3 }` |
 
-  Invoice Ninja has no dedicated health endpoint; the root path `/` returning HTTP 200 (once PHP-FPM/nginx are serving) is the readiness signal. 20 × 15s = 300s of additional tolerance after the 90s initial delay accommodates first-boot migrations.
+  Invoice Ninja has no dedicated health endpoint; the page `/login` returning HTTP 200 (once PHP-FPM/nginx are serving) is the readiness signal. 20 × 15s = 300s of additional tolerance after the 90s initial delay accommodates first-boot migrations.
 
 - **`startup_probe_config` / `health_check_config`** — declared with **TCP** defaults (their own description explains why: Invoice Ninja's `/` sometimes 302-redirects to `https://<app_url>/`, and an HTTP kubelet probe that follows the redirect hits `https://<pod-ip>:443` with nothing listening, causing a false failure). **However, tracing the wiring shows these two variables are never read by `App_GKE`'s actual K8s-probe path for this module** — the hardcoded `startup_probe`/`liveness_probe` override above always wins. Treat them as currently inert for GKE; do not rely on changing them to alter the deployed probe type.
 
@@ -392,7 +394,7 @@ Available variables: `enable_resource_quota`, `quota_cpu_requests`, `quota_cpu_l
 | `nfs_mount_path` | `"/var/www/app/public/storage"` | Container path where the NFS volume is mounted. |
 | `nfs_volume_name` | `"nfs-data-volume"` | Kubernetes volume name for the NFS mount. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | `"app-nfs"` | Base name for inline NFS VM. Deployment ID is appended. |
+| `nfs_instance_base_name` | `"app-nfs"` | Base name for inline NFS VM. Deployment ID is appended. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ---
 
@@ -423,8 +425,8 @@ Available variables: `enable_resource_quota`, `quota_cpu_requests`, `quota_cpu_l
 | `database_type` | `"MYSQL_8_0"` | `"POSTGRES"` | **Invoice Ninja requires MySQL 8.0.** Do not change — Invoice Ninja's PDO driver is MySQL-only. |
 | `application_database_name` | `"invoiceninja"` | `"gkeappdb"` | MySQL database name. **Immutable after first deployment** — changing recreates the database and destroys all invoice and billing data. |
 | `application_database_user` | `"invoiceninja"` | `"gkeappuser"` | MySQL application user. **Immutable after first deployment.** |
-| `db_name` | `"invoiceninja"` | *(not in App GKE)* | Shorthand passed to `InvoiceNinja Common` for the `db-init` and `artisan-migrate` jobs. Should match `application_database_name`. |
-| `db_user` | `"invoiceninja"` | *(not in App GKE)* | Shorthand passed to `InvoiceNinja Common`. Should match `application_database_user`. |
+| `db_name` | `"invoiceninja"` | *(not in App GKE)* | Not used. Set `application_database_name`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"invoiceninja"` | *(not in App GKE)* | Not used. Set `application_database_user`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | `32` | Range: 16–64 characters. |
 
 **Cloud SQL instance discovery:**
@@ -463,7 +465,7 @@ Identical to `App_GKE`.
 | `application_domains` | `[]` | Custom domain names. DNS must point to the load balancer IP after deployment. |
 | `reserve_static_ip` | `true` | Provisions a global static external IP for stable DNS mapping. |
 | `static_ip_name` | `""` | Name for the reserved IP. Auto-generated when empty. |
-| `network_tags` | `["nfsserver"]` | Network tags applied to GKE nodes. The `nfsserver` tag is required for NFS firewall rules when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Network tags applied to GKE nodes. The `nfsserver` tag is required for NFS firewall rules when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ---
 
@@ -478,7 +480,10 @@ When `enable_iap = true`, IAP requires Google identity authentication before use
 | `iap_authorized_groups` | `[]` | Google Groups. Format: `'group:name@example.com'`. |
 | `iap_oauth_client_id` | `""` | OAuth 2.0 Client ID. Required when `enable_iap = true`. |
 | `iap_oauth_client_secret` | `""` | OAuth 2.0 Client Secret. Sensitive. |
-| `iap_support_email` | `""` | Support email shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Support email shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -597,6 +602,7 @@ Setting `stateful_pvc_enabled = true` automatically resolves `workload_type` to 
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
 | `kubernetes_ready` | `true` when the GKE cluster endpoint is reachable and all Kubernetes resources are deployed. `false` on first apply of a new inline cluster — re-run apply to complete the deployment. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with invoiceninja_admin_email, default admin@example.com). |
 
 ---
 
@@ -649,7 +655,7 @@ Setting `stateful_pvc_enabled = true` automatically resolves `workload_type` to 
 
 ## Exploring with gcloud
 
-Use these commands to inspect and troubleshoot the Invoice Ninja GKE deployment. Replace `PROJECT_ID`, `CLUSTER_NAME`, `REGION`, `NAMESPACE`, and `DEPLOYMENT_ID` with your actual values.
+Use these commands to inspect and troubleshoot the Invoice Ninja GKE deployment. Replace `PROJECT_ID`, `CLUSTER_NAME`, `REGION`, `NAMESPACE`, and `SERVICE_NAME` with your actual values (see [App_GKE](App_GKE.md#finding-your-sites-names)).
 
 **Inspect the GKE cluster and workloads**
 ```bash
@@ -669,7 +675,7 @@ kubectl get pods -n NAMESPACE \
   --sort-by='.status.startTime'
 
 # Describe the Invoice Ninja deployment
-kubectl describe deployment invoiceninja -n NAMESPACE
+kubectl describe deployment SERVICE_NAME -n NAMESPACE
 
 # View resource usage per pod
 kubectl top pods -n NAMESPACE
@@ -707,17 +713,17 @@ kubectl get jobs -n NAMESPACE \
   --sort-by='.metadata.creationTimestamp'
 
 # Describe the artisan-migrate job
-kubectl describe job artisan-migrate -n NAMESPACE
+kubectl describe job SERVICE_NAME-artisan-migrate -n NAMESPACE
 
 # Get logs from the artisan-migrate pod (useful for debugging migration errors)
 MIGRATE_POD=$(kubectl get pods -n NAMESPACE \
-  -l job-name=artisan-migrate \
+  -l job-name=SERVICE_NAME-artisan-migrate \
   -o jsonpath='{.items[-1].metadata.name}')
 kubectl logs -n NAMESPACE $MIGRATE_POD
 
 # Get logs from db-init
 DBINIT_POD=$(kubectl get pods -n NAMESPACE \
-  -l job-name=db-init \
+  -l job-name=SERVICE_NAME-db-init \
   -o jsonpath='{.items[-1].metadata.name}')
 kubectl logs -n NAMESPACE $DBINIT_POD
 ```
@@ -725,18 +731,16 @@ kubectl logs -n NAMESPACE $DBINIT_POD
 **Inspect Kubernetes Services and Ingress**
 ```bash
 # Get the external IP of the Invoice Ninja LoadBalancer service
-kubectl get service -n NAMESPACE invoiceninja \
+kubectl get service -n NAMESPACE SERVICE_NAME \
   -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 
 # List all services in the namespace
 kubectl get services -n NAMESPACE \
   -o wide
 
-# Describe the Ingress (if custom domain is enabled)
-kubectl describe ingress -n NAMESPACE
-
-# Check TLS certificate status on the Ingress
-kubectl get managedcertificate -n NAMESPACE
+# The Gateway and its routes (if custom domain is enabled)
+kubectl get gateway,httproute -n NAMESPACE
+kubectl describe gateway -n NAMESPACE
 ```
 
 **Inspect the Horizontal Pod Autoscaler**
@@ -745,7 +749,7 @@ kubectl get managedcertificate -n NAMESPACE
 kubectl get hpa -n NAMESPACE
 
 # Describe HPA with current metrics and scaling targets
-kubectl describe hpa invoiceninja -n NAMESPACE
+kubectl describe hpa SERVICE_NAME -n NAMESPACE
 ```
 
 **Inspect Cloud SQL**
@@ -860,11 +864,11 @@ gcloud alpha monitoring policies list \
 | `invoiceninja_admin_email` | `"admin@example.com"` | **Medium** | The default placeholder must be changed to a real address. The administrator cannot receive system notifications or complete password reset flows with a placeholder email. |
 | `mail_from_address` | `"ninja@example.com"` | **High** | Invoice delivery emails from an unverified domain are rejected by client mail servers or marked as spam. Configure a verified sender domain before sending invoices to clients. |
 | `backup_retention_days` | `7` | **Medium** | Severely insufficient for billing data. Many jurisdictions require 5–7 year retention of invoice records. Increase to a minimum of 90 days; consider 365 days or more for compliance. |
-| `pdb_min_available` | `"1"` | **Medium** | With a single replica, PDB prevents voluntary disruptions indefinitely — node upgrades and cluster maintenance stall. Use at least 2 replicas in production to allow rolling maintenance. |
+| `pdb_min_available` | `"1"` | **Medium** | With the default `max_instance_count = 1` no PDB is created and the single pod is restarted during node upgrades. With 2 or more replicas the PDB allows rolling maintenance, but every container runs Invoice Ninja's scheduler, so recurring invoices and reminders can be handled more than once. |
 | `startup_probe` initial_delay_seconds | `90` | **High** | Invoice Ninja runs PHP bootstrap + optional migrations on first boot. Reducing below 60 causes Kubernetes to restart the pod before Invoice Ninja is ready, creating a restart loop with escalating backoff. |
 | `enable_cloud_armor` | `false` | **Medium** | Without Cloud Armor, the Invoice Ninja admin panel (`/`) is protected only by application-level authentication. Bot traffic and credential stuffing attacks against the login form are common. Enable for any publicly accessible deployment. |
 | `quota_memory_requests` / `quota_memory_limits` | `""` | **Critical** (GKE-specific) | Must use binary suffixes (`Gi`, `Mi`) when set. Bare integers are treated as bytes, preventing all pods from being scheduled and causing a complete deployment outage. |
-| `enable_topology_spread` | `false` | **Medium** | Without topology spread, all replicas may land in the same GKE zone. A zone failure takes down the entire Invoice Ninja deployment. Enable for production deployments with `min_instance_count > 1`. |
+| `enable_topology_spread` | `false` | **Medium** | Without topology spread, all replicas may land in the same GKE zone. A zone failure takes down the entire Invoice Ninja deployment. Applies only with `min_instance_count > 1`, which also runs more than one scheduler. |
 | `APP_URL env var` | _(not set by default)_ | **Medium** | If Invoice Ninja initialises without a correct `APP_URL`, all links in sent invoices and client portal emails reference `localhost` or an incorrect URL. Set `APP_URL` in `environment_variables` before first boot. |
 
 <!-- related-guides -->

@@ -77,12 +77,12 @@ need — far better than running Audiobookshelf continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything Audiobookshelf writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything Audiobookshelf writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -117,7 +117,7 @@ by card, bank transfer or mobile money.
 
 ## 1. Overview
 
-Audiobookshelf runs as a single Node.js workload on GKE Autopilot. Unusually for this catalogue, it needs **no external database, no Redis, and no application secrets** — the deployment footprint is deliberately small:
+Audiobookshelf runs as a single Node.js workload on GKE Autopilot. Unusually for this catalogue, it needs **no external database and no Redis**, and its only secret is the first administrator's password — the deployment footprint is deliberately small:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
@@ -125,7 +125,7 @@ Audiobookshelf runs as a single Node.js workload on GKE Autopilot. Unusually for
 | Database | None | Audiobookshelf embeds its own SQLite database under `CONFIG_PATH` — no Cloud SQL |
 | Persistent state | Persistent Volume Claim (block storage) | A StatefulSet PVC mounted at `/data`, backing both `CONFIG_PATH` and `METADATA_PATH` |
 | Container image | Cloud Build + Artifact Registry | Thin wrapper built `FROM ghcr.io/advplyr/audiobookshelf` and mirrored into your registry |
-| Secrets | Secret Manager | No application secrets — the admin user is created in the first-run web UI |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin` |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; optional custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -134,10 +134,11 @@ Audiobookshelf runs as a single Node.js workload on GKE Autopilot. Unusually for
 - **A real block PVC, not GCS FUSE, backs `/data`.** `stateful_pvc_enabled = true` by default — gcsfuse corrupts SQLite and the media file index, so Audiobookshelf requires a genuine block device. When the PVC is enabled, the variant automatically disables the GCS-FUSE storage volume at the same path (`enable_gcs_storage_volume = !stateful_pvc_enabled`) to avoid a double-mount conflict at `/data`. This is the key difference from `Audiobookshelf_CloudRun`, which has no PVC option and uses GCS FUSE instead.
 - **`stateful_pvc_enabled = true` with no explicit `workload_type` resolves to `StatefulSet`.** One PVC per pod, provisioned from the `standard-rwo` (SSD, Balanced PD) StorageClass by default — see §6 for the SSD-quota implication.
 - **One persistent mount covers everything.** `CONFIG_PATH = /data/config` (SQLite DB + app config) and `METADATA_PATH = /data/metadata` (cover art, cached metadata) are both redirected under the single `stateful_pvc_mount_path` (`/data`). Losing this PVC loses all Audiobookshelf state.
+- **Where to keep the sound files.** A new site has two libraries, **Audiobooks** in `/data/audiobooks` and **Podcasts** in `/data/podcasts`. For another library choose a folder under `/data` or on a volume of your own. Files anywhere else are gone after the next restart, although the books stay in the list. The folders `/audiobooks` and `/podcasts` of Audiobookshelf's own guide are therefore refused ("Invalid folder directory"), unless you mount a volume there.
 - **Single replica.** `min_instance_count = 1` and `max_instance_count = 1` — one shared SQLite library must be served by exactly one writer. Do not raise the maximum without verifying multi-writer safety (there is none).
-- **Custom (thin-wrapper) image.** Cloud Build wraps the upstream `ghcr.io/advplyr/audiobookshelf` image so it is mirrored into Artifact Registry. The Dockerfile reads the app-specific `AUDIOBOOKSHELF_VERSION` build ARG (not the generic `APP_VERSION` the foundation injects); `application_version = "latest"` resolves to the pinned `2.17.0`.
-- **No generated secrets.** The initial **root** user is created interactively in the first-run web UI, and API tokens are minted in the UI afterwards — `Audiobookshelf_Common` exposes empty `secret_ids`/`secret_values`.
-- **Health probes target `/healthcheck`**, Audiobookshelf's unauthenticated 200 endpoint (startup: 15 s initial delay, 10-second period, 10 failures allowed; liveness: 30 s delay, 30-second period, 3 failures).
+- **Custom (thin-wrapper) image.** Cloud Build wraps the upstream `ghcr.io/advplyr/audiobookshelf` image so it is mirrored into Artifact Registry. The Dockerfile reads the app-specific `AUDIOBOOKSHELF_VERSION` build ARG (not the generic `APP_VERSION` the foundation injects); `application_version = "latest"` resolves to the pinned `2.39.0`.
+- **The administrator exists before the site is reachable.** A new site starts with the **root** user `admin` and a generated password in Secret Manager (output `admin_password_secret`), so no visitor can claim it. An existing site keeps its accounts and passwords; for it, that secret is not used.
+- **Health probes target `/healthcheck`**, Audiobookshelf's unauthenticated 200 endpoint (startup: 15 s initial delay, 10-second period, 55 failures allowed; liveness: 30 s delay, 30-second period, 3 failures).
 - **No Redis.** The variant's `main.tf` overrides the foundation's `enable_redis` default to `false` for this module.
 - **Custom domain enabled by default.** `enable_custom_domain = true` (unlike most other GKE modules, which default this off) — supply `application_domains` to attach a hostname, or it falls back to the LoadBalancer IP.
 
@@ -159,7 +160,7 @@ Audiobookshelf runs as a single-pod **StatefulSet** (the default resolved worklo
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type (Deployment vs StatefulSet) are managed.
@@ -172,7 +173,7 @@ All Audiobookshelf state — the SQLite database, application config, cover art,
 - **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
-  kubectl describe pvc -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pvc -n "$NAMESPACE" -l app=<application-name>
   gcloud compute disks list --project "$PROJECT" --filter="name~<service-name>"
   ```
 
@@ -204,12 +205,12 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### E. Networking & ingress
 
-By default the workload is exposed through an external Cloud Load Balancing IP (`service_type = ClusterIP` by default at the foundation level, but Audiobookshelf's ingress is normally reached via `enable_custom_domain = true` and a reserved static IP; set `service_type = LoadBalancer` for a direct external IP without a custom domain). A custom domain with a Google-managed certificate is enabled by default for this module.
+By default the workload is exposed through an external Cloud Load Balancing IP (a Gateway with HTTPS and a reserved static IP, `enable_custom_domain = true`; set `service_type = LoadBalancer` for a direct external IP without a custom domain). A custom domain with a Google-managed certificate is enabled by default for this module.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -231,9 +232,9 @@ Pod stdout/stderr flow to Cloud Logging; GKE metrics flow to Cloud Monitoring. O
 ## 3. Audiobookshelf Application Behaviour
 
 - **Self-contained first boot, no init job.** On first start Audiobookshelf creates its SQLite database and directory layout under `CONFIG_PATH`/`METADATA_PATH` — no init job, migration job, or database provisioning is involved. Because both paths sit under the persistent PVC mount, the database survives pod restarts and application-version upgrades. `Audiobookshelf_Common` injects no default `initialization_jobs`; custom jobs can still be supplied for one-off data loads.
-- **First-run setup wizard.** Open the service URL (`/`) — Audiobookshelf prompts you to create the initial **root** user interactively. There is no environment-based admin bootstrap; API tokens are minted in the web UI afterwards (Settings → Users).
+- **First sign-in.** Open the service URL (`/`) and sign in as `admin` with the password from the secret named by the output `admin_password_secret`, then change it in the UI. The secret is read only while the site has no administrator: a password changed in the UI is not written back, and changing the secret does not change the app. If the container cannot tell whether there is an administrator, it stops and starts again instead of opening the site. API tokens are minted in the web UI (Settings → Users).
 - **Single writer, single replica.** SQLite over a block PVC tolerates exactly one writer. The module pins `min_instance_count = 1` / `max_instance_count = 1`; a StatefulSet with `stateful_pod_management_policy = OrderedReady` further ensures pods are not started concurrently during scaling events.
-- **Health endpoint.** `/healthcheck` returns HTTP 200 unauthenticated once the server is ready; it backs the **HTTP** startup probe (15 s initial delay, 10-second period, up to 10 failures ≈ 115 s of first-boot grace) and the **HTTP** liveness probe (30 s initial delay, 30-second period, 3 failures). The web UI is at `/`.
+- **Health endpoint.** `/healthcheck` returns HTTP 200 unauthenticated once the server is ready; it backs the **HTTP** startup probe (15 s initial delay, 10-second period, up to 55 failures ≈ 565 s of first-boot grace) and the **HTTP** liveness probe (30 s initial delay, 30-second period, 3 failures). The web UI is at `/`.
 - **Scaling constraints.** As a StatefulSet with a single-writer SQLite backend, do not scale beyond 1 replica. The default `stateful_update_strategy` and `stateful_pod_management_policy` (both `null` → foundation defaults of `RollingUpdate`/`OrderedReady`) are adequate at replica count 1; they only matter if you experiment with more than one pod, which is not supported by the application.
 - **Verification CLI:**
   ```bash
@@ -255,7 +256,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `audiobookshelf` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `ghcr.io/advplyr/audiobookshelf` image tag used as the custom-build base; `latest` resolves to the pinned `2.17.0` via the app-specific `AUDIOBOOKSHELF_VERSION` build ARG. |
+| `application_version` | `latest` | `ghcr.io/advplyr/audiobookshelf` image tag used as the custom-build base; `latest` resolves to the pinned `2.39.0` via the app-specific `AUDIOBOOKSHELF_VERSION` build ARG. |
 | `application_display_name` | `Audiobookshelf Media Server` | Human-readable display name. |
 | `description` | `Audiobookshelf — self-hosted audiobook and podcast server with progress sync across clients` | Workload description. |
 
@@ -278,7 +279,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `service_type` | `LoadBalancer` | Kubernetes Service type; set `LoadBalancer` for a direct external IP. |
 | `workload_type` | `null` → `StatefulSet` (via `stateful_pvc_enabled = true`) | Recommended for Audiobookshelf's stable pod identity and ordered restarts. |
 | `session_affinity` | `None` | Single-replica deployment, so sticky sessions are not required. |
-| `network_tags` | `["nfsserver"]` | Foundation-inherited default; Audiobookshelf does not use NFS, so this tag has no practical effect unless `enable_nfs` is also enabled. |
+| `network_tags` | `["nfsserver"]` | Foundation-inherited default; Audiobookshelf does not use NFS, so this tag has no practical effect unless `enable_nfs` is also enabled. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet / PVC
 
@@ -287,7 +288,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `stateful_pvc_enabled` | `true` | Required — gcsfuse corrupts Audiobookshelf's SQLite database and media file index, so a real block PVC backs `/data`. |
 | `stateful_pvc_size` | `20Gi` | Size to hold the full audio library index plus overhead (the PVC holds config/metadata, not necessarily raw audio files if those are mounted separately via `gcs_volumes`). |
 | `stateful_pvc_mount_path` | `/data` | Both `CONFIG_PATH` (`/data/config`) and `METADATA_PATH` (`/data/metadata`) live under this mount. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD, Balanced PD) | See §6 — consider `standard` (HDD) to avoid exhausting the `SSD_TOTAL_GB` quota; Audiobookshelf's SQLite/media workload does not need SSD IOPS. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD, Balanced PD) | See §6 — consider `rad-hdd-rwo` (HDD) to avoid exhausting the `SSD_TOTAL_GB` quota; Audiobookshelf's SQLite/media workload does not need SSD IOPS. |
 | `stateful_pod_management_policy` | `null` → `OrderedReady` | Required for safe restarts of a single-writer workload. |
 | `stateful_update_strategy` | `null` → `RollingUpdate` | Only matters if replica count is (unsupportedly) raised above 1. |
 | `stateful_fs_group` | `3000` | Matches the Audiobookshelf Helm chart's fsGroup convention (the app runs as UID 1000/GID 2000) so the PVC is group-writable. |
@@ -363,6 +364,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (user name `admin`). |
 
 ---
 
@@ -379,11 +381,11 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Disabling it falls back toward a GCS-FUSE-style mount for `/data`; gcsfuse corrupts Audiobookshelf's SQLite database and media file index. |
 | `CONFIG_PATH` / `METADATA_PATH` (via `environment_variables`) | leave defaults | Critical | Changing them after first boot orphans the existing SQLite database and cached metadata. |
 | `stateful_pvc_mount_path` | `/data` | Critical | Must stay in sync with `CONFIG_PATH`/`METADATA_PATH`; a mismatch means the SQLite DB is never actually persisted to the PVC. |
-| `stateful_pvc_storage_class` | `standard` (HDD) recommended over the `standard-rwo` (SSD) default | High | This module currently defaults to `standard-rwo`, which draws the tight `SSD_TOTAL_GB` regional quota (e.g. only 500 GB on Qwiklabs); Audiobookshelf's SQLite/media workload does not need SSD IOPS. A campaign of several SSD-backed stateful apps can exhaust the quota — pass `-var stateful_pvc_storage_class=standard` to use HDD (`pd-standard`) instead. Scaling the workload to zero does **not** release the PVC; only deleting it does. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) recommended over the `standard-rwo` (SSD) default | High | This module currently defaults to `standard-rwo`, which draws the tight `SSD_TOTAL_GB` regional quota (e.g. only 500 GB on Qwiklabs); Audiobookshelf's SQLite/media workload does not need SSD IOPS. A campaign of several SSD-backed stateful apps can exhaust the quota — pass `-var stateful_pvc_storage_class=rad-hdd-rwo` to use HDD (`pd-standard`) instead. Scaling the workload to zero does **not** release the PVC; only deleting it does. |
 | `container_port` | `80` | Critical | Audiobookshelf listens on 80 (`PORT=80` injected by `Audiobookshelf_Common`); a mismatch fails every health probe. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace (only relevant if `enable_resource_quota = true`). |
 | `enable_redis` | forced `false` regardless of input | Low | Audiobookshelf has no use for Redis; the variant ignores this variable and always passes `false` to the foundation. |
-| `application_version` | pinned tag | Medium | `latest` silently resolves to the pinned `2.17.0`; pin explicitly to control upgrades. |
+| `application_version` | pinned tag | Medium | `latest` silently resolves to the pinned `2.39.0`; pin explicitly to control upgrades. |
 | `enable_custom_domain` / `application_domains` | `true` / set a hostname | Medium | Left `true` with no `application_domains`, the module falls back to the internal cluster URL or LoadBalancer IP rather than a stable hostname. |
 | `enable_cloudsql_volume` | `false` | Low | No Cloud SQL exists; enabling wastes a sidecar. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

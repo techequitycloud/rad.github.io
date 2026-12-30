@@ -79,11 +79,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised ToolJet and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised ToolJet and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -155,10 +155,22 @@ compiled client are served from the same process (`SERVE_CLIENT = "true"`) on po
   VM's IP is injected as `REDIS_HOST` (`enable_nfs = true` provisions that VM).
 - **A stable external IP + `nip.io` HTTPS host** are provisioned out of the box
   (`reserve_static_ip = true`, `enable_custom_domain = true`).
-- **Sign-up is disabled by default.** `DISABLE_SIGNUPS = "true"` ships on; first run
-  is a **setup wizard** that creates the initial admin user and workspace.
+- **The administrator is created for you; sign-up is closed.** On a new site the `tooljet-prepare`
+  job creates the administrator from `admin_email` with a generated password, and a first workspace,
+  before the site is public. Read the password from the secret named in the `admin_password_secret`
+  output (`gcloud secrets versions access latest --secret="<admin_password_secret>"`), sign in and
+  change it. `DISABLE_SIGNUPS = "true"` ships on. A site that already has users is not changed.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -202,8 +214,10 @@ and an app-owned `postgrest` schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=tooljet --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<service_name>_tjdb --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -224,6 +238,7 @@ notifications, the multiplayer editor). When `redis_host` is left empty and
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the host injected into the running pod:
@@ -257,7 +272,7 @@ drives generated links and OAuth redirect URIs) defaults to the computed service
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -309,15 +324,34 @@ Monitoring. Optional uptime checks and alert policies are available.
   after first boot.** Changing `LOCKBOX_MASTER_KEY` corrupts all stored datasource
   credentials; changing `SECRET_KEY_BASE` invalidates all sessions. Only touch them
   in a planned maintenance window.
-- **First run is a setup wizard.** With `DISABLE_SIGNUPS = "true"`, open the external
-  URL and complete the wizard: it creates the first admin user and workspace, then
-  lands you in the app builder.
+- **First sign-in.** Open the service URL and sign in with `admin_email` and the password from the
+  `admin_password_secret` output. There is no setup wizard to complete; invite other people from the
+  workspace settings.
 - **Multiplayer editing needs sticky sessions.** `session_affinity = "ClientIP"`
   keeps a client's WebSocket connection on one pod; without it, real-time
   collaboration in the builder is disrupted.
 - **Health path.** Startup and liveness probes default to `/` (the served client is
   public and unauthenticated); `/api/health` is also available as a probe path. Allow
   several minutes on first boot for the migration step.
+
+**ToolJet Database answers with error 409, "The schema must be one of the following: public".** Seen after an update to releases
+before 13.3 that did not restart ToolJet, as soon as somebody made a new table. The tables and their rows are still there.
+Restart ToolJet once: `kubectl rollout restart deployment -n NAMESPACE`. Newer releases keep the settings.
+
+**ToolJet Database answers "Insufficient privilege" in a restored site.** Seen when the backup was restored into a new site beside the
+old one, on the same database server, with releases up to 13.3. All tables and rows are there; only the rights on them are missing.
+Update the new site to a newer release: ToolJet gives them again when it starts. The old site is not changed.
+
+**A site and its restored copy on one database server share a database role.** ToolJet derives the name of the role from the workspace, so
+each of the two sites can read and change the other's tables in ToolJet Database. Keep both only as long as the same people own them.
+Removing the old site does not take the new one's access away.
+The setup job gives a site the role of another site's workspace only while `enable_backup_import` is `true`. Set it back to `false` after
+the restore. This separates sites, not people: whoever may deploy on the same database server can also restore there. Where different
+customers share a server, use PostgreSQL 16 or newer (the default is 17): in older versions a user that may create roles can also join them.
+
+**Before a change of the ToolJet version**, try it on a copy of the site: ToolJet writes its function `postgrest.pre_config` again at each
+start, and PostgreSQL refuses that if the new version gives it another return type or other argument names. ToolJet then does not start;
+its log names the function.
 
 ---
 
@@ -348,7 +382,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `tooljet` | Base name for resources (and namespace stem). Do not change after first deploy. |
 | `application_display_name` | `ToolJet` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | `tooljet/tooljet-ce` image tag; pin to a specific release in production. |
+| `application_version` | `latest` | ToolJet build to run. The module was built for the image that tooljet/tooljet-ce calls `latest` (a build of February 2025); no numbered tag names that build. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
 | `application_database_name` | `tooljet` | Metadata database name. Immutable after first deploy. |
 | `application_database_user` | `tooljet` | Application database user (shared by both databases). |
 
@@ -381,7 +415,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `null` (auto) | `Deployment` or `StatefulSet`; resolves to `Deployment` when unset. |
 | `session_affinity` | `ClientIP` | Sticky routing required for the multiplayer WebSocket editor. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -466,6 +500,13 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+> **The backup and ToolJet Database.** The backup also holds ToolJet Database, the tables people build in ToolJet
+> (a second database of the site). Each workspace opens its tables with a database role of its own, which no backup
+> can hold: a restored site makes the missing roles when it starts. Backups made before this do not hold these tables.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LOCKBOX_MASTER_KEY`: the credentials of the data sources saved in ToolJet. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LOCKBOX_MASTER_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -488,6 +529,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_iap` | `false` | Require Google sign-in in front of ToolJet. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 13/21 — Cloud Armor
 
@@ -538,6 +582,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 

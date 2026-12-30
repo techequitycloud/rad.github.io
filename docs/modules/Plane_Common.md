@@ -17,10 +17,10 @@ For the infrastructure that actually provisions and runs Plane, see the platform
 |---|---|---|
 | Container image | Thin wrapper Dockerfile `FROM makeplane/plane-aio-community:<version>` — the all-in-one image bundling api + worker + beat + web/space/admin + live + migrator behind an internal Caddy proxy on :80 | `container_image` output of the platform deployment |
 | Custom entrypoint | Composes `DATABASE_URL` / `REDIS_URL` / `AMQP_URL` from the discrete `DB_*` / `REDIS_*` / `RABBITMQ_*` values the foundation injects, then execs Plane's bundled `/app/start.sh` | Application behaviour in the platform guides |
-| Secrets | Auto-generates the Django `SECRET_KEY` (50 chars) and `LIVE_SERVER_SECRET_KEY` (40 chars) in Secret Manager | `secret_ids` / `secret_values` outputs, injected as secret env vars |
+| Secrets | Auto-generates the Django `SECRET_KEY` (50 chars) and `LIVE_SERVER_SECRET_KEY` (40 chars), the RabbitMQ password and the first administrator password in Secret Manager | `secret_ids` / `secret_values` outputs, injected as secret env vars; `admin_password_secret_id` output |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (plain PostgreSQL, no extensions) | §Database in the platform guides |
-| Database bootstrap | Defines the `db-init` job (`postgres:15-alpine`) that idempotently creates the database and user | `initialization_jobs` output |
-| Object storage | Declares the **Cloud Storage** `storage` bucket (S3 upload wiring is a documented TODO) | `storage_buckets` output |
+| Database bootstrap | Defines the `db-init` job (`postgres:15-alpine`), which idempotently creates the database and user, and the `migrate` job, which runs Plane's migrations and creates the first administrator | `initialization_jobs` output |
+| Object storage | Declares the **Cloud Storage** `storage` bucket, and with `enable_file_uploads` the service account and key for uploaded files | `storage_buckets` output |
 | Core environment | `WEB_URL` / `DOMAIN_NAME` / `CORS_ALLOWED_ORIGINS` from the predicted service URL, `SITE_ADDRESS=:80`, `GUNICORN_WORKERS=2`, `DEBUG=0`, Redis and RabbitMQ endpoints, `AWS_*` storage placeholders | Environment of the running container |
 | Health checks | Default startup (`/health`, 30 s delay, 30 failures × 10 s) and liveness (`/health`, 30 s delay, period 30 s) probes | §Observability in the platform guides |
 
@@ -28,14 +28,14 @@ For the infrastructure that actually provisions and runs Plane, see the platform
 
 ## 2. Container image and custom entrypoint
 
-Rather than wiring Plane's seven upstream services separately, `Plane_Common` uses the published **all-in-one community image** and layers a platform entrypoint on top via a thin wrapper Dockerfile. The `APPLICATION_VERSION` build-arg pins the base tag; because the upstream image has no `latest` tag, `latest` is mapped to `stable` at build time.
+Rather than wiring Plane's seven upstream services separately, `Plane_Common` uses the published **all-in-one community image** and layers a platform entrypoint on top via a thin wrapper Dockerfile. The `APPLICATION_VERSION` build-arg pins the base tag; because the upstream image has no `latest` tag, `latest` is mapped to `v1.5.3` at build time.
 
 The entrypoint performs these actions on every container start:
 
 1. **Database URL.** Prefers the injected private TCP IP (`DB_IP`) and composes `DATABASE_URL` with `sslmode=require` for direct private-IP connections (Cloud Run) or `sslmode=disable` for the loopback Cloud SQL Auth Proxy (GKE). Also exports the discrete `POSTGRES_*` variables some Plane code paths read.
 2. **Redis URL.** Resolves the `$(NFS_SERVER_IP)` placeholder at runtime (Cloud Run does not substitute `$(VAR)` references) and composes `REDIS_URL`.
 3. **AMQP URL.** Picks up the RabbitMQ sidecar host (injected as `PLANE_MQ_HOST` on Cloud Run; in-cluster DNS on GKE), strips any scheme/port, and composes `AMQP_URL`. Plane's `start.sh` exits if this is empty — **RabbitMQ is mandatory**.
-4. **Domain and storage placeholders.** Derives `DOMAIN_NAME` from `WEB_URL` when unset and exports placeholder `AWS_*` values so `start.sh`'s validation passes (real uploads need real S3 credentials — see §6).
+4. **Domain and storage placeholders.** Derives `DOMAIN_NAME` from `WEB_URL` when unset and exports placeholder `AWS_*` values so `start.sh`'s validation passes (real uploads need `enable_file_uploads` — see §6).
 5. **God-mode redirect patch.** Idempotently patches the bundled Caddyfile with a 308 redirect from `/god-mode` to `/god-mode/` (the admin SPA's router basename requires the trailing slash — without it the admin panel spins forever).
 6. **Hand-off.** Execs Plane's bundled `/app/start.sh`, which launches supervisord: migrator → api / space / admin / live + worker / beat + the Caddy proxy.
 
@@ -51,12 +51,14 @@ gcloud run services logs read <service-name> --project "$PROJECT" --region "$REG
 
 ## 3. Secrets in Secret Manager
 
-Two application secrets are generated with `random_password` and stored in Secret Manager:
+Four application secrets are generated and stored in Secret Manager:
 
 | Secret | Env var | Purpose |
 |---|---|---|
 | `secret-<prefix>-plane-key` | `SECRET_KEY` | Django cryptographic signing key (50 chars) |
 | `secret-<prefix>-plane-live-key` | `LIVE_SERVER_SECRET_KEY` | Shared secret authenticating the real-time `live` collaboration server (40 chars) |
+| `secret-<prefix>-plane-rabbitmq-password` | `RABBITMQ_PASSWORD` | Password of the RabbitMQ broker |
+| `secret-<prefix>-plane-admin-password` | `ADMIN_PASSWORD` (only in the `migrate` job) | First password of the instance administrator `admin@example.com` |
 
 The foundation additionally manages the Cloud SQL password secret. Inspect them:
 
@@ -80,10 +82,11 @@ Plane requires **PostgreSQL**; the engine is fixed at `POSTGRES_15` (no extensio
 5. Grants all privileges on the database and on `SCHEMA public`.
 6. Sends `POST /quitquitquit` to the Cloud SQL Proxy sidecar so the job exits cleanly.
 
-**Schema migrations are not run by the init job** — the AIO image's own `migrator` step (`manage.py migrate`) runs inside supervisord on every container start, before the api and frontends come up.
+**The `migrate` job** then runs in Plane's own image (`migrate-only` mode of the entrypoint). It runs the schema migrations to completion and then `first-admin.py`. Only if Plane has no instance administrator does this script create `admin@example.com` with the generated password, finish the `/god-mode` setup and switch telemetry off. The AIO image's own `migrator` step also runs at every container start and then finds nothing left to do.
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 gcloud run jobs executions list --project "$PROJECT" --region "$REGION"
 ```
 
@@ -95,9 +98,15 @@ Plane's Celery worker and beat require an AMQP broker, and `Plane_Common` encode
 
 ---
 
-## 6. Object storage (TODO)
+## 6. Object storage
 
-A **Cloud Storage** `storage` bucket (`gcs-<service-name>-storage`) is declared here and provisioned by the foundation, and the environment points `AWS_S3_ENDPOINT_URL` at `https://storage.googleapis.com` with `USE_MINIO=0`. However, Plane speaks the **S3 API**, and GCS S3-interoperability requires **HMAC keys that are not yet provisioned** — so file uploads (attachments, avatars) fail until real credentials are supplied via the platform module's `environment_variables` (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`). Issues, projects, cycles, and modules work without it.
+Uploaded files (attachments, pictures) go to the `storage` bucket (`gcs-<service-name>-storage`) over the S3 protocol, which needs a storage key. **Uploads are off by default** and are then refused. With `enable_file_uploads = true` the module makes one service account and one key, which can use this bucket and nothing else.
+
+- **The key does not expire.** It stands in Secret Manager (`…-files-access-key`, `…-files-secret-key`) and in the deployment's state; protect both.
+- **Replace it:** switch the setting off, update, switch it on, update. Files cannot be sent or opened in between.
+- **Switching off, or deleting the site,** deletes the account and the key. After switching off the files stay in the bucket and open again when the setting is back on.
+- An organization that forbids such keys (`iam.disableServiceAccountKeyCreation`) makes the deployment fail with the setting on.
+- A storage of your own works too: leave the setting off and supply `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME` and `AWS_S3_ENDPOINT_URL` through `environment_variables`.
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~plane"

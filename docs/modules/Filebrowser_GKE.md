@@ -100,6 +100,17 @@ Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, 
 
 ## 1. Overview
 
+> **No longer maintained.** The makers ended File Browser on 1 September 2026. This module installs their last release,
+> `v2.63.23`; no more security fixes will come. They advise not to put it directly on the internet, but behind a sign-in
+> of its own, and to keep the command runner off (it is off by default). They also say that a stolen session cannot be
+> ended. That is why the site has no public address by default: open it on your own computer with `kubectl port-forward`.
+> To use it from the internet, keep `service_type = "ClusterIP"` and set `enable_custom_domain = true`, `enable_iap = true`,
+> the IAP client and `iap_authorized_users`: people then sign in with Google first. **A site installed before this default
+> loses its public address at its next update**, unless these settings were chosen; its data stays. The reserved address
+> is given back to Google for good, so a DNS name that points to it stops working. To keep a site as it was, set
+> `service_type = "LoadBalancer"`, `enable_custom_domain = true` and `reserve_static_ip = true` **before** the update.
+> Plan a move to another file manager.
+
 Filebrowser runs as a single Go web workload. It is deliberately minimal — no SQL
 database, no cache, no queue — so the deployment wires together a small set of
 Google Cloud services:
@@ -110,7 +121,7 @@ Google Cloud services:
 | Persistent state | Cloud Storage (GCS FUSE) **or** a block PVC | Mounted at `/database`; holds the embedded SQLite DB |
 | Database | None (embedded SQLite) | `database_type = NONE`; no Cloud SQL is provisioned |
 | Cache & queue | None | Filebrowser uses no Redis |
-| Secrets | Secret Manager | No app secrets generated; users live in the SQLite DB |
+| Secrets | Secret Manager | The first administrator password; users live in the SQLite DB |
 | Ingress | Cloud Load Balancing | `ClusterIP` Service by default; custom domain + managed certificate available |
 
 **Sensible defaults worth knowing up front:**
@@ -127,14 +138,14 @@ Google Cloud services:
   and is the more robust choice for a stateful file manager.
 - **Single instance by design.** `min_instance_count = max_instance_count = 1`.
   SQLite does not tolerate concurrent writers — keep a single replica.
-- **Default login is `admin` / `admin`.** Filebrowser seeds this on first boot;
-  change it in the web UI immediately after deploy.
+- **Generated administrator password.** `start.sh` gives the user `admin` the password
+  from Secret Manager before the site is public.
 - **No Redis, no init job.** `enable_redis = false` and no `db-init` job runs; the
   pod is ready as soon as the container starts.
 - **Container port 80.** Filebrowser serves plain HTTP/1.1 on port 80.
-- **Custom domain is on by default.** `enable_custom_domain = true` and
-  `reserve_static_ip = true`; supply `application_domains` to serve a hostname with a
-  Google-managed certificate.
+- **No public address by default.** `service_type = "ClusterIP"`, `enable_custom_domain = false`
+  and `reserve_static_ip = false`. With a custom domain, supply `application_domains` to serve
+  a hostname with a Google-managed certificate.
 
 ---
 
@@ -158,7 +169,7 @@ the pod actually requests.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl get statefulset,pvc -n "$NAMESPACE"          # when stateful_pvc_enabled = true
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload
@@ -188,10 +199,10 @@ See [App_GKE](App_GKE.md) for CMEK options, GCS FUSE, and StatefulSet PVCs.
 
 ### C. Secret Manager
 
-Filebrowser generates **no application secrets** — there is no encryption key or JWT
+Filebrowser has one application secret, the first password of the user `admin`
+(named by the `admin_password_secret` output). There is no encryption key or JWT
 secret to manage, because all identity state lives in the SQLite database. Secret
-Manager is still used by the foundation for platform-managed secrets (e.g. CI/CD
-tokens if configured).
+Manager also holds platform-managed secrets (e.g. CI/CD tokens if configured).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -203,15 +214,18 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### D. Networking & ingress
 
-By default the Service is `ClusterIP`, with `enable_custom_domain = true` and
-`reserve_static_ip = true` so an Ingress with a Google-managed certificate can serve
-a supplied hostname on a stable IP. Without a custom domain the workload is reachable
-in-cluster at `http://<service>.<namespace>.svc.cluster.local`.
+The Service is reachable only from inside the cluster by default (`service_type = "ClusterIP"`),
+at `http://<service>.<namespace>.svc.cluster.local`. To open the site on your own computer:
+
+```bash
+kubectl port-forward -n "$NAMESPACE" "svc/$NAMESPACE" 8080:80
+# then open http://localhost:8080
+```
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -235,14 +249,19 @@ Optional uptime checks and alert policies are available.
 
 - **No first-deploy database setup.** There is no `db-init` job and no Cloud SQL
   instance. On first start the Filebrowser binary creates its SQLite database at
-  `/database/filebrowser.db` if it does not already exist and seeds the default
-  `admin`/`admin` user.
+  `/database/filebrowser.db` if it does not already exist, with the user `admin`.
 - **State persistence.** Users, settings, and share links live entirely in
   `/database/filebrowser.db` on the `/database` mount (GCS FUSE bucket or block PVC),
-  surviving restarts and redeploys. `FB_ROOT = /srv` is the file tree the app serves.
-- **Default credentials must be changed.** The seeded `admin`/`admin` login is
-  well-known. Log in and change the password (and ideally the username) in the web UI
-  immediately after the first deploy.
+  surviving restarts and redeploys. The files themselves are in
+  `/database/files` (`FB_ROOT`), on the same disk.
+- **First administrator password.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The check runs on every container start. Only a first password (the publicly known one, or the one a
+  new site makes up) is ever replaced; a password you choose is never changed. If the check is
+  unclear, the container stops with an error.
+- **Updating from v2.32.0.** Set nothing: with `application_version = "latest"` the next update builds v2.63.23. Users,
+  files and share links stay. The makers' image no longer runs as root and starts another way; the module's own image
+  keeps the way of v2.32.0, so nothing on the disk has to change.
 - **Single-writer constraint.** The embedded SQLite database does not support
   concurrent writers. Keep `min_instance_count = max_instance_count = 1`; a StatefulSet
   block PVC gives proper file locking but is still single-replica.
@@ -250,7 +269,7 @@ Optional uptime checks and alert policies are available.
   unauthenticated health endpoint, which returns `200` as soon as the server is
   listening:
   ```bash
-  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- wget -qO- http://localhost:80/health
+  kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- wget -qO- http://localhost:80/health
   ```
 - **No Redis.** `enable_redis = false`; Filebrowser is a self-contained file manager
   with no queue or cache. The App_GKE default of `enable_redis = true` is explicitly
@@ -279,7 +298,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `filebrowser` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Filebrowser image tag. `latest` resolves to the pinned `v2.32.0` at build time; pin explicitly in production. |
+| `application_version` | `latest` | Filebrowser image tag. `latest` resolves to the pinned `v2.63.23` at build time; pin explicitly in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -298,7 +317,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed; front with an Ingress via `enable_custom_domain`. |
+| `service_type` | `ClusterIP` | No public address by default, because the app gets no more security fixes. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`, else `Deployment`. |
 | `session_affinity` | `None` | Single replica, so sticky routing is unnecessary. |
 
@@ -359,9 +378,9 @@ Not applicable — Filebrowser has no SQL database. `database_password_length` a
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
+| `enable_custom_domain` | `false` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
-| `reserve_static_ip` | `true` | Stable external IP across redeploys. |
+| `reserve_static_ip` | `false` | Stable external IP across redeploys. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -370,6 +389,9 @@ Not applicable — Filebrowser has no SQL database. `database_password_length` a
 | `enable_iap` | `false` | Require Google sign-in in front of Filebrowser. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 22 — VPC Service Controls & Audit Logging
 
@@ -410,6 +432,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -423,7 +446,8 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `/database` volume (bucket or PVC) | Never delete | Critical | The embedded SQLite DB lives here; deleting it destroys all users, settings, and share links. |
-| `admin` / `admin` (seeded login) | Change on first login | Critical | Leaving the default credential lets anyone who can reach the service take full control. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known password; the next container start replaces it. |
+| `service_type` | `ClusterIP` (default) | High | With `LoadBalancer`, or a custom domain without IAP, only the sign-in of an app without security fixes protects the files. |
 | `max_instance_count` | `1` | High | >1 puts concurrent writers on the single SQLite database, corrupting it. |
 | `stateful_pvc_mount_path` | `/database` | High | Must match `FB_DATABASE`'s directory; a mismatch stores the DB on ephemeral disk and loses state on restart. |
 | `stateful_pvc_enabled` + `enable_gcs_storage_volume` | Let Common disable GCS FUSE | High | Both at `/database` double-mount; Common auto-sets `enable_gcs_storage_volume = false` when the PVC is on — do not force both. |
@@ -432,7 +456,7 @@ locate and explore the running resources.
 | `enable_cloudsql_volume` | `false` | Medium | Filebrowser has no Cloud SQL; enabling adds a useless Auth Proxy sidecar. |
 | `enable_redis` | `true` | Medium | Filebrowser has no Redis, but the App_GKE default of `true` is inherited unchanged — set it to `false` explicitly, or an unused dependency is wired in. |
 | `enable_iap` | credentials required | High | Enabling IAP without `iap_oauth_client_id`/`secret` silently exposes the service unauthenticated (blocked by a plan-time guard). |
-| `application_version` | pin in production | Medium | `latest` resolves to a pinned `v2.32.0` at build time; pin explicitly to control upgrades. |
+| `application_version` | pin in production | Medium | `latest` resolves to a pinned `v2.63.23` at build time; pin explicitly to control upgrades. |
 
 ---
 

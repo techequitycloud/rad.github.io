@@ -78,11 +78,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -139,10 +139,17 @@ wires together a focused set of Google Cloud services:
 - **Document ingestion needs an S3-compatible endpoint you supply.** RAGFlow keeps
   uploaded documents in S3-compatible object storage, one bucket per knowledge base. Set
   `minio_host`, `minio_user` and `minio_password_secret` (a Secret Manager secret name).
-  `enable_inline_minio` (a MinIO sidecar on Filestore) is implemented but defaults to
-  `false`: Cloud Run rejects the `quay.io` MinIO image unless it is first mirrored into
-  Artifact Registry, and two overlapping revisions sharing one MinIO data directory is
-  an unproven risk. For a working default, use [RAGFlow_GKE](RAGFlow_GKE.md).
+  Without an address the plan is refused, also for an update of an existing site: such a site
+  accepts uploads and never indexes them. `enable_inline_minio` (a MinIO sidecar on Filestore)
+  stays `false`: Cloud Run takes no image from `quay.io`, and the publisher no longer lets the
+  MinIO image be downloaded. It works only with `minio_image` set to a copy in Artifact Registry,
+  and two overlapping revisions sharing one MinIO data directory is an unproven risk.
+- **Use an encrypted connection for any storage outside your VPC network**: write the address as
+  `https://host` or `https://host:port`. The storage's certificate must be valid. An address
+  without `https://` is a plain connection: the access key and the documents cross the network
+  readable, so use it only inside the VPC network. A site takes the change with the next update,
+  which builds a new image. A RAGFlow version that cannot connect encrypted does not start, and
+  its log says why. Changing the address does not move documents: copy the buckets first.
 - **Redis is required for document processing.** With `enable_redis = true` (default),
   `REDIS_HOST` and `REDIS_PORT` are injected automatically. If `redis_host` is left
   empty, App_CloudRun falls back to the NFS server's IP (the NFS VM co-hosts Redis) —
@@ -166,6 +173,15 @@ wires together a focused set of Google Cloud services:
   Unix socket to the TCP port that RAGFlow's MySQL client expects.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 1, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -204,7 +220,8 @@ first deploy an initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -218,6 +235,11 @@ search. Deploy `Elasticsearch_GKE` separately and pass its `elasticsearch_endpoi
 output as `elasticsearch_hosts`. The environment variables `ELASTICSEARCH_HOSTS` and
 `ELASTICSEARCH_USERNAME` are injected automatically. Inline Elasticsearch is not
 supported on Cloud Run.
+
+On the first deployment of `Elasticsearch_GKE` this output can still show the name inside the
+cluster (`…svc.cluster.local`), because the load balancer gets its address a moment later. Cloud Run cannot
+reach that name and the plan refuses it. Update `Elasticsearch_GKE` once and the output shows
+`http://<internal-ip>:9200`, or read the address with `kubectl get service -A | grep elasticsearch`.
 
 - **Console:** Kubernetes Engine → Workloads → Elasticsearch namespace.
 - **CLI:**
@@ -236,6 +258,7 @@ VPC egress setting (the default).
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -342,7 +365,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `project_id` | _(required)_ | Target Google Cloud project. |
 | `region` | `us-central1` | Region for the service and regional resources. |
-| `elasticsearch_hosts` | _(required)_ | Elasticsearch HTTP endpoint (e.g. `http://10.0.0.5:9200`). Set to the `elasticsearch_endpoint` output from `Elasticsearch_GKE`. |
+| `elasticsearch_hosts` | _(required)_ | Elasticsearch HTTP endpoint (e.g. `http://10.0.0.5:9200`). Set to the `elasticsearch_endpoint` output from `Elasticsearch_GKE` once it shows an IP address; a name ending in `.svc.cluster.local` is refused, because Cloud Run cannot reach it. |
 
 ### Group 2 — Deployment Environment
 
@@ -359,6 +382,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `ragflow` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `RAGFlow` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Service description. |
+| `admin_email` | `admin@example.com` | Email address of the administrator the module creates on a site without an account. |
+| `registration_open` | `false` | Whether visitors can create an account themselves. A value for `REGISTER_ENABLED` that you write in `environment_variables` yourself wins over this setting. |
 | `application_version` | `v0.13.0` | RAGFlow image version tag passed as `APP_VERSION` to Cloud Build; increment to roll out a new version. |
 
 ### Group 4 — Runtime & Scaling
@@ -400,7 +425,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -490,6 +515,7 @@ running resources.
 | Output | Description |
 |---|---|
 | `service_name` | Cloud Run service name. |
+| `admin_password_secret` | Secret holding the administrator's first password. |
 | `service_url` | Default `run.app` URL of the service. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service details (Cloud Deploy). |
@@ -524,7 +550,7 @@ running resources.
 | `database_type` | `MYSQL_8_0` | Critical | RAGFlow requires MySQL; PostgreSQL/`NONE` breaks startup. |
 | `enable_cloudsql_volume` | `true` | Critical | RAGFlow connects via Unix socket bridged to TCP by socat; disabling the proxy sidecar causes a database connection failure on startup. |
 | `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the database/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `redis_host` | leave empty to use the NFS-server Redis fallback, or set an explicit Memorystore IP | High | When `redis_host = ""` and `enable_redis = true`, App_CloudRun injects `REDIS_HOST = <NFS server IP>` (requires `enable_nfs = true`, the default) — same as the GKE variant. If NFS is disabled and `redis_host` is left empty, no Redis host is injected and async document workers silently never run. |
 | `min_instance_count` / `cpu_always_allocated` | `1` / `true` for continuous ingestion | High | Defaults are `0` / `false` (cold-start): background document processing stops while idle and cold starts take 2–3 minutes. Set both for always-on ingestion. |
 | `memory_limit` | `4Gi` (≥ `8Gi` for prod) | High | Embedding models plus the application server require significant RAM; too little causes OOM kills. |

@@ -90,11 +90,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -139,7 +140,7 @@ a focused set of Google Cloud services:
 | File persistence | Cloud Filestore (NFS) | Podcast media (audio, artwork) persists on NFS mounted at Castopod's media directory, `/var/www/html/public/media` |
 | Object storage | Cloud Storage | Two buckets are provisioned by default (suffixes `data` and `media`) — neither is mounted into the pod unless `gcs_volumes` is configured |
 | Cache | Redis (optional) | Castopod defaults to a filesystem cache (`CP_CACHE_HANDLER = file`); Redis is opt-in |
-| Secrets | Secret Manager | Auto-generated `CP_ANALYTICS_SALT`; database password |
+| Secrets | Secret Manager | Auto-generated `CP_ANALYTICS_SALT`; generated password of the first administrator; database password |
 | Ingress | Cloud Load Balancing / Gateway API | External LoadBalancer with a reserved static IP and zero-config HTTPS via an auto-issued `<ip>.nip.io` hostname |
 
 **Sensible defaults worth knowing up front:**
@@ -162,6 +163,18 @@ a focused set of Google Cloud services:
 - **Single replica by default.** `min_instance_count = 1`, `max_instance_count = 1`.
   The NFS-backed workload deploys with the `Recreate` strategy, so do not scale beyond
   1 without verifying shared-storage behaviour for media uploads and the object cache.
+- **Timed work runs every minute** (`enable_timed_work`). Posts to followers on other servers, notices to podcast hubs,
+  video clips, podcast imports and download figures are done by a timer inside the pod; it costs nothing extra. With
+  several pods only one works at a time. A clip or an import uses the pod's own memory and CPU.
+  See it work: `kubectl logs -n "$NAMESPACE" deploy/<service-name> | grep '\[timed\]'` (it only writes a line when
+  something was due).
+
+  **Updating an existing site.** Until this update none of this work ever ran. So that followers do not get months of posts
+  at once, the first run leaves alone every post to followers that was due more than a day ago; the log says how many.
+  They stay visible on your own site. Answers to a single person go out, also old ones. Waiting video clips are made, and
+  waiting podcast imports start, which can take hours and fill the media disk: look at them (Admin > Imports) before
+  you update and delete what you no longer want. An import that is running does not stop when you press Cancel. To hold
+  everything back, set `enable_timed_work = false`. Posts that wait while the timed work is switched off later go out when you switch it on.
 - **NFS is enabled by default** (`enable_nfs = true`, mounted at `/var/www/html/public/media`) so
   uploaded episode audio and artwork persist across pod restarts and are shared across
   replicas — Castopod stores media on the filesystem, not in the database.
@@ -179,10 +192,17 @@ a focused set of Google Cloud services:
   `AUTORUN_ENABLED`, default `false`). The platform wrapper entrypoint
   (`Castopod_Common/scripts/entrypoint.sh`) explicitly runs `php spark migrate --all`
   on every container start, so the schema is created on first boot once the `db-init`
-  job has provisioned the database and user.
-- **First-run setup is manual.** After deploy, open the service URL and complete
-  Castopod's web install wizard to create the first super-admin account and configure
-  the instance/podcast defaults.
+  job has provisioned the database and user. It waits up to 5 minutes for the database first,
+  and stops the container if there is no answer.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin_email` and a generated password in Secret Manager (output
+  `admin_password_secret`). There is no install wizard: its pages are
+  removed at every start.
+- **Check an existing site after the update.** In earlier versions of this module,
+  Castopod's installation pages stayed open on every site, also after the
+  setup, so anybody could add an administrator. The update closes these pages but does not
+  remove accounts. Look through the list of users in Castopod's admin area and remove every
+  administrator you do not know.
 
 ---
 
@@ -204,9 +224,9 @@ media directory and shared DB and deadlock).
   revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector="app~castopod" 2>/dev/null || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -225,7 +245,8 @@ migrations then create the schema on the app container's first boot.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~castopod"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the password
@@ -246,7 +267,7 @@ share mounts empty, so the entrypoint re-seeds the media tree (`persons/`, `podc
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~castopod"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -269,14 +290,17 @@ the foundation resolves it to the NFS server VM's IP (requires `enable_nfs = tru
 ### E. Secret Manager
 
 One cryptographic secret is generated automatically and stored in Secret Manager:
-`CP_ANALYTICS_SALT` (used to anonymise podcast listener analytics). The database
-password is managed separately by the foundation. On GKE, secrets are projected into
+`CP_ANALYTICS_SALT` (used to anonymise podcast listener analytics).
+The generated password of the first administrator (`admin_email`) is a second secret, named
+by the output `admin_password_secret`. It is read only while the site has no administrator:
+a password changed later in Castopod is not written back. The database password is managed
+separately by the foundation. On GKE, secrets are projected into
 pods via the Secret Store CSI driver.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~analytics-salt"
+  gcloud secrets list --project "$PROJECT" --filter="name~castopod"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
@@ -358,9 +382,13 @@ Monitoring. Optional uptime checks and alert policies are available.
   CodeIgniter migrations ample time to complete. The liveness probe is **HTTP
   `GET /`** with a 300-second (5-minute) initial delay — Castopod's unauthenticated
   homepage returns 200 once booted and connected to MySQL.
-- **First-run setup.** After deploy, open the service URL and complete Castopod's web
-  install wizard to create the first super-admin account and set the instance name and
-  podcast defaults. Media uploads then persist to the NFS-backed media directory.
+- **First sign-in.** Open `/cp-admin` on the service URL and sign in with `admin_email` and
+  the password from the secret named by the output `admin_password_secret`. Change the
+  password, then set the instance name in the admin area. Media uploads persist to the
+  NFS-backed media directory.
+- **The site opens only with an administrator.** At each start the entrypoint checks the
+  database for an administrator and creates one on a new site. It then removes the
+  installation pages. If one of these steps fails, the container stops and starts again.
 - **Inspect the init job and running config:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -384,6 +412,7 @@ defaults.
 |---|---|---|
 | `application_name` | `castopod` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | `castopod/castopod` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`1.15.5`) at build time via the app-specific `CASTOPOD_VERSION` build ARG. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no user. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -395,8 +424,13 @@ defaults.
 | `max_instance_count` | `1` | **Keep at 1** unless shared NFS/cache behaviour is verified for multiple pods. |
 | `container_port` | `8080` | Castopod's FrankenPHP/Caddy server listens on 8080. |
 | `enable_cloudsql_volume` | `true` | Auth Proxy sidecar (loopback) — required on GKE. |
-| `php_memory_limit` | `512M` | PHP memory limit; raise for memory-intensive plugins. |
-| `upload_max_filesize` / `post_max_size` | `64M` | Max upload / POST size; keep `post_max_size ≥ upload_max_filesize` for episode audio uploads. |
+| `php_memory_limit` | `512M` | Most memory one page request of Castopod may use. Must be less than the container's memory (memory_limit). (e.g., '256M', '512M', '1G') |
+| `upload_max_filesize` / `post_max_size` | `512M` | Largest single file and largest upload request; the first must not exceed the second. |
+
+> **Sites installed before 28 December 2026: check this limit before you update.** Until then
+> `upload_max_filesize` and `post_max_size` had no effect, and Castopod accepted files up to 512M. The old
+> default of `64M` may be saved in your deployment, and it becomes real with the update. If you use larger
+> files, set both to `512M` first.
 
 ### Group 6 — GKE Backend & Cluster
 
@@ -412,6 +446,12 @@ defaults.
 |---|---|---|
 | `startup_probe` | TCP, 30s delay, 20 retries | Effective startup probe — supersedes the generic `startup_probe_config`, which is forwarded but overridden and has no effect. |
 | `liveness_probe` | HTTP `/`, 300s delay | Effective liveness probe against Castopod's unauthenticated homepage — supersedes the generic `health_check_config`. |
+
+### Group 11 — Jobs & Scheduled Tasks
+
+| Variable | Default | Description |
+|---|---|---|
+| `enable_timed_work` | `true` | Runs the timed work every minute inside the pod (§3): posts to followers, clips, imports, download figures. |
 
 ### Group 13 — Filesystem (NFS)
 
@@ -478,6 +518,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -493,6 +534,8 @@ locate and explore the running resources.
 | `database_type` | `null` (→ `MYSQL_8_0`) | Critical | Selecting a non-MySQL engine breaks the CodeIgniter migrations and every DB-backed route. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all podcast data. |
 | `enable_nfs` | `true` | Critical | With NFS off, uploaded episode audio and artwork live on ephemeral disk and are lost on every pod restart/redeploy. |
+| First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Castopod. |
+| Administrators of a site from an earlier version | Check the list of users after the update | Critical | The installation pages were open on every site; an administrator added there keeps full access until you remove the account. |
 | `CP_ANALYTICS_SALT` (auto-generated) | Never change | High | Changing it after first boot breaks listener de-duplication continuity for previously recorded analytics. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:3306` is required for DB connectivity on GKE. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-storage/cache behaviour risks inconsistent media state and duplicated analytics. |

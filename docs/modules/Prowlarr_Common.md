@@ -36,29 +36,29 @@ platform guide ([Prowlarr_GKE](Prowlarr_GKE.md)) and the foundation guides
 
 | Area | Provided by Prowlarr_Common | Where it surfaces |
 |---|---|---|
-| Authentication | **No generated secrets at all** — Prowlarr ships with no default admin account; operators enable auth via the web UI's Settings → General → Security if desired | `secret_ids` / `secret_values` outputs (both empty maps) |
+| Authentication | One generated secret, the first password of the user `admin`; the sign-in is switched on at container start | `secret_ids` / `secret_values` and `admin_password_secret_id` outputs |
 | Container image | The **official** `lscr.io/linuxserver/prowlarr` image, deployed unmodified — no Dockerfile, no build, no custom entrypoint | `container_image` output of the platform deployment |
 | Database engine | **None** — Prowlarr uses an internal, embedded SQLite database (WAL mode) at `/config/prowlarr.db` (`database_type = "NONE"`) | §3 below and the platform guide |
 | Database bootstrap | **None** — there is no `db-init` job; Prowlarr manages its own schema | n/a |
 | Object storage | Declares the **Cloud Storage** `storage` bucket, mounted at `/config` only when no block PVC is used | `storage_buckets` output |
 | Core settings | Container port `9696`; no extra environment required for first boot | Application behaviour in the platform guide |
-| Health checks | Supplies the default startup/liveness probes targeting `/ping` | §6 below |
+| Health checks | Supplies the default startup/liveness probes (TCP) | §6 below |
 
 ---
 
 ## 2. Secrets in Secret Manager
 
-Prowlarr has **no generated secrets at all**. Unlike database-backed
-applications in this catalogue, there is no encryption key or JWT signing
-secret to create — and unlike zero-secret apps that still need a bootstrapped
-admin credential, Prowlarr has no first-run admin account this layer needs
-to seed either. It simply starts with authentication disabled until an
-operator explicitly enables it in the web UI.
+Prowlarr has **one generated secret**: the first password of the user `admin`. There
+is no encryption key or JWT signing secret to create.
 
-`Prowlarr_Common` still exposes the standard `secret_ids` and `secret_values`
-outputs so it composes with `App_GKE` the same way every other application
-module in this catalogue does, but both resolve to **empty maps** — there is
-no secret-creation logic anywhere in this module.
+A new Prowlarr has no sign-in: every visitor could use it and choose the password.
+`Prowlarr_Common` therefore keeps a generated password in Secret Manager (output
+`admin_password_secret_id`) and passes it to the container as `ADMIN_PASSWORD`
+through the `secret_ids` and `secret_values` outputs. `scripts/start.sh` runs at every
+container start. If Prowlarr has no sign-in, it switches on the forms login with the
+user `admin` on an address only the container can reach, before the site is public. A
+site that already has a sign-in, or that sets one with `PROWLARR__AUTH__METHOD`, is
+left alone. If the result is unclear, the container stops with an error.
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~prowlarr"
@@ -102,9 +102,9 @@ lscr.io/linuxserver/prowlarr:<application_version>
 ```
 
 - **`image_source = "prebuilt"`, `container_build_config.enabled = false`**
-  — there is no Dockerfile and no build step. `Prowlarr_Common`'s `scripts/`
-  directory contains nothing but a placeholder (`.gitkeep`) — this is the
-  simplest Common module in the catalogue in that specific respect.
+  — there is no Dockerfile and no build step. The container command is
+  `scripts/start.sh`: it sets up the sign-in (§2), then runs the image's own
+  `/init`.
 - **`enable_image_mirroring = true`** by default still applies — the
   official image is mirrored into the project's own Artifact Registry to
   avoid Docker Hub rate limits, even though nothing about the image is
@@ -113,8 +113,8 @@ lscr.io/linuxserver/prowlarr:<application_version>
   modules in this catalogue read an app-specific `*_VERSION` build ARG
   instead of the generic `APP_VERSION` (which the Foundation would force to
   `latest`) — that entire class of problem doesn't apply here, because there
-  is no build. `application_version = "latest"` is passed straight through
-  as the deployed image tag.
+  is no build. `application_version` is used directly as the deployed image
+  tag; `latest` is replaced by the tested release `3.2.1.5871-ls174`.
 
 ---
 
@@ -130,8 +130,8 @@ come up and serve its UI/API:
   image's standard persistent-data path). No dedicated environment variable
   is required — it is the image's own default.
 - **No telemetry, queue, or execution-mode settings** — there is nothing
-  further to configure at boot; authentication, if wanted, is enabled
-  entirely from within the web UI.
+  further to configure at boot; the only injected secret is `ADMIN_PASSWORD`
+  (§2).
 
 Mounting of `/config`:
 
@@ -147,10 +147,9 @@ Mounting of `/config`:
 
 ## 6. Health probe behaviour
 
-Both the startup and liveness probes issue an **HTTP GET `/ping`**,
-Prowlarr's public, unauthenticated status endpoint — confirmed via local
-container testing and a live GKE deployment to return
-`200 {"status":"OK"}`.
+Both the startup and liveness probes check the **port (TCP)**. `/ping` answers
+`200 {"status":"OK"}` on a new site, but with "URL Base" or "Allowed Hosts" set
+in Prowlarr it redirects or refuses, and the container would be restarted.
 
 This is a real fix over this module's original clone source, which pointed
 both probes at `/api/health` (a path that does not exist on Prowlarr and
@@ -167,7 +166,7 @@ operator enables the optional Cloud Monitoring uptime check — see
 [Prowlarr_GKE](Prowlarr_GKE.md) §6.
 
 - **Startup probe** — `initial_delay = 15s`, `timeout = 5s`, `period = 10s`,
-  `failure_threshold = 10`.
+  `failure_threshold = 40`.
 - **Liveness probe** — `initial_delay = 30s`, `timeout = 5s`, `period = 30s`,
   `failure_threshold = 3`.
 

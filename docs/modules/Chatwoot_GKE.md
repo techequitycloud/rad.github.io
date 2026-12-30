@@ -91,11 +91,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -200,7 +201,7 @@ delivers/receives channel messages and processes background jobs.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -221,7 +222,8 @@ the `chatwoot-prepare` Job runs `rails db:chatwoot_prepare` to build the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -237,11 +239,10 @@ and the container entrypoint builds `REDIS_URL` from it at startup. Point
 `redis_host`/`redis_port`/`redis_auth` at a dedicated Cloud Memorystore instance for
 a heavier production workload.
 
-> **Sidekiq needs Redis 6.2 or newer, and the NFS-hosted Redis is 6.0.** The shared Redis on the
-> NFS VM runs 6.0.16, and Sidekiq 7 refuses to start against it. The web UI still serves (the
-> entrypoint backgrounds Sidekiq), so the deployment looks healthy while no background job runs.
-> Point `redis_host` at a Redis 6.2+ instance — for example Memorystore, via `create_redis = true`
-> in Services_GCP, which provisions Redis 7.2.
+> **Background jobs need Redis 6.2 or newer.** The shared Redis on the NFS VM is version 7.0 once
+> `Services_GCP` has been updated. A tenant whose `Services_GCP` has not been updated still runs
+> 6.0.16: Sidekiq 7 refuses to start against it, the web UI keeps serving, and no background job
+> runs. Update `Services_GCP` first, or point `redis_host` at another Redis 6.2+ instance.
 
 - **Console:** Memorystore → Redis instances (if using a dedicated instance).
 - **CLI:**
@@ -264,7 +265,7 @@ across pods.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -296,7 +297,7 @@ redeploys). A custom domain with a Google-managed certificate can be enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -349,10 +350,10 @@ See [App_GKE](App_GKE.md) for uptime check gating and alert policy wiring.
   `trap` on `TERM`/`INT` stops Sidekiq alongside the container. Because Sidekiq
   processes background jobs (channel delivery, notifications, reports) only while a
   pod is alive, keep `min_instance_count >= 1` in production.
-- **Admin/first-run account.** Chatwoot's own onboarding UI creates the first admin
-  account interactively at `/installation/onboarding` on first visit — there is no
-  auto-generated admin credential secret for this module.
-  {/* TODO: could not confirm the exact first-run onboarding route/behaviour from the wiring files alone; verified against general Chatwoot self-hosted conventions, not this repo's source. */}
+- **First administrator.** For sign-in, the first super administrator is
+  created during deployment, with `admin_email` and a generated password (Secret Manager, output
+  `admin_password_secret`), and the public setup page `/installation/onboarding` is closed. A site
+  that already has a super administrator keeps its users and passwords.
 - **Health path.** The startup probe is **HTTP** `GET /`; the liveness probe is
   `GET /health`, because it is mirrored into the Gateway health check, which requires a
   literal 200 and `/` redirects. The readiness probe set by the Common module
@@ -389,7 +390,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `chatwoot` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `v4.15.1` | `chatwoot/chatwoot` image tag used as the custom-build base. Increment to trigger a rebuild. |
+| `application_version` | `v4.21.0` | `chatwoot/chatwoot` image tag used as the custom-build base. Increment to trigger a rebuild. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no super administrator. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -423,7 +425,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS is on by default so attachments persist and are shared. |
-| `nfs_mount_path` | `/opt/chatwoot/storage` | Where Chatwoot stores uploaded attachments. |
+| `nfs_mount_path` | `/opt/chatwoot/storage` | Where the shared disk is mounted. Files are stored on the shared disk; `entrypoint.sh` links Chatwoot's own folder `/app/storage` to this path. |
 
 ### Group 15 — Redis
 
@@ -462,6 +464,14 @@ All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
 ---
 
+### Group 17 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: the addresses of images in help centre articles are signed with it, so those images are not shown under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ## 5. Outputs
 
 These values are returned on a successful deployment and are the quickest way to
@@ -492,6 +502,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 

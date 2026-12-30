@@ -77,11 +77,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised FreshRSS and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised FreshRSS and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -193,7 +194,8 @@ user, and FreshRSS's own installer creates the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -211,7 +213,7 @@ kept in PostgreSQL and the NFS data dir.
   instances (self-managed NFS server).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the mount inside the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.volumes)'
@@ -228,6 +230,7 @@ leave it off unless you have a specific reason to enable it.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -279,16 +282,16 @@ Monitoring, with optional uptime checks and alert policies.
 - **First-deploy database setup.** The `db-init` Job runs using `postgres:15-alpine`.
   It connects through the Cloud SQL Auth Proxy and idempotently creates the
   application database and user and grants privileges. The job is safe to re-run.
-- **First-boot install.** The container's `platform-entrypoint.sh` resolves the DB
-  host, then drives FreshRSS's own `cli/do-install.php` (creates `data/config.php`
-  and the schema) and `cli/create-user.php` (creates the `admin` account from
-  `FRESHRSS_ADMIN_PASSWORD`), then chains the upstream entrypoint. The install is
-  idempotent — it is skipped once `data/config.php` exists on the NFS volume.
-- **Feed refresh cron.** The upstream image starts an in-container cron
-  (`CRON_MIN = */15`) that actualizes subscribed feeds every 15 minutes. This runs
-  only while an instance is alive — which is why `min_instance_count` defaults to
-  `1`. At `0`, Cloud Run reaps the idle instance and refreshes stop until the next
-  request wakes the service.
+- **Install and repair.** At every start `rad-setup.php` installs a new site, or checks an existing one
+  and writes the current database password to it. If the shared disk is empty but the database still
+  has articles, FreshRSS does not start and nothing is changed. See
+  [FreshRSS_Common](FreshRSS_Common.md), section 4.
+- **Visitor address.** FreshRSS sees the address that Google's front end reports. A forged
+  `X-Forwarded-For` header has no effect.
+- **Feed refresh cron.** Feeds are refreshed every 15 minutes (`CRON_MIN`) by a job inside the container.
+  It needs `min_instance_count = 1`, the default. While nobody uses the site, Cloud Run gives the
+  container little CPU, so refreshing is slow: 15 of 40 feeds in 5 minutes in a test. For more than
+  about 50 feeds set `cpu_always_allocated = true`, which costs more, or a longer `CRON_MIN`.
 - **Admin credential.** The default login is `admin` with the generated
   `FRESHRSS_ADMIN_PASSWORD`; the same value is set as the API password used by
   Google Reader / Fever API mobile clients. Change it in the FreshRSS UI after first
@@ -325,7 +328,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `freshrss` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `FreshRSS` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | FreshRSS image tag; `latest` is pinned to a known-good tag (`1.26.3`) at build time. Pin explicitly in production. |
+| `application_version` | `latest` | FreshRSS image tag; `latest` is pinned to a known-good tag (`1.31.1`) at build time. Pin explicitly in production. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -339,6 +342,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | `memory_limit` | `2Gi` | Memory per instance; keep ≥ 512Mi. |
 | `min_instance_count` | `1` | Keep `1` so the feed-refresh cron keeps running; `0` enables scale-to-zero and stops refreshes while idle. |
 | `max_instance_count` | `1` | Keep at 1 — a single instance owns the refresh cron and file-based state. |
+| `rebuild_lost_accounts` | `false` | Only when the files on the shared disk are lost without a backup. See [FreshRSS_Common](FreshRSS_Common.md), section 4. |
+| `cpu_always_allocated` | `false` | `true` refreshes many feeds faster, but costs more. Recommended for more than about 50 feeds. |
 | `container_port` | `80` | FreshRSS/Apache listens on port 80. |
 | `execution_environment` | `gen2` | Gen2 required for NFS mounts. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy socket for Postgres connections. |
@@ -372,8 +377,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | PostgreSQL engine version. FreshRSS installs with `--db-type pgsql`. |
-| `db_name` | `freshrss` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `freshrss` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `freshrss` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `freshrss` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -383,7 +388,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe` | TCP `/` 30s delay, threshold 20 | Startup probe; the high threshold allows first-boot install time. |
-| `liveness_probe` | HTTP `/i/` 300s delay | Liveness probe; `/status` is an alternative unauthenticated JSON endpoint. |
+| `liveness_probe` | HTTP `/api/` 300s delay | Liveness probe; `/status` is an alternative unauthenticated JSON endpoint. |
 | `uptime_check_config` | disabled, path `/` | Cloud Monitoring uptime check; disabled by default. |
 | `alert_policies` | `[]` | Metric alert policies. |
 
@@ -427,6 +432,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -441,9 +447,9 @@ running resources.
 |---|---|---|---|
 | `enable_nfs` | `true` | Critical | Disabling it puts the FreshRSS data dir on ephemeral disk — `config.php`, per-user state, and cache are wiped on every cold start/redeploy, forcing a re-install. |
 | `nfs_mount_path` | `/var/www/FreshRSS/data` | Critical | Mounting elsewhere leaves the data dir ephemeral (same effect as no NFS). |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all feed data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | FreshRSS installs with `--db-type pgsql`; a non-Postgres engine breaks the installer and `db-init`. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `container_port` | `80` | High | FreshRSS/Apache listens on 80; a wrong port fails the startup probe and the service never becomes ready. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy socket avoids the SSL requirement of direct private-IP TCP to Cloud SQL Postgres; disabling it can break connectivity. |
 | `min_instance_count` | `1` (the default) for reliable refresh | High | With `0` (scale-to-zero) the in-container feed-refresh cron pauses while idle; feeds only update when a request wakes the service. |

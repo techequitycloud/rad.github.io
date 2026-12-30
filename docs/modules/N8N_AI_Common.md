@@ -23,10 +23,10 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
 | Area | Provided by N8N_AI_Common | Where it surfaces |
 |---|---|---|
 | Secrets | Auto-generates `N8N_ENCRYPTION_KEY` (32-char) and `N8N_SMTP_PASS` (16-char) in **Secret Manager** | Retrieve via Secret Manager (see below) |
-| Container image | Pins `n8nio/n8n` and the Cloud Build config that extends it | `container_image` output of the platform deployment |
+| Container image | Builds an image from `node:24-alpine3.22` with the chosen n8n release from npm | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Container port | Hard-codes port **5678** | Forwarded as `container_port` in the `config` output |
-| Database bootstrap | Defines the `db-init` job that creates the database, user, and grants | `initialization_jobs` in the `config` output |
+| Database bootstrap | Defines `db-init` (database, user, grants) and `n8n-prepare` (first owner) | `initialization_jobs` in the `config` output |
 | Object storage | Declares the **Cloud Storage** AI data bucket (name suffix `data`) | `storage_buckets` output |
 | Core settings | Sets baseline n8n environment (port, protocol, Redis, DB type, webhook URLs, diagnostics) | Application behaviour in the platform guides |
 | AI companion services | Configures Qdrant and Ollama as additional services within the `config` output | Forwarded to the Foundation Module as `additional_services` |
@@ -36,12 +36,13 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
 
 ## 2. Secrets in Secret Manager
 
-Two secrets are generated automatically on first deploy:
+Three secrets are generated automatically on first deploy:
 
 | Secret ID suffix | Length | Special chars | Injected as env var | Purpose |
 |---|---|---|---|---|
 | `<prefix>-n8nai-encryption-key` | 32 characters | Yes | `N8N_ENCRYPTION_KEY` | Encrypts all n8n credentials at rest |
 | `<prefix>-n8nai-smtp-password` | 16 characters | No | `N8N_SMTP_PASS` | Placeholder SMTP password |
+| `<prefix>-n8nai-admin-password` | 24 characters | Yes | Used only by `n8n-prepare` | Password of the first owner |
 
 **The encryption key is critical.** All n8n credentials — API keys, OAuth tokens,
 workflow passwords — are encrypted with `N8N_ENCRYPTION_KEY`. If the module is
@@ -86,7 +87,8 @@ completes with a clean proxy shutdown. It is safe to re-run.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=n8n_db --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -103,15 +105,15 @@ correctly on first boot:
 - **Webhook and editor URLs.** `WEBHOOK_URL` and `N8N_EDITOR_BASE_URL` are set to the
   predicted service URL before the service is created, so webhooks function without a
   second apply after the URL is known.
-- **Redis queue mode.** `QUEUE_BULL_REDIS_HOST` and `QUEUE_BULL_REDIS_PORT` are set
+- **Redis address.** Used only in queue mode, which is not set up. `QUEUE_BULL_REDIS_HOST` and `QUEUE_BULL_REDIS_PORT` are set
   when Redis is enabled. If `redis_host` is empty, the NFS server IP is substituted
   automatically at runtime using the `$(NFS_SERVER_IP)` mechanism.
 - **Database type.** `DB_TYPE = postgresdb` is always injected; the Foundation Module
   supplies the remaining `DB_POSTGRESDB_*` connection variables from Cloud SQL outputs.
 - **Binary data mode.** `N8N_DEFAULT_BINARY_DATA_MODE = filesystem` stores binary
-  workflow data on the persistent GCS Fuse volume rather than in the database.
-- **Diagnostics.** `N8N_DIAGNOSTICS_ENABLED = true` and `N8N_METRICS = true` expose
-  health and Prometheus metrics without additional configuration.
+  workflow data under `N8N_USER_FOLDER`, on the NFS share when `enable_nfs` is on.
+- **Diagnostics.** `N8N_DIAGNOSTICS_ENABLED = true` and `N8N_METRICS = false`:
+  `/metrics` has no sign-in, so it would be public.
 
 ---
 

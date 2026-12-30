@@ -91,14 +91,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** LimeSurvey's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised LimeSurvey and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** LimeSurvey's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised LimeSurvey and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -179,24 +178,27 @@ of Google Cloud services:
   persist and are shared across pods.
 - **Session affinity is `ClientIP`** so a client's requests reach the same
   pod.
-- **First-boot auto-install (no separate migration job).** The upstream
-  `martialblog/limesurvey` entrypoint runs LimeSurvey's console installer /
-  `updatedb` on first container start once `db-init` has provisioned the
-  database and user.
+- **Two jobs prepare the site.** `db-init` creates an empty database and user;
+  `limesurvey-setup` checks the encryption key and creates or updates the tables.
+- **Read this before updating a site made with an earlier version:** the running pod may hold
+  the only key to your encrypted data. See [encryption key](LimeSurvey_Common.md#3-encryption-key).
 - **`ADMIN_PASSWORD` is generated automatically** and stored in Secret
   Manager. It seeds the first-run super-admin account (fixed username
-  `admin`, `ADMIN_EMAIL = admin@techequity.cloud`); the martialblog entrypoint
+  `admin`, `ADMIN_EMAIL = admin@example.com`); the martialblog entrypoint
   exits if `ADMIN_PASSWORD` is missing.
 - **`PUBLIC_URL` is not preset on GKE.** The `limesurvey_app` module call in
   `limesurvey.tf` does not forward a `service_url`, so `PUBLIC_URL` is only
   injected when you explicitly set it via `environment_variables` — do so
   once the external LoadBalancer IP or custom domain is known so absolute
   links resolve correctly.
-- **`application_version = "latest"` maps to a pinned base tag.** The
+- **`application_version = "latest"` maps to an exact release.** The
   Dockerfile keys the base image on an app-specific `LIMESURVEY_VERSION`
   build arg (not the generic `APP_VERSION`, which the Foundation injects into
   `build_args` and would otherwise clobber to `"latest"`); `"latest"` resolves
-  to `6-apache`.
+  to `6.17.18-261222-apache`.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -221,7 +223,7 @@ before assuming rolling updates are safe with `max_instance_count > 1`).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -242,7 +244,8 @@ using the forced `InnoDB` engine.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -261,7 +264,7 @@ add an entry to `gcs_volumes`. The actual survey upload/export tree lives on
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~limesurvey"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -295,7 +298,7 @@ enabled.
   addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -326,14 +329,17 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   the app user can connect, then shuts down the proxy sidecar via the
   `quitquitquit` admin endpoint (falling back to `SIGKILL`). The job is safe
   to re-run (`execute_on_apply = true`, `max_retries = 3`).
-- **First-boot auto-install (no separate migration job).** With the database
-  provisioned, the martialblog image's own entrypoint generates
-  `application/config/config.php` from the environment and runs LimeSurvey's
-  console installer / `updatedb` on first pod start, creating the schema in
-  the empty database using the forced `InnoDB` engine.
+- **Tables.** The `limesurvey-setup` job creates or updates them before the new version
+  serves. If that fails, the update stops and the running pod stays in place. A failed job's
+  pod may be gone; read its log in Logs Explorer.
+- **Visitor address.** With the default HTTPS address, LimeSurvey sees the visitor's address and a
+  forged `X-Forwarded-For` header has no effect. Without HTTPS it sees a cluster node's address, so
+  the lock after failed sign-ins affects all visitors together.
+- **Encryption key.** Kept in Secret Manager, the same for every pod. See
+  [encryption key](LimeSurvey_Common.md#3-encryption-key).
 - **Admin account.** The installer creates a super-admin with the fixed
   username `admin` (`ADMIN_NAME = "Administrator"`,
-  `ADMIN_EMAIL = admin@techequity.cloud`) and the generated `ADMIN_PASSWORD`
+  `ADMIN_EMAIL = admin@example.com`) and the generated `ADMIN_PASSWORD`
   secret. Retrieve it before first login.
 - **DB env-var aliasing on loopback.** The variant sets
   `db_user_env_var_name = "DB_USERNAME"`, `db_password_env_var_name =
@@ -378,7 +384,8 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `limesurvey` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `martialblog/limesurvey` base tag; `latest` resolves to the pinned `6-apache` tag via the app-specific `LIMESURVEY_VERSION` build arg. |
+| `accept_unreadable_encrypted_data` | `false` | Only for an update that stopped because the old encryption key is lost. See [encryption key](LimeSurvey_Common.md#3-encryption-key). |
+| `application_version` | `latest` | LimeSurvey release to run, as an exact tag of its image. `latest` means the tested release `6.17.18-261222-apache`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The tag is one of the martialblog/limesurvey image. A moving tag such as `6-apache` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -439,6 +446,8 @@ defaults.
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LIMESURVEY_ENCRYPTION_KEY`: the encrypted participant and response data of LimeSurvey (the secret holds encryptionnonce and encryptionsecretboxkey). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LIMESURVEY_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -471,6 +480,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

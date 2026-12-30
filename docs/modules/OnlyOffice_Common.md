@@ -28,7 +28,7 @@ platform guides ([OnlyOffice_GKE](OnlyOffice_GKE.md),
 | Container image | Builds a thin wrapper **FROM `onlyoffice/documentserver`** with a cloud entrypoint; the upstream image is mirrored into Artifact Registry, then rebuilt via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the supported engine (Document Server supports PostgreSQL 12+; MySQL is not supported) | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
-| Cache | Requires an **external Redis** (`REDIS_SERVER_HOST`) for shared editing/session state; the bundled RabbitMQ stays internal on localhost | §Redis in the platform guides |
+| Cache | None. The community edition keeps its editing state in memory; a Redis address is passed on but not used | §Redis in the platform guides |
 | Object storage | Declares one **Cloud Storage** bucket (`storage` suffix) | `storage_buckets` output |
 | Core settings | Sets the baseline Document Server environment: JWT signing, database type, WOPI disabled | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness/readiness probe targeting `/healthcheck` | §Observability in the platform guides |
@@ -89,7 +89,8 @@ installs its own schema (all tables) on first boot, so no migration step is run 
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -106,7 +107,7 @@ and Redis, leaving only RabbitMQ internal on localhost:
 - **Base image** — `FROM onlyoffice/documentserver:<pinned>`. Because the Foundation
   injects `APP_VERSION` into the build args and wins the merge, the Dockerfile derives
   its base tag from an app-specific `ONLYOFFICE_VERSION` build arg instead — an
-  `application_version` of `latest` is pinned to `8.3.3` at build time so the base tag
+  `application_version` of `latest` is pinned to `9.3.1` at build time so the base tag
   always resolves.
 - **Mirrored + rebuilt** — the upstream Docker Hub image is mirrored into Artifact
   Registry (`enable_image_mirroring = true`) and then rebuilt via Cloud Build as the
@@ -149,6 +150,11 @@ cleanly (no busybox graft is needed).
 
 `OnlyOffice_Common` establishes the baseline Document Server environment so the
 application comes up correctly on first boot:
+
+`rad-release.sh` notes the version of Document Server in the table `rad_release` of the site's database. The image drops
+its tables whenever a file on the container's own disk does not name the running version, which was so in every new
+container. The Dockerfile changes two lines of `run-document-server.sh`, so that the tables are made anew only after a real
+change of version; the build stops if those lines are not found.
 
 - **Database type** — `DB_TYPE = "postgres"`.
 - **JWT signing** — `JWT_ENABLED = "true"`, `JWT_HEADER = "Authorization"`,

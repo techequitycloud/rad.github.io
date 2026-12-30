@@ -84,14 +84,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Langfuse's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Langfuse and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Langfuse's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised Langfuse and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,8 +147,8 @@ deployment wires together a focused set of Google Cloud services:
 
 **Sensible defaults worth knowing up front:**
 
-- **Langfuse v2 (Postgres-only) is pinned.** The image is built `FROM langfuse/langfuse:2`
-  via the `LANGFUSE_VERSION` build ARG; `application_version = "latest"` resolves to `2`.
+- **Langfuse v2 (Postgres-only) is pinned.** The image is built `FROM langfuse/langfuse:2.95.11`
+  via the `LANGFUSE_VERSION` build ARG; `application_version = "latest"` resolves to `2.95.11`.
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared application
   layer; selecting any other engine breaks startup.
 - **`NEXTAUTH_SECRET` and `SALT` are generated automatically** and stored in Secret Manager,
@@ -158,8 +157,10 @@ deployment wires together a focused set of Google Cloud services:
 - **Prisma migrations run on every start.** The cloud entrypoint composes `DATABASE_URL` from
   the injected `DB_*` vars, then hands off to Langfuse's own startup, which runs
   `prisma migrate deploy`. The `db-init` job only creates the role and database.
-- **The first user to sign up becomes the owner.** `AUTH_DISABLE_SIGNUP = "false"` is injected;
-  there is no pre-seeded admin credential.
+- **Sign-up is closed and the administrator is created for you.** `registration_open = false`
+  sets `AUTH_DISABLE_SIGNUP = "true"`. At its first start Langfuse creates the account in
+  `admin_email` and an organization named Main. The password is in Secret Manager (output
+  `admin_password_secret`).
 - **Session affinity is `ClientIP` by default** so a client's requests reach the same pod.
 - **Minimum 1 replica is maintained** (GKE has no scale-to-zero); a PodDisruptionBudget keeps
   the service available through node upgrades.
@@ -206,7 +207,8 @@ applies its schema via `prisma migrate deploy` on start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=langfuse --database=langfuse --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password
@@ -255,7 +257,7 @@ default so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -288,9 +290,20 @@ Optional uptime checks and alert policies are available.
   written to Secret Manager. Changing `NEXTAUTH_SECRET` invalidates all active sessions; changing
   `SALT` permanently invalidates all existing API keys (SDK clients then get `401`). Only rotate
   during a planned maintenance window.
-- **First user is the owner.** On first visit, the Langfuse sign-up page creates the initial
-  account, which becomes the instance owner. After onboarding, set `AUTH_DISABLE_SIGNUP = "true"`
-  in `environment_variables` to prevent further self-service registration.
+- **First sign-in.** Langfuse creates the administrator at its first start, with an organization
+  named Main. Sign in with the address in `admin_email` (default `admin@example.com`) and the
+  generated password:
+  ```bash
+  gcloud secrets versions access latest --project "$PROJECT" --secret=<admin_password_secret output>
+  ```
+  Langfuse uses this password only when it creates the account. A password you change later in
+  Langfuse stays, and the secret then no longer matches it.
+- **Adding people.** Sign-up is closed (`registration_open = false`), and Langfuse cannot add a
+  person who has no account. Set `registration_open = true` and apply with **Update**, let the
+  person sign up, then set it back to `false`.
+- **Existing sites.** Accounts that exist keep working; only new sign-ups stop. At its next start
+  Langfuse also adds the administrator account and the organization Main. An account that already
+  has the address in `admin_email` keeps its password.
 - **External IP for ingestion.** The default `service_type = LoadBalancer` exposes an external IP
   so your LLM app's SDK clients can POST traces. Set `NEXTAUTH_URL` to the external URL after the
   LoadBalancer IP or custom domain is assigned:
@@ -337,14 +350,16 @@ with its standard behaviour and defaults.
 | `application_name` | `langfuse` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Langfuse Helpdesk` | Human-readable name shown in the Console. **Known clone-rot in source** (copied from a helpdesk app template) — override with `"Langfuse"` for a real deployment. |
 | `application_description` | `Langfuse Open-source Helpdesk on GKE Autopilot` | Brief description. Same clone-rot as `application_display_name` — override for a real deployment. |
-| `application_version` | `2` | Langfuse image tag. Pinned to the v2 (Postgres-only) line. |
+| `application_version` | `2.95.11` | Langfuse release to run, as an exact tag of its image. `latest` means the tested release `2.95.11`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `2` follows every new release without a test and is not recommended. |
+| `admin_email` | `admin@example.com` | Email address the administrator signs in with. Langfuse creates this account at its first start, with an organization named Main; the password is in Secret Manager (output admin_password_secret). An account that has this address already keeps its password. (e.g., 'you@example.com') |
+| `registration_open` | `false` | Whether visitors can create an account on Langfuse themselves. Default false: only the administrator has an account. Langfuse cannot add a person who has no account, so to add one, set this to true, let them sign up, and set it back. Accounts that exist keep working either way. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `custom` | Langfuse builds a thin wrapper image from `langfuse/langfuse:2`. |
+| `container_image_source` | `custom` | Langfuse builds a thin wrapper image from `langfuse/langfuse:2.95.11`. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "4Gi" }` | CPU/memory limits and requests; minimum 2 GiB memory. |
 | `min_instance_count` | `1` | Minimum replicas; GKE has no scale-to-zero. |
 | `max_instance_count` | `5` | Maximum replicas (HPA upper bound). |
@@ -357,7 +372,7 @@ with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings. Do not set `NEXTAUTH_SECRET`, `SALT`, or `DATABASE_URL` here. Set `AUTH_DISABLE_SIGNUP = "true"` here after onboarding. |
+| `environment_variables` | `{}` | Extra non-secret settings. Do not set `NEXTAUTH_SECRET`, `SALT`, or `DATABASE_URL` here. Open or close sign-up with `registration_open`, not with `AUTH_DISABLE_SIGNUP` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -369,7 +384,7 @@ with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `Deployment` (auto) | `Deployment` (default stateless) or `StatefulSet`. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client's requests reach the same pod. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -467,7 +482,10 @@ inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SALT`: the hashes of all API keys of Langfuse projects (an API key is accepted only when its hash made with this salt is the stored one). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -493,6 +511,9 @@ inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_
 | `enable_iap` | `false` | Require Google sign-in in front of Langfuse. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -530,6 +551,7 @@ explore the running resources.
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the administrator. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -559,13 +581,13 @@ explore the running resources.
 | `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all active sessions, forcing immediate re-login for everyone. |
 | `SALT` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently invalidates all existing API keys — every SDK client using them gets `401` until re-keyed. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all trace data. |
-| `application_version` | `2` (v2 line) | Critical | A v3 tag points the build at an image needing ClickHouse + Redis + S3 this module does not provision — the pod fails to start. |
+| `application_version` | `2.95.11` (v2 line) | Critical | Langfuse release to run, as an exact tag of its image. `latest` means the tested release `2.95.11`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `2` follows every new release without a test and is not recommended. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup fails the import job. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2Gi) | High | Below 2 GiB, Langfuse OOM-kills during first-boot migrations or under ingestion load. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, UI sessions can bounce between pods. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. Keeping 1 ensures ingestion is always available. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it is blocked by a plan-time validation guard. |
-| `AUTH_DISABLE_SIGNUP` (auto-injected `"false"`) | Disable after first owner | High | Leaving sign-up open lets anyone with the URL create an account. |
+| `registration_open` | `false`; `true` only while a person signs up | High | While it is `true`, anyone with the URL can create an account. |
 | `enable_iap` | only when SDK ingestion not needed | High | IAP blocks all unauthenticated requests, including SDK trace ingestion. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |

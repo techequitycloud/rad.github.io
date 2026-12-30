@@ -15,9 +15,9 @@ For the infrastructure that actually provisions and runs Uptime Kuma, see the pl
 
 | Area | Provided by UptimeKuma_Common | Where it surfaces |
 |---|---|---|
-| Container image | Builds a thin **custom** image `FROM louislam/uptime-kuma:<tag>` (tag `1`, the v1 stable line) via Cloud Build, patching SQLite's hardcoded journal mode for NFS safety (see §2), with Artifact Registry mirroring enabled | `container_image` output of the platform deployment |
+| Container image | Builds a thin **custom** image `FROM louislam/uptime-kuma:<tag>` (tag `1.23.17`, an exact release of the v1 stable line) via Cloud Build, patching SQLite's hardcoded journal mode for NFS safety (see §2), with Artifact Registry mirroring enabled | `container_image` output of the platform deployment |
 | Database engine | Fixes **`database_type = "NONE"`** — Uptime Kuma v1 uses an embedded SQLite database under `/app/data`; no Cloud SQL, no Auth Proxy | §Database in the platform guide |
-| Secrets | Exposes an **empty `secret_ids` map** — no application secrets exist; admin credentials live in the SQLite database | `secret_ids` output |
+| Secrets | One: `ADMIN_PASSWORD`, the generated first password of the user `admin`. All other credentials live in the SQLite database | `secret_ids`, `secret_values` and `admin_password_secret_id` outputs |
 | Object storage | Exposes an **empty `storage_buckets` list** — persistence comes from the Foundation's NFS volume, not GCS | `storage_buckets` output |
 | Initialization jobs | None by default — Uptime Kuma creates its SQLite schema on first boot; user-supplied jobs are passed through if provided | `initialization_jobs` in the config |
 | Container port | `3001` — Uptime Kuma's native listen port | Service and probe wiring |
@@ -29,7 +29,7 @@ For the infrastructure that actually provisions and runs Uptime Kuma, see the pl
 
 `UptimeKuma_Common` sets `image_source = "custom"` and a real `container_build_config` (`enabled = true`, `dockerfile_path = "Dockerfile"`, `context_path = "."`) pointing at `UptimeKuma_Common/scripts/Dockerfile`. That Dockerfile is a thin layer `FROM louislam/uptime-kuma:${APPLICATION_VERSION}` that source-patches one line: Uptime Kuma unconditionally sets `PRAGMA journal_mode = WAL` on every boot (hardcoded in `server/database.js`, not configurable via env var). WAL relies on shared-memory byte-range locking between the DB file and its `-wal` sidecar, which the NFS-backed `/app/data` volume this app uses for durability does not reliably provide — this combination has produced observed `SQLITE_CORRUPT` errors. The build patches the PRAGMA to `DELETE` mode instead, which only needs standard whole-file locking that NFS handles correctly (at the cost of an fsync per commit — an acceptable trade for a low-write monitoring app). The base image's own `ENTRYPOINT`/`CMD` are otherwise unchanged. `enable_image_mirroring = true` then pushes the built image into the project's Artifact Registry so production pulls never depend on Docker Hub availability or rate limits.
 
-The default `application_version` is `1` — the v1 stable line, which stores all state in embedded SQLite. Inspect the built/mirrored image:
+The default `application_version` is `1.23.17`, an exact release of the v1 stable line, which stores all state in embedded SQLite. Inspect the built/mirrored image:
 
 ```bash
 gcloud artifacts repositories list --project "$PROJECT" --location "$REGION"
@@ -39,14 +39,14 @@ gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/<repo>" \
 
 ---
 
-## 3. No database, no secrets
+## 3. No database, one secret
 
 Uptime Kuma v1 keeps everything — monitors, check history, notification settings, status pages, and the admin user — in an **embedded SQLite database** under `/app/data`. Consequently this layer:
 
 - fixes `database_type = "NONE"` and `enable_cloudsql_volume = false` (no Cloud SQL instance, no Auth Proxy sidecar, no `db-init` job);
-- outputs `secret_ids = {}` and `secret_values = {}` — there is nothing to create in Secret Manager. The only credential is the admin account you create interactively on first access, stored inside SQLite.
+- generates the first password of the user `admin`, keeps it in Secret Manager (output `admin_password_secret_id`), and passes it to the container as `ADMIN_PASSWORD` through `secret_ids` and `secret_values`. `scripts/first-admin.js` runs at every container start: if Uptime Kuma has no user yet, it runs Uptime Kuma on an address only the container can reach and creates the user. An existing user is never changed. If the answer is unclear, the container stops before the site is public.
 
-Confirm no app-specific secrets or SQL instances exist for the deployment:
+List the secret, and confirm that no SQL instance exists for the deployment:
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~uptimekuma"

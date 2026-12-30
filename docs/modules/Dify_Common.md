@@ -23,7 +23,7 @@ For the infrastructure that actually provisions and runs Dify, see the platform 
 | Area | Provided by Dify_Common | Where it surfaces |
 |---|---|---|
 | Application secret | Generates a 64-character `SECRET_KEY` and stores it in **Secret Manager** | Retrieved from Secret Manager; injected as `SECRET_KEY` into every pod/instance |
-| Container image | Sets `langgenius/dify-api` as the base image and wraps it with supervisord (API + Celery in one container) | `container_image` output of the platform deployment |
+| Container image | Sets `langgenius/dify-api` as the base image and wraps it with supervisord (API + Celery worker + Celery beat in one container) | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | pgvector extension | Enables the `vector` PostgreSQL extension so the Cloud SQL instance also serves as the vector store | `VECTOR_STORE=pgvector` with no separate vector database |
 | Database bootstrap | Defines the first-deploy job that creates the database user and database | `initialization_jobs` output |
@@ -74,7 +74,8 @@ The job uses the `postgres:15-alpine` image and is safe to re-run. Inspect the d
 directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -99,12 +100,16 @@ entrypoint applies several fixups before handing off to supervisord:
    a separate `web` service is deployed), `CONSOLE_WEB_URL`/`APP_WEB_URL` are overridden to that
    value so email links and OAuth redirects target the browser-facing frontend rather than the
    API service.
-4. supervisord then launches two processes in the same container:
+4. supervisord then launches three processes in the same container:
    - The gunicorn API server (`MODE=api`) on port 5001.
    - The Celery worker (`MODE=worker`) which drains the task queue from Redis.
+   - Celery beat (`MODE=beat`), the scheduler of Dify's periodic tasks (schedule triggers of
+     workflows, clean-up, dataset maintenance). Without it none of them runs.
 
-This co-located model means both the web API and the background worker are governed by the same
-Cloud Run or GKE scaling controls and share the same CPU/memory allocation.
+This co-located model means the web API, the background worker and the scheduler are governed by
+the same Cloud Run or GKE scaling controls and share the same CPU/memory allocation. Every
+container runs its own beat, so the application modules default `max_instance_count` to 1: with
+more containers each periodic task runs once per container.
 
 ---
 
@@ -114,7 +119,7 @@ Cloud Run or GKE scaling controls and share the same CPU/memory allocation.
 correctly on first boot:
 
 - **Process and binding** — `DIFY_BIND_ADDRESS=0.0.0.0`, `DIFY_PORT=5001`,
-  `SERVER_WORKER_AMOUNT=2`, `GUNICORN_TIMEOUT=360`.
+  `SERVER_WORKER_AMOUNT=2`, `SERVER_WORKER_CONNECTIONS=1000`, `GUNICORN_TIMEOUT=360`.
 - **Migrations** — `MIGRATION_ENABLED=true` causes Flask-Migrate to run on every startup,
   applying schema changes automatically when the version is upgraded.
 - **Database** — `DB_TYPE=postgresql`, `DB_USERNAME=$(DB_USER)`, `DB_DATABASE=$(DB_NAME)` are set

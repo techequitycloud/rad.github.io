@@ -80,7 +80,7 @@ If Focalboard runs in **a project RAD manages for you**, you have an option beyo
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy Focalboard, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -133,9 +133,8 @@ a focused set of Google Cloud services:
   is thin-wrapped and mirrored into Artifact Registry; `application_version` defaults to
   `7.11.4`, and `latest` maps to that pinned tag at build time (`latest` is not a
   published Focalboard tag).
-- **Native auth, first-user-is-owner.** `authMode = native` and public shared boards are
-  enabled; the first account registered via the UI becomes the workspace owner. There is
-  no pre-seeded admin.
+- **Native auth, first-user-is-owner.** The first account of a new site is created before the site
+  is public.
 
 ---
 
@@ -175,7 +174,8 @@ initialization Job creates the application database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -274,9 +274,8 @@ connection wiring.
 - **Health path.** Startup, liveness, and readiness probes target `/` — the web UI, which
   returns 200 once the server binds its port and completes migrations. Allow up to ~7–8
   minutes on first boot (60-second startup initial delay + a 15s×30 retry window).
-- **First-run setup.** Focalboard runs in `authMode = native`; open the service URL and
-  register the first account, which becomes the workspace owner. `enablePublicSharedBoards`
-  is on, so boards can be shared via public links.
+- **First-run setup.** `enablePublicSharedBoards` is on, so boards can be shared via public links.
+  The first account of a new site is created before the site is public.
 - **Attachments vs. data.** Board content lives in PostgreSQL; only uploaded files are
   written to the gcsfuse-mounted bucket at `/data`. If the bucket mount is missing,
   uploads fail but board editing still works.
@@ -302,6 +301,8 @@ specific to or notable for Focalboard are listed; every other input is inherited
 |---|---|---|
 | `application_name` | `focalboard` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `7.11.4` | Focalboard image tag; `latest` maps to the pinned `7.11.4` at build time. |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 | `display_name` | `Focalboard` | Human-readable name shown in the Console. |
 
 ### Group 4 — Runtime & Scaling
@@ -325,7 +326,7 @@ specific to or notable for Focalboard are listed; every other input is inherited
 | `database_type` | `POSTGRES_15` | Fixed — Focalboard requires PostgreSQL 15. |
 | `application_database_name` | `crappdb` | Cloud SQL database name, injected as `DB_NAME`. Immutable after first deploy. |
 | `application_database_user` | `crappuser` | Application DB user, injected as `DB_USER`. Password auto-generated in Secret Manager. |
-| `enable_auto_password_rotation` | `false` | Optional DB password rotation. |
+| `enable_auto_password_rotation` | `false` | Not supported by Focalboard, whose database user has a password of its own: leave it off. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -378,6 +379,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 

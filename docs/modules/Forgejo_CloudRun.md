@@ -82,7 +82,7 @@ If Forgejo runs in **a project RAD manages for you**, you have an option beyond 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy Forgejo, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -156,7 +156,16 @@ wires together a focused set of Google Cloud services:
   `GITEA__server__ROOT_URL` are not automatically synced to it — set
   `public_domain` (and optionally `public_url`) to the real external hostname so
   clone URLs and links resolve correctly.
-- **Self-registration is open by default** (`GITEA__service__DISABLE_REGISTRATION = "false"`).
+- **The first administrator is created before the site is public.** On a site
+  without any account, `scripts/first-admin.sh` creates `admin_username`
+  (default `siteadmin`) with the password from the Secret Manager secret that
+  ends in `-admin-password`. It never changes an account that exists. If the
+  accounts cannot be read, the web server does not start.
+- **Registration is closed on a new site**; an administrator adds accounts. An
+  existing site keeps its setting. The input `registration` decides:
+  `auto`, `open` or `closed`.
+  With `container_image_source = "prebuilt"` the script is missing: the first person
+  to register is administrator.
 - **Redis is provisioned but not actually wired into Forgejo's config.**
   `enable_redis = true` by default and the foundation injects `REDIS_HOST` /
   `REDIS_PORT` into the container, but `Forgejo_Common` sets no
@@ -171,7 +180,7 @@ wires together a focused set of Google Cloud services:
   build arg is `FORGEJO_VERSION`, not the generic `APP_VERSION` the foundation
   injects into `build_args` (and which would otherwise win the merge and
   resolve to `forgejo:latest`). `application_version = "latest"` maps to the
-  pinned tag `11` in `Forgejo_Common`'s config.
+  exact release `11.0.16` in `Forgejo_Common`'s config.
 
 ---
 
@@ -214,7 +223,8 @@ own schema on first container start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -231,7 +241,7 @@ application state lives — the container filesystem itself is ephemeral.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for NFS discovery/creation details.
@@ -264,6 +274,7 @@ built-in in-memory cache/session/queue defaults unless you add the matching
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -336,19 +347,7 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   skipped; the stock `forgejo/forgejo` entrypoint creates and migrates the
   schema in the empty database on first start, and applies further migrations
   on subsequent version upgrades.
-- **No admin account is created automatically.** No initialization job runs a
-  `forgejo admin user create` (or equivalent) step, and self-registration is
-  enabled (`GITEA__service__DISABLE_REGISTRATION = "false"`), so anyone who can
-  reach the service can create an account. Unlike GKE, Cloud Run has **no
-  equivalent to `kubectl exec`** into a running instance, so the operator-side
-  bootstrap options differ: either add a one-off entry to `initialization_jobs`
-  that runs the Forgejo/Gitea `admin user create` CLI against the same
-  database (image: the deployed Forgejo image; requires the DB env vars this
-  module already injects), or rely on Forgejo/Gitea's own first-user-becomes-
-  admin behaviour if applicable to the deployed version. TODO: confirm the
-  exact CLI invocation and whether the deployed Forgejo version still grants
-  admin rights to the first self-registered account before relying on either
-  path — this was not verified from this repository's source.
+- **The first administrator** is created by the start script on a site without any account (section 1).
 - **DB connection env-var wiring.** The foundation injects `DB_HOST` (the
   private IP by default, or the Cloud SQL Auth Proxy socket directory when
   `enable_cloudsql_volume = true`), `DB_NAME`, `DB_USER`, and the `DB_PASSWORD`
@@ -408,7 +407,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `forgejo` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Forgejo` | Human-readable name shown in the Console. |
 | `description` | `Forgejo - Self-hosted Git service and source-code hosting` | Service description. |
-| `application_version` | `11` | `codeberg.org/forgejo/forgejo` image tag, applied via the app-specific `FORGEJO_VERSION` build arg; `latest` maps to the pinned `11`. |
+| `application_version` | `11.0.16` | Forgejo release to run, as an exact tag of its image. `latest` means the tested release `11.0.16`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `11` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -442,10 +441,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | SMTP placeholders | Extra non-secret settings. Core `GITEA__*` values are set automatically — do not set `GITEA__database__*` or the auto-generated secret keys here. |
+| `environment_variables` | `{}` | Extra non-secret settings, for example `GITEA__mailer__ENABLED`, `GITEA__mailer__SMTP_ADDR` and `GITEA__mailer__FROM` for mail. Core `GITEA__*` values are set automatically — do not set `GITEA__database__*` or the auto-generated secret keys here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
 | `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN`; used to build clone URLs and links. Override in production. |
 | `public_url` | `""` → `http://<public_domain>/` | Sets `GITEA__server__ROOT_URL`. |
 
@@ -455,7 +457,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `SECRET_KEY`: the two-factor secrets of the users, the secrets of Actions and the credentials of mirrors and sign-in sources; `GITEA__security__SECRET_KEY`: the two-factor secrets of the users, the secrets of Actions and the credentials of mirrors and sign-in sources. They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "...", GITEA__security__SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -489,7 +494,7 @@ SQL. See [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Additional GCS buckets beyond the auto-provisioned (unused) data bucket. |
 | `enable_nfs` | `true` | NFS is on by default so repositories, LFS objects, and attachments persist. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container; sets `GITEA__server__APP_DATA_PATH`. Overrides `Forgejo_Common`'s own internal default of `/data`. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(auto-discover)_ | Target or name an existing/inline NFS server. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(auto-discover)_ | Target or name an existing/inline NFS server. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2); unused by Forgejo out of the box. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -497,8 +502,8 @@ SQL. See [App_CloudRun](App_CloudRun.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `forgejo` | Database name, injected as `GITEA__database__NAME`. Immutable after first deploy. |
-| `db_user` | `forgejo` | Database user, injected as `GITEA__database__USER`. Password auto-generated and aliased to `GITEA__database__PASSWD` (via a `main.tf`-level `db_password_env_var_name`, not a user-facing variable). |
+| `db_name` | `forgejo` | Database name, injected as `GITEA__database__NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `forgejo` | Database user, injected as `GITEA__database__USER`. Password auto-generated and aliased to `GITEA__database__PASSWD` (via a `main.tf`-level `db_password_env_var_name`, not a user-facing variable). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | The only engine `db-init.sh` supports — do not change. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `sql_instance_name` / `sql_instance_base_name` | _(auto-discover)_ | Target or name an existing/inline Cloud SQL instance. |
@@ -574,6 +579,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -587,19 +593,19 @@ the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | `db-init.sh` is `psql`-only; MySQL/`NONE` breaks database setup even though the variable metadata lists them. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all repositories, issues, and PRs stored against the old role. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY` / `INTERNAL_TOKEN` (auto-generated) | Never change | Critical | Rotating these invalidates 2FA/OAuth-encrypted data and Forgejo's own internal API auth, breaking Git and API operations. |
 | `enable_nfs` | `true` | Critical | Disabling it makes repositories, LFS objects, and attachments ephemeral — lost when the container instance is replaced. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_cloudsql_volume` | `false` (default) or `true` | High | Default connects over direct private-IP TCP requiring SSL — make sure `vpc_egress_setting` and firewall rules allow it. Setting `true` switches to the Unix socket; the entrypoint's SSL-mode selection assumes whichever mode is actually active. |
 | `public_domain` / `public_url` | Real external hostname | High | Defaults to `localhost` / `http://localhost/`, producing wrong Git clone URLs and broken links until overridden. |
-| `GITEA__service__DISABLE_REGISTRATION` (via `environment_variables`) | `true` for non-public instances | High | Self-registration is open by default and no admin account is auto-created — anyone reaching the service can sign up. |
+| `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
 | Initial admin account | Create manually post-deploy | High | No init job bootstraps an admin; Cloud Run has no `kubectl exec` equivalent, so recovery requires a one-off `initialization_jobs` entry or the CLI run against the same DB. |
 | `enable_iap` | only when Git CLI access is not needed | High | IAP requires an interactive Google sign-in that the `git` CLI cannot complete — clone/push over HTTPS breaks for all non-browser clients. |
 | `ingress_settings` | `all` | High | Setting to `internal` blocks all external Git clone/push and web access. |
 | `enable_redis` | `true`, but confirm it is actually needed | Medium | `REDIS_HOST`/`REDIS_PORT` are injected with no effect unless you also add the matching `GITEA__cache__*`/`GITEA__session__*` config — provisioning Redis capacity for no benefit otherwise. |
 | `max_instance_count` | `1` (default) | Medium | Raising it lets multiple instances share the same NFS-backed Git data directory and Postgres DB; multi-instance correctness for concurrent Git writes is not documented or tested here. |
-| `application_version` | `11` or a specific pinned tag | Medium | `latest` does not track upstream — the Dockerfile's `FORGEJO_VERSION` build arg maps `"latest"` to the pinned tag `11`, so a plain `latest` setting silently stays on that pin. |
+| `application_version` | `11.0.16` or another exact tag | Medium | Forgejo release to run, as an exact tag of its image. `latest` means the tested release `11.0.16`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `11` follows every new release without a test and is not recommended. |
 | `memory_limit` | `2Gi` | Medium | Minimum 512Mi; lower values risk OOM kills under concurrent repository operations. |
 | `storage_buckets` / `create_cloud_storage` | Leave as-is or set `create_cloud_storage = false` | Low | The default `data`-suffixed bucket is provisioned but unused by Forgejo (all app data lives on NFS/Postgres) — minor unnecessary cost if left enabled needlessly. |
 | Git-over-SSH | Not available on this platform | Low | Cloud Run exposes only the HTTP(S) port; `git+ssh://` clone URLs will not work regardless of configuration — use `https://`. |

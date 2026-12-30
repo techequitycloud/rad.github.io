@@ -89,8 +89,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Jellyfin's own nightly export covers its configuration, not your media files, which live on the NFS share and are not individually destroyed by this path — but copy out anything irreplaceable before deleting all the same.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -132,7 +131,7 @@ together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | .NET media server, 1 vCPU / 1 GiB by default, pinned to a single warm instance |
 | Persistence | Cloud Filestore (NFS) | The `/config` directory (SQLite databases, metadata, plugins) is on the NFS share by default; GCS FUSE only if NFS is turned off |
 | Database | Internal SQLite (embedded) | No Cloud SQL — Jellyfin keeps all state in SQLite files under `/config` |
-| Secrets | Secret Manager | Optional auto-generated API key; no mandatory cryptographic secrets |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin`; optional API key |
 | Ingress | Cloud Run URL / Cloud Load Balancing | `internal` by default; optional external HTTPS load balancer + custom domain |
 | Image delivery | Artifact Registry | The `jellyfin/jellyfin` image is mirrored in before deployment |
 
@@ -146,13 +145,14 @@ together a focused set of Google Cloud services:
   backed by the shared **NFS** volume (`enable_nfs = true`, `nfs_mount_path = /config`).
   Keep NFS on: with it off, `/config` falls back to a GCS FUSE bucket, which cannot
   host SQLite (no POSIX locking). Without a persistent `/config`, every new
-  revision starts with an empty library and re-runs the first-run wizard.
+  revision starts as a new, empty server with a new `admin` account.
 - **The container listens on port 8096.** Cloud Run routes HTTP traffic to Jellyfin's
-  default web/API port. The web UI and first-run setup wizard are served at `/web`
-  (and `/`); `GET /health` returns `Healthy` (200, unauthenticated).
-- **There are no default credentials.** On first access the setup wizard walks you
-  through creating the administrator account and adding media libraries. Nothing is
-  usable until that account exists.
+  default web/API port. The web UI is served at `/web` (and
+  `/`); `GET /health` returns `Healthy` (200, unauthenticated).
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. An existing site keeps its
+  accounts and passwords; for it, that secret is not used.
 - **A single warm instance is the default.** `min_instance_count = 1` keeps the media
   server warm (avoiding cold-start latency mid-stream) and `max_instance_count = 1`
   keeps a single shared SQLite library on a single volume. **Do not run multiple
@@ -163,8 +163,17 @@ together a focused set of Google Cloud services:
   concurrent streams. For a real media library, deploy [Jellyfin_GKE](Jellyfin_GKE.md)
   with a block PVC.
 - **API-key auth is optional and off by default.** `enable_api_key = false`. Primary
-  authentication is the wizard-created admin account; per-application API keys are
+  authentication is by user account and password; per-application API keys are
   created in-app under **Dashboard → API Keys**.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 > **Cloud Run vs GKE — pick the right home for your library.**
 > **Cloud Run (this module)** mounts `/config` from the shared NFS volume. It is
@@ -240,18 +249,17 @@ cannot share a mount path and GCS FUSE cannot host SQLite. The bucket is
 
 See [App_CloudRun](App_CloudRun.md) for GCS FUSE mount options and CMEK.
 
-### D. First-run setup & the media library
+### D. First sign-in & the media library
 
-On first access Jellyfin serves an interactive **setup wizard** at `/web` (and `/`)
-that creates the administrator account, sets the preferred language, and lets you
-add media libraries (Movies, TV, Music, Photos). Nothing is authenticated or usable
-until you complete the wizard — there are no default credentials.
+The setup wizard is already complete when Jellyfin opens. Sign in at `/web` (or `/`) as
+`admin` with the password from the secret named in the output `admin_password_secret`, change it, and add
+the media libraries (Movies, TV, Music, Photos) in the **Dashboard**.
 
 Media libraries point at paths inside the container. On Cloud Run, media is served
 from the mounted `/config` volume or additional GCS FUSE mounts; for large media
 libraries prefer the GKE variant with block or NFS storage.
 
-- **Reach the wizard / web UI:**
+- **Reach the web UI:**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)'
@@ -260,19 +268,21 @@ libraries prefer the GKE variant with block or NFS storage.
 
 ### E. Secret Manager & the optional API key
 
-Jellyfin requires **no mandatory cryptographic secrets** — there is no encryption
-key, JWT, or master password to manage. When `enable_api_key = true`, the module
+The module always generates one secret: the password of the first administrator
+(`secret-<prefix>-<app>-admin-password`, output `admin_password_secret`). It is read
+only while the site has no administrator: changing the secret does not change the
+password in Jellyfin, and a password changed in Jellyfin is not written back. There is no
+encryption key or JWT to manage. When `enable_api_key = true`, the module
 generates a 32-character random value and stores it in Secret Manager as
 `secret-<prefix>-<app>-api-key`. **Known bug:** `Jellyfin_Common`'s `secret_ids`
 output maps this value to the env-var key `QDRANT__SERVICE__API_KEY` — a
 copy-paste leftover from the Qdrant_Common module the Jellyfin module was cloned
 from — and `Jellyfin_CloudRun` forwards it unchanged via `module_secret_env_vars`.
-Jellyfin has no mechanism to read an API key from any environment variable (its
-Dockerfile is an unmodified thin wrapper with no custom entrypoint to consume
-one), so today `enable_api_key = true` only creates an orphaned Secret Manager
+Jellyfin has no mechanism to read an API key from any environment variable (the
+module's entrypoint script does not use one either), so today `enable_api_key = true` only creates an orphaned Secret Manager
 secret — it does **not** let external callers authenticate. The only way to get a
 usable API key is in-app under **Dashboard → API Keys**; primary auth remains the
-wizard admin account.
+user accounts.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -318,19 +328,19 @@ with optional uptime checks and alert policies.
 - **No initialization Job.** Jellyfin needs no `db-init` step — it creates and
   migrates its own SQLite databases under `/config` the first time it starts. Leave
   `initialization_jobs` empty unless you have custom data-loading tasks.
-- **First-run wizard creates the admin.** The `/web` setup wizard walks you through
-  creating the administrator account and adding libraries. Until it is completed the
-  server has no users and no content.
+- **First sign-in.** Sign in as `admin` with the generated password, change it, and add
+  the libraries. If the container cannot tell whether there is an administrator, it stops
+  and starts again instead of opening the site.
 - **`/config` is the single source of truth — persist it.** All library state is on
   the NFS-backed `/config` volume. Turning NFS off moves `/config` onto GCS FUSE,
   which cannot host SQLite; deleting the share wipes the library, plugins, and users.
   Keep Cloud Run to light/demo use and move a real library to the GKE block-PVC
   variant.
 - **Custom image is a thin wrapper.** The Dockerfile is
-  `ARG JELLYFIN_VERSION=10.10.3` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, so
+  `ARG JELLYFIN_VERSION=10.10.7` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, so
   `image_source = "custom"` and the Foundation mirrors it into Artifact Registry
   (`enable_image_mirroring = true`). `application_version = "latest"` resolves to the
-  pinned `10.10.3` via the app-specific `JELLYFIN_VERSION` build arg — it is **not**
+  pinned `10.10.7` via the app-specific `JELLYFIN_VERSION` build arg — it is **not**
   overwritten by the Foundation's generic `APP_VERSION` injection.
 - **Health path.** Startup and liveness probes target `GET /health`, which returns
   `Healthy` (200) without authentication once the server is ready. The startup probe
@@ -376,8 +386,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `jellyfin` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Jellyfin Media Server` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Jellyfin image tag; `latest` pins to `10.10.3` via the `JELLYFIN_VERSION` build arg. |
+| `application_version` | `latest` | Jellyfin image tag; `latest` pins to `10.10.7` via the `JELLYFIN_VERSION` build arg. |
 | `enable_api_key` | `false` | Generate a random API key in Secret Manager. Recommended for any deployment reachable outside the VPC. |
+
+> **Before the update to 10.10.7.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version 10.10.3 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "10.10.3"` and restore
+> that backup into it. This way back has not been tried.
 
 ### Group 4 — Runtime & Scaling
 
@@ -419,9 +434,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC) of the `/config` bucket. |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC): starts the job `SERVICE-files-export`, which archives the `/config` folder on the shared disk (with a checked copy of every SQLite file) to `backups/backup-<time>.tar.gz` in the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a `/config` snapshot on deploy (`tar` default). |
+| `enable_backup_import` / `backup_source` / `backup_format` | restore options | Restore an archive of the files backup into a **new** site whose `/config` folder holds no files (`backup_source = "gcs"`, archive named by `backup_file`); see [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -518,6 +533,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 
 ---
 
@@ -532,7 +548,7 @@ running resources.
 |---|---|---|---|
 | `enable_nfs` | `true` (the default) | Critical | The NFS share holds `/config` — the SQLite library, users, and metadata. Turning it off moves `/config` onto GCS FUSE, which cannot host SQLite; removing the share wipes the entire server. |
 | `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite file and corrupt the library. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring into a new site | Critical | On a site whose `/config` folder already holds files, or without a valid archive in `backup_file`, the import job fails and the update with it; nothing is changed. |
 | `execution_environment` | `gen2` | High | Gen1 cannot mount NFS or GCS FUSE, so `/config` never persists. |
 | `min_instance_count` | `1` | High | Scale-to-zero cold-starts interrupt in-progress streams and re-load the library. |
 | `memory_limit` | `1Gi` (raise for large libraries) | High | Too little memory OOM-kills the server while scanning or transcoding a large library. |
@@ -541,7 +557,7 @@ running resources.
 | `enable_api_key` | Leave `false`; not currently functional | Medium | The generated secret is injected as `QDRANT__SERVICE__API_KEY` (a Qdrant_Common copy-paste leftover) — Jellyfin never reads it, so it only creates an orphaned Secret Manager secret. Create API keys in-app under Dashboard → API Keys instead. |
 | `ingress_settings` | `internal` unless public | Medium | `all` exposes the media server to the internet — pair with IAP or Cloud Armor. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short to recover an older library snapshot. |
-| First-run wizard | Complete immediately | Medium | An un-configured server has no admin; anyone who reaches it can claim the admin account. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Jellyfin. |
 
 ---
 

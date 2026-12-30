@@ -99,7 +99,8 @@ Two initialization Jobs run on first deploy, in dependency order:
 Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -136,7 +137,7 @@ application comes up correctly on first boot:
   Proxy sidecar loopback is already plaintext).
 - **`DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_EMAIL`** — plain,
   non-sensitive settings consumed by the `create-superuser` job (default
-  `admin` / `admin@techequity.cloud`).
+  `admin` / `admin@example.com`).
 
 ---
 

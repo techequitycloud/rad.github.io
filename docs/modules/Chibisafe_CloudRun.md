@@ -18,7 +18,7 @@ chibisafe-server backend, a Next.js front-end and a Caddy reverse proxy); this
 module combines them into one custom-built image.
 
 > **Status:** the full-stack image has not yet been built or deployed, so the
-> behaviour below is described from the module source and upstream's `v6.5.5`
+> behaviour below is described from the module source and upstream's `v6.7.0`
 > release, not verified live.
 
 This guide focuses on the cloud services Chibisafe uses and how to explore and
@@ -91,11 +91,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -139,7 +140,7 @@ Google Cloud services:
 | Compute | Cloud Run v2 | Full-stack custom-built image (Caddy on port 8000 → backend + Next.js front-end on loopback); 1 vCPU / 1 GiB by default; `min=max=1` (single instance) |
 | Database | None | Chibisafe keeps its SQLite database, uploads, and logs on the mounted volume — no Cloud SQL instance is created |
 | Persistent storage | Cloud Storage (GCS Fuse) | A `storage` bucket is always provisioned and mounted at `/data` via GCS Fuse (requires `gen2`); **not** a durable block device |
-| Secrets | Secret Manager | Optional `ADMIN_PASSWORD` (gated by `enable_api_key`, off by default) |
+| Secrets | Secret Manager | `ADMIN_PASSWORD`, the first password of `admin` (gated by `enable_api_key`, on by default) |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, public by default (`ingress_settings = "all"`) |
 
 **Sensible defaults worth knowing up front:**
@@ -162,7 +163,7 @@ Google Cloud services:
   `chibisafe/chibisafe` Next.js front-end (`/opt/chibisafe-web`) and a static
   Caddy `2.11.4` binary, and reads its own `CHIBISAFE_VERSION` build arg (not
   the generic `APP_VERSION` the Foundation injects; one tag pins backend and
-  front-end); `application_version = "latest"` is pinned to `v6.5.5` at build
+  front-end); `application_version = "latest"` is pinned to `v6.7.0` at build
   time.
 - **No Redis, ever.** The module mirrors an `enable_redis` variable (default
   `true`) for Foundation-convention parity, but `main.tf` always forwards
@@ -176,11 +177,11 @@ Google Cloud services:
   swept up in a fleet-wide bug where copy-pasted "database workload"
   boilerplate defaulted `ingress_settings` to `"internal"`; the current source
   confirms the default here is correctly `"all"`.)
-- **Admin password.** Chibisafe's first-run owner account is `admin`. With
+- **Admin password.** Chibisafe's owner account is `admin`. With
   `enable_api_key = true` (this module's default, and required by a plan-time
   guardrail when `ingress_settings = "all"`) its password is a random
   `ADMIN_PASSWORD` from Secret Manager; otherwise it is the well-known upstream
-  default `admin` — change it immediately after first login.
+  default `admin`.
 - **Health path is `/api/health`.** This module's `startup_probe` /
   `liveness_probe` target `/api/health` through the in-container Caddy proxy:
   a literal, unauthenticated `200 {"status":"yes"}` that proves the proxy and
@@ -193,6 +194,15 @@ Google Cloud services:
   `/app/database`, `/app/uploads`, and `/app/logs` directories into
   subdirectories of the single GCS Fuse volume (`/data`), migrating any
   image-seeded contents on first boot.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -240,14 +250,12 @@ options.
 
 ### C. Secret Manager
 
-Chibisafe generates **no secrets by default**. The only optional secret is a
-random admin password, gated by `enable_api_key` (default `true` in this
-module): when
-enabled, a 24-character random value is stored in Secret Manager (name suffix
-`api-key`) and injected as the `ADMIN_PASSWORD` environment variable through
-the standard Cloud Run Secret Manager reference path — Chibisafe's backend
-seeds its first-run admin account from this value instead of the well-known
-upstream default.
+Chibisafe has one generated secret, a random admin password, gated by
+`enable_api_key` (default `true`): a 24-character random value is stored in
+Secret Manager (name suffix `api-key`) and injected as the `ADMIN_PASSWORD`
+environment variable through the standard Cloud Run Secret Manager reference
+path — Chibisafe's backend uses it for the owner account `admin` instead of the
+well-known upstream default.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -306,10 +314,11 @@ Monitoring. Optional uptime checks and alert policies are disabled by default
   directories are left alone. The same entrypoint script is shared with the
   GKE variant, which mounts a block PVC at the same path instead.
 - **Admin account.** On first boot the backend creates the owner account
-  `admin`. If `enable_api_key = true` (the default), a random value is
-  generated and injected as `ADMIN_PASSWORD`, which the backend uses as that
-  account's password instead of the well-known upstream default (`admin`);
-  otherwise log in with `admin`/`admin` and change it immediately.
+  `admin`. With `enable_api_key = true` (the default), its password is the
+  generated `ADMIN_PASSWORD`; with `false` it is the well-known upstream
+  default (`admin`), so change it immediately. On an existing site the password
+  is replaced at container start only while `admin` still works; a password you
+  chose is never changed.
   `ADMIN_PASSWORD` is passed only to the backend process — the entrypoint
   strips it from the front-end's and Caddy's environment.
 - **No DB env-var aliasing.** `database_type = NONE` — there is no
@@ -328,7 +337,7 @@ Monitoring. Optional uptime checks and alert policies are disabled by default
   and the container exits with status 1, so Cloud Run restarts it (chosen over
   supervisord, which would keep a container looking healthy with a dead
   front-end).
-- **Routing** (upstream's `v6.5.5` Caddyfile, same order): any path naming a
+- **Routing** (upstream's `v6.7.0` Caddyfile, same order): any path naming a
   file under `/data/uploads` is served directly by Caddy (the backend does not
   serve uploads in production); `/api/*` → backend (the REST API — see the
   `api_url` output); `/docs*` → backend (the Scalar OpenAPI reference);
@@ -413,8 +422,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `chibisafe` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Chibisafe` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | `chibisafe/chibisafe-server` image tag; `latest` is pinned to `v6.5.5` at build time via the app-specific `CHIBISAFE_VERSION` build arg. |
-| `enable_api_key` | `true` | Generates a random 24-char value in Secret Manager, injected as `ADMIN_PASSWORD`, seeding the first-run admin credential instead of the upstream default. |
+| `application_version` | `latest` | `chibisafe/chibisafe-server` image tag; `latest` is pinned to `v6.7.0` at build time via the app-specific `CHIBISAFE_VERSION` build arg. |
+| `enable_api_key` | `true` | Generates a random 24-char value in Secret Manager, injected as `ADMIN_PASSWORD`, the first password of `admin` instead of the upstream default. On an existing site it replaces the password only while the upstream default still works. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -424,6 +433,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `1000m` | 1 vCPU default. |
 | `memory_limit` | `1Gi` | 1 GiB default. Description text mentions "vector indexes"/"collections" — a copy-paste artifact from a vector-DB module; ignore the wording, the default is fine. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | Keep at 1 — Chibisafe is a single-writer SQLite app on one GCS Fuse mount. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `container_port` | `8000` | The Caddy proxy's port. Live (see §3) — changes both the Cloud Run route and the injected `PORT` env var. Must not be `18000`/`18001`. |
 | `execution_environment` | `gen2` | Required for the GCS Fuse `/data` mount. |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -457,9 +467,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no Cloud SQL database, the job `SERVICE-files-export` archives the `/data` folder on the shared disk (with a checked copy of every SQLite file) and copies the bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a files archive on deploy, into a new site only and from the backups bucket only — see [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -565,7 +575,7 @@ the running resources.
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
 
-Note the absence of an output for the optional `enable_api_key` secret — unlike
+Note the absence of an output for the admin-password secret — unlike
 `Chibisafe_GKE` (which exposes `chibisafe_api_key_secret_id`), this module does
 not surface the generated secret's name; find it via `gcloud secrets list
 --filter="name~chibisafe"`.

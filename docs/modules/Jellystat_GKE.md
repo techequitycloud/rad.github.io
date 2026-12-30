@@ -92,8 +92,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Jellystat's own nightly export of its database is kept in that bucket; for a default install this is the only copy of your viewing-history data worth keeping.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -136,7 +135,7 @@ focused set of Google Cloud services:
 | Compute | GKE Autopilot | Node.js pod, 1 vCPU / 1 GiB by default, horizontally autoscaled |
 | Database | Cloud SQL for PostgreSQL 15 | Required — non-standard `POSTGRES_*` env var names |
 | Object storage | Cloud Storage | A small optional `backups` bucket for database export archives |
-| Secrets | Secret Manager | Auto-generated `JWT_SECRET`; database password |
+| Secrets | Secret Manager | Auto-generated `JWT_SECRET` and setup password; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer by default, optional custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -157,6 +156,10 @@ focused set of Google Cloud services:
   URL baked into its own boot-time config, so a reserved IP is unnecessary —
   this also conserves the project's limited static-IP quota.
 - **`JWT_SECRET` is generated automatically** and stored in Secret Manager.
+- **A password protects the setup page.** Until Jellystat has an account and a
+  connected media server, the browser asks for the user name `setup` and a
+  generated password (output `setup_password_secret`). A site that is already
+  set up does not ask.
 - **No Redis support.** Jellystat has no native Redis integration.
 - **No environment variable pairs Jellystat with a Jellyfin server.** The
   Jellyfin connection (server URL + API key) is entered entirely through
@@ -200,7 +203,8 @@ startup.
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage
@@ -215,9 +219,9 @@ Jellystat's own database export/backup archive feature.
 
 ### D. Secret Manager
 
-One cryptographic secret is generated automatically: `JWT_SECRET`, used to
-sign Jellystat session/auth tokens. The database password is managed
-separately by the foundation.
+Two secrets are generated automatically: `JWT_SECRET`, used to sign Jellystat
+session/auth tokens, and the setup password (output `setup_password_secret`).
+The database password is managed separately by the foundation.
 
 - **CLI:**
   ```bash
@@ -264,17 +268,20 @@ Monitoring, with optional uptime checks and alert policies.
   companion Jellyfin server's URL or API key; the pairing is entirely
   UI-driven:
   1. Open the deployed Jellystat URL (the Service's external IP, or your
-     custom domain) and create the first admin account.
+     custom domain). The browser asks for a user name and a password: enter
+     `setup` and the password from the secret named by the output
+     `setup_password_secret`. Then create the first admin account.
   2. In your Jellyfin server's own Dashboard → API Keys, generate a new API
      key for Jellystat.
   3. In Jellystat's settings, enter your Jellyfin server's URL and paste in
-     that API key.
+     that API key. From now on the setup password is no longer asked, and
+     Jellystat's own sign-in protects the site.
   If you don't already have a Jellyfin server deployed, deploy one first with
   the sibling **Jellyfin_GKE** module (or **Jellyfin_CloudRun**).
 - **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
   ```
 
 ---
@@ -365,6 +372,7 @@ behaviour.
 | `kubernetes_ready` | Whether the Kubernetes provider connection succeeded. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `setup_password_secret` | Secret Manager secret with the setup password. The browser asks for it (user name `setup`) until Jellystat is set up. |
 
 ---
 
@@ -379,6 +387,7 @@ behaviour.
 | `JWT_SECRET` (auto-generated) | Only rotate deliberately | Medium | Rotating it invalidates all active sessions but causes no data loss. |
 | `container_port` | `3000` (informational) | Low | Jellystat's server hardcodes port 3000 regardless of this variable's value. |
 | Jellyfin URL/API key pairing | Manual, post-deploy | High | There is no environment variable for this — skipping the manual UI step leaves Jellystat showing no data even though the deployment is healthy. |
+| `NODE_OPTIONS` in `environment_variables` | Leave unset, or add your own options | Low | The module adds its setup password check through `NODE_OPTIONS`; your options are kept and added to it. |
 | `service_type` | `LoadBalancer` | Medium | Overriding to `ClusterIP` makes the browser UI unreachable without a separate ingress path. |
 | `startup_probe_config`/`health_check_config` path | `/auth/isConfigured` | High | Pointing probes at an authenticated endpoint causes 401/403 and the pod never becomes Ready. |
 | `enable_redis` | leave `false` | Low | Jellystat has no Redis integration; setting `true` has no effect. |

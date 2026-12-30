@@ -22,6 +22,15 @@ Authorization, VPC Service Controls, backups, and the deployment lifecycle —
 refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than
 repeating them here.
 
+> **With the default settings, NetBox runs its background jobs only while somebody uses the site.** Cloud Run
+> gives the container CPU only while it answers a request, and stops it when nobody visits. NetBox's RQ worker
+> (scripts, reports, webhooks, the housekeeping jobs) runs inside the web container and stands still in
+> between. To keep them running, set both `min_instance_count = 1` and `cpu_always_allocated = true`. Then one
+> instance runs and is billed all the time: about $105 a month for 2 CPUs and 2 GiB (list price, calculated,
+> not taken from a bill). This follows from how Cloud Run bills and from where the worker runs in this module;
+> it was measured on Zammad on 25 December 2026 (a job due every 30 seconds had not run for 11 minutes), not
+> on this app.
+
 ---
 
 ## What Netbox costs on RAD, and how that compares
@@ -90,11 +99,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Netbox and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Netbox and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -141,7 +150,7 @@ set of Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — NetBox does not support MySQL or SQLite in production |
 | Object storage | Cloud Storage (GCS Fuse) | A `media` bucket mounted at `/etc/netbox/media`, NetBox's real `MEDIA_ROOT` |
 | Cache & queue | Redis (mandatory) | Task queue (`REDIS_DATABASE=0`) and cache (`REDIS_CACHE_DATABASE=1`) on separate logical databases; defaults to the NFS server IP |
-| Secrets | Secret Manager | Auto-generated `SECRET_KEY` and `SUPERUSER_PASSWORD`; database password |
+| Secrets | Secret Manager | Auto-generated `SECRET_KEY`, `SUPERUSER_PASSWORD` and `API_TOKEN_PEPPER_1`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -170,6 +179,8 @@ set of Google Cloud services:
 - **The container runs as root** (uid 0 / gid 0) — the official
   `netboxcommunity/netbox` image sets no `USER`. This is intentional and
   matches upstream; the GCS Fuse mount is pinned to `uid=0`/`gid=0` accordingly.
+- **API tokens work from the start.** NetBox needs a key of its own for them
+  (`API_TOKEN_PEPPER_1`, generated automatically). Every API token stops working when it changes.
 - **`SECRET_KEY` and `SUPERUSER_PASSWORD` are generated automatically** and
   stored in Secret Manager. `SECRET_KEY` must be at least 50 characters (NetBox
   enforces this); it is generated at 64.
@@ -180,6 +191,15 @@ set of Google Cloud services:
   before exposing a production instance to the internet.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+databases 0 and 1, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -217,7 +237,8 @@ Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -250,6 +271,7 @@ cache.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> -n 0 llen rq:queue:default   # inspect the RQ default queue depth
   # Confirm the resolved Redis host in the running revision:
@@ -418,7 +440,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings. Do not set `SECRET_KEY`, `SUPERUSER_PASSWORD`, or `DB_*` here — they're injected automatically. |
+| `environment_variables` | `{}` | Extra non-secret settings. Do not set `SECRET_KEY`, `SUPERUSER_PASSWORD`, `API_TOKEN_PEPPER_1` or `DB_*` here — they're injected automatically. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -429,7 +451,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `API_TOKEN_PEPPER_1`: a check value of every API token of version 2, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { API_TOKEN_PEPPER_1 = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -470,8 +495,8 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed; NetBox requires PostgreSQL 14+. |
-| `db_name` | `netbox` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `netbox` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `netbox` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `netbox` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -547,6 +572,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_user, default admin). |
 
 ---
 
@@ -562,8 +588,8 @@ running resources.
 | `gcs_volumes` mount path (auto-set to `/etc/netbox/media`) | Never override to a different path unless you've confirmed NetBox's real `MEDIA_ROOT` | Critical | A wrong mount path leaves uploads on the ephemeral container filesystem — they read back fine immediately, but are silently lost on every restart with no error. This exact bug was found and fixed on this module's earlier `/opt/netbox/netbox/media` mount. |
 | `SECRET_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all active sessions and signed cookies; NetBox also enforces a minimum 50-character length. |
 | `SUPERUSER_PASSWORD` (auto-generated) | Rotate via the NetBox UI, not by regenerating the secret | Medium | Regenerating the Secret Manager value does not retroactively change the already-created admin account's password. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` | `true` (mandatory) | Critical | NetBox's background task system (webhooks, reports, scripts, scheduled jobs) and its cache layer do not function without Redis — there is no fallback mode. |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but NFS is off and no host is set, the Redis connection is blank and background processing silently never runs. |
 | `REDIS_DATABASE` / `REDIS_CACHE_DATABASE` | Keep separate (`0` / `1`) | High | Sharing one logical Redis database risks losing queued background tasks during a cache flush, per NetBox's own documentation. |

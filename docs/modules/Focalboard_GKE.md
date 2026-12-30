@@ -81,7 +81,7 @@ If Focalboard runs in **a project RAD manages for you**, you have an option beyo
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$423 a month of keeping it running.** Deploy Focalboard, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -141,10 +141,11 @@ focused set of Google Cloud services:
 - **No separate migration job.** Focalboard runs its own schema migrations on boot
   as the application database user (see `Focalboard_Common/main.tf`); the `db-init`
   job only creates the database, role, and grants.
-- **`FOCALBOARD_ADMIN_PASSWORD` is generated automatically** and stored in Secret
-  Manager, injected as a container secret env var — see the caveat in
-  [Section 3](#3-focalboard-application-behaviour) about whether the Focalboard
-  server itself consumes it.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. After that, Focalboard accepts new
+  people only with an invitation link.
 - **The service URL is filled in automatically.** The entrypoint's `serverRoot`
   falls back through `FOCALBOARD_SERVER_ROOT` → `CLOUDRUN_SERVICE_URL` →
   `GKE_SERVICE_URL` → `http://localhost:8000`; App_GKE injects `GKE_SERVICE_URL`
@@ -191,7 +192,8 @@ role, and grants — Focalboard's own binary then runs schema migrations on boot
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -213,11 +215,27 @@ double-mount, since gcsfuse can corrupt Focalboard's index/media files).
   kubectl get pvc -n "$NAMESPACE"
   kubectl describe pvc -n "$NAMESPACE" <pvc-name>
   gcloud storage buckets list --project "$PROJECT" --filter="name~focalboard"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_GKE](App_GKE.md) Group 7 (StatefulSet/PVC), Group 13 (NFS), and Group 14
 (Cloud Storage/GCS Fuse) for the general mechanics and CMEK options.
+
+**The PVC is in the scheduled backup.** Before, the backup held the database, the NFS
+share and the bucket, but not the PVC at `/data`, where the board attachments are. There
+is one schedule, the CronJob `SERVICE-files-export`. It runs the database backup first
+(a job `SERVICE-files-database`), then takes a snapshot of the disk and archives it. One
+run writes a pair of archives with the same name: `backups/backup-TIME.tar.gz` (the
+database, and the NFS share, which Focalboard does not use) and
+`disk-backups/backup-TIME.tar.gz` (the PVC: the attachments). The CronJob
+`SERVICE-db-export` stays, suspended (`kubectl get cronjob` shows `SUSPEND True`); a job
+made from it by hand backs up the database only. To back up now: `kubectl create job
+NAME --from=cronjob/SERVICE-files-export`. Old archives are removed as a pair. A restore
+into a new site needs both archives in its backups bucket: the pod's first step
+`files-import` restores the disk from the archive of the same name, and the pod does not
+start if that archive is missing. The `storage` bucket is copied to `files/` of the
+backups bucket by the same run. See [App_GKE](App_GKE.md), Group 17. Proven live on
+Vaultwarden; not run on Focalboard.
 
 ### D. Secret Manager
 
@@ -245,7 +263,7 @@ redeploys) with a Kubernetes Ingress for custom domain routing enabled
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -280,15 +298,6 @@ Monitoring. Optional uptime checks and alert policies are available
   its own schema migrations on boot; no Postgres extensions are required." The
   application user needs full ownership of the `public` schema for this to work,
   which `db-init.sh` grants.
-- **Admin account — TODO: not fully confirmed from source.** A `FOCALBOARD_ADMIN_
-  PASSWORD` secret is generated and injected as a container secret env var, but the
-  `entrypoint.sh` script does **not** reference it when writing `config.json`
-  (`authMode` is set to `"native"`). It could not be confirmed from this module's
-  source whether the upstream Focalboard binary itself consumes
-  `FOCALBOARD_ADMIN_PASSWORD` to bootstrap an admin account, or whether (as is
-  common for Focalboard's native auth) the first user to register through the UI
-  simply becomes the workspace admin. Retrieve the secret and try it against the
-  first login; if it doesn't apply, register the first account through the UI.
 - **DB env-var wiring.** `entrypoint.sh` builds a single libpq keyword DSN
   (`dbconfig` in `config.json`) from the Foundation-injected `DB_HOST`/`DB_IP`/
   `DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD`, branching on the *resolved* host:
@@ -346,6 +355,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `focalboard` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `7.11.4` | `mattermost/focalboard` image tag used as the custom-build base. Increment to trigger a rebuild; `latest` is pinned to `7.11.4` at build time (not a published upstream tag). |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -436,6 +447,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -456,7 +468,7 @@ locate and explore the running resources.
 | `stateful_pvc_mount_path` | `/data` (must equal Focalboard's `filespath`) | High | Changing it without also updating `FOCALBOARD_FILESPATH` wiring mounts the PVC somewhere Focalboard never writes to, making it effectively ephemeral. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, requests bounce between pods, which matters more once multiple replicas exist. |
 | `enable_nfs` | `true` (but consider `false`) | Medium | Provisions a Filestore instance that Focalboard's own attachment path does not use — an avoidable cost unless something else in your deployment needs it. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Draws the tight `SSD_TOTAL_GB` quota (Qwiklabs ≈ 500 GB); a campaign of stateful modules can exhaust it. Override to `standard` (HDD `pd-standard`) if IOPS aren't needed. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Draws the tight `SSD_TOTAL_GB` quota (Qwiklabs ≈ 500 GB); a campaign of stateful modules can exhaust it. Override to `rad-hdd-rwo` (HDD `pd-standard`) if IOPS aren't needed. Not `standard`: a disk of that class cannot take a snapshot, so it is in no backup. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `FOCALBOARD_ADMIN_PASSWORD` (auto-generated) | Retrieve before first login | Medium | Not confirmed to bootstrap a login on its own (see [Section 3](#3-focalboard-application-behaviour)) — the practical first-run step may instead be registering the first user through the UI. |
 | `database_password_secret` output | Don't use it to connect | High | Reports the fleet-wide `DB_PASSWORD` secret, which does not authenticate against Focalboard's Postgres role. Retrieve `secret-<resource_prefix>-focalboard-safe-db-password` for a working credential. |

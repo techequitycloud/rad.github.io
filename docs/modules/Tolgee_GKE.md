@@ -63,7 +63,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have translation keys and history you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have translation keys and history you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -88,7 +88,7 @@ set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | GKE Autopilot | Spring Boot pods, 2 vCPU / 4 GiB by default, horizontally autoscaled |
+| Compute | GKE Autopilot | Spring Boot pods, 2 vCPU / 4 GiB by default, one pod by default |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Tolgee does not support MySQL or other engines |
 | Object storage | Cloud Storage | A bucket for optional file storage (screenshots/imports) |
 | Secrets | Secret Manager | Auto-generated initial admin password and JWT signing secret; database password |
@@ -112,8 +112,8 @@ set of Google Cloud services:
 - **No Redis.** Tolgee stores all translation state in PostgreSQL; `enable_redis`
   defaults to `false`.
 - **Minimum 1 replica is maintained** (GKE does not support scale-to-zero); `max_instance_count`
-  defaults to `5`, but keep it at `1` for a stateful single-writer deployment unless you
-  have validated concurrent-writer safety.
+  defaults to `1`. Without a shared Redis each pod keeps its own batch-job state, so with
+  more than one a batch job can stall or run twice. Raise it only if you accept that.
 - **Schema is created by Liquibase on first boot** — no separate migration job.
 
 ---
@@ -128,8 +128,8 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 ### A. GKE Autopilot — the Tolgee workload
 
 Tolgee pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually
-request. Horizontal Pod Autoscaling sizes the deployment between the minimum and maximum
-replica counts.
+request. The Horizontal Pod Autoscaler keeps the deployment between the minimum and maximum
+replica counts, which are both 1 by default.
 
 - **Console:** Kubernetes Engine → Workloads → select the Tolgee workload to see pods,
   revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
@@ -156,8 +156,8 @@ creates the database and role, and Tolgee runs its own Liquibase migrations on b
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -213,7 +213,7 @@ verification campaign (see [Configuration Variables → Group 19](#group-19--cus
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -247,7 +247,7 @@ available.
   `TOLGEE_AUTHENTICATION_JWT_SECRET` immediately invalidates all active user sessions —
   only rotate during a planned maintenance window.
 - **First-run login.** After deploy, sign in as the initial owner:
-  `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (default `admin@techequity.cloud`) with the
+  `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (default `admin@example.com`) with the
   generated password from Secret Manager. Change the password and configure additional
   auth providers (Google/OAuth2/SSO) from the Tolgee UI before going live.
 - **Health path.** The readiness/startup/liveness probes target **`/actuator/health`**,
@@ -262,6 +262,9 @@ available.
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'SPRING_DATASOURCE|SERVER_PORT'
   ```
 
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
+
 ---
 
 ## 4. Configuration Variables
@@ -275,7 +278,7 @@ specific to or notable for Tolgee are listed; every other input is inherited fro
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `tolgee` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Tolgee image tag used as `FROM tolgee/tolgee:<tag>` for the thin custom wrapper build. Pin to a release (e.g. `v3.130.4`) in production. |
+| `application_version` | `latest` | Tolgee release to run, as an exact tag of its image. `latest` means the tested release `v3.269.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -284,7 +287,7 @@ specific to or notable for Tolgee are listed; every other input is inherited fro
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `container_resources` | `cpu_limit=2000m`, `memory_limit=4Gi` | Tolgee requires **at least 2 GiB** memory for reliable operation. |
 | `min_instance_count` | `1` | Minimum replicas; GKE requires ≥ 1 (no scale-to-zero). |
-| `max_instance_count` | `5` | Maximum replicas. Keep at `1` unless concurrent-writer safety is validated. |
+| `max_instance_count` | `1` | Maximum replicas. Default 1: without a shared Redis each pod keeps its own batch-job state, so with more than one a batch job can stall or run twice. |
 | `container_port` | `8080` | Tolgee's Spring Boot `SERVER_PORT`. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar — required; Tolgee connects to the proxy on `127.0.0.1` over TCP. |
 
@@ -329,7 +332,7 @@ specific to or notable for Tolgee are listed; every other input is inherited fro
 | `application_domains` | `[]` | Hostnames served by the Ingress. |
 | `reserve_static_ip` | `true` | **Load-bearing default, not merely "can be reserved."** `App_GKE` computes the injected `GKE_SERVICE_URL` (and any self-referencing URL Tolgee bakes into config at boot) from the *reserved* static IP; with `reserve_static_ip = false`, Terraform falls back to the cluster-internal `*.svc.cluster.local` hostname if the ephemeral LoadBalancer IP isn't yet known when the Deployment's env vars render — a real, reproducible race, not a theoretical edge case. Tolgee is one of the modules fixed by flipping this to `true` during the fleet-wide GKE verification campaign; leaving it `false` risks the service pointing at an address unreachable from outside the cluster. |
 | `static_ip_name` | `""` | Name for the reserved static IP. Leave empty to auto-generate. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gateway_backend_stage` | `"dev"` | Cloud Deploy stage whose Service the Gateway HTTPRoute targets (ignored when `enable_cloud_deploy = false`). |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
@@ -367,6 +370,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -383,11 +387,11 @@ and explore the running resources.
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `enable_cloudsql_volume` | `true` | Critical | The Auth Proxy sidecar is required for Tolgee's TCP JDBC connection; disabling it removes the `127.0.0.1` endpoint and breaks the database connection. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | High | Below ~2 GiB the Spring Boot JVM OOMs during first-boot Liquibase migrations. |
-| `max_instance_count` | `1` unless validated | High | Tolgee has no coordination layer; multiple concurrent writers against one DB/NFS volume can conflict. |
+| `max_instance_count` | `1` (the default) unless validated | High | Tolgee has no coordination layer; multiple concurrent writers against one DB/NFS volume can conflict, and a batch job can stall or run twice. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, UI sessions bounce between pods and users are logged out unexpectedly. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects `0`. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
-| `application_version` | Pin in production | High | `latest` can pull a new major with incompatible migrations on redeploy. |
+| `application_version` | Pin in production | High | Tolgee release to run, as an exact tag of its image. `latest` means the tested release `v3.269.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `startup_probe` (`/actuator/health`) | Keep the wide first-boot window | Medium | Too tight a window fails the pod while Liquibase migrations are still running on a fresh DB. |
 | `enable_redis` | `false` | Medium | Redis is unused; enabling it adds cost without benefit. |
 

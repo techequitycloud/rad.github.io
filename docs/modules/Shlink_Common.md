@@ -16,10 +16,10 @@ For the infrastructure that actually provisions and runs Shlink, see the platfor
 | Area | Provided by Shlink_Common | Where it surfaces |
 |---|---|---|
 | Initial API key | Generates a random 32-character API key, stores it in Secret Manager, and injects it as `INITIAL_API_KEY` so Shlink bootstraps its first REST API key on first start | `secret_ids` / `secret_values` outputs; §First-run access in the platform guide |
-| Container image | Thin Cloud Build wrapper `FROM shlinkio/shlink:stable` — the official entrypoint is preserved unchanged | `container_image` output of the platform deployment |
+| Container image | Thin Cloud Build wrapper `FROM shlinkio/shlink:<application_version>` — the official entrypoint is preserved unchanged | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (`DB_DRIVER = postgres`, `DB_PORT = 5432`) | §Database in the platform guide |
 | Database bootstrap | Defines the `db-init` job (`postgres:15-alpine`) that idempotently creates the user and database over the Auth Proxy socket | `initialization_jobs` output |
-| Core environment | `IS_HTTPS_ENABLED=true`; deliberately leaves `DB_USER` / `DB_NAME` unset so the foundation's tenant-scoped values win | Application behaviour in the platform guide |
+| Core environment | Short-URL host and scheme derived at start-up; deliberately leaves `DB_USER` / `DB_NAME` unset so the foundation's tenant-scoped values win | Application behaviour in the platform guide |
 | Object storage | None — Shlink stores all state in PostgreSQL (`storage_buckets = []`) | `storage_buckets` output (empty) |
 | Health checks | Startup and liveness probes against `/rest/health` (unauthenticated HTTP 200) | §Observability in the platform guide |
 
@@ -43,7 +43,7 @@ The key name `INITIAL_API_KEY` is single-underscore separated, so it is also a v
 
 ## 3. Container image — no custom entrypoint
 
-Shlink's official image reads all of its configuration (`DB_*`, `DEFAULT_DOMAIN`, `IS_HTTPS_ENABLED`, `INITIAL_API_KEY`, …) directly from environment variables and **runs its database migrations automatically on container start**, so `Shlink_Common` uses the image as-is: the Dockerfile is a thin `FROM shlinkio/shlink:stable` wrapper that exists only so the platform's Cloud Build pipeline has something to build, and the image is mirrored into Artifact Registry to avoid Docker Hub rate limits.
+Shlink's official image reads all of its configuration (`DB_*`, `DEFAULT_DOMAIN`, `IS_HTTPS_ENABLED`, `INITIAL_API_KEY`, …) directly from environment variables and **runs its database migrations automatically on container start**, so `Shlink_Common` adds only a small entrypoint: it derives the host and scheme of the short URLs from the site's address. The Dockerfile is a thin `FROM shlinkio/shlink:<application_version>` wrapper, and the image is mirrored into Artifact Registry to avoid Docker Hub rate limits.
 
 The `stable` tag tracks the latest stable Shlink release; pin a specific version by overriding `application_version` (e.g. `4.4.0`) for reproducible builds.
 
@@ -70,7 +70,8 @@ Shlink runs on **PostgreSQL 15** (`database_type = "POSTGRES_15"`). On every app
 Inspect the database directly:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -78,8 +79,8 @@ gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
 ## 5. Core environment defaults
 
 - **`DB_DRIVER = postgres`, `DB_PORT = 5432`** — Shlink's native env-var configuration; the socket/host comes from the foundation-injected `DB_HOST`.
-- **`IS_HTTPS_ENABLED = true`** — the platform always fronts the service with HTTPS (`run.app` URL, load balancer, or Ingress), so Shlink generates `https://` short URLs.
-- **`DEFAULT_DOMAIN` intentionally unset** — the public service URL is unknown until after deploy; set it post-deploy (or via `environment_variables`) so generated short URLs carry the right host.
+- **`IS_HTTPS_ENABLED`** — `true` or `false` after the scheme of the site's address, unless you set it.
+- **`DEFAULT_DOMAIN`** — the host of the site's address, worked out at each start, unless you set it in `environment_variables`.
 - **Migrations on start** — schema install and upgrades happen automatically on each container start; there is no separate migrate job.
 
 ---

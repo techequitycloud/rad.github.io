@@ -23,26 +23,27 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Area | Provided by Memos_Common | Where it surfaces |
 |---|---|---|
-| Application secrets | **None.** Memos has no admin-bootstrap env var, no encryption key, no JWT secret — the first web-UI account becomes host/admin | n/a |
+| Secrets | One: the generated first password of the user `admin`. Memos has no encryption key and no JWT secret | `admin_password_secret_id` output |
 | Container image | Wraps the official `ghcr.io/usememos/memos` image with a custom entrypoint script; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the supported engine | §Database in the platform guides |
-| Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
+| Database bootstrap | Defines the setup jobs: `db-init` (database, user, and grants) and `create-admin` (first administrator) | `initialization_jobs` output |
 | Object storage | None — no GCS bucket is declared for attachments | `storage_buckets` output (empty) |
 | Core settings | Computes `MEMOS_DSN`/`MEMOS_DRIVER` at container start from platform `DB_*` vars; sets port 5230, prod mode | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/` | §Observability in the platform guides |
 
 ---
 
-## 2. No application secrets
+## 2. Secrets — the first administrator password
 
-Unlike most modules in this catalogue, `Memos_Common` generates **zero**
-Secret-Manager-backed application secrets. There is no equivalent to an
-encryption key, a JWT signing secret, or an admin-bootstrap password:
+`Memos_Common` generates one secret and keeps it in Secret Manager. There is no
+encryption key or JWT signing secret:
 
-- **No admin-bootstrap credential.** Memos has no `DEFAULTUSER`-style env var. The
-  **first account created through the web UI's sign-up form automatically becomes
-  the host/admin** — there is nothing to fetch from Secret Manager before first
-  login.
+- **First administrator password.** On a new Memos the first account becomes the
+  administrator. The `create-admin` job (§3) creates the user `admin` with the
+  generated password before the site is created or updated. The output
+  `admin_password_secret_id` names the secret; the platform guides return it as
+  `admin_password_secret`. The `secret_ids` and `secret_values` outputs stay
+  empty: the running service needs no secret of its own.
 - **Session signing is self-managed.** Memos generates its own internal
   session-signing material and persists it in its own PostgreSQL database on first
   boot, not in Secret Manager.
@@ -70,10 +71,17 @@ idempotently:
 Memos then applies its **own internal schema** via GORM auto-migrate on every
 application startup — no separate migration job runs at the platform layer.
 
-The job is safe to re-run. Inspect the database directly with:
+After `db-init`, the `create-admin` job (`scripts/create-admin.sh`) runs in the
+Memos image, before the site is created or updated. If the database already has
+users, it changes nothing. If not, it starts Memos on an address only the job can
+reach and creates the user `admin` with the password from Secret Manager. Any
+unclear answer fails the job, and with it the deployment.
+
+Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

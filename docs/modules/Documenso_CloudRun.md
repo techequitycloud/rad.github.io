@@ -93,13 +93,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -242,7 +242,8 @@ Prisma migrations at container startup.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~documenso"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -266,7 +267,7 @@ configuration.
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~documenso"
   gcloud storage ls gs://<uploads-bucket>/        # bucket name is in the Outputs
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
@@ -343,10 +344,13 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   Manager. `NEXTAUTH_SECRET` can be rotated (invalidates sessions);
   `NEXT_PRIVATE_ENCRYPTION_KEY` must never be regenerated in place — rotate
   only via the secondary-key slot.
-- **No bootstrap admin account.** This module does not create a Documenso
-  admin/owner user. The first person to complete sign-up through the app's own
-  web UI becomes the account owner — standard upstream Documenso behaviour,
-  not something this module provisions.
+- **Sign-up is closed; the module makes the administrator.** The job
+  `documenso-first-admin` runs before the site is reachable. On a site that has no
+  account it lets Documenso create the administrator with the address in
+  `admin_email`; the password is in the secret named by the output
+  `admin_password_secret`. A site that has an account is left alone. Visitors
+  cannot create an account unless you set `registration_open = true`. Signing a
+  document that was sent to you needs no account.
 - **Signing certificate is a required post-deploy step for real signing.**
   With no certificate supplied, the entrypoint self-generates a throwaway
   self-signed `.p12` at `/opt/documenso/cert.p12` so the app boots and
@@ -389,7 +393,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `module_description` / `module_documentation` / `module_dependency` / `module_services` | _(set)_ | Catalogue listing text and dependency ordering. Read by the platform, not applied by Terraform. |
 | `requires_services` | `{ create_postgres = true, create_network_filesystem = true, ... }` | Tells the platform which `Services_GCP` `create_*` toggles to enable when auto-provisioning it for this module. |
 | `credit_cost` / `require_credit_purchases` | `75` / `false` | Platform billing metadata. |
-| `enable_purge` | `true` | Permits full resource deletion on destroy. |
+| `enable_purge` | `true` | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
 | `public_access` | `true` | Lists the module in the public catalogue. |
 | `require_services_gcp_module` | `true` | An `App_CloudRun` feature — fails the plan if no `Services_GCP` VPC exists — but this variable is **not forwarded** to `App_CloudRun` here, so it has no effect at this module's level. |
 | `shared_users` | `[]` | **Actively enforced by the platform** (unlike most Group 0 vars): users listed here get access regardless of `public_access`. |
@@ -420,6 +424,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `display_name` | `Documenso` | Human-readable name shown in the Console. |
 | `description` | `Documenso - The Open Source DocuSign Alternative` | Service description. |
 | `application_version` | `latest` | Sets the `DOCUMENSO_VERSION` build arg for the custom-build `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}` base image. |
+| `admin_email` | `admin@example.com` | Email address of the administrator the module creates on a site without an account. |
+| `registration_open` | `false` | Whether visitors can create an account themselves. A value for `NEXT_PUBLIC_DISABLE_SIGNUP` that you write in `environment_variables` yourself wins over this setting. |
 | `webapp_url` | `""` | Public URL of the instance. Set after first deploy (or once a custom domain is registered) so NextAuth callbacks and email links are stable. Until set, the entrypoint upgrades `localhost:3000` to the live `CLOUDRUN_SERVICE_URL` on every boot. |
 | `application_display_name` / `application_description` | (Foundation defaults) | Foundation-convention mirrors of `display_name`/`description`. **Declared but not forwarded** — use `display_name`/`description` instead. |
 
@@ -467,7 +473,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | SMTP placeholder keys (`EMAIL_SMTP_*`) | Leftover default set from the module's shared template; Documenso itself reads the `NEXT_PRIVATE_SMTP_*` names assembled from Group 5's `smtp_*` variables, not these `EMAIL_SMTP_*` keys — setting these directly has no effect on Documenso's mailer. |
+| `environment_variables` | `{}` | Extra plain settings. For mail use the `smtp_*` inputs of Group 5. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. **This is where you wire a real signing certificate**: `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (base64 `.p12`) and `NEXT_PRIVATE_SIGNING_PASSPHRASE`. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -478,8 +484,11 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
-| `backup_file` | `backup.sql` | Foundation-convention mirror of the backup filename. **Declared but not forwarded** — use `backup_uri` instead. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket; with `backup_source = "gdrive"` the file ID on Google Drive. Read only when `enable_backup_import = true`. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `NEXT_PRIVATE_ENCRYPTION_KEY`: the two-factor secrets of the users and other values Documenso stores encrypted; `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY`: values Documenso stores encrypted under its second key. They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { NEXT_PRIVATE_ENCRYPTION_KEY = "...", NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -499,7 +508,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. See [App_CloudRun](App_CloudRun.md). |
 | `nfs_instance_name` | `""` | Target an existing NFS GCE VM directly instead of auto-discovering one. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none is found. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none is found. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes/Cloud Run volume name for the NFS mount. Override only for a second NFS share with a distinct volume name. |
 
 ### Group 10 — Load Balancer, CDN & Image Retention
@@ -528,8 +537,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | **Not plan-validated at any level** — changing this away from Postgres breaks Documenso's Prisma schema at runtime rather than failing `tofu plan`. |
-| `db_name` | `documenso` | The database actually created and injected as `DB_NAME`. Immutable after first deploy. |
-| `db_user` | `documenso` | The role actually created and injected as `DB_USER`; password auto-generated in Secret Manager. |
+| `db_name` | `documenso` | The database actually created and injected as `DB_NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `documenso` | The role actually created and injected as `DB_USER`; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Target an existing Cloud SQL instance or name an inline one. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
@@ -561,10 +570,10 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | **Not forwarded to `App_CloudRun`.** Only passed to `Documenso_Common`, which does not reference it either — this variable has no effect on the deployed service. Documenso uses a PostgreSQL-backed local jobs provider and never reads `REDIS_HOST`. The foundation's own `enable_redis` (default `true`, not exposed here) still injects `REDIS_HOST`/`REDIS_PORT` regardless — see [Overview](#1-overview). |
-| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Same caveat — inert at this module's level. |
-| `cubejs_api_url` | `http://localhost:4000` | Inert leftover from the shared variable template this module was cloned from (Cube.js API URL — not a Documenso concept); not read by any Dockerfile, entrypoint, or environment mapping in this module. |
-| `hub_api_url` | `http://localhost:8080` | Same — inert leftover, not read anywhere in this module. |
+| `enable_redis` | `false` | **Not forwarded to `App_CloudRun`.** Only passed to `Documenso_Common`, which does not reference it either — this variable has no effect on the deployed service. Documenso uses a PostgreSQL-backed local jobs provider and never reads `REDIS_HOST`. The foundation's own `enable_redis` (default `true`, not exposed here) still injects `REDIS_HOST`/`REDIS_PORT` regardless — see [Overview](#1-overview). Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Same caveat — inert at this module's level. Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `cubejs_api_url` | `http://localhost:4000` | Inert leftover from the shared variable template this module was cloned from (Cube.js API URL — not a Documenso concept); not read by any Dockerfile, entrypoint, or environment mapping in this module. Not shown in the form: this setting has no effect; it belongs to another app. |
+| `hub_api_url` | `http://localhost:8080` | Same — inert leftover, not read anywhere in this module. Not shown in the form: this setting has no effect; it belongs to another app. |
 
 ### Group 22 — VPC Service Controls & Audit Logging
 
@@ -584,6 +593,7 @@ the running resources.
 | Output | Description |
 |---|---|
 | `service_name` | Cloud Run service name. |
+| `admin_password_secret` | Secret holding the administrator's first password. |
 | `service_url` | Default `run.app` URL of the service. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
@@ -619,13 +629,12 @@ the running resources.
 | Signing certificate (`NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS`) | Supply a real `.p12` post-deploy | Critical | Without it, the entrypoint self-signs a throwaway cert — documents "sign" but the signature is untrusted by PDF readers; not production-safe. |
 | `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (auto-generated) | Never change directly | Critical | These encrypt Documenso data; rotate only via the secondary-key slot, never by regenerating the primary in place. |
 | `enable_cloudsql_volume` | `true` | Critical | Defaults to `false` in this module, but the entrypoint's default DB-connection branch expects the Cloud SQL Auth Proxy Unix socket at `/cloudsql`. Leaving this `false` while relying on the default connection path can leave the app unable to reach the database over a socket. |
-| `db_name` / `db_user` | Set once | High | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `webapp_url` | Set once the URL/domain is known | High | Left unset, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` track whatever `CLOUDRUN_SERVICE_URL` resolves to at each boot; an explicit value keeps auth callbacks and email links stable across redeploys. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | Leave unset | Low | Declared but never forwarded to any module — setting them has zero effect. |
-| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | Leave as-is | Low | Not forwarded to `App_CloudRun`; the foundation's own `enable_redis` (default `true`, not exposed by this module) injects `REDIS_HOST`/`REDIS_PORT` regardless — Documenso ignores them either way, so this is a documentation trap, not a functional risk. |
-| `cubejs_api_url` / `hub_api_url` | Leave as default | Low | Inert leftovers from the shared variable template; Documenso never reads them. |
-| `environment_variables` default (`EMAIL_SMTP_*` keys) | Use `smtp_host`/`smtp_user`/etc. instead | Medium | The `EMAIL_SMTP_*` keys in the default map are not read by Documenso — configure email via the Group 5 `smtp_*` variables, which are translated into `NEXT_PRIVATE_SMTP_*` by `Documenso_Common`. |
+| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | Leave as-is | Low | Not forwarded to `App_CloudRun`; the foundation's own `enable_redis` (default `true`, not exposed by this module) injects `REDIS_HOST`/`REDIS_PORT` regardless — Documenso ignores them either way, so this is a documentation trap, not a functional risk. Not shown in the form: this setting has no effect; the app does not use Redis. |
+| `cubejs_api_url` / `hub_api_url` | Leave as default | Low | Inert leftovers from the shared variable template; Documenso never reads them. Not shown in the form: this setting has no effect; it belongs to another app. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start delay on the first request after idle. |
 | `enable_nfs` | `true` (default) or `false` if not needed | Medium | Filestore is billed whether or not the app writes to it; Documenso does not use the NFS mount in its default configuration. |
 | `smtp_host` | Set for production | Medium | Left empty, no `NEXT_PRIVATE_SMTP_*` variables are injected — no invitation or signing-notification emails are sent. |

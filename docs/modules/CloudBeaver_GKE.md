@@ -68,7 +68,7 @@ If CloudBeaver runs in **a project RAD manages for you**, you have a second opti
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$192 a month of keeping it running.** Deploy CloudBeaver, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised CloudBeaver and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised CloudBeaver and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -99,7 +99,7 @@ deployment wires together a deliberately small set of Google Cloud services:
 | Persistent workspace | Persistent Disk (block PVC) via StatefulSet | **Recommended:** a per-pod block PVC mounted at `/opt/cloudbeaver/workspace` backs the embedded H2 store |
 | Database | **None provisioned** | `database_type = "NONE"` — CloudBeaver stores its own state; it *connects out* to databases you configure in the UI |
 | Cache & queue | **None** | CloudBeaver uses no Redis; `enable_redis` is forced off |
-| Secrets | Secret Manager | No app-level secret is generated — the admin account is created via the first-run setup wizard |
+| Secrets | Secret Manager | Generated password of the first administrator, `cbadmin` |
 | Ingress | Cloud Load Balancing | **`ClusterIP` by default** (in-cluster); use `LoadBalancer` / a custom domain for external access |
 
 **Sensible defaults worth knowing up front:**
@@ -121,8 +121,10 @@ deployment wires together a deliberately small set of Google Cloud services:
 - **Service is `ClusterIP` by default.** In-cluster only — appropriate for a database
   admin console. For browser access from outside the cluster, use
   `service_type = "LoadBalancer"` or an Ingress with a custom domain (and IAP).
-- **The admin account is claimed by the first visitor.** CloudBeaver has no seeded
-  admin — complete the setup wizard immediately once the service is reachable.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `cbadmin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier keeps its
+  accounts and passwords; for it, that secret is not used.
 
 ---
 
@@ -201,9 +203,10 @@ any private database), the target must be reachable on the VPC from the pod.
 
 ### E. Secret Manager
 
-CloudBeaver generates **no application-level secret** — there is no encryption key, no
-JWT secret, and no database password to manage (there is no database). The admin
-account is created through the first-run setup wizard, and all state lives in the
+The generated password of the first administrator (`cbadmin`) is stored in Secret Manager; the
+output `admin_password_secret` names the secret. CloudBeaver reads it only when a new, empty
+workspace starts for the first time: a password changed later in the UI is not written back. There
+is no encryption key, JWT secret or database password to manage, and all state lives in the
 workspace.
 
 - **Console:** Security → Secret Manager.
@@ -225,7 +228,7 @@ and a reserved static IP).
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -256,10 +259,11 @@ reachable endpoint, e.g. a LoadBalancer Service).
   `/opt/cloudbeaver/workspace`, backed by the block PVC. The PVC survives pod
   restarts and rescheduling, which is why a StatefulSet + block PVC is strongly
   recommended over GCS FUSE for the embedded H2 store.
-- **First-run setup wizard.** On first access CloudBeaver presents a setup wizard to
-  create the server configuration and the administrator account. There is no seeded
-  admin — whoever completes the wizard first becomes the admin. Do this immediately,
-  and keep the Service internal until you have.
+- **First sign-in.** There is no setup wizard to complete. Sign in as `cbadmin` with the password
+  from the secret named by the output `admin_password_secret`, then change the password in the UI.
+  Visitors who are not signed in still see the interface but no connections, which is
+  CloudBeaver's own default; turn anonymous access off in the administration page if you do not
+  want that.
 - **Adding databases to manage.** After logging in as admin, add connections in the UI
   (New Connection → choose the driver → supply host/port/credentials). To reach private
   databases, ensure they are reachable on the VPC from the pod.
@@ -301,7 +305,7 @@ specific to or notable for CloudBeaver are listed; every other input is inherite
 |---|---|---|
 | `application_name` | `cloudbeaver` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `CloudBeaver` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | CloudBeaver image tag (built from `dbeaver/cloudbeaver:<version>`); pin for reproducibility. |
+| `application_version` | `latest` | CloudBeaver release to run, as an exact tag of its image. `latest` means the tested release `26.3.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -386,6 +390,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`cbadmin`). |
 
 ---
 
@@ -402,11 +407,11 @@ locate and explore the running resources.
 | Workspace PVC | Preserve across redeploys | Critical | The PVC holds all CloudBeaver state; deleting it wipes every saved connection and setting. |
 | `max_instance_count` | `1` | Critical | The workspace is single-writer; two pods writing the embedded H2 store concurrently corrupt it. |
 | `stateful_pvc_mount_path` | `/opt/cloudbeaver/workspace` | High | CloudBeaver's workspace path is baked into the image; mounting elsewhere leaves state on ephemeral storage. |
-| First-run setup wizard | Complete immediately | High | There is no seeded admin — anyone who reaches the UI first can claim the administrator account. |
+| First administrator | Sign in as `cbadmin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
 | `service_type` | `ClusterIP` (or LB+IAP) | High | `LoadBalancer` without IAP/Cloud Armor exposes a database admin console to the public internet. |
 | `memory_limit` | `1Gi` | High | CloudBeaver is JVM-based; too little memory causes OOM kills. |
 | `min_instance_count` | `1` | Medium | GKE requires min ≥ 1; a warm replica avoids slow JVM cold starts. |
-| `application_version` | Pin a tag in production | Medium | `latest` can shift the CloudBeaver version between rebuilds; pin for reproducibility. |
+| `application_version` | `latest` (`26.3.1`) or an exact tag | Medium | CloudBeaver release to run, as an exact tag of its image. `latest` means the tested release `26.3.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_redis` / `database_type` | Leave as set (off / `NONE`) | Low | CloudBeaver uses neither; overriding has no benefit and is unsupported here. |
 

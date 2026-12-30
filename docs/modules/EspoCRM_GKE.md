@@ -82,7 +82,7 @@ If EspoCRM runs in **a project RAD manages for you**, you have an option beyond 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$387 a month of keeping it running.** Deploy EspoCRM, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -112,7 +112,7 @@ Google Cloud services:
 | Compute | GKE Autopilot | Apache/PHP pods, 1 vCPU / 2 GiB by default, horizontally autoscaled |
 | Database | Cloud SQL for MySQL 8.0 | Required — EspoCRM does not support PostgreSQL; reached via the Auth Proxy sidecar |
 | Object storage | Cloud Storage + NFS (Filestore) | `gcs-espocrm<tenant-prefix>-espocrm-data` bucket; shared NFS mounted at `/var/www/html/data` for uploads |
-| Cache | Redis (optional) | Optional object cache; disabled by default |
+| Cache | Redis (optional) | Not used by EspoCRM; disabled by default |
 | Secrets | Secret Manager | Auto-generated `ESPOCRM_ADMIN_PASSWORD`; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
@@ -130,8 +130,8 @@ Google Cloud services:
   database and user; the upstream `docker-entrypoint.sh` then runs the install/migrate
   action automatically when the pod starts.
 - **NFS is enabled by default.** `enable_nfs = true` mounts a shared Filestore volume at
-  `/var/www/html/data`, so EspoCRM's uploaded attachments and runtime data persist across
-  pod restarts and are shared between replicas.
+  `/var/www/html/data`, so uploaded attachments, configuration, Entity Manager
+  customisations (`custom`) and extension files (`client/custom`) persist across pod restarts and are shared between replicas.
 - **Single replica by default.** `min_instance_count = 1`, `max_instance_count = 1` — GKE
   keeps at least one pod running (no scale-to-zero) so the CRM is always reachable.
 - **Session affinity is `ClientIP` by default**, routing a client's requests to the same
@@ -179,8 +179,8 @@ initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password
@@ -197,7 +197,7 @@ attachments and runtime data. The workload service account is granted access to 
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls -la /var/www/html/data
   ```
 
@@ -206,13 +206,14 @@ See [App_GKE](App_GKE.md) for CMEK options, GCS Fuse mounts, and the NFS server 
 ### D. Redis (object cache)
 
 Redis is **disabled by default**. When `enable_redis = true` is set, `REDIS_HOST` and
-`REDIS_PORT` are injected and EspoCRM uses Redis as its object cache backend to reduce
-database load. When `redis_host` is left empty and `enable_nfs` is true, the NFS server
+`REDIS_PORT` are injected, but **EspoCRM does not use them**: it has no Redis cache setting that reads
+these variables. Leave it off. When `redis_host` is left empty and `enable_nfs` is true, the NFS server
 VM's IP is used as the Redis endpoint.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the Redis env injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS
@@ -243,7 +244,7 @@ enabled, and a static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -284,7 +285,8 @@ quick way to confirm the DB host and site URL.
   ```
   Change it in the EspoCRM UI (Administration → Users) once you are in.
 - **Uploads persist on NFS.** With `enable_nfs = true` (default), EspoCRM's attachments and
-  runtime data live under the shared `/var/www/html/data` Filestore mount, surviving pod
+  runtime data live under the shared `/var/www/html/data` Filestore mount,
+  with customisations in `data/customizations`, surviving pod
   restarts and shared across replicas.
 - **Site URL must match the reachable host.** EspoCRM builds absolute links from
   `ESPOCRM_SITE_URL`; the entrypoint sets it from the service URL. After the LoadBalancer
@@ -317,7 +319,7 @@ specific to or notable for EspoCRM are listed; every other input is inherited fr
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `espocrm` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image tag for `espocrm/espocrm`; `latest` is pinned internally to `10.0.2`. Pin to a specific release in production. |
+| `application_version` | `latest` | Image tag for `espocrm/espocrm`; `latest` is pinned internally to `10.1.8`. Pin to a specific release in production. |
 | `php_memory_limit` | `512M` | PHP memory limit; raise for heavy plugins or large media. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Upload / POST size limits; `post_max_size` must be ≥ `upload_max_filesize`. |
 
@@ -352,7 +354,7 @@ specific to or notable for EspoCRM are listed; every other input is inherited fr
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable Redis as EspoCRM's object cache backend. |
+| `enable_redis` | `false` | No effect on EspoCRM: it injects `REDIS_HOST`/`REDIS_PORT`, which EspoCRM does not read. Leave `false`. |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP. |
 | `redis_port` | `6379` | Redis port. |
 
@@ -399,6 +401,7 @@ explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

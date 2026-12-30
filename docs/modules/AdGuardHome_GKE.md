@@ -23,7 +23,7 @@ description: "Configuration reference for deploying AdGuard Home on GKE Autopilo
 AdGuard Home is an open-source, GPL-3.0-licensed, network-wide DNS server that
 blocks ads and trackers at the DNS level and includes parental controls. It is
 a Go static binary with no external database — all configuration lives in a
-flat YAML file written by its own first-run setup wizard. This module deploys
+flat YAML file that is created at the first start. This module deploys
 AdGuard Home's web admin console on **GKE Autopilot** on top of the
 [App_GKE](App_GKE.md) foundation, which provisions and manages the shared
 Google Cloud and Kubernetes infrastructure.
@@ -101,12 +101,12 @@ need — far better than running AdGuard Home continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything AdGuard Home writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything AdGuard Home writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -149,7 +149,7 @@ deployment wires together a focused set of Google Cloud services:
 | Compute | GKE Autopilot | Single Go binary pod, 1 vCPU / 512 MiB by default, `Deployment` workload type |
 | Database | None | AdGuard Home has no external database — configuration is a flat YAML file |
 | Object storage | Cloud Storage (×2, GCS Fuse CSI) | `conf` bucket (config) and `work` bucket (query log/stats), both mounted as filesystem volumes |
-| Secrets | Secret Manager | None generated — the admin credential is set through AdGuard Home's own first-run web wizard |
+| Secrets | Secret Manager | One generated secret: the password of the administrator `admin` (output `admin_password_secret`) |
 | Ingress | Cloud Load Balancing | External LoadBalancer Service by default; optional custom domain + managed certificate (for the web console — see the CRITICAL note above) |
 
 **Sensible defaults worth knowing up front:**
@@ -164,17 +164,18 @@ deployment wires together a focused set of Google Cloud services:
   so configuration and query-log/stats persist across pod restarts. You do
   not need to set `gcs_volumes` yourself, and no StatefulSet/block PVC is
   required (`workload_type = "Deployment"`).
-- **`container_port = 3000`** — AdGuard Home's setup wizard is hardcoded to
-  listen on port 3000 until `AdGuardHome.yaml` exists. If you change the web
-  UI's own port during the setup wizard, keep it at 3000 or the platform's
+- **`container_port = 3000`** — the module sets AdGuard Home's web port to
+  3000 at the first start and stores it in `AdGuardHome.yaml`. Keep the
+  web port in that file at 3000, or the platform's
   health probe and public URL will stop matching what the pod actually
   listens on.
 - **`service_type = "LoadBalancer"` by default.** The admin console is a UI,
   so it is public-facing like any other web app in this catalogue — unlike an
   internal-only DB-admin tool.
-- **No pre-seeded admin credential.** AdGuard Home's own first-run setup
-  wizard, served at the deployment URL, is where you set the admin
-  username/password — nothing is injected by the platform.
+- **The administrator is created for you.** The module generates a password
+  and stores it in Secret Manager (output `admin_password_secret`). A new
+  site is set up before it can be reached, so nobody sees a setup wizard.
+  Sign in as `admin` with the generated password.
 
 ---
 
@@ -256,11 +257,21 @@ first lines of a fresh pod's log.
 - **No database bootstrap.** AdGuard Home has no external database, so there
   is no `initialization_jobs` default — the list is available for
   operator-supplied custom jobs only.
-- **First-run setup wizard.** On first visit to the external IP (before
-  `AdGuardHome.yaml` exists), AdGuard Home serves its own setup wizard on port
-  3000: choose the admin web UI port (keep it 3000), set the admin
-  username/password, and select upstream DNS servers. Nothing here is
-  pre-seeded by the platform.
+- **First start.** When a new site starts for the first time (before
+  `AdGuardHome.yaml` exists), the start script completes AdGuard Home's
+  setup on the container's internal address, before the site can be
+  reached: administrator name `admin`, the generated password, web port
+  3000, DNS port 53. A site that already has an `AdGuardHome.yaml` is never
+  changed. If the configuration folder cannot be read, or the site is new
+  and no password is available, the site does not start.
+- **Signing in.** Sign in as `admin`. Read the generated password from
+  Secret Manager:
+
+  ```bash
+  SECRET=$(gcloud secrets list --project "$PROJECT" \
+    --filter="name~adguardhome-admin-password" --format="value(name.basename())")
+  gcloud secrets versions access latest --secret="$SECRET" --project "$PROJECT"
+  ```
 - **Health path.** Startup and liveness probes target `/` — there is no
   dedicated health endpoint; the root returns `200` both before and after
   initial setup.
@@ -295,7 +306,7 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `adguardhome` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Deployment-tracking tag. Maps to the app-specific `ADGUARDHOME_VERSION` build ARG in the Dockerfile (not the generic `APP_VERSION`). |
+| `application_version` | `latest` | Deployment-tracking tag. Maps to the app-specific `ADGUARDHOME_VERSION` build ARG in the Dockerfile (not the generic `APP_VERSION`). `latest` builds v1.0.3; the settings of 0.107 are kept. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -304,7 +315,7 @@ defaults.
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `min_instance_count` | `1` | Minimum replicas. |
 | `max_instance_count` | `1` | Maximum replicas. |
-| `container_port` | `3000` | The setup wizard's fixed port. **Not DNS port 53.** |
+| `container_port` | `3000` | The web admin console's port, set at the first start. **Not DNS port 53.** |
 | `container_resources` | `{cpu_limit="1000m", memory_limit="512Mi"}` | Pod resource limits. |
 | `enable_cloudsql_volume` | `false` | Not used — no database. |
 
@@ -320,6 +331,9 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Recommended to enable — puts Google identity auth in front of the DNS-filtering policy console. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 11 — Custom Domain & Networking
 
@@ -345,7 +359,7 @@ defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe_config` / `health_check_config` | HTTP `/` | No dedicated health endpoint; root returns 200 before and after setup. |
+| `startup_probe_config` / `health_check_config` | HTTP `/` | No dedicated health endpoint. `/` answers with a redirect, which Kubernetes accepts. The load balancer accepts only a `200`, so it checks the port. |
 | `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 
 ### Group 11 — Jobs & Scheduled Tasks
@@ -380,6 +394,7 @@ to locate and explore the running resources.
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach the AdGuard Home admin console (**not** a DNS resolver address). |
 | `storage_buckets` | Created Cloud Storage buckets (`conf`, `work`). |
+| `admin_password_secret` | Secret Manager secret that holds the generated password of the administrator `admin`. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
@@ -403,7 +418,7 @@ to locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | Expecting real DNS resolution from this deployment | Do not rely on it | **Critical** | GKE's standard HTTP(S) Gateway pattern used by this module cannot expose raw port 53 TCP/UDP — clients pointed at this deployment's IP/hostname for DNS will get no response. A secondary raw L4 `Service type=LoadBalancer` for port 53 is possible in principle on GKE (unlike Cloud Run) but is explicitly out of scope for this module's first cut. |
-| `container_port` changed without also changing the setup wizard's own web UI port | Keep both at `3000` | Critical | AdGuard Home's runtime web-UI port comes from `AdGuardHome.yaml` (set during setup) — if it diverges from `container_port`, the platform's health probe and public URL stop matching what the pod actually listens on, and the pod never becomes Ready after the first restart. |
+| `container_port` changed, or the web port changed in `AdGuardHome.yaml` | Keep both at `3000` | Critical | AdGuard Home's runtime web-UI port comes from `AdGuardHome.yaml` (set to 3000 at the first start) — if it diverges from `container_port`, the platform's health probe and public URL stop matching what the pod actually listens on, and the pod never becomes Ready after the first restart. |
 | `database_type` | `NONE` (do not change) | Critical | AdGuard Home has no database integration; setting a real engine here has no effect but signals a misunderstanding of the module. |
 | `gcs_volumes` | Leave empty (module default) | Critical | Overriding it without also mounting `conf`/`work` loses AdGuard Home's configuration and query history on every pod restart. |
 | Admin console left with no IAP | Enable `enable_iap` | High | The admin console controls DNS filtering policy; an open, unauthenticated console lets anyone with the LoadBalancer IP reconfigure filtering or read query logs. |

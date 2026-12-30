@@ -146,7 +146,7 @@ deployment wires together a focused set of Google Cloud services:
 | Persistence | Persistent Disk (block PVC) | `/config` on a per-pod PVC — the recommended store for SQLite + transcode cache |
 | Database | Internal SQLite (embedded) | No Cloud SQL — Emby keeps all state in SQLite files under `/config` |
 | Object / file storage | Cloud Storage (GCS FUSE) / Filestore (NFS) | Optional, for large media libraries |
-| Secrets | Secret Manager | Optional auto-generated API key; no mandatory cryptographic secrets |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin`; optional API key |
 | Ingress | Cloud Load Balancing | `LoadBalancer` by default (interactive, client-facing server); optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -162,13 +162,17 @@ deployment wires together a focused set of Google Cloud services:
   storage gives the correct filesystem semantics SQLite and the transcode cache
   need; GCS FUSE cannot host Emby's SQLite databases.
 - **The container listens on port 8096.** Emby's web/API port is set by
-  Emby_Common. The web UI and first-run setup wizard are served at `/web` (and
+  Emby_Common. The web UI is served at `/web` (and
   `/`). Unlike Jellyfin, Emby has **no confirmed, documented unauthenticated HTTP
   health endpoint** — a live container test found `/health` returns `404` while
-  `/` responds `302` to the setup wizard — so both probes default to a **TCP**
+  `/` responds `302` to the web UI — so both probes default to a **TCP**
   check on port 8096 instead of an assumed HTTP path.
-- **There are no default credentials.** On first access the setup wizard creates the
-  administrator account and adds media libraries. Nothing is usable until then.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. An existing site keeps its
+  accounts and passwords; for it, that secret is not used. An existing
+  server whose setup was never completed is the exception: open it now and create the
+  administrator yourself. The container logs a warning for such a server.
 - **Single replica.** `min_instance_count = 1` / `max_instance_count = 1` — one
   shared SQLite library on one volume. **Do not run multiple replicas**; concurrent
   writers against one SQLite file corrupt the library.
@@ -176,7 +180,7 @@ deployment wires together a focused set of Google Cloud services:
   it to mount a shared Filestore volume for a large media collection that outgrows
   a single PVC.
 - **API-key auth is optional and off by default.** `enable_api_key = false`. Primary
-  authentication is the wizard-created admin account; per-application API keys are
+  authentication is by user account and password; per-application API keys are
   created in-app under **Dashboard → API Keys**. The generated Secret Manager value
   is injected as `EMBY_API_KEY` — for operators who want a stable credential to hand
   to external API clients, not something Emby itself reads at boot.
@@ -254,32 +258,34 @@ volume.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_GKE](App_GKE.md) for CMEK options and the GCS FUSE CSI driver.
 
-### D. First-run setup & the media library
+### D. First sign-in & the media library
 
-On first access Emby serves an interactive **setup wizard** at `/web` (and `/`)
-that creates the administrator account, sets the preferred language, and lets you
-add media libraries (Movies, TV, Music, Photos). Nothing is authenticated or usable
-until you complete the wizard — there are no default credentials.
+The setup wizard is already complete when Emby opens. Sign in at `/web` (or `/`) as
+`admin` with the password from the secret named in the output `admin_password_secret`, change it, and add
+the media libraries (Movies, TV, Music, Photos) in the **Dashboard**.
 
 Media libraries point at paths inside the container: the block PVC at `/config`, an
 optional NFS mount for large collections, or additional GCS FUSE volumes.
 
-- **Reach the wizard / web UI:**
+- **Reach the web UI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"      # external IP / hostname
+  kubectl get svc,gateway -n "$NAMESPACE"      # external IP / hostname
   kubectl port-forward -n "$NAMESPACE" statefulset/<service-name> 8096:8096
   # then open http://localhost:8096/web
   ```
 
 ### E. Secret Manager & the optional API key
 
-Emby requires **no mandatory cryptographic secrets** — there is no encryption
-key, JWT, or master password to manage. When `enable_api_key = true`, the module
+The module always generates one secret: the password of the first administrator
+(`secret-<prefix>-<app>-admin-password`, output `admin_password_secret`). It is read
+only while the site has no administrator: changing the secret does not change the
+password in Emby, and a password changed in Emby is not written back. There is no
+encryption key or JWT to manage. When `enable_api_key = true`, the module
 generates a 32-character random value and stores it in Secret Manager as
 `secret-<prefix>-<app>-api-key` (surfaced as the `emby_api_key_secret_id` output),
 injected as `EMBY_API_KEY` via the normal `module_secret_env_vars`/SecretSync
@@ -287,7 +293,8 @@ path (a single-underscore env var name, valid as a SecretSync `targetKey`). Emby
 itself has no env var that consumes this at boot — the only way to get a usable
 API key inside Emby is in-app under **Dashboard → API Keys**; this secret exists
 as a stable, Secret-Manager-backed credential operators can reference externally.
-Primary auth remains the wizard admin account.
+Primary auth remains the
+user accounts.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -301,7 +308,7 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 ### F. Networking & ingress
 
 By default `service_type = LoadBalancer` (Emby is an interactive, client-facing
-media server), giving the Service an external IP. Set `service_type = ClusterIP`
+media server), giving the Service an external IP. Set `service_type = ClusterIP` and `enable_custom_domain = false`
 if you intend to keep it internal-only, or enable a custom domain with a
 Google-managed certificate via the Kubernetes Gateway API. A static IP is
 reserved by default so the address survives redeploys.
@@ -309,7 +316,7 @@ reserved by default so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -334,14 +341,15 @@ Optional uptime checks and alert policies are available.
 - **No initialization Job.** Emby needs no `db-init` step — it creates and
   migrates its own SQLite databases under `/config` the first time it starts. Leave
   `initialization_jobs` empty unless you have custom data-loading tasks.
-- **First-run wizard creates the admin.** The `/web` setup wizard walks you through
-  creating the administrator account and adding libraries. Until it is completed the
-  server has no users and no content.
+- **First sign-in.** Sign in as `admin` with the generated password, change it, and add
+  the libraries. If the container cannot tell whether there is an administrator, it stops
+  and starts again instead of opening the site.
 - **`/config` is the single source of truth — persist it.** All library state is on
   the block PVC. Deleting the PVC wipes the library, plugins, and users. The
   StatefulSet keeps the PVC bound to the pod identity across restarts.
 - **Custom image is a thin wrapper.** The Dockerfile is
-  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, so
+  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, plus an entrypoint
+  script that creates the administrator of a new site, so
   the Foundation mirrors it into Artifact Registry (`enable_image_mirroring = true`)
   and sets `imagePullPolicy = Always` for the mirrored image.
   `application_version = "latest"` resolves to the pinned `4.10.0.15` via the
@@ -354,7 +362,7 @@ Optional uptime checks and alert policies are available.
 - **No dedicated health path — TCP probes.** Startup and liveness probes both use a
   **TCP** check against port 8096, which passes as soon as Emby's listener binds.
   A live test confirmed `/health` returns `404` (no such endpoint) while `/`
-  responds `302` to the setup wizard — ruling out an HTTP path as the probe target,
+  responds `302` to the web UI — ruling out an HTTP path as the probe target,
   unlike Jellyfin which documents a working `/health`.
 - **Transcoding is CPU-heavy and GPU-less.** Autopilot pods have no GPU, so prefer
   direct-play clients. Size `cpu_limit` up for live transcoding and `memory_limit`
@@ -424,7 +432,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `workload_type` | `null` → `StatefulSet` | Resolves to StatefulSet when `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Session affinity mode for the Service. |
 | `namespace_name` | `""` | Auto-generated from `application_name` + `tenant_id` when empty. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds after SIGTERM before SIGKILL — allows in-flight writes to flush. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -435,7 +443,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Enable the PVC template. **Keep `true`** — Emby's SQLite databases cannot run on GCS FUSE; auto-resolves to StatefulSet. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size; size to hold `/config` (SQLite, metadata, transcode cache). |
 | `stateful_pvc_mount_path` | `/config` | Container mount path for the PVC (Emby's config/persistence dir). |
-| `stateful_pvc_storage_class` | `standard-rwo` | Balanced PD (SSD); use `premium-rwo` for higher IOPS, or `standard` (HDD `pd-standard`) on a quota-constrained project — see the pitfalls table below. |
+| `stateful_pvc_storage_class` | `standard-rwo` | Balanced PD (SSD); use `premium-rwo` for higher IOPS, or `rad-hdd-rwo` (HDD `pd-standard`) on a quota-constrained project — see the pitfalls table below. |
 | `stateful_headless_service` | `null` | Headless Service for stable pod DNS names. |
 | `stateful_pod_management_policy` | `null` → `OrderedReady` | Safe ordered restarts for Emby. |
 | `stateful_update_strategy` | `null` → `RollingUpdate` | Update strategy. |
@@ -519,7 +527,7 @@ compatibility; leave at defaults.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC) of the `/config` volume. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a `/config` snapshot on deploy (`tar` default). |
+| `enable_backup_import` / `backup_file` / `backup_source` | restore options | Restore an archive of the scheduled backup into a **new** site: `enable_backup_import = true` with `backup_file = "backups/backup-<time>.tar.gz"`, from the backups bucket only (`backup_source = "gcs"`). See [App_GKE](App_GKE.md), Group 17. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -540,6 +548,9 @@ compatibility; leave at defaults.
 | `enable_iap` | `false` | Require Google sign-in in front of Emby. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -588,6 +599,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 
 ---
 
@@ -604,7 +616,7 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Without a persistent PVC, `/config` is ephemeral and the library is lost on every pod restart. |
 | `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite library and corrupt it. |
 | `workload_type` vs `stateful_pvc_enabled` | Leave `workload_type` unset | Critical | `Deployment` + `stateful_pvc_enabled = true` fails at plan time; leave unset to auto-resolve to StatefulSet. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | It adds a restore step that runs before Emby starts. Without an archive named by `backup_file`, or on a site whose `/config` disk already holds files, the step ends with an error and the pod does not start. |
 | `stateful_pvc_size` | Size to library | High | An undersized PVC fills up during metadata/transcode caching and stalls the server. |
 | `stateful_fs_group` | `3000` | High | A wrong fsGroup leaves the PVC non-writable by Emby (UID 1000 / GID 2000) — startup fails. |
 | `memory_limit` | `1Gi` (raise for large libraries) | High | Too little memory OOM-kills the pod while scanning or transcoding a large library. |
@@ -615,7 +627,7 @@ locate and explore the running resources.
 | `service_type` | `LoadBalancer` (default) unless intentionally internal | Medium | An unjustified `ClusterIP` override leaves an interactive media server unreachable from a browser. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict the single pod during maintenance, interrupting streams. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short to recover an older library snapshot. |
-| `stateful_pvc_storage_class` | `standard` (HDD) on quota-constrained projects | Medium | Emby is a media/SQLite app — the default `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota, and scale-to-zero does NOT release the PVC. A campaign of stateful modules can exhaust SSD quota; override to HDD (`stateful_pvc_storage_class=standard`) since Emby's write pattern doesn't need SSD IOPS. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) on quota-constrained projects | Medium | Emby is a media/SQLite app — the default `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota, and scale-to-zero does NOT release the PVC. A campaign of stateful modules can exhaust SSD quota; override to HDD (`stateful_pvc_storage_class=rad-hdd-rwo`) since Emby's write pattern doesn't need SSD IOPS. |
 | `enable_api_key` | Understand it's operator-only | Low | Emby itself never reads `EMBY_API_KEY` at boot — create in-app API keys under Dashboard → API Keys for actual Emby REST auth. |
 
 ---

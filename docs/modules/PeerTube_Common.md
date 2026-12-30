@@ -104,7 +104,8 @@ creates and migrates its own Sequelize schema automatically on every server
 start. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -118,7 +119,7 @@ The custom image is built from a Dockerfile layered on the official
 deliberately separate from the generic `APP_VERSION` build ARG the Foundation
 injects (which wins the merge on any name collision). When
 `application_version = "latest"`, `PEERTUBE_VERSION` resolves to the
-maintained `production` Docker Hub tag rather than an unresolvable `latest`.
+exact release `v9.0.1` rather than an unresolvable `latest`.
 
 A thin `docker-entrypoint.sh` runs before handing off to the vendor's own
 entrypoint:
@@ -158,8 +159,10 @@ application comes up correctly and federates on first boot:
   `PEERTUBE_WEBSERVER_PORT = "443"` (Cloud Run/GKE ingress terminates the
   real public TLS connection); `PEERTUBE_WEBSERVER_HOSTNAME` from `var.host`
   or derived at boot (see §4).
-- **Proxy trust** — `PEERTUBE_TRUST_PROXY = ["loopback", "linklocal", "uniquelocal"]`,
-  since Cloud Run/GKE ingress is the only path to the container.
+- **Proxy trust** — `docker-entrypoint.sh` sets `PEERTUBE_TRUST_PROXY` to Google's load
+  balancers, the site's own load balancer address and, on Cloud Run, the internal address
+  requests come from. Private ranges are not trusted: on GKE without the application load
+  balancer a visitor could otherwise choose the address PeerTube logs. A value you set is kept.
 - **Registration** — `PEERTUBE_SIGNUP_ENABLED` from `enable_open_registration`
   (default `false`).
 - **Live streaming** — `PEERTUBE_LIVE_ENABLED` from `enable_live_streaming`
@@ -172,10 +175,12 @@ application comes up correctly and federates on first boot:
   Cloud SQL private IP, which requires encryption (see
   [PeerTube_CloudRun](PeerTube_CloudRun.md) §3).
 - **Object storage** — `PEERTUBE_OBJECT_STORAGE_ENABLED = "true"`, endpoint
-  `https://storage.googleapis.com`, path-style addressing, all five bucket
-  classes (web-videos, streaming-playlists, original-video-files,
-  user-exports, captions) pointed at one `videos` bucket under distinct
-  prefixes — mirroring PeerTube's own reference `docker-compose` layout.
+  `https://storage.googleapis.com`, path-style addressing. Since version 9
+  PeerTube keeps every kind of file in object storage (videos, playlists,
+  captions, originals, data exports, avatars, thumbnails, storyboards,
+  torrents, uploads and more). Each is pointed at the one `videos` bucket, in a
+  folder of its own; a kind without a setting would go to PeerTube's default
+  bucket name, and uploads would fail — mirroring PeerTube's own reference `docker-compose` layout.
   `upload_acl.*` is intentionally left unset (see §6).
 - **SMTP** — only configured when `smtp_host` is non-empty; otherwise no
   `PEERTUBE_SMTP_*` env vars are injected at all.
@@ -187,22 +192,22 @@ application comes up correctly and federates on first boot:
 `PeerTube_Common` declares two GCS buckets, provisioned by the foundation:
 
 - **`data`** — private, mounted via **GCS FUSE** at `/data`. Holds
-  PeerTube's local (non-object-storage) state: avatars, thumbnails,
-  previews, storyboards, torrents, plugins, logs, and tmp/cache. This always
+  PeerTube's local (non-object-storage) state: plugins, logs, tmp/cache, and in
+  `/data/config` the settings an administrator changes on the website (the
+  image keeps those in `/config`, which is lost at a restart). This always
   lives under `/data` regardless of whether object storage is enabled for
   video content. The vendor entrypoint runs as root before dropping to the
   `peertube` user and `chown`s `/data` itself on every boot, so no special
   `uid`/`gid` mount options are required (unlike apps whose main process runs
   as non-root throughout).
-- **`videos`** — **public** (`public_access_prevention = "inherited"`,
-  overriding the Foundation's secure-by-default `"enforced"`), CORS-enabled
-  for `GET`/`PUT`/`POST`/`DELETE`/`HEAD` from any origin. PeerTube's own docs
-  require its object-storage bucket to be public with CORS configured
-  because video/streaming-playlist files are served directly from the bucket
-  to end-user browsers, not proxied through the app. Without the
-  `public_access_prevention` override, the Application Module's
-  `google_storage_bucket_iam_member` grant for `allUsers:objectViewer` fails
-  at apply time with a `412 "public access prevention is enforced"` error —
+- **`videos`** — **public folders** for what browsers fetch (no
+  listing), originals and data exports private
+  (`public_access_prevention = "inherited"`, overriding the Foundation's
+  secure-by-default `"enforced"`), CORS-enabled
+  for `GET`/`PUT`/`POST`/`DELETE`/`HEAD` from any origin. Video,
+  playlist and caption files are served directly from the bucket to browsers,
+  not through the app. Without the `public_access_prevention` override, the
+  Application Module cannot make those folders public and fails at apply time with a `412 "public access prevention is enforced"` error —
   confirmed live 2026-07-22.
 
 Upload ACL configuration (`object_storage.upload_acl.public`/`private`) is

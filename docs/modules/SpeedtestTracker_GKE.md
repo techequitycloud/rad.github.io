@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -191,8 +191,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=speedtesttracker --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -210,6 +210,7 @@ deployment. When `enable_redis = true` is set, the shared layer injects
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the DB/schedule wiring injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'DB_|REDIS_|SPEEDTEST_'
@@ -241,7 +242,7 @@ static IP is reserved (`reserve_static_ip = true`) so the address survives redep
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -287,8 +288,10 @@ Monitoring. Optional uptime checks and alert policies are available.
   Speedtest Tracker's unauthenticated JSON health endpoint. The startup probe is a
   TCP check. Allow a generous first-boot window (30-second initial delay, high
   failure threshold) for the automatic migrations.
-- **First-run setup.** Speedtest Tracker's web UI walks through account creation on
-  first visit — there is no seeded default admin account to change.
+- **First administrator.** Speedtest Tracker creates one administrator, `admin@example.com`. The
+  deployment replaces its publicly known password `password` with a generated one, kept in the
+  secret named by the output `admin_password_secret`. A password you chose yourself is never
+  changed.
 - **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -423,7 +426,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `false` | Not required by default — all state lives in Cloud SQL. |
 | `nfs_mount_path` | `/config` | Mount path if NFS is enabled (e.g. for custom certs). |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes volume name for the NFS mount. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | NFS server discovery/naming. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | NFS server discovery/naming. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -478,7 +481,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags (relevant only if `enable_nfs = true`). |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags (relevant only if `enable_nfs = true`). Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -487,6 +490,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Speedtest Tracker. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -538,6 +544,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin@example.com. |
 
 ---
 
@@ -552,7 +559,7 @@ locate and explore the running resources.
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all encrypted DB values permanently undecryptable. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `database_type` | `MYSQL_8_0` | Critical | Speedtest Tracker requires MySQL in this module; any other engine breaks startup. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 with an active `speedtest_schedule` risks duplicate speed tests firing on the same schedule tick — the Laravel scheduler has no cross-pod locking. |

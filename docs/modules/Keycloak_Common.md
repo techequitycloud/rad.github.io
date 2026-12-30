@@ -79,7 +79,8 @@ Keycloak requires **PostgreSQL**; the engine is fixed at `POSTGRES_15` inside `K
 Keycloak itself creates and migrates the schema on first boot. Inspect the database directly:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs (tenant-prefixed at deploy time).

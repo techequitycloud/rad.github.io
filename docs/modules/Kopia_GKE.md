@@ -97,14 +97,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Kopia's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Kopia and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Kopia's nightly backups are written
+  to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete
+  the project — even though the project itself is recoverable for 30 days. If you've
+  customised Kopia and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -376,7 +375,7 @@ group-by-group input reference.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | External reachability by default — remote clients need to reach this server. Use `ClusterIP` only when every client already runs inside the same cluster/VPC. |
+| `service_type` | `LoadBalancer` | External reachability by default — remote clients need to reach this server. Use `ClusterIP` and `enable_custom_domain = false` only when every client already runs inside the same cluster/VPC. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` only if `stateful_pvc_enabled = true` (not recommended — see Group 7). |
 | `termination_grace_period_seconds` | `60` | Seconds after SIGTERM before SIGKILL — lets Kopia flush in-flight writes. |
 
@@ -390,7 +389,7 @@ group-by-group input reference.
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | **Available but not recommended.** The only thing that would live on a PVC is the tiny persisted TLS certificate — no meaningful IOPS/locking need a block device improves on. GCS FUSE (the default) is fine. |
 | `stateful_pvc_mount_path` | `/var/lib/kopia` | Must match the default GCS FUSE mount path if you do enable a PVC. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard` by default — the persisted cert is a tiny file with no high-IOPS need. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard` by default — the persisted cert is a tiny file with no high-IOPS need. |
 
 ### Group 10 — Observability & Health
 
@@ -432,12 +431,24 @@ Kopia uses neither. `enable_redis` is hardcoded `false` in `main.tf` (overriding
 |---|---|---|
 | `enable_iap` | `false` | IAP is designed for browser/HTTP auth, not the raw gRPC snapshot protocol — only appropriate for gating the Web UI on a custom domain, not the client connect endpoint. |
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ### Groups 12, 8, 9, 13, 17, 18, 21, 22
 
 Standard `App_GKE` behaviour — CI/CD & Binary Authorization, Resource Quota,
 Reliability Policies, NFS, Backup & Maintenance (Foundation-generic, not Kopia's own
 repository), Custom SQL (not applicable), Cloud Armor, and VPC Service Controls. See
 [App_GKE](App_GKE.md).
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `REPO_PASSWORD`: the whole Kopia repository in the bucket (every snapshot). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { REPO_PASSWORD = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
+**More than one Kopia in a tenant.** Give each its own `application_name`. Before this version all of them shared the names
+of their two secrets, and installing a second one deleted the first one's, with the password of its repository. Before you
+update such sites, copy the value of the repository password that each site's pod still uses. Update the later site first
+and the first one right after it: the update of the later site removes the shared secret, and the update of the first one
+makes its own again, with its old value. A site with a name other than `kopia` that was restored from a backup needs
+`restore_data_keys` in the configuration for this one update, because its secret is made anew.
 
 ---
 
@@ -465,6 +476,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

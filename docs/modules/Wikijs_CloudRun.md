@@ -76,11 +76,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wiki.js and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wiki.js and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -145,6 +145,21 @@ focused set of Google Cloud services:
   the PostgreSQL user, database, and schema. The startup probe uses `/healthz` with a
   60-second initial delay to allow this.
 
+- **The administrator is created for you.** On a new site the `wiki-prepare` job creates it from `admin_email` with a
+  generated password before the site is public. Read the password from the secret named in the `admin_password_secret`
+  output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Wiki.js afterwards if you like; the module never resets it.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your administrator and password stay. The new secret is not used there. Before this version anybody could open
+  the setup page of a new site, so look under **Administration → Users** for accounts you do not know.
+- **The setup page never opens to the public.** Completing it deletes all users, so Wiki.js does not start when its settings
+  are missing. The reason is in the log. Restore the database from a backup, then deploy again.
+
 ---
 
 ## 2. Google Cloud Services & How to Explore Them
@@ -183,7 +198,8 @@ IP). On first deploy an initialization Job creates the application database and 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -200,7 +216,7 @@ mounted at `/wiki-storage` via GCS Fuse.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/       # bucket name is in the Outputs
   ```
@@ -215,6 +231,7 @@ Redis is disabled by default. When enabled, it provides session caching. Set
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -317,6 +334,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `wikijs` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Wiki.js` | Friendly name shown in the Console. |
 | `application_version` | `2.5.311` | Wiki.js image version tag; increment to trigger a new revision. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 | `db_name` | `wikijs` | PostgreSQL database name. Immutable after first deploy; must match `DB_NAME`. |
 | `db_user` | `wikijs` | PostgreSQL user. Immutable after first deploy; must match `DB_USER`. |
 
@@ -359,7 +377,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -372,7 +390,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -446,6 +464,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Default `run.app` URL of the service. |
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
@@ -477,7 +496,7 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | Wiki.js requires PostgreSQL; MySQL/`NONE` breaks startup. |
 | `db_name` / `DB_NAME` | both `wikijs` | Critical | Mismatch: `db-init` creates a different database than Wiki.js connects to — crash loop. Immutable after first deploy. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling removes the Auth Proxy sidecar — all PostgreSQL connections fail. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `db_user` / `DB_USER` | both `wikijs` | High | Mismatch: grants are for one user but Wiki.js authenticates as another — auth failure. |
 | `enable_nfs` | `true` | High | Without shared storage, uploads written by one instance are invisible to others. |
 | `nfs_mount_path` + `HA_STORAGE_PATH` | both `/wiki-storage` | High | If mount path and `HA_STORAGE_PATH` disagree, Wiki.js writes to ephemeral disk. |

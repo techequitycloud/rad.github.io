@@ -24,7 +24,7 @@ platform guides ([CalibreWeb_GKE](CalibreWeb_GKE.md),
 
 | Area | Provided by CalibreWeb_Common | Where it surfaces |
 |---|---|---|
-| Authentication | Ships with the LinuxServer default `admin` / `admin123` login (change on first sign-in); **also** generates a 24-char random admin password and stores it in **Secret Manager** | Calibre-Web web UI on first access; secret injected as `CALIBRE_ADMIN_PASSWORD` |
+| Authentication | Generates a 24-character password for the first administrator, `admin`, and stores it in **Secret Manager**; a start step of the image replaces the publicly known one with it | Login page; secret injected as `CALIBRE_ADMIN_PASSWORD` |
 | Admin-password secret | Always creates `secret-<prefix>-<app>-admin-password` and exposes it as the `CALIBRE_ADMIN_PASSWORD` env var | `secret_ids` / `admin_password_secret_id` outputs; retrieve via Secret Manager (see below) |
 | Container image | Thin-wraps the official `lscr.io/linuxserver/calibre-web` image so the foundation can mirror it into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | **None** — Calibre-Web uses internal SQLite databases under `/config` (`database_type = "NONE"`) | §Database in the platform guides |
@@ -37,11 +37,8 @@ platform guides ([CalibreWeb_GKE](CalibreWeb_GKE.md),
 
 ## 2. Secrets in Secret Manager
 
-Calibre-Web ships with a built-in default login — **`admin` / `admin123`** — that the
-operator changes on first sign-in. Independently of that, `CalibreWeb_Common`
-**always** generates a strong admin password and stores it in Secret Manager, so a
-SERVICE secret exists in the module's `secret_ids` output (the standard injection
-path):
+The upstream image starts with a publicly known login. `CalibreWeb_Common` generates a strong
+password instead, and `scripts/secure-admin` sets it before the web server starts:
 
 - **`CALIBRE_ADMIN_PASSWORD`** — a 24-character random alphanumeric value
   (`special = false`) stored in Secret Manager under
@@ -50,13 +47,9 @@ path):
   a secret environment variable via the foundation's `module_secret_env_vars`
   mechanism. The key has no `__`, so it is a valid GKE SecretSync `targetKey`.
 
-> **Note on the first login.** The upstream LinuxServer Calibre-Web image
-> authenticates its first sign-in with the built-in `admin` / `admin123`
-> credentials, not the generated secret. The `CALIBRE_ADMIN_PASSWORD` secret is
-> provisioned so a strong password exists in Secret Manager (and so a future image
-> or entrypoint can consume it) — **change the admin password in the Calibre-Web UI
-> immediately after first sign-in**, and use the generated secret value if you want a
-> strong, stored password.
+> **Note on the first login.** Sign in as `admin` with this password. On an existing site it
+> replaces the password only while the publicly known one still works; a password you set yourself
+> is never changed. If the step fails, Calibre-Web does not start.
 
 Retrieve the secret after deployment:
 
@@ -77,8 +70,9 @@ See [App_Common](App_Common.md) for the shared secret and Workload Identity mode
 Calibre-Web does **not** use an external database. All of its state — the
 application database (`app.db`), the Calibre library metadata database
 (`metadata.db`), configuration, cache, and logs — lives in **internal SQLite files**
-written under `/config`. The ebook library itself lives under `/books` (empty on
-first run; the setup wizard points Calibre-Web at it). Consequently:
+written under `/config`. The books lie in `/config/books`; `/books` is a link to
+it. A start step of the image creates an empty library there if there is none, and points Calibre-Web at
+it if no library is set. Consequently:
 
 - `database_type = "NONE"` — no Cloud SQL instance, database, or user is created for
   Calibre-Web.
@@ -123,14 +117,13 @@ FROM lscr.io/linuxserver/calibre-web:${CALIBREWEB_VERSION}
 on first boot and write its state to the persistent volume:
 
 - **`PUID = "1000"` / `PGID = "1000"`** — the user/group the LinuxServer image drops
-  to; owns the `/config` (and `/books`) mounts so Calibre-Web can read and write its
+  to; owns the `/config` mount so Calibre-Web can read and write its
   SQLite files.
 - **`TZ = "Etc/UTC"`** — container timezone; override via `environment_variables`.
 - **Container port `8083`** — Calibre-Web serves HTTP on port 8083 by default,
   matching the module's `container_port`.
 - **No telemetry, queue, or execution-mode settings** — there is nothing further to
-  configure at boot; the rest of setup (admin password change, pointing at the
-  Calibre library) happens through the web UI.
+  configure at boot; the library is created and set at the first start.
 
 Platform-specific mounting of `/config`:
 

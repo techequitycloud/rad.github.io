@@ -112,10 +112,18 @@ exec docker-php-entrypoint /entrypoint.sh
   building the wrapper image and running it locally against a real MySQL
   container with a password deliberately containing special characters
   (`p@ss:w/rd?1`), before ever deploying to Cloud Run or GKE.
-- **Unmodified handoff.** After exporting `DATABASE_URL`, the wrapper `exec`s
-  the vendor's own, completely unmodified entrypoint chain
-  (`docker-php-entrypoint /entrypoint.sh`), which in turn runs `kimai:install`
-  (schema creation and migrations) and the admin-user bootstrap on every boot.
+- **Then the database, then the official start script.** `rad-setup.php` installs or
+  upgrades the database and stops the start if that fails (section 6). After it the
+  official `/entrypoint.sh` starts Apache.
+- **Visitor addresses.** Kimai counts wrong passwords per address. The start script
+  names Google's front ends as trusted proxies, so each visitor counts separately.
+  Set `TRUSTED_PROXIES` in `environment_variables` for a further proxy of your own.
+- **Names of the site (`TRUSTED_HOSTS`).** The entrypoint lists the site's own address, the
+  names in `application_domains` and the private addresses of the health checks. Kimai keeps
+  "Forgotten password" switched off without this list, because the link in the mail uses the
+  name from the request. A `TRUSTED_HOSTS` of your own in `environment_variables` is kept; it
+  must also match the private addresses. On Cloud Run, the older second address
+  (`...a.run.app`) sends visitors on to the site's own address.
 
 ---
 
@@ -144,16 +152,10 @@ precisely why the wrapper reads `DB_IP` and not `DB_HOST`.
 
 ## 5. Admin bootstrap
 
-The vendor's own `entrypoint.sh` (inside the base `kimai/kimai2` image, run at
-the end of the wrapper's `exec` chain) runs
-`kimai:user:create admin "$ADMINMAIL" ROLE_SUPER_ADMIN "$ADMINPASS"` on every
-container start whenever `ADMINPASS` is set. This is **idempotent** — a no-op
-once the account already exists, so it is safe to run on every boot rather
-than as a one-time init job.
-
-The account **username is always `admin`**, hardcoded by the vendor's own
-entrypoint regardless of what `ADMINMAIL` (`var.admin_email`) is set to. Only
-the email and password are configurable through this module's inputs.
+`scripts/rad-setup.php` creates the administrator **once**: when the database
+has no account at all. Name `admin`, address `admin_email`, password from
+Secret Manager. Afterwards no start creates or changes an account, so you can
+rename, disable or delete `admin` once you have another super administrator.
 
 ---
 
@@ -172,18 +174,26 @@ migrate step:
   TCP — something the Foundation's own automatic role/database creation does
   not handle.
 
-There is **no separate migrate job**. `kimai:install` (schema creation and
-migrations) runs on every container boot as part of the vendor's own
-entrypoint chain — idempotently, per the vendor image's documented behaviour —
-so this one `db-init` job plus the Foundation's automatic MySQL
-role/database creation is sufficient; Kimai's own boot sequence handles the
-rest.
+The tables are created and upgraded when the container starts, by
+`scripts/rad-setup.php`. One container does this at a time.
+
+| Database | What the start does |
+|---|---|
+| Cannot be reached, or a query fails | Waits, then stops. Changes nothing. |
+| Empty, new site | Installs Kimai and creates the administrator |
+| Empty, but the storage bucket shows that the site was installed before | Stops, so that you can restore the database. For a new, empty site delete `.rad-installed` in the storage bucket. |
+| From an older Kimai | Upgrades it. If that fails, Kimai does not start. |
+| From a newer Kimai | Stops and changes nothing |
+
+Before an upgrade, make a database backup. The log line `[kimai-setup] upgrading
+the database` names the time to restore to.
 
 Both the job and the boot-time install are safe to re-run. Inspect the
 database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -215,8 +225,14 @@ This layer provisions one GCS bucket via `storage_buckets`
 (`name_suffix = "storage"`, `STANDARD` class, `force_destroy = true`, public
 access prevention enforced). When `enable_gcs_storage_volume = true` (the
 default), this bucket is GCS-FUSE-mounted into the container at
-`/opt/kimai/var/data`, where Kimai stores uploaded invoice logos/templates and
-plugin data.
+`/opt/kimai/var/data`, where Kimai stores the invoices it creates. Uploaded
+invoice and export templates are in `templates/invoices` and `templates/export`.
+
+With `enable_gcs_storage_volume = false`, invoices and uploaded templates are
+lost whenever the container is replaced.
+
+**Plugins** are not stored there. Kimai has no page to install them; build your
+own image with the plugin in `/opt/kimai/var/plugins` and set `container_image`.
 
 This is a **separate bucket** from the generic `storage_buckets` input each
 Application Module also exposes at the Foundation level (defaulting to a

@@ -79,7 +79,7 @@ If EspoCRM runs in **a project RAD manages for you**, you have an option beyond 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy EspoCRM, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -109,7 +109,7 @@ focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Apache/PHP service, 1 vCPU / 2 GiB by default, serverless autoscaling; scale-to-zero supported |
 | Database | Cloud SQL for MySQL 8.0 | Required — EspoCRM does not support PostgreSQL; connected over private-IP TCP |
 | Object storage | Cloud Storage + Filestore (NFS) | A dedicated `gcs-espocrm<tenant-prefix>-espocrm-data` GCS bucket is provisioned but **not mounted** by default; a shared NFS volume is mounted at `/var/www/html/data` for uploads (`enable_nfs = true` by default) |
-| Cache | Redis (optional) | Optional object cache; disabled by default |
+| Cache | Redis (optional) | Not used by EspoCRM; disabled by default |
 | Secrets | Secret Manager | Auto-generated `ESPOCRM_ADMIN_PASSWORD`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
@@ -131,8 +131,8 @@ focused set of Google Cloud services:
   Cold starts add several seconds of latency to the first request after idle. Set
   `min_instance_count = 1` to avoid cold starts.
 - **NFS is enabled by default.** `enable_nfs = true` mounts a shared Filestore volume at
-  `/var/www/html/data`, so EspoCRM's uploaded attachments and runtime data persist across
-  container restarts and are shared across instances — unlike a bare Cloud Run
+  `/var/www/html/data`, so uploaded attachments, configuration, Entity Manager
+  customisations (`custom`) and extension files (`client/custom`) persist across container restarts and are shared across instances — unlike a bare Cloud Run
   deployment with only ephemeral disk. The auto-provisioned `gcs-espocrm<tenant-prefix>-espocrm-data` GCS bucket is
   **not** mounted anywhere by default.
 - **Single instance by default.** `max_instance_count = 1` — Cloud Run has no built-in
@@ -181,7 +181,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -202,7 +203,7 @@ default. Additional GCS buckets can be declared via `storage_buckets`, and mount
   ```bash
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
@@ -210,13 +211,14 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
 ### D. Redis (object cache)
 
 Redis is **disabled by default**. When `enable_redis = true` is set, `REDIS_HOST` and
-`REDIS_PORT` are injected and EspoCRM uses Redis as its object cache backend to reduce
-database load. When `redis_host` is left empty and `enable_nfs` is true, the NFS server
+`REDIS_PORT` are injected, but **EspoCRM does not use them**: it has no Redis cache setting that reads
+these variables. Leave it off. When `redis_host` is left empty and `enable_nfs` is true, the NFS server
 VM's IP is used as the Redis endpoint.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the Redis env injected into the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -297,7 +299,8 @@ values at startup — a quick way to confirm the DB host and site URL the contai
   several minutes on first boot for the install/migrate step (the default liveness probe
   has a 300-second initial delay).
 - **Uploads persist on NFS.** With `enable_nfs = true` (default), EspoCRM's attachments
-  and runtime data live under the shared `/var/www/html/data` Filestore mount, surviving
+  and runtime data live under the shared `/var/www/html/data` Filestore mount,
+  with customisations in `data/customizations`, surviving
   container restarts and shared across instances. The `gcs-espocrm<tenant-prefix>-espocrm-data` GCS bucket is
   provisioned but not mounted by default.
 - **Inspect job execution:**
@@ -320,7 +323,7 @@ specific to or notable for EspoCRM are listed; every other input is inherited fr
 |---|---|---|
 | `application_name` | `espocrm` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `EspoCRM` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Image tag for `espocrm/espocrm`; `latest` is pinned internally to `10.0.2`. Pin to a specific release in production. |
+| `application_version` | `latest` | Image tag for `espocrm/espocrm`; `latest` is pinned internally to `10.1.8`. Pin to a specific release in production. |
 | `php_memory_limit` | `512M` | PHP memory limit; raise for heavy plugins or large media. |
 | `upload_max_filesize` | `64M` | Maximum single-file upload size (≤ `post_max_size`). |
 | `post_max_size` | `64M` | Maximum POST size; must be ≥ `upload_max_filesize`. |
@@ -363,15 +366,15 @@ specific to or notable for EspoCRM are listed; every other input is inherited fr
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Cloud SQL engine. EspoCRM requires MySQL — do not select PostgreSQL. |
-| `db_name` | `espocrm` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `espocrm` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `espocrm` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `espocrm` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated DB password length (valid range 16–64). |
 
 ### Group 21 — Redis Cache
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable Redis as EspoCRM's object cache backend. |
+| `enable_redis` | `false` | No effect on EspoCRM: it injects `REDIS_HOST`/`REDIS_PORT`, which EspoCRM does not read. Leave `false`. |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). |
 | `redis_port` | `6379` | Redis port. |
 
@@ -406,6 +409,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -419,7 +423,7 @@ resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | EspoCRM only supports MySQL; selecting PostgreSQL breaks startup. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `ESPOCRM_ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager; change in UI | Critical | Only sets the admin password on the **first** install; losing it locks you out until reset via DB. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup URI fails the import job. |
 | `enable_nfs` | `true` | High | Disabling it drops EspoCRM's attachment storage to ephemeral container disk — uploads are lost when an instance scales down or is recycled. |

@@ -97,11 +97,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Ntfy and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Ntfy and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -145,7 +145,7 @@ dependency of its own:
 |---|---|---|
 | Compute | GKE Autopilot | Single Go Deployment, 1 vCPU / 512 MiB by default |
 | Database | **None** | `database_type = "NONE"`; message cache is a local SQLite file, no Cloud SQL provisioned |
-| Persistence | Ephemeral disk (default), NFS, or block PVC (StatefulSet) | SQLite cache at `/var/cache/ntfy/cache.db`; NFS or PVC for durable history |
+| Persistence | Disk of its own (default) or NFS | SQLite cache at `/var/cache/ntfy/cache.db` |
 | Object storage | **None** | ntfy stores nothing in Cloud Storage |
 | Cache / queue | **None** | No Redis; ntfy uses an in-process message bus |
 | Secrets | Secret Manager | No auto-generated secrets; only user-supplied `secret_environment_variables` |
@@ -156,11 +156,11 @@ dependency of its own:
 - **No database is provisioned.** `database_type = "NONE"` — ntfy keeps its message
   cache in a local SQLite file. The database-related variables exist for
   completeness but are inert unless you deliberately opt in to an external database.
-- **Stateless Deployment by default.** `workload_type = "Deployment"` with an
-  **ephemeral** SQLite cache at `/var/cache/ntfy/cache.db`. Message history is lost
-  when a pod restarts. For durability, either enable NFS (`enable_nfs = true`) or
-  switch to a **StatefulSet block PVC** (`stateful_pvc_enabled = true` with
-  `stateful_pvc_mount_path = "/var/cache/ntfy"`).
+- **A disk of its own by default.** The SQLite cache at `/var/cache/ntfy/cache.db` lies on
+  a 10 GiB disk (`stateful_pvc_enabled = true`), so messages that a phone has not fetched
+  yet survive a restart. The module uses a StatefulSet for it. Two other choices: the
+  shared disk (`enable_nfs = true`), or no disk (`stateful_pvc_enabled = false`), where
+  the messages are lost when the pod restarts.
 - **Single replica by default** (`min_instance_count = 1`, `max_instance_count = 1`).
   A subscriber's stream is anchored to the pod that holds it and there is no shared
   message bus, so scaling out is not the default. Keep max at 1 unless you place a
@@ -188,16 +188,15 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 ### A. GKE Autopilot — the ntfy workload
 
 ntfy pods are scheduled on Autopilot, which bills for the CPU/memory the pods
-actually request. By default the workload is a stateless `Deployment` with a single
-replica; switching to a `StatefulSet` provisions a per-pod block PVC for durable
-message history.
+actually request. By default the workload is a `StatefulSet` with a single replica and
+a 10 GiB disk of its own for the message history.
 
 - **Console:** Kubernetes Engine → Workloads → select the ntfy workload to see pods
   and events. Kubernetes Engine → Services & Ingress shows the external IP.
 - **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl get statefulset -n "$NAMESPACE"          # when stateful_pvc_enabled = true
   ```
 
@@ -208,14 +207,14 @@ See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
 
 ntfy has **no Cloud SQL instance**. Its message cache is a local SQLite file at
 `NTFY_CACHE_FILE` (`/var/cache/ntfy/cache.db`), created by the entrypoint on boot.
-With the default stateless Deployment the cache is **ephemeral** — message history
-does not survive a pod restart. Two ways to make it durable:
+It survives a pod restart in one of two places:
 
-- **NFS (Filestore):** `enable_nfs = true`, and point the cache directory at the
-  mount.
-- **StatefulSet block PVC:** `stateful_pvc_enabled = true` with
-  `stateful_pvc_mount_path = "/var/cache/ntfy"` — a per-pod persistent disk holds the
-  cache database.
+- **A disk of its own (the default):** `stateful_pvc_enabled = true` with
+  `stateful_pvc_mount_path = "/var/cache/ntfy"`.
+- **The shared disk:** `enable_nfs = true`. It is mounted at the same path and then takes
+  the place of the disk.
+
+With both off, the messages are lost at every restart.
 
 - **Console:** Filestore → Instances (NFS); Kubernetes Engine → Storage →
   PersistentVolumeClaims (block PVC).
@@ -253,7 +252,7 @@ If clients use HTTP/2 streaming, set `container_protocol = "h2c"`.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -279,9 +278,8 @@ address and resolved cache path on startup.
 - **No first-deploy database setup.** ntfy has no external database and no migration
   step. The entrypoint prepares the SQLite cache directory and immediately execs
   `ntfy serve`. There is no `db-init` job by default.
-- **Persistence depends on the workload type.** A stateless `Deployment` uses an
-  ephemeral cache; a `StatefulSet` with a block PVC (or an NFS mount) makes message
-  history durable across pod restarts.
+- **Messages survive a restart** on the disk that the module makes by default, or on the
+  shared disk with `enable_nfs = true`.
 - **`imagePullPolicy = Always` for the custom image.** App_GKE sets this for
   custom-built/mirrored images so a rebuild-and-redeploy under an unchanged tag pulls
   the new layers rather than serving a stale node cache.
@@ -326,7 +324,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `tenant_id` | `demo` | Short suffix; `Ntfy_GKE` appends `-gke` internally so it can coexist with the Cloud Run variant. |
 | `application_name` | `ntfy` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image version tag; `latest` maps to a pinned `v2.11.0` base. Pin `v2.x.y` in production. |
+| `application_version` | `latest` | Image version tag; `latest` maps to a pinned `v2.39.0` base. Pin `v2.x.y` in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -339,7 +337,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Per-pod CPU/memory. |
 | `container_port` | `80` | ntfy listens on port 80. |
 | `container_protocol` | `http1` | Set `h2c` for end-to-end HTTP/2 streaming. |
-| `workload_type` | `Deployment` | Stateless default; `StatefulSet` for a durable per-pod PVC. |
+| `workload_type` | `Deployment` | With the disk (the default) the module uses a `StatefulSet`, whatever is set here. |
 | `enable_cloudsql_volume` | `false` | Off — ntfy has no database. |
 | `enable_image_mirroring` | `true` | Mirror the ntfy image into Artifact Registry. |
 
@@ -348,6 +346,9 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Require Google sign-in. **Blocks unauthenticated publish/subscribe.** Needs `iap_oauth_client_id` / `_secret`. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 6 — Environment Variables & Secrets
 
@@ -368,7 +369,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Set `true` for a per-pod block PVC — durable message cache across restarts. |
+| `stateful_pvc_enabled` | `true` | A disk of its own for the message cache, on by default. Not used when the shared disk is mounted at the same path (`enable_nfs = true`). |
 | `stateful_pvc_size` | `10Gi` | Per-pod PVC storage size. |
 | `stateful_pvc_mount_path` | `/var/cache/ntfy` | Mount path; matches `NTFY_CACHE_FILE`'s directory. |
 | `stateful_pvc_storage_class` | `standard-rwo` | StorageClass for the PVC. |
@@ -461,7 +462,7 @@ locate and explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `stateful_pvc_enabled` / `enable_nfs` (for durable history) | Enable one when history matters | High | With the default stateless Deployment and ephemeral cache, all message history is lost on every pod restart. |
+| `stateful_pvc_enabled` / `enable_nfs` | Keep one of them on (the disk is on by default) | High | With both off, all messages are lost on every pod restart. |
 | `stateful_pvc_mount_path` | `/var/cache/ntfy` | High | Mounting the PVC anywhere other than the `NTFY_CACHE_FILE` directory persists the wrong path and the cache stays ephemeral. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 splits subscribers across pods with no shared bus, so a message published to one pod is not delivered to subscribers on another. |
 | `enable_cloudsql_volume` | `false` | High | Setting `true` with `database_type = "NONE"` starts an Auth Proxy sidecar with no instance to reach — rejected by the plan-time guard. |
@@ -472,7 +473,7 @@ locate and explore the running resources.
 | ntfy access control | Configure post-deploy | Medium | Left default, any client can publish to and subscribe from any topic on a public IP. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |
-| `application_version` | Pin `v2.x.y` in prod | Low | `latest` maps to a pinned base (`v2.11.0`); pin explicitly to control upgrades. |
+| `application_version` | Pin `v2.x.y` in prod | Low | `latest` maps to a pinned base (`v2.39.0`); pin explicitly to control upgrades. |
 
 ---
 

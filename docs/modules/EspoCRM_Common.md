@@ -28,7 +28,7 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** (`database_type = "MYSQL_8_0"`) as the engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** data bucket (name suffix `espocrm-data`, i.e. `gcs-espocrm<tenant-prefix>-espocrm-data`) | `storage_buckets` output |
-| Core settings | Sets EspoCRM's baseline environment: DB platform, admin username, site URL, port `80`, optional Redis object cache | Application behaviour in the platform guides |
+| Core settings | Sets EspoCRM's baseline environment: DB platform, admin username, site URL, port `80`, optional (unused) Redis variables | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup (TCP `/`) and liveness (HTTP `/`) probes | §Observability in the platform guides |
 
 ---
@@ -87,7 +87,8 @@ created on first boot once `db-init` has provisioned the database and user. Insp
 database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -104,7 +105,7 @@ to the upstream `docker-entrypoint.sh apache2-foreground`.
 - **App-specific version arg.** The base tag is derived from an app-specific
   `ESPOCRM_VERSION` build arg — **not** the generic `APP_VERSION` the foundation injects
   and wins on the merge. `EspoCRM_Common` maps `application_version = "latest"` to a
-  pinned, known-good apache tag (`10.0.2`) so a build never breaks on a moving or absent
+  pinned, known-good apache tag (`10.1.8`) so a build never breaks on a moving or absent
   tag.
 - **Maps `DB_*` → `ESPOCRM_DATABASE_*`.** The foundation injects the tenant-scoped
   `DB_HOST`, `DB_IP`, `DB_NAME`, `DB_USER`, `DB_PORT` (and `DB_PASSWORD` as a secret).
@@ -136,9 +137,17 @@ correctly on first boot:
 - **Port** — the container listens on `80` (Apache); `container_port = 80`.
 - **Object cache (Redis)** — off by default. When `enable_redis = true`, `REDIS_HOST`
   and `REDIS_PORT` are injected (using the NFS server IP for `REDIS_HOST` when no explicit
-  host is given), enabling EspoCRM's object cache backend.
+  host is given), but EspoCRM does not read them.
 - **PHP tuning** — `php_memory_limit` (`512M`), `upload_max_filesize` (`64M`), and
-  `post_max_size` (`64M`) are exposed for sites with heavy plugins or large media.
+  `post_max_size` (`64M`) are passed as `ESPO_PHP_*` variables and read by the image's
+  `zz-module-limits.ini`; a change rolls the service without rebuilding the image.
+- **Persistent customisations** — upstream needs `data`, `custom` and `client/custom` to
+  persist. The image links the last two into `data/customizations`, so the single volume
+  mounted at `data` holds all three.
+- **Visitor addresses** — Apache takes the client address from `X-Forwarded-For`, but only when
+  the request comes from a proxy that adds it (Google's load balancers; the link-local address
+  on Cloud Run). EspoCRM's failed-login lockout then applies to one visitor, and a made-up
+  header does not avoid it. Behind a plain GKE load balancer the address is the node's.
 
 ---
 

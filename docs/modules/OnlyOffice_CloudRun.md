@@ -27,7 +27,7 @@ VPC Service Controls, backups, and the deployment lifecycle — refer to the
 
 ## What OnlyOffice costs on RAD, and how that compares
 
-**OnlyOffice on RAD's Cloud Run module costs about US$102 a month, with the module fee charged once in RAD credits.** Need OnlyOffice to stay up continuously, scale across pods, or run beside other Kubernetes workloads — or see the [GKE guide](OnlyOffice_GKE.md) for that option. If you only need it occasionally — a demo, a seasonal project, something you're evaluating — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
+**OnlyOffice on RAD's Cloud Run module costs about US$102 a month, with the module fee charged once in RAD credits.** Need OnlyOffice to stay up continuously or run beside other Kubernetes workloads — or see the [GKE guide](OnlyOffice_GKE.md) for that option. If you only need it occasionally — a demo, a seasonal project, something you're evaluating — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
 ### What you pay on RAD
 
@@ -49,7 +49,7 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 
 | Resource (module default) | Per month |
 |---|---|
-| Cloud Run, 2x vCPU / 4 GiB (scaleToZero) | US$31.53 |
+| Cloud Run, 2x vCPU / 4 GiB (scaleToZero), about 176 hours of use a month | US$31.53 |
 | Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
 | NFS/cache file server (small VM) | US$13.43 |
 | Cloud NAT and networking | US$5 |
@@ -97,11 +97,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised OnlyOffice and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised OnlyOffice and want to keep that work,
+  copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,10 +144,10 @@ bundled RabbitMQ stays internal on localhost.
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | Cloud Run v2 | Custom-built container, 2 vCPU / 4 GiB by default, serverless autoscaling; scale-to-zero supported |
+| Compute | Cloud Run v2 | Custom-built container, 2 vCPU / 4 GiB by default, at most one instance by default; scale-to-zero supported |
 | Database | Cloud SQL for PostgreSQL 15 | Required — a plan-time guard rejects MySQL and every other engine |
-| Cache / editing state | External Redis | Mandatory — a plan-time guard rejects `enable_redis = false`; defaults to the co-located NFS-VM Redis when `redis_host` is blank |
-| File persistence | Cloud Filestore (NFS) | Enabled by default; shared attachment/document storage across instances, mounted at `/opt/onlyoffice/storage` |
+| Editing state | The container's own memory | The community edition does not use Redis; run one container |
+| File persistence | Cloud Filestore (NFS) | Enabled by default; documents being edited and work nobody saved yet, mounted at `/opt/onlyoffice/storage` |
 | Object storage | Cloud Storage | Two buckets by default: a `storage` bucket declared by `OnlyOffice_Common`, plus a `data` bucket via `storage_buckets` (both gated by `create_cloud_storage`, which defaults `true` here since Cloud Run has no block-PVC option) |
 | Secrets | Secret Manager | Auto-generated 48-character `JWT_SECRET`; database password managed separately |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
@@ -157,9 +157,32 @@ bundled RabbitMQ stays internal on localhost.
 - **PostgreSQL 15 is mandatory.** A cross-variable plan-time guard in this module's
   `validation.tf` rejects any `database_type` other than `POSTGRES_13`/`14`/`15`/`NONE`
   — MySQL and SQL Server are not supported by Document Server.
-- **Redis is mandatory, not optional.** A plan-time precondition fails the deployment
-  if `enable_redis = false`. With `redis_host` left blank, `enable_nfs` must stay
-  `true` so the co-located NFS-VM IP can serve as the default Redis host.
+- **From 8.3 to 9.3: read this before you update.** `latest` was 8.3.3 before and is 9.3.1 now, so the next update of an
+  existing site moves it. **Ask everybody to close their documents first**, and wait until the application that embeds the
+  editor shows the last changes. A change of version makes the editor's tables anew, and work that nobody has saved yet is
+  lost. Finished documents are not here; they are in the application that embeds the editor. Keys, addresses and the
+  settings of that application stay as they are.
+  - **The way back:** set `application_version` to `8.3.3`. The same applies: close all documents first.
+  - **Why not a newer version:** 9.4 and later stay out until their licence terms are accepted. So 9.3.1 does not have the
+    security repairs of 9.4 and 10.0, and at most 20 editing windows can be open at the same time (each person in each document counts).
+- **Work that nobody has saved yet survives a new container.** While people edit, their changes are in the site's database.
+  After a crash, reload the page and the changes are there. **They reach the application that embeds the editor only once
+  somebody has opened the document again and closed it:** the server does not finish such documents by itself.
+  - Until this version every new container emptied these tables, and the last edits were lost. **The first update to this
+    version still does so once:** ask everybody to close their documents before it, and wait until they are saved.
+- **Fonts and plugins are part of the image.** They are made while the image is built, so the site is ready when it says so and
+  does not restart its server a minute later. The plugins are the newest ones of the day the image was built; the
+  build log names them, and the build stops if one could not be fetched.
+  - **Own fonts:** the module has no setting for them. If you mount a folder with font files at
+    `/usr/share/fonts/truetype/custom`, the list of fonts is made at every start, and the server restarts once after about a
+    minute. `GENERATE_FONTS` and `PLUGINS_ENABLED` set to `true` bring back what the makers' image does.
+- **One container, on purpose** (`max_instance_count = 1`). The community edition, which this module
+  installs, keeps open documents and the people in them in the memory of one container, and each
+  container signs its own download links. With two containers in use, people got "Download failed"
+  or were put in separate groups. With one, six people edited one document together. The plan warns above 1.
+- **Redis is not used.** Only the paid editions keep their state in Redis. `enable_redis` passes the
+  address on and changes nothing else; you can turn it off. With it on and `redis_host` blank,
+  `enable_nfs` must stay `true`, because the file server gives the address.
 - **NFS is enabled by default** (`enable_nfs = true`, unlike most other Cloud Run
   modules), because it doubles as shared attachment storage and the default Redis
   endpoint source.
@@ -170,22 +193,34 @@ bundled RabbitMQ stays internal on localhost.
 - **Memory floor is 4Gi, not the platform's usual 512Mi–2Gi.** The bundled
   Postgres-client/Redis-client/RabbitMQ/nginx/converter stack under `supervisord` is
   heavy and needs the headroom.
-- **`cpu_always_allocated` defaults to `false` (cost-first, request-based billing).**
-  The core editing/conversion work runs in-request, so a cold start is survivable, but
-  the bundled document-cache warmth and internal RabbitMQ conversion queue reset on
-  every cold start. Set `true` (with `min_instance_count >= 1`) for an always-warm
-  editor.
+- **`cpu_always_allocated` defaults to `true`, so that finished work is saved at once.** The Document Server saves a document
+  some seconds after the last person has closed it. By then no request is open, and with `false` the container has next to no
+  computing time: in our test the save came 103 seconds after closing, with `true` after 6 to 7. If the container ends
+  abruptly in between, the application that embeds the editor keeps the older file.
+  - **A site that was installed with `false` keeps it.** Set `cpu_always_allocated = true` in an update.
+  - **What it costs:** Google bills the container for its whole life, also for up to about 15 minutes after the last use. At list
+    price in us-central1, with 2 vCPU and 4 GiB, that is about US$0.16 an hour: about US$6 a month for one hour of use a day in
+    one piece, and about US$3.80 a day (US$116 a month) if it runs all day. The site still scales to zero.
 - **The image is custom-built, not prebuilt.** `container_image_source = "custom"`
   wraps the Docker Hub `onlyoffice/documentserver` image with a `cloud-entrypoint.sh`
   that maps the Foundation's `DB_*`/`REDIS_HOST` variables onto Document Server's own
-  convention. `application_version = "latest"` is pinned to `8.3.3` at build time via
+  convention. `application_version = "latest"` is pinned to `9.3.1` at build time via
   an app-specific `ONLYOFFICE_VERSION` build ARG (the Foundation's injected
   `APP_VERSION` is deliberately not used, since it would otherwise win the merge).
 - **Health checks target `/healthcheck`, unauthenticated**, with a generous first-boot
-  budget (90s initial delay, up to 40 failures) because the bundled stack is slow to
-  become ready.
+  budget (asked every 5 seconds from the start, for up to 10 minutes) because the
+  bundled stack can be slow to become ready.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -195,8 +230,10 @@ reported in the deployment [Outputs](#5-outputs).
 ### A. Cloud Run — the OnlyOffice service
 
 OnlyOffice Document Server runs as a single Cloud Run v2 service (the custom-built
-wrapper image) that autoscales by request load between the minimum and maximum
-instance counts. Each deployment creates an immutable revision.
+wrapper image) with at most one instance by default (`max_instance_count = 1`).
+The message queue and the documents being edited live inside each container, so
+with more than one instance people editing the same document can land on
+different instances; raise the maximum only if you accept that. Each deployment creates an immutable revision.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs, and
   metrics.
@@ -223,7 +260,8 @@ Document Server then installs its own schema on first boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -232,12 +270,9 @@ connection model, backups, and password rotation.
 
 ### C. External Redis & Cloud Filestore (NFS)
 
-Redis holds session/editing state that must be shared across every OnlyOffice
-instance — the bundled RabbitMQ stays internal, but Redis is externalized and
-**mandatory** (a plan-time guard fails the deployment if `enable_redis = false`). With
-`redis_host` left blank, the Foundation injects the co-located NFS-VM Redis IP
-(`enable_nfs` must stay `true` in that case); set `redis_host` explicitly to point at a
-different Redis instance. Cloud Filestore (NFS) is enabled by default and mounted at
+The community edition keeps its editing state in memory and does **not** use Redis. While
+`enable_redis` is on, the container still gets an address: the file server's when `redis_host` is
+blank (`enable_nfs` must then stay `true`), or your own server's. Cloud Filestore (NFS) is enabled by default and mounted at
 `/opt/onlyoffice/storage` for shared attachment/document storage across instances —
 unlike the GKE variant there is no block PVC option, since Cloud Run instances are
 stateless and ephemeral.
@@ -246,6 +281,7 @@ stateless and ephemeral.
   Filestore → Instances.
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the resolved Redis/DB env vars in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -357,11 +393,16 @@ Monitoring, with optional uptime checks and alert policies.
   ownCloud, a custom integration) using the shared JWT secret. There is no admin
   account to create on first boot; readiness is confirmed via `/healthcheck` and by
   the host application successfully opening a document for co-editing.
+- **First visitors after a quiet time.** With `min_instance_count = 0` the service sleeps when
+  nobody uses it, and the first visitor waits about 26 seconds. If several people arrive at the
+  same moment, some can see Google's error page (error 500) after 10 to 20 seconds. Trying again
+  a few seconds later works. `min_instance_count = 1` avoids both, but the instance is then
+  billed all the time.
 - **Health path.** Startup and liveness probes target `/healthcheck` — the Document
   Server endpoint that returns `true` only once nginx and the document services are
   up and the database is reachable, served unauthenticated. Allow several minutes on
-  first boot (90-second initial delay, 15-second period, up to 40 failures — roughly
-  10 minutes of headroom while the bundled stack comes up and the schema installs).
+  first boot (the startup probe asks every 5 seconds from the start and allows
+  10 minutes while the bundled stack comes up and the schema installs).
 - **WOPI is off by default.** `WOPI_ENABLED = "false"`; enable it via
   `environment_variables` only when integrating with a WOPI host (e.g. SharePoint).
 - **Inspect job execution and running config:**
@@ -402,7 +443,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `onlyoffice` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `ONLYOFFICE Document Server` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Document Server image tag; `latest` is pinned to `8.3.3` at build time via the `ONLYOFFICE_VERSION` build ARG. |
+| `application_version` | `latest` | Document Server image tag; `latest` is pinned to `9.3.1` at build time via the `ONLYOFFICE_VERSION` build ARG. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -413,8 +454,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `container_image` | `""` | Leave blank to use the built custom image. |
 | `cpu_limit` | `2000m` | CPU per instance. |
 | `memory_limit` | `4Gi` | Memory per instance; the bundled stack needs at least 4Gi. |
-| `cpu_always_allocated` | `false` | Cost-first, request-based billing. Trade-off: document-cache warmth and the internal RabbitMQ conversion queue reset on cold start. Set `true` (+ `min_instance_count >= 1`) for an always-warm editor. |
-| `min_instance_count` / `max_instance_count` | `0` / `5` | Pod/instance replica bounds. |
+| `cpu_always_allocated` | `true` | Computing time for as long as the container runs, so that a document is saved after the last person has closed it. It still scales to zero. |
+| `min_instance_count` / `max_instance_count` | `0` / `1` | Number of containers. Keep the maximum at 1. |
 | `container_port` | `80` | Document Server's bundled nginx listens on port 80. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -488,7 +529,7 @@ Document Server itself). See [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Additional GCS bucket(s) beyond the auto-provisioned `storage` bucket. |
 | `enable_nfs` | `true` | Enabled by default — shared attachment storage and the fallback Redis host source. |
 | `nfs_mount_path` | `/opt/onlyoffice/storage` | Mount path inside the container. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to use, or the base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to use, or the base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -497,8 +538,8 @@ Document Server itself). See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Required — a plan-time guard (`validation.tf`) rejects anything but `POSTGRES_13`/`14`/`15`/`NONE`. MySQL is not supported. |
-| `db_name` | `onlyoffice` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `onlyoffice` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `onlyoffice` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `onlyoffice` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Foundation-parity mirror only — this module wires the database through `db_name`/`db_user` above, not these; inert unless the module is rewired. |
@@ -514,7 +555,7 @@ Document Server itself). See [App_CloudRun](App_CloudRun.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/healthcheck`, 90s delay, 15s period, 40 failures | Generous first-boot budget for the heavy bundled stack. |
+| `startup_probe` | HTTP `/healthcheck`, no delay, 5s period, 120 failures | 10 minutes for a first boot, the most Cloud Run permits. Keep delay + period × failures at 600 seconds or less: anything above it is waited out at every start. |
 | `liveness_probe` | HTTP `/healthcheck`, 120s delay, 30s period, 3 failures | Liveness probe. |
 | `startup_probe_config` / `health_check_config` | same path, structured form | Alternative service-level probe definitions; `startup_probe`/`liveness_probe` take effect by default. |
 | `uptime_check_config` | `{ enabled=false, path="/healthcheck" }` | Cloud Monitoring uptime check; disabled by default. |
@@ -524,7 +565,7 @@ Document Server itself). See [App_CloudRun](App_CloudRun.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `true` | **Required** — a plan-time guard rejects `false`. |
+| `enable_redis` | `true` | Not used by the community edition. |
 | `redis_host` | `""` | Leave blank to use the co-located NFS-VM Redis IP (requires `enable_nfs = true`). |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -574,21 +615,22 @@ running resources.
 > Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
 > **Medium** (cost or partial degradation) — **Low** (minor).
 
-> **Inherited plan-time validation.** This module passes its configuration through the [App_CloudRun](App_CloudRun.md) foundation engine, which validates values *and combinations* at plan time. OnlyOffice additionally layers its own cross-variable guards in `validation.tf`: PostgreSQL-only `database_type`, mandatory `enable_redis`, `redis_host`/`enable_nfs` coupling, `min_instance_count <= max_instance_count`, and `enable_cloudsql_volume` vs `database_type = "NONE"` consistency. Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
+> **Inherited plan-time validation.** This module passes its configuration through the [App_CloudRun](App_CloudRun.md) foundation engine, which validates values *and combinations* at plan time. OnlyOffice additionally layers its own cross-variable guards in `validation.tf`: PostgreSQL-only `database_type`, `redis_host`/`enable_nfs` coupling, `min_instance_count <= max_instance_count`, and `enable_cloudsql_volume` vs `database_type = "NONE"` consistency. Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `max_instance_count` | `1` | Critical | With more, people in the same document can land in different containers: "Download failed", or they do not see each other. |
 | `database_type` | `POSTGRES_15` (or 13/14) | Critical | Any other engine is rejected at plan time — MySQL is not supported by Document Server. |
-| `enable_redis` | `true` | Critical | A plan-time guard rejects `false` — without shared Redis, session/editing state cannot be coordinated across instances. |
+| `enable_redis` | any | None | The community edition does not read it. |
 | `redis_host` / `enable_nfs` | Leave `redis_host` blank only with `enable_nfs = true` | Critical | Blank `redis_host` with `enable_nfs = false` fails at plan time — there is no Redis host to resolve. |
 | `JWT_SECRET` (auto-generated) | Never change after integrations exist | Critical | Rotating it breaks every host application (Nextcloud/ownCloud/etc.) embedding the editor until all are updated with the new value. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup fails the import job. |
 | `memory_limit` | `4Gi` | High | The bundled Postgres-client/Redis-client/RabbitMQ/nginx/converter stack under `supervisord` is heavy; undersizing risks OOM during startup or document conversion. |
 | `ingress_settings` | `all` (unless all callers are in-VPC) | High | Document Server's API is normally called by a host application's backend; blocking that traffic breaks every embedded-editor integration. |
 | `enable_iap` | only when no external host application calls the API | High | IAP blocks all unauthenticated requests, including the host application's Document Server API calls. |
 | `enable_cloudsql_volume` | `true` unless `database_type = "NONE"` | High | A plan-time guard rejects the combination `enable_cloudsql_volume = true` with `database_type = "NONE"` — the Auth Proxy sidecar would have no instance to connect to. |
-| `cpu_always_allocated` | `false` (cost-first) or `true` for an always-warm editor | Medium | With `false` + scale-to-zero, the document-cache and internal RabbitMQ conversion queue reset on every cold start, adding latency to the next editing session. |
+| `cpu_always_allocated` | `true` | High | With `false`, a document is saved late after the last person has closed it, and not at all if the container ends abruptly before. |
 | `min_instance_count` | `1` to avoid cold starts on active editing sessions | Medium | Scale-to-zero (`0`) adds startup-probe-scale first-request latency after idle, felt by every collaborator opening a document. |
 | `create_cloud_storage` / `storage_buckets` | leave defaults unless persistence needs adjusting | Medium | Setting `create_cloud_storage = false` also removes the Common-declared `storage` bucket, since both are gated by the same flag. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

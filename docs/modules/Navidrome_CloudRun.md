@@ -89,11 +89,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Navidrome and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Navidrome and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -173,6 +173,15 @@ together a focused set of Google Cloud services:
 - **Public ingress requires the generated admin password.** A plan-time guard rejects
   `ingress_settings = "all"` unless `enable_admin_password = true` — otherwise the
   first-run wizard is open to whoever reaches the URL first.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 > **Cloud Run vs GKE — pick the right home for your library.**
 > **Cloud Run (this module)** mounts `/data` from the shared NFS volume. It is
@@ -311,10 +320,10 @@ with optional uptime checks and alert policies.
   database, users, playlists, and play counts. Keep Cloud Run to light/personal use
   and move a larger library to the GKE block-PVC variant.
 - **Custom image is a thin wrapper.** The Dockerfile is
-  `ARG NAVIDROME_VERSION=0.54.3` / `FROM deluan/navidrome:${NAVIDROME_VERSION}`, so
+  `ARG NAVIDROME_VERSION=0.54.5` / `FROM deluan/navidrome:${NAVIDROME_VERSION}`, so
   `image_source = "custom"` and the Foundation mirrors it into Artifact Registry
   (`enable_image_mirroring = true`). `application_version = "latest"` resolves to the
-  pinned `0.54.3` via the app-specific `NAVIDROME_VERSION` build arg — it is **not**
+  pinned `0.54.5` via the app-specific `NAVIDROME_VERSION` build arg — it is **not**
   overwritten by the Foundation's generic `APP_VERSION` injection.
 - **Health path.** Startup and liveness probes target `GET /ping`, which returns
   `{"status":"ok"}` (200) without authentication once the server is ready. The
@@ -357,8 +366,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `navidrome` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Navidrome Music Server` | Human-readable name shown in the Console. |
 | `description` | `Navidrome — self-hosted, Subsonic-compatible music streaming server` | Service description. |
-| `application_version` | `latest` | Navidrome image tag; `latest` pins to `0.54.3` via the `NAVIDROME_VERSION` build arg. |
+| `application_version` | `latest` | Navidrome image tag; `latest` pins to `0.54.5` via the `NAVIDROME_VERSION` build arg. |
 | `enable_admin_password` | `true` | Generate a random `admin` password in Secret Manager and inject `ND_DEVAUTOCREATEADMINPASSWORD`. Required for public ingress. |
+
+> **Before the update to 0.54.5.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version 0.54.3 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "0.54.3"` and restore
+> that backup into it. This way back has not been tried.
 
 ### Group 4 — Runtime & Scaling
 
@@ -398,9 +412,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC) of the `/data` bucket. |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). With no SQL database the job `SERVICE-files-export` archives `/data` on the shared disk and copies the `storage` bucket — see [App_CloudRun](App_CloudRun.md). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a `/data` snapshot on deploy (`tar` default). |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore `/data` from an archive of the backup job (`backup_source = "gcs"` only) into a **new** site, before Navidrome starts; a site whose folder already holds files is refused. See [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -501,6 +515,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). Empty when enable_admin_password is false. |
 
 The generated admin password is not returned as an output; retrieve it from Secret
 Manager (`secret-<prefix>-navidrome-admin-password`, see §2 / §4.D).
@@ -518,7 +533,7 @@ Manager (`secret-<prefix>-navidrome-admin-password`, see §2 / §4.D).
 |---|---|---|---|
 | `enable_nfs` / `nfs_mount_path` | `true` / `/data` | Critical | The NFS share at `/data` holds the SQLite database, users, and playlists; turning NFS off puts the database on GCS FUSE, which corrupts SQLite writes. |
 | `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite file and corrupt the library. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `ingress_settings = "all"` without `enable_admin_password` | keep admin password on | Critical | Blocked at plan time — a public URL with an open first-run wizard lets a stranger claim the `admin` account. |
 | `execution_environment` | `gen2` | High | Gen1 cannot mount NFS, so `/data` never persists. |
 | `min_instance_count` | `1` | High | Scale-to-zero cold-starts interrupt in-progress streams and re-open the library. |

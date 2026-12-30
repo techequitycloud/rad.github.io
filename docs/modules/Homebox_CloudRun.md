@@ -77,11 +77,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Homebox and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Homebox and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -137,19 +137,22 @@ The deployment wires together a small, focused set of Google Cloud services:
 - **No custom container build.** Homebox's discrete Postgres env vars need no
   DSN construction, so the official prebuilt image
   (`ghcr.io/sysadminsmedia/homebox`) is used directly.
-- **Open self-registration, not a default admin account.** Unlike some apps
-  in this catalogue, Homebox does not ship a hardcoded credential: the first
-  person to submit the "Register" form on a fresh instance becomes the
-  initial admin user. There is no default-credential security risk, but
-  operators should set `HBOX_OPTIONS_ALLOW_REGISTRATION=false` afterward to
-  close public signups — see the [Common guide](Homebox_Common.md) for detail.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_email` (default `admin@example.com`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. People can still join with an invitation link.
 - **Item photos are persisted by default.** `Homebox_Common` declares a
   `gcs_volumes` entry mounting the `data` GCS bucket at Homebox's `/data`
   path, so uploaded item photos and attachments survive a revision restart.
   Item *metadata* is unaffected either way (stored in PostgreSQL).
 - **Request-based billing by default.** `cpu_always_allocated = false`,
-  `min_instance_count = 0` — Homebox is a plain request/response app with no
-  background scheduler or queue worker.
+  `min_instance_count = 0`. Homebox runs timed jobs inside the container
+  (maintenance reminders once a day, clean-up of expired tokens and invitations);
+  with the defaults they pause between requests, so a reminder can be missed. For
+  work on time, set `cpu_always_allocated = true` and `min_instance_count = 1`; that
+  costs an always-running container.
 
 ---
 
@@ -183,7 +186,8 @@ application database and user.
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage
@@ -228,11 +232,6 @@ and is mounted into the container at `/data` by default.
 - **Schema migrations on start.** Homebox's Ent ORM applies its own internal
   migrations automatically on every startup — no separate migration job runs
   at the platform layer.
-- **Open self-registration — no default admin credential.** The first
-  visitor to complete the "Register" form becomes the admin. There is no
-  credential to retrieve, reset, or rotate — set
-  `HBOX_OPTIONS_ALLOW_REGISTRATION=false` once the admin account exists to
-  close public signups.
 - **Health path.** Startup and liveness probes target `/api/v1/status` —
   Homebox's real, unauthenticated status endpoint, confirmed from the
   official Dockerfile's own `HEALTHCHECK` instruction.
@@ -255,14 +254,16 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `homebox` | Base name for resources. |
 | `application_version` | `latest` | Homebox publishes a genuine `latest` tag — no remapping needed. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | No custom build needed — discrete Postgres env vars require no DSN construction. |
+| `container_image_source` | `custom` | `custom` adds the start script that creates the first account of a new site. `prebuilt` runs the official image without it: anybody can then register. |
 | `container_port` | `7745` | Homebox's native default port. |
-| `cpu_always_allocated` | `false` | Request-based billing. |
+| `cpu_always_allocated` | `false` | Request-based billing. Reminders and clean-up jobs pause between requests; set `true`, with `min_instance_count = 1`, to run them on time. |
 | `min_instance_count` / `max_instance_count` | `0` / `1` | Scale-to-zero default. |
 
 ### Group 11 — Storage & Filesystem
@@ -291,6 +292,14 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 ---
 
+### Group 7 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `HBOX_AUTH_API_KEY_PEPPER`: a check value of every API key, so keys made before stop working under another one. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { HBOX_AUTH_API_KEY_PEPPER = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ## 5. Outputs
 
 | Output | Description |
@@ -300,6 +309,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `storage_buckets` | The `data` bucket for item photos and attachments. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -312,7 +322,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile in this module — the build fails. |
-| First registration | Complete promptly after deploy | **Medium** | The first person to register on a fresh, publicly reachable instance becomes the admin — until you register and set `HBOX_OPTIONS_ALLOW_REGISTRATION=false`, anyone who discovers the URL can claim the admin account. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
 | `gcs_volumes` for item photos | Leave empty (use the module's own `/data` mount) | **High** | `Homebox_Common` already mounts the `data` bucket at `/data`. Supplying a non-empty `gcs_volumes` list replaces that mount entirely — if the replacement does not also cover `/data`, uploaded item photos and attachments fall back to Cloud Run's ephemeral filesystem and do not survive a revision restart. Item metadata is unaffected. |
 | `db_*_env_var_name` variables | Leave at their Homebox-specific defaults | Critical | Changing/clearing these breaks Homebox's Postgres connection entirely — it reads `HBOX_DATABASE_*`, not `DB_*`. |
 

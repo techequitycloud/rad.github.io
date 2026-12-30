@@ -85,13 +85,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -185,8 +185,8 @@ Directus stores all application data in a managed Cloud SQL for PostgreSQL 15 in
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are all surfaced in the [Outputs](#5-outputs). For the connection model, automated backups, and password rotation, see [App_GKE](App_GKE.md).
@@ -198,7 +198,7 @@ Uploaded assets are written to a **Filestore (NFS)** share mounted into every po
 - **Console:** Filestore → Instances for the NFS share; Cloud Storage → Buckets for the uploads bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<uploads-bucket>/          # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -215,6 +215,7 @@ Redis backs Directus's API response caching and rate-limiting state. When no exp
 - **CLI:**
   ```bash
   # From a host with network access:
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm REDIS is injected into the pod:
@@ -244,7 +245,7 @@ By default the workload is exposed through an external Cloud Load Balancing IP. 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -267,6 +268,9 @@ Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
 
 - **First-deploy database setup.** A `db-init` job runs on every apply (`execute_on_apply = true`). It creates the Directus database user with the generated password, creates the `directus` database, installs `uuid-ossp` and `postgis` extensions (PostGIS failure is non-fatal), and grants full privileges. The job is idempotent.
 - **Bootstrap on first start.** `BOOTSTRAP = "true"` seeds the initial admin user and Directus system collections on first boot. The admin email defaults to `admin@example.com` — **override this via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` before the first deploy.**
+- **Several sites can share one Redis.** Each site uses its own cache names. The
+  exception is the rate limiter: if you set `RATE_LIMITER_STORE = "redis"`, sites on the
+  same Redis can count each other's requests. Leave it on its default, `memory`.
 - **Migrations on every start.** `AUTO_MIGRATE = "true"` causes Directus to run `database migrate:latest` on each pod start, so upgrading `application_version` applies schema changes automatically.
 - **Health probe.** The startup and liveness probes target `/server/ping`, Directus's public, unauthenticated liveness endpoint (returns `pong`/200 as soon as the server is listening) — `/server/health` requires admin authentication and would 403 an unauthenticated probe. The startup probe allows up to 300 seconds (`failure_threshold = 10`, `period_seconds = 30`) to accommodate first-boot database setup.
 - **KEY and SECRET rotation.** Rotating the `KEY` secret immediately invalidates all active user sessions. Rotating `SECRET` invalidates all issued JWTs. Never rotate either without a planned maintenance window and client notification.
@@ -299,7 +303,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `application_name` | `directus` | Base name for resources. Do not change after first deploy — embedded in Secret Manager secret IDs. |
 | `application_display_name` | `Directus CMS` | Friendly name shown in the Console. |
-| `application_version` | `11.1.0` | Directus image version tag; increment to roll out a new version. Pin to a specific tag — avoid `latest` in production. |
+| `application_version` | `latest` | `latest` installs the release this module was tested with (`11.17.4`). The older saved value `11.1.0` does the same. You can also enter an exact Directus 10 or 11 release; with Redis on it must be `11.17.0` or newer. Directus 12 is not accepted. It has a [different licence](https://github.com/directus/directus/blob/main/license), and [without a licence key](https://directus.com/docs/releases/breaking-changes/version-12) it turns off single sign-on and custom permission rules. |
 | `description` | `Directus - Open Source Headless CMS and Backend-as-a-Service` | Workload description annotation. |
 
 ### Group 4 — Runtime & Scaling
@@ -329,7 +333,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `workload_type` | `Deployment` | `Deployment` (stateless) or `StatefulSet`. For most Directus deployments, keep the default and use `enable_nfs = true` for shared assets. |
 | `session_affinity` | `ClientIP` | Sticky routing. |
-| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -415,7 +419,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. Set `enable_backup_import = false` immediately after a successful restore. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Set `enable_backup_import = false` immediately after a successful restore. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET`: the keys of AI providers and the credentials of deployments. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -436,7 +443,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | `enable_iap` | `false` | Require Google sign-in in front of Directus. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -487,6 +497,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 

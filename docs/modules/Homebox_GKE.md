@@ -79,11 +79,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Homebox and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Homebox and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -138,11 +138,12 @@ small, focused set of Google Cloud services:
   explicitly.
 - **No custom container build.** The official prebuilt image
   (`ghcr.io/sysadminsmedia/homebox`) is used directly.
-- **Open self-registration, not a default admin account.** Homebox does not
-  ship a hardcoded credential: the first person to submit the "Register"
-  form on a fresh instance becomes the initial admin user. See the
-  [Common guide](Homebox_Common.md) for detail. Operators should set
-  `HBOX_OPTIONS_ALLOW_REGISTRATION=false` after completing registration.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_email` (default `admin@example.com`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. People can still join with an invitation link.
 - **`workload_type = "Deployment"`, not `StatefulSet`.** Homebox keeps no
   local state beyond what's already in Cloud SQL — no PVC, no NFS mount
   required.
@@ -151,6 +152,15 @@ small, focused set of Google Cloud services:
   item photos and attachments survive a pod restart. If you enable the block
   PVC instead (`stateful_pvc_enabled = true`, mounted at `/data`), the GCS FUSE
   mount is dropped automatically so the two never collide.
+- **What the backup holds.** By default the nightly job (`SERVICE-db-export`) backs up
+  the database and copies the `data` bucket into `files/` of the backups bucket. With
+  the block PVC the site has a SQL database and a disk of its own: one schedule, the
+  CronJob `SERVICE-files-export`, backs up the database first and then archives a
+  snapshot of the disk under the same name (`backups/backup-TIME.tar.gz` and
+  `disk-backups/backup-TIME.tar.gz`), and `SERVICE-db-export` stays, suspended. A
+  restore needs both archives. A disk of the class `standard` cannot take a snapshot:
+  its database is backed up, the disk is not, and the run ends failed and says so. See
+  [App_GKE](App_GKE.md), Group 17. Proven on Vaultwarden; not run on Homebox.
 
 ---
 
@@ -176,7 +186,8 @@ Pods reach the database privately through the **cloud-sql-proxy** sidecar over
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage
@@ -217,11 +228,6 @@ Pods reach the database privately through the **cloud-sql-proxy** sidecar over
   database.
 - **Schema migrations on start.** Homebox's Ent ORM applies its own internal
   migrations automatically on every pod start.
-- **Open self-registration — no default admin credential.** The first
-  visitor to complete the "Register" form becomes the admin. There is no
-  credential to retrieve, reset, or rotate — set
-  `HBOX_OPTIONS_ALLOW_REGISTRATION=false` once the admin account exists to
-  close public signups.
 - **Health path.** Startup and liveness probes target `/api/v1/status` —
   Homebox's real, unauthenticated status endpoint.
 - **Inspect job execution:**
@@ -244,12 +250,14 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `homebox` | Base name for resources. |
 | `application_version` | `latest` | Homebox publishes a genuine `latest` tag. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | No custom build needed. |
+| `container_image_source` | `custom` | `custom` adds the start script that creates the first account of a new site. `prebuilt` runs the official image without it: anybody can then register. |
 | `container_port` | `7745` | Homebox's native default port. |
 | `min_instance_count` / `max_instance_count` | `0` / `1` | HPA scaling bounds. |
 
@@ -258,7 +266,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `storage_buckets` | one `data` bucket | Created and auto-mounted at `/data`. |
-| `stateful_pvc_enabled` | `null` (auto, disabled) | Optional. Setting `true` mounts a block PVC at `/data` and drops the GCS FUSE mount there; the default bucket mount already persists photos. |
+| `stateful_pvc_enabled` | `null` (auto, disabled) | Optional. Setting `true` (with `workload_type = "StatefulSet"`) mounts a block PVC at `/data` and drops the GCS FUSE mount there; the default bucket mount already persists photos. The disk is then part of the backup if its class can take a snapshot (not `standard`). |
 
 ### Group 12 (16) — Database Backend
 
@@ -279,6 +287,14 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 ---
 
+### Group 17 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `HBOX_AUTH_API_KEY_PEPPER`: a check value of every API key, so keys made before stop working under another one. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { HBOX_AUTH_API_KEY_PEPPER = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ## 5. Outputs
 
 | Output | Description |
@@ -287,6 +303,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `database_instance_name` / `database_name` / `database_user` / `database_host` / `database_port` | Cloud SQL connection details. |
 | `storage_buckets` | The `data` bucket for item photos and attachments. |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -299,7 +316,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile in this module. |
-| First registration | Complete promptly after deploy | **Medium** | The first person to register on a fresh, publicly reachable instance becomes the admin — until you register and set `HBOX_OPTIONS_ALLOW_REGISTRATION=false`, anyone who discovers the URL can claim the admin account. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
 | `gcs_volumes` for item photos | Leave empty (use the module's own `/data` mount) | **High** | `Homebox_Common` already mounts the `data` bucket at `/data`. Supplying a non-empty `gcs_volumes` list replaces that mount entirely — if the replacement does not also cover `/data`, uploaded item photos and attachments fall back to the pod's ephemeral filesystem and do not survive a restart. |
 | `db_*_env_var_name` variables | Leave at their Homebox-specific defaults | Critical | Changing/clearing these breaks Homebox's Postgres connection — it reads `HBOX_DATABASE_*`, not `DB_*`. |
 | `HBOX_DATABASE_SSL_MODE` | `disable` (already set by this module) | Critical | On GKE, `DB_HOST` resolves to `127.0.0.1` (the cloud-sql-proxy sidecar), which terminates TLS itself and serves plaintext on loopback. Homebox's Postgres client defaults `HBOX_DATABASE_SSL_MODE` to `require` and **panics on boot** (`tls error: server refused TLS connection`) unless told the local connection is unencrypted. `Homebox_GKE` sets this via `module_env_vars` — do not clear it. Not needed on Cloud Run, which connects over a Unix socket (no TLS negotiation applies there regardless of this setting). |

@@ -24,6 +24,25 @@ Authorization, VPC Service Controls, backups, and the deployment lifecycle —
 refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than
 repeating them here.
 
+> **Scheduled posts also go out while nobody uses the site, at most about 5 minutes late.** Cloud Run stops
+> the container when nobody visits, and Mixpost's own scheduler and queue worker stop with it. A small Cloud Run
+> job started by Cloud Scheduler, `<service>-mixpost-publish`, therefore publishes the posts that are due every
+> 5 minutes. The site still scales to zero. The job costs about US$10 a month at this interval (list price,
+> calculated, not taken from a bill); `scheduler_schedule` changes the interval or turns the job off.
+> The job only publishes. Mixpost refreshes the statistics of connected accounts only while the site is in use.
+> To have everything on time, set `min_instance_count = 1` and `cpu_always_allocated = true`, and
+> `scheduler_schedule = ""`. Then one instance runs and is billed all the time: about $105 a month for 2 CPUs and
+> 2 GiB (list price, calculated, not taken from a bill).
+>
+> **An existing site gets this timed job at its next update, without you choosing it.** It costs about US$10 a month
+> (list price, calculated). There are two ways to switch it off, before the update or later: set
+> `scheduler_schedule` to empty, which removes the job, or to `0 0 29 2 *`, which lets it run only on 29 February.
+>
+> **Before you update an older site:** Mixpost also publishes posts whose planned time is long past, all at the next
+> run (read in its code, 3.0.1). Look at the scheduled posts first and delete or re-plan the old ones, or set
+> `scheduler_schedule = ""` for the update. If the form does not accept an empty
+> value (not tested), use `0 0 29 2 *`: it next runs on 29 February 2028.
+
 ---
 
 ## What Mixpost costs on RAD, and how that compares
@@ -51,6 +70,8 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 | Cloud NAT and networking | $5.00 |
 | Cloud Storage (add-ons, backups) | $1.00 |
 | **Total** | **$98.82** |
+
+The table does not include the timed publishing job (`<service>-mixpost-publish`). At the default interval of 5 minutes it adds about $10 a month (list price, calculated, not taken from a bill), because each run is billed for at least one minute. Every 15 minutes costs a third of that. `scheduler_schedule` sets the interval; empty turns the job off.
 
 ### How it compares
 
@@ -80,12 +101,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -122,6 +143,7 @@ separate build step, since the official prebuilt image is deployed directly.
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | Cloud Run v2 | nginx + PHP-FPM + supervisord container listening on port 80, 2 vCPU / 2 GiB by default; serverless autoscaling |
+| Timed publishing job | Cloud Run job + Cloud Scheduler | `<service>-mixpost-publish` publishes the posts that are due every 5 minutes, also while the site is scaled to zero; set by `scheduler_schedule` |
 | Database | Cloud SQL for MySQL 8.0 | Required and fixed — `Mixpost_Common` hardcodes `MYSQL_8_0` |
 | Queue, cache & sessions | Redis | Enabled by default; drives `QUEUE_CONNECTION`/`CACHE_DRIVER`/`SESSION_DRIVER`; defaults to the co-located NFS server IP when no external host is given |
 | Object storage | Cloud Storage | A `storage` bucket provisioned automatically by `Mixpost_Common` |
@@ -149,13 +171,12 @@ separate build step, since the official prebuilt image is deployed directly.
 - **`min_instance_count = 0`, `cpu_always_allocated = false` — cold-start,
   request-based billing.** Unlike the GKE variant (which defaults `min = 1` to
   keep the in-pod scheduler running continuously), the Cloud Run variant
-  scales to zero between requests. **Trade-off:** the Laravel `schedule:run`
-  cron and queue worker only run while an instance is warm/serving a request,
-  so scheduled social posts do **not** reliably publish on their own — externalise
-  `schedule:run` with Cloud Scheduler hitting a cron endpoint (every minute), or
-  set `cpu_always_allocated = true` **and** `min_instance_count >= 1` to restore
-  continuous in-process operation (mirroring the always-on apps documented in
-  the repository's CLAUDE.md).
+  scales to zero between requests. Mixpost's own scheduler and queue worker stop
+  with it, so the timed job `<service>-mixpost-publish` publishes the posts that
+  are due every 5 minutes (`scheduler_schedule`). Statistics of connected
+  accounts are refreshed only while the site is in use. To have everything on
+  time, set `cpu_always_allocated = true` **and** `min_instance_count = 1`, and
+  turn the job off with `scheduler_schedule = ""`.
 - **NFS is enabled by default** (`enable_nfs = true`, `/mnt/nfs`) for shared
   media/file storage, and doubles as the default Redis host when `redis_host`
   is left blank.
@@ -167,11 +188,10 @@ separate build step, since the official prebuilt image is deployed directly.
   `main.tf` (not operator-configurable) so the Foundation's tenant-scoped
   `DB_USER`/`DB_NAME`/service URL land on the environment variable names
   Laravel's `env()` actually reads.
-- **The startup probe is TCP, the liveness probe is HTTP.** `main.tf` overrides
-  `Mixpost_Common`'s config to use a `TCP` startup probe on port 80 (Cloud Run
-  health checks arrive over plain HTTP from a Google-internal address, and TCP
-  is sufficient to confirm the port is listening) and an `HTTP` liveness probe
-  against `/`, which Mixpost answers with `200`.
+- **Both health checks ask for the page `/`.** Mixpost answers it with a redirect to
+  its login page, which Cloud Run accepts. The web server opens its port several
+  seconds before the app answers, so a check of the port alone sent visitors to an
+  error page after each start.
 - **`container_image_source = "prebuilt"`** deploys `inovector/mixpost:<version>`
   directly; there is no custom Dockerfile build for this module.
 
@@ -184,8 +204,10 @@ are reported in the deployment [Outputs](#5-outputs).
 
 ### A. Cloud Run — the Mixpost service
 
-Mixpost runs as a Cloud Run v2 service that autoscales by request load between
-the minimum and maximum instance counts. Each deployment creates an immutable
+Mixpost runs as a Cloud Run v2 service that scales by request load between
+the minimum and maximum instance counts. The maximum is one instance by default:
+every container runs Mixpost's scheduler and queue workers, so with more than
+one a scheduled post can be handled more than once. Each deployment creates an immutable
 revision; traffic can be split across revisions for safe rollouts.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs, and
@@ -213,7 +235,8 @@ auto-detected from `$DB_HOST`.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -279,7 +302,7 @@ default Redis endpoint.
   Redis/NFS host is the repository's self-managed NFS VM.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud compute instances list --project "$PROJECT" --filter="name~nfs"
   ```
 
@@ -322,31 +345,32 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   grants privileges. The job is safe to re-run (`execute_on_apply = true`,
   `max_retries = 1`).
 - **No separate migration job.** The prebuilt `inovector/mixpost` image's
-  built-in supervisord entrypoint runs `php artisan migrate --force` and seeds
-  the admin account on every boot, so there is no distinct migrate init job —
+  built-in supervisord entrypoint runs `php artisan migrate --force` on every boot, so there is no distinct migrate init job —
   upgrading `application_version` applies schema changes automatically on next
   start.
 - **`APP_KEY` is immutable after first boot.** Generated once by
   `Mixpost_Common` and written to Secret Manager as `base64:<32-char value>`.
   Rotating it invalidates encrypted session/cookie data and any encrypted
   database fields.
-- **Admin account defaults are baked into the image, not configurable via this
-  module.** `mixpost_admin_email` is declared for forwarding but is **not
-  currently injected** into the running container config — the image seeds its
-  own default admin account regardless of this variable. Retrieve the actual
-  first-login credentials from the image's documented defaults and change the
-  password immediately after first login.
-- **Scheduled publishing depends on the instance staying warm.** With the
-  cold-start default (`min_instance_count = 0`, `cpu_always_allocated = false`),
-  the in-container Laravel scheduler/queue worker only runs while a request is
-  in flight or the instance is within its keep-warm window. For reliable
-  scheduled posting, either point a Cloud Scheduler job at a cron/health
-  endpoint every minute to keep an instance alive and trigger `schedule:run`,
-  or set `cpu_always_allocated = true` with `min_instance_count >= 1`.
-- **Health path.** The startup probe is `TCP` on port 80 (avoids any HTTP
-  redirect/auth complications on first boot); the liveness probe is `HTTP` on
-  `/`, which Mixpost/nginx answers directly with `200`. `REQUIRE_HTTPS = false`
-  is injected because Cloud Run terminates TLS in front of the container.
+- **The first account is created for you.** While Mixpost has no account, every visitor gets its installation page and creates the only account. The job `first-account` therefore creates it before the site is public: sign-in email `mixpost_admin_email`, password generated and kept in Secret Manager (output `admin_password_secret`). The site does not start while it has no account. A site that already has an account is not changed. Change the password after the first sign-in.
+- **Work on an idle site.** Cloud Run stops the container when nobody visits, and Mixpost's own scheduler
+  stops with it. A Cloud Run job started by Cloud Scheduler, `<service-name>-mixpost-publish`, publishes the posts that are due
+  every 5 minutes (`scheduler_schedule`). It does not start the site, so the site still scales to zero.
+  The job starts in the middle of a minute, because the site's own scheduler starts at the full minute. This
+  makes it less likely that both handle the same item, but does not rule it out. A run can take up to 4 minutes,
+  so do not choose an interval shorter than 5 minutes.
+  The job only publishes. Mixpost refreshes the statistics of connected accounts only while the site is in use.
+  Inspect the job:
+  ```bash
+  gcloud scheduler jobs list --location "$REGION" --project "$PROJECT"
+  gcloud run jobs executions list --job <service-name>-mixpost-publish --project "$PROJECT" --region "$REGION"
+  ```
+- **Health path.** The startup and the liveness probe are `HTTP` on `/`, which
+  Mixpost answers with a redirect to its login page.
+- **Addresses with `https`.** Cloud Run ends the encryption in front of the container.
+  At start the module tells the image's web server to pass on how the visitor came, so
+  Mixpost writes its own addresses with `https://`. Without it, browsers block the
+  sign-in form.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -387,7 +411,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `mixpost` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Mixpost` | Human-readable name shown in the Console. |
-| `application_description` | `Mixpost - Open-source social media management platform` | Service description. |
+| `application_description` | `Mixpost - Open-source social media management platform`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Service description. |
 | `application_version` | `latest` | `inovector/mixpost` image tag deployed directly (prebuilt, no custom build). |
 
 ### Group 4 — Runtime & Scaling
@@ -399,9 +423,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `container_image` | `""` | Override to a mirrored or custom image URI. |
 | `cpu_limit` | `2000m` | 2 vCPU recommended. |
 | `memory_limit` | `2Gi` | Mixpost requires at least 2Gi for media processing and queue workers. |
-| `cpu_always_allocated` | `false` | Cold-start/request-based billing. Set `true` (with `min_instance_count >= 1`) to keep the Laravel scheduler/queue worker running continuously; otherwise externalise `schedule:run` via Cloud Scheduler. |
-| `min_instance_count` | `0` | `0` enables scale-to-zero; set `1`+ to avoid cold starts and keep the scheduler warm. |
-| `max_instance_count` | `3` | Cost ceiling; increase cautiously — Mixpost has no built-in multi-instance queue coordination beyond Redis. |
+| `cpu_always_allocated` | `false` | Cold-start/request-based billing. Set `true` (with `min_instance_count >= 1`) to keep the Laravel scheduler/queue worker running continuously; otherwise the timed job (`scheduler_schedule`) publishes the posts that are due every 5 minutes. |
+| `min_instance_count` | `0` | `0` enables scale-to-zero; set `1` to avoid cold starts. Scheduled posts do not need it (see `scheduler_schedule`). |
+| `max_instance_count` | `1` | Cost ceiling. Default 1: every container runs Mixpost's scheduler and queue workers, so with more than one a scheduled post can be handled more than once. Raise it only if you accept that. |
 | `container_port` | `80` | nginx + PHP-FPM serve plain HTTP on port 80. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -437,7 +461,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the access tokens of the connected social accounts and the other encrypted values in Mixpost. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -450,7 +477,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. See [App_CloudRun](App_CloudRun.md). |
 
 ### Group 10 — Cloud Armor, CDN & Image Retention
@@ -489,14 +516,15 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
-| `cron_jobs` | `[]` | Not wired to Mixpost's own scheduler — use this or an external Cloud Scheduler job if externalising `schedule:run` under the cold-start default. |
+| `scheduler_schedule` | `*/5 * * * *` | How often the job `<service>-mixpost-publish` publishes the posts that are due, as a cron expression. A scheduled post goes out at most about 5 minutes late. About US$10 a month at this interval (each run is billed for at least one minute); every 15 minutes costs a third. Empty turns it off, for example when one container always runs. The job only publishes; statistics of connected accounts are refreshed while the site is in use. |
+| `cron_jobs` | `[]` | Your own timed jobs (Cloud Run jobs started by Cloud Scheduler). They are added after the built-in publishing job, which needs no entry here. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | TCP `/` port 80, 90s delay, `failure_threshold=36` | Startup probe overridden in `main.tf` to TCP. |
-| `liveness_probe` | HTTP `/`, 120s delay, `failure_threshold=3` | Liveness probe; Mixpost/nginx answers `/` with `200`. |
+| `startup_probe` | HTTP `/`, 90s delay | No effect: `main.tf` sets the startup probe (HTTP `/`, 60s delay, `failure_threshold=36`). |
+| `liveness_probe` | HTTP `/`, 120s delay, `failure_threshold=3` | Liveness probe; Mixpost answers `/` with a redirect to its login page. |
 | `startup_probe_config` | HTTP `/`, 90s delay | Alternative structured probe (config-object default; superseded by the `startup_probe` override above for the actual Cloud Run revision). |
 | `health_check_config` | HTTP `/`, 120s delay | Alternative structured liveness probe. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Cloud Monitoring uptime check; disabled by default. |
@@ -523,7 +551,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `mixpost_admin_email` | `admin@example.com` | Declared for wiring; **not currently injected** into the running config — the image seeds its own default admin account regardless. |
+| `mixpost_admin_email` | `admin@example.com` | Sign-in email of the first account. The job `first-account` creates it with a generated password (Secret Manager, output `admin_password_secret`) before the site is public. Only used while the site has no account. |
 | `mail_from_name` | `Mixpost` | Sender display name on outgoing emails (`MAIL_FROM_NAME`). |
 | `mail_from_address` | `mixpost@example.com` | Sender address on outgoing emails (`MAIL_FROM_ADDRESS`); `MAIL_MAILER = "smtp"` is set automatically. |
 
@@ -558,6 +586,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first account (sign-in email: mixpost_admin_email) |
 
 ---
 
@@ -573,13 +602,13 @@ running resources.
 | `database_type` | `MYSQL_8_0` (fixed) | Critical | Not overridable to another engine; `Mixpost_Common` hardcodes MySQL regardless of this variable's face value. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating the Laravel key invalidates encrypted session/cookie data and any encrypted database fields. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `cpu_always_allocated` / `min_instance_count` | `true` + `>=1` if using scheduled posting | High | Leaving the cold-start default (`false` / `0`) means the Laravel scheduler and queue worker only run while an instance happens to be warm — scheduled social posts silently stop publishing on a schedule unless externalised via Cloud Scheduler. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `scheduler_schedule` | `*/5 * * * *`; empty only with `cpu_always_allocated = true` and `min_instance_count = 1` | High | If it is empty while the site scales to zero, scheduled posts go out only while somebody uses the site, with no error message. |
 | `enable_redis` + `redis_host` / `enable_nfs` | `true` + NFS on, or an explicit `redis_host` | High | Enabling Redis with no host source (no `redis_host`, no NFS) leaves the Redis connection blank and the app fails to queue/cache/session correctly. |
 | `enable_cloudsql_volume` | Match the app's DB connection expectations | High | This module defaults it `false` (TCP/private-IP); if `db-init` or the app cannot reach the DB, verify whether a socket (`true`) or TCP path is actually being used at the deployed revision. |
 | `memory_limit` | `2Gi` | High | Mixpost requires at least 2Gi for media processing and queue workers; lower values risk OOM kills under concurrent load. |
-| `mixpost_admin_email` | Retrieve real credentials post-deploy | Medium | The variable is not injected into the running config; the image seeds its own default admin account regardless — change the password immediately after first login. |
-| `min_instance_count` | `0` for cost, `1`+ for latency/scheduling | Medium | Scale-to-zero (`0`) adds cold-start delay on the first request after idle, in addition to the scheduling trade-off above. |
+| `mixpost_admin_email` | Set your own address before the first deployment | Medium | It is the sign-in email of the first account. Read the password from the secret named in the output `admin_password_secret` and change it after the first sign-in. |
+| `min_instance_count` | `0` for cost, `1` for latency | Medium | Scale-to-zero (`0`) adds cold-start delay on the first request after idle. Scheduled posts still go out through the timed job. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cloud_armor` | enable for production | Medium | The admin UI and login are publicly reachable without WAF protection. |
 

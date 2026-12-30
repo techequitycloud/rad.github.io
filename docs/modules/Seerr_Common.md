@@ -36,7 +36,7 @@ older, now-superseded `ghcr.io/fallenbagel/jellyseerr`.
 |---|---|---|
 | Container image | The genuinely prebuilt `ghcr.io/seerr-team/seerr` image — no custom build | `container_image` output of the platform deployment |
 | Database engine | PostgreSQL 15, with the `DB_TYPE=postgres` env var set unconditionally | §3 below |
-| Authentication | **No credentials seeded at all** — Seerr's first admin comes from its own web setup wizard | `secret_ids` output (empty `{}`) |
+| Authentication | Generates the administrator's password in **Secret Manager** and replaces the container's start command, which creates the administrator before Seerr listens and closes the public setup wizard | `admin_password_secret` output of the platform deployment; §8 below |
 | Object storage | Declares the **Cloud Storage** `storage` bucket that backs `/app/config`, with a GKE-specific permission fix | `storage_buckets` output; §5 below |
 | Health checks | Supplies the default startup/liveness probes targeting `/api/v1/status` | §6 below |
 
@@ -52,7 +52,7 @@ exports.isPgsql = process.env.DB_TYPE === 'postgres';
 If `DB_TYPE` is not set to exactly `postgres`, Seerr silently falls back to
 an in-container SQLite database file — no error, no warning, and a
 deployment that otherwise looks completely healthy. Every write, including
-Seerr's own first-run setup, goes to a file wiped clean on the next restart
+every setting you make, goes to a file wiped clean on the next restart
 or cold start. This is the same class of "deploy looks successful, data
 silently goes nowhere durable" bug this catalogue has documented in other
 modules (Wallabag's `SYMFONY__ENV__DATABASE_DRIVER`, Nextcloud's and Twenty's
@@ -159,20 +159,42 @@ deployment on both platforms.
 
 Unlike apps in this catalogue that layer a thin custom Dockerfile onto an
 upstream image, `Seerr_Common` sets `image_source = "prebuilt"` and
-`container_build_config.enabled = false`. The `scripts/` subdirectory is
-empty — no Dockerfile, no cloud entrypoint, no build step. The Foundation
-deploys `ghcr.io/seerr-team/seerr` directly at the requested
-`application_version` tag.
+`container_build_config.enabled = false`. There is no Dockerfile and no build
+step. The Foundation deploys `ghcr.io/seerr-team/seerr` directly at the requested
+`application_version` tag. The image is not changed; only its start command is
+replaced (see §8).
 
-## 8. No credentials seeded — by design
+## 8. The administrator
 
-`secret_ids` outputs an **empty map (`{}`)**. Unlike many applications in
-this catalogue that generate an admin password in Secret Manager,
-`Seerr_Common` seeds none — Seerr's first admin account is created entirely
-through the app's own web-based setup wizard on first access, backed by the
-already-provisioned PostgreSQL database. The only Secret Manager secret
-associated with a Seerr deployment is the Foundation's own generated
-database password.
+A new Seerr site shows its setup wizard to anybody. Whoever signs in first with a
+Plex, Jellyfin or Emby account becomes administrator, and until a media server is
+connected a visitor may name a server of their own.
+
+`Seerr_Common` closes this. It generates the administrator's password, stores it in
+Secret Manager (`secret-<resource-prefix>-<application-name>-admin-password`), and
+sets the container's start command to a small script, `seerr-first-admin.js`. The
+script runs before Seerr listens and then starts Seerr, so nothing is reachable
+before the administrator exists:
+
+- **A site with no user.** The script creates a local administrator with the e-mail
+  in `admin_email` and the generated password. It marks the site as set up with the
+  kind of media server in `media_server_type` (`jellyfin`, `emby` or `plex`) and
+  switches sign-in through a media server off. The public setup wizard is not offered
+  any more.
+- **A site this script set up, with no server connected yet.** The kind of media
+  server follows `media_server_type`, so it can be changed and applied again. Once a
+  server is connected the variable is ignored.
+- **Any other site** (it has users and its own setup). Nothing is changed.
+
+After the installation the owner reads the password
+(`gcloud secrets versions access latest --secret=<admin_password_secret>`), signs in
+at `/login` with the e-mail and the password (the "Seerr account" sign-in), and
+enters the media server under Settings. For Jellyfin or Emby that is the server's
+address and an API key created in the media server's dashboard; until then the
+stored key is a placeholder text. To let users of the media server sign in, the
+owner then switches on sign-in through the media server under Settings → Users.
+
+Connecting a Plex server with this local administrator is not tested.
 
 ## 9. Single-writer concurrency
 

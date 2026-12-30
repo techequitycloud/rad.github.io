@@ -65,7 +65,7 @@ If CloudBeaver runs in **a project RAD manages for you**, you have a second opti
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$51 a month of keeping it running.** Deploy CloudBeaver, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised CloudBeaver and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised CloudBeaver and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -96,7 +96,7 @@ the deployment wires together a deliberately small set of Google Cloud services:
 | Persistent workspace | Cloud Storage (GCS FUSE) | A dedicated bucket mounted at `/opt/cloudbeaver/workspace` holds all CloudBeaver state |
 | Database | **None provisioned** | `database_type = "NONE"` — CloudBeaver stores its own state; it *connects out* to databases you configure in the UI |
 | Cache & queue | **None** | CloudBeaver uses no Redis; `enable_redis` is forced off |
-| Secrets | Secret Manager | No app-level secret is generated — the admin account is created via the first-run setup wizard |
+| Secrets | Secret Manager | Generated password of the first administrator, `cbadmin` |
 | Ingress | Cloud Run URL / Cloud Load Balancing | **`all` by default** (public internet); set `ingress_settings = "internal"` to restrict to the VPC, or front it with an external HTTPS LB |
 
 **Sensible defaults worth knowing up front:**
@@ -114,13 +114,25 @@ the deployment wires together a deliberately small set of Google Cloud services:
   out of the box — a real consideration for a database admin console. To restrict
   access to within the VPC, set `ingress_settings = "internal"`, or front it with an
   external HTTPS load balancer (and IAP) for controlled public access.
-- **The admin account is claimed by the first visitor.** CloudBeaver has no seeded
-  admin — complete the setup wizard immediately once the service is reachable.
-- **`application_version = "latest"` passes through cleanly.** The image is built from
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `cbadmin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier keeps its
+  accounts and passwords; for it, that secret is not used.
+- **`application_version = "latest"` means the tested release `26.3.1`.** The image is built from
   `dbeaver/cloudbeaver:<version>` via an app-specific `CLOUDBEAVER_VERSION` build ARG;
-  pin a specific tag for reproducible deployments.
+  to move to a newer release, set its exact tag.
 
 ---
+
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files in the bucket. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 3 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -183,10 +195,11 @@ foundation) and the target must be reachable on the VPC.
 
 ### D. Secret Manager
 
-CloudBeaver generates **no application-level secret** — there is no encryption key,
-no JWT secret, and no database password to manage (there is no database). The admin
-account is created through the first-run setup wizard, and all state lives in the
-workspace. Foundation-level secrets (if any) follow the standard model.
+The generated password of the first administrator (`cbadmin`) is stored in Secret Manager; the
+output `admin_password_secret` names the secret. CloudBeaver reads it only when a new, empty
+workspace starts for the first time: a password changed later in the UI is not written back. There
+is no encryption key, JWT secret or database password to manage, and all state lives in the
+workspace.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -233,6 +246,18 @@ to provision an uptime check.
 
 ## 3. CloudBeaver Application Behaviour
 
+> **Up to 15 minutes of changes can be missing after a crash or in a backup.** The live database, with its
+> users and saved connections, lies in a Cloud Storage bucket. The database itself rarely asks for its changes
+> to be stored there, so the container does it. Between two saves it waits 15 seconds for each started MB of
+> the file, at most 15 minutes. So a new site with a small file is saved every 15 to 30 seconds, and a file
+> above 60 MB every 15 minutes. A start counts as a save. A backup copies the bucket, so it misses what was
+> not saved yet. In our test, an update in the middle of steady work lost nothing. For work you cannot repeat,
+> use [CloudBeaver_GKE](CloudBeaver_GKE.md), which keeps the database on a disk of its own by default.
+>
+> The file grows with every visitor session and did not shrink in quiet time or at a restart: more than 10,000
+> sessions made 106 MB. Every save stores the whole file again, and the bucket keeps replaced copies for 30
+> days. At eight busy hours a day this comes to about US$1 a month for files up to 60 MB, and more above that.
+
 - **No first-deploy database setup.** There is no db-init job and no application
   database. CloudBeaver initialises its own embedded metadata store inside the
   workspace on first start.
@@ -240,10 +265,11 @@ to provision an uptime check.
   connections, managed users, and configuration all live under
   `/opt/cloudbeaver/workspace`, backed by the GCS `storage` bucket. Preserve that
   bucket across redeploys to keep all CloudBeaver state.
-- **First-run setup wizard.** On first access CloudBeaver presents a setup wizard to
-  create the server configuration and the administrator account. There is no seeded
-  admin — whoever completes the wizard first becomes the admin. Do this immediately,
-  and keep ingress restricted until you have.
+- **First sign-in.** There is no setup wizard to complete. Sign in as `cbadmin` with the password
+  from the secret named by the output `admin_password_secret`, then change the password in the UI.
+  Visitors who are not signed in still see the interface but no connections, which is
+  CloudBeaver's own default; turn anonymous access off in the administration page if you do not
+  want that.
 - **Adding databases to manage.** After logging in as admin, add connections in the
   UI (New Connection → choose the driver → supply host/port/credentials). To reach
   private databases on the VPC, ensure VPC egress is configured (foundation-managed).
@@ -289,7 +315,7 @@ specific to or notable for CloudBeaver are listed; every other input is inherite
 | `application_name` | `cloudbeaver` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | _(set)_ | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | CloudBeaver image tag (built from `dbeaver/cloudbeaver:<version>`); pin for reproducibility. |
+| `application_version` | `latest` | CloudBeaver release to run, as an exact tag of its image. `latest` means the tested release `26.3.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -369,6 +395,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`cbadmin`). |
 
 ---
 
@@ -383,11 +410,11 @@ running resources.
 |---|---|---|---|
 | Workspace `storage` bucket | Preserve across redeploys | Critical | The bucket holds all CloudBeaver state (embedded H2 DB, connections, users, config). Deleting or replacing it wipes every setting. |
 | `max_instance_count` | `1` | Critical | The workspace is single-writer; two instances writing the embedded H2 store concurrently corrupt it. |
-| First-run setup wizard | Complete immediately | High | There is no seeded admin — anyone who reaches the UI first can claim the administrator account. |
+| First administrator | Sign in as `cbadmin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
 | `ingress_settings` | `internal` (or LB+IAP) | High | Defaults to `all` — a database admin console is reachable from the public internet out of the box unless you set `internal` or front it with IAP/Cloud Armor. |
 | `memory_limit` | `1Gi` (≥ 512Mi) | High | CloudBeaver is JVM-based; too little memory causes OOM kills. gen2 rejects below 512Mi at plan time. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero (`0`) adds a slow JVM cold-start delay on the first request after idle. |
-| `application_version` | Pin a tag in production | Medium | `latest` can shift the CloudBeaver version between rebuilds; pin for reproducibility. |
+| `application_version` | `latest` (`26.3.1`) or an exact tag | Medium | CloudBeaver release to run, as an exact tag of its image. `latest` means the tested release `26.3.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `enable_redis` / `database_type` | Leave as set (off / `NONE`) | Low | CloudBeaver uses neither; overriding has no benefit and is unsupported here. |
 
 ---

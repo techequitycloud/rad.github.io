@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -127,11 +127,15 @@ together a focused set of Google Cloud services:
   maintenance window — rotating `SECRET_PASSWORD` invalidates previously encrypted
   data, and rotating `NEXTAUTH_SECRET` invalidates all active sessions and in-flight
   login links.
-- **Rallly login is passwordless and email-based.** Users register and sign in by
+- **Rallly login is passwordless and email-based.** People sign in by
   receiving a verification link/code, so a working SMTP configuration is effectively
   required before anyone can log in. This variant defaults `smtp_host` to
   `smtp.gmail.com`; you must still supply `smtp_user` / `smtp_password` (or clear
   `smtp_host`) for mail to actually send.
+- **Registration is closed and the administrator is created for you.**
+  `registration_open = false` sets `REGISTRATION_ENABLED = "false"`. On a site without
+  accounts the job `rallly-first-admin` creates the administrator with the address in
+  `admin_email`. Use an address you can read. Guests answer polls without an account.
 - **The public base URL is set automatically.** `NEXT_PUBLIC_BASE_URL` / `NEXTAUTH_URL`
   default to this service's deterministic Cloud Run URL and are corrected at runtime
   from `CLOUDRUN_SERVICE_URL` by the entrypoint. Set `base_url` to your custom domain
@@ -185,7 +189,8 @@ Prisma schema on start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database (`rallly`), user (`rallly`), and password secret are in
@@ -269,6 +274,16 @@ Monitoring, with optional uptime checks and alert policies.
   links/codes. Without a working SMTP relay, users cannot receive login emails and
   effectively cannot sign in. Confirm SMTP settings on the running revision after
   deploy.
+- **First sign-in.** Before the site is created, the job `rallly-first-admin` applies the
+  database migrations and, if no account exists, adds the administrator. Set `admin_email` to
+  an address you can read and configure the mail server, then choose **Login**, enter that
+  address and type the code from the mail. With the default `admin@example.com` you cannot
+  receive the code.
+- **Adding people.** Registration is closed (`registration_open = false`). Set it to `true`
+  and apply with **Update** to let people register, then set it back to `false`. Guests
+  answer polls without an account either way.
+- **Existing sites.** Accounts that exist keep working; only new registrations stop. The job
+  adds no administrator to a site that already has an account.
 - **Public base URL.** `NEXT_PUBLIC_BASE_URL` / `NEXTAUTH_URL` are set from the
   predicted Cloud Run URL at plan time and corrected at runtime from
   `CLOUDRUN_SERVICE_URL`. If you front the service with a custom domain, set `base_url`
@@ -281,12 +296,12 @@ Monitoring, with optional uptime checks and alert policies.
   `/api/status` endpoint only returns 2xx once the app reports *full* readiness (DB + Redis
   + deps), so an HTTP probe on that path never passed even though Next.js was already
   listening on :3000; a TCP check succeeds as soon as the port is bound, which is the right
-  gate for routing traffic. Default: 30-second initial delay, 20-second period, 10 retries
+  gate for routing traffic. Default: first check at once, 1-second period, 230 attempts
   (~230 seconds of budget) to cover the first-boot Prisma migration. The liveness probe is
   **disabled by default** for the same reason — Cloud Run liveness can't use a TCP socket,
   and an HTTP check on `/api/status` would restart-loop a healthy-but-not-yet-fully-ready
   container; the TCP startup probe already gates routing.
-- **Inspect job execution:**
+- **Inspect job execution** (`db-init`, `rallly-first-admin`):
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
@@ -306,6 +321,8 @@ specific to or notable for Rallly are listed; every other input is inherited fro
 |---|---|---|
 | `application_name` | `rallly` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | Rallly image tag (`lukevella/rallly`); pin to a specific release in production. |
+| `admin_email` | `admin@example.com` | Email address of the site's administrator. Rallly has no passwords: people sign in with a code sent by mail, so use an address you can read and set a mail server (smtp_host). On a site that has no account the module creates this administrator. (e.g., 'you@example.com') |
+| `registration_open` | `false` | Whether visitors can create an account on Rallly themselves. Default false: only accounts that exist can sign in. Taking part in a poll needs no account and always works. Set to true to let people register. |
 
 ### Group 3 — Runtime & Scaling
 
@@ -317,7 +334,7 @@ specific to or notable for Rallly are listed; every other input is inherited fro
 | `min_instance_count` | `0` | `0` enables scale-to-zero; set `1` to avoid cold starts. |
 | `max_instance_count` | `1` | Rallly is stateless in Postgres and can scale horizontally; raise as needed. |
 | `container_port` | `3000` | Rallly listens on port 3000. |
-| `cpu_always_allocated` | `false` | Request-based billing. Rallly's response pipeline (notification emails) only runs after a request, so idle CPU is not needed. |
+| `cpu_always_allocated` | `false` | Request-based billing. Rallly sends some mails after it has answered: the sign-up code, votes, comments and the final date. With the default such a mail usually arrives late, by up to about a minute; it can be lost only if the container is stopped before it has finished. With `true` it goes out within seconds. The site still sleeps when idle, but you then pay for the whole time the container is up (at the default size about US$0.08 an hour, list price in us-central1, December 2026). |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy Unix socket for PostgreSQL. |
 | `base_url` | `""` | Public URL for `NEXT_PUBLIC_BASE_URL` / NextAuth links. Empty → the deterministic Cloud Run URL. Set to your custom domain before going live. |
 
@@ -338,8 +355,8 @@ specific to or notable for Rallly are listed; every other input is inherited fro
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `rallly` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `rallly` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `rallly` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `rallly` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Fixed — Rallly requires PostgreSQL 15. |
 
 ### Group 11 — Storage & Filesystem
@@ -353,7 +370,7 @@ specific to or notable for Rallly are listed; every other input is inherited fro
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | TCP, 30s delay / 20s period / 10 retries | Deliberately TCP, not HTTP `/api/status` — that endpoint only returns 2xx at full readiness (DB + Redis + deps), which would never let a healthy container start routing. Allow for the first-boot Prisma migration. |
+| `startup_probe` | TCP, first check at once, then every second, 230 attempts | Deliberately TCP, not HTTP `/api/status` — that endpoint only returns 2xx at full readiness (DB + Redis + deps), which would never let a healthy container start routing. Allow for the first-boot Prisma migration. |
 | `liveness_probe` | Disabled (`enabled = false`) | HTTP `/api/status`, 15s delay, but disabled by default — an early HTTP check on that path would restart-loop a healthy container before full readiness; the TCP startup probe already gates routing. |
 
 ### Group 20 — Redis Cache
@@ -386,7 +403,7 @@ running resources.
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs (`db-init`). |
+| `initialization_jobs` | Names of the setup jobs (`db-init`, `rallly-first-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
@@ -407,16 +424,21 @@ running resources.
 |---|---|---|---|
 | `SECRET_PASSWORD` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates previously encrypted data and active sessions. |
 | `NEXTAUTH_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active sessions and in-flight email login links. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | Rallly supports only PostgreSQL 15; any other engine breaks startup. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `smtp_user` / `smtp_password` | Set when `smtp_host` is set | High | With `smtp_host` set (default `smtp.gmail.com`) but empty credentials, login emails never send and users cannot sign in. |
+| `admin_email` | An address you can read | High | Sign-in codes go to this address. With the default `admin@example.com` nobody can sign in as the administrator. |
+| `registration_open` | `false` | High | While it is `true`, anyone who can reach the site and receive mail can create an account. |
 | `base_url` | Your custom domain | High | If left empty behind a custom domain, invite and login links point at the raw `run.app` URL instead of the address users visit. |
 | `enable_iap` | Only for internal deployments | High | IAP puts a Google-auth gate in front of Rallly; anonymous poll participants cannot reach it. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy socket is required for PostgreSQL connectivity; a plan-time guard blocks it with `database_type = NONE`. |
 | `min_instance_count` | `1` for latency-sensitive use | Medium | Scale-to-zero (`0`) adds a cold-start delay on the first request after idle. |
 | `startup_probe` timing | Keep the generous default | Medium | Too tight a window can fail the probe during the first-boot Prisma migration. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_PASSWORD`: the secrets of webhooks and stored connection credentials. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_PASSWORD = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 

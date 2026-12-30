@@ -92,7 +92,8 @@ table prefix) once `db-init` has provisioned the database and user. The job is s
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -103,17 +104,24 @@ The instance, database, and user names are in the platform deployment outputs.
 
 The custom image is a **thin wrapper** built `FROM mondedie/flarum:${FLARUM_VERSION}`:
 
-- **No entrypoint override.** The mondedie image's own s6-overlay entrypoint runs the
-  Flarum first-boot installer, reading `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
-  `DB_PASS`, `DB_PREF`, `FORUM_URL` and the `FLARUM_ADMIN_*` variables. The Dockerfile
-  only re-tags through a controlled build ARG and `EXPOSE 8888` — the installer is left
-  intact.
+- **The database is asked before the installer runs.** The image decides whether to install
+  from a marker file on the assets disk, and its installer drops the existing tables. Our
+  `entrypoint.sh` and `before-start.php` look in the database first:
+  - users and settings present: never install. A missing marker and Flarum's own asset files
+    are put back. **Uploaded files that were on a lost disk are not restored.**
+  - nobody has made anything yet: install. Tables left by an interrupted first installation
+    are removed first.
+  - anything else, or no clear answer within 5 minutes: stop with an error in the log and
+    change nothing.
+
+  Only one container installs at a time; the others wait. After that the image's own start
+  script runs unchanged.
 - **App-specific version ARG.** `mondedie/flarum` publishes a moving `latest`/`stable`
   tag plus a few old version tags. Because the foundation injects
   `APP_VERSION = application_version` and *wins* the `build_args` merge, the base tag is
   pinned instead through the app-specific `FLARUM_VERSION` ARG (which the foundation does
-  **not** inject). `application_version = "latest"` maps to the image's
-  production-recommended `stable` tag; any other value is used verbatim.
+  **not** inject). `application_version = "latest"` maps to the tested
+  release `1.3.0`; any other value is used verbatim.
 - **Built via Cloud Build, base mirrored into Artifact Registry.** `image_source = "custom"`
   and `enable_image_mirroring = true`, so the Docker Hub base is mirrored into Artifact
   Registry for Cloud Build to pull.
@@ -134,7 +142,7 @@ the forum comes up correctly on first boot:
   the env names the image reads. `DB_HOST` is injected by the foundation — the Cloud SQL
   private IP on Cloud Run, or `127.0.0.1` for the GKE Auth Proxy sidecar.
 - **Admin identity** — `FLARUM_ADMIN_USER` (default `admin`), `FLARUM_ADMIN_MAIL`
-  (default `admin@techequity.cloud`), and `FLARUM_ADMIN_PASS` (from Secret Manager).
+  (default `admin@example.com`), and `FLARUM_ADMIN_PASS` (from Secret Manager).
 - **Forum URL** — `FORUM_URL` is set to the public service URL. On Cloud Run the variant
   passes the deterministic predicted `run.app` URL; on GKE it is left unset at plan time
   and must be set to the external LoadBalancer/custom-domain URL after the IP is known.

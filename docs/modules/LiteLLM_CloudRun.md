@@ -94,13 +94,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised LiteLLM and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised LiteLLM and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -170,6 +169,15 @@ wires together a focused set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume `PROJECT` and `REGION` are set. Service and resource names
@@ -205,7 +213,8 @@ On first deploy an initialization job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=litellm_db --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -236,6 +245,7 @@ When `enable_redis = true`, the `REDIS_HOST`, `REDIS_PORT`, and (optionally)
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -362,7 +372,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `2Gi` | Memory per instance; do not shrink below 2Gi — LiteLLM OOM-crashes on startup below that. |
-| `cpu_always_allocated` | `false` | Request-based billing by default — LiteLLM is a stateless proxy with no in-process background work. |
+| `cpu_always_allocated` | `false` | Request-based billing by default. LiteLLM's timed jobs (spend records, budget resets, reloads) pause between requests, so figures can be late until the next call; set `true` if budgets must reset on time. |
 | `min_instance_count` | `1` | Must stay ≥ 1. LiteLLM's scheduled jobs (including the budget reset) run only while an instance is alive; at 0 they stop when Cloud Run scales the service down. |
 | `max_instance_count` | `3` | Maximum instances. |
 | `container_port` | `4000` | LiteLLM's native port. |
@@ -394,7 +404,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LITELLM_SALT_KEY`: the credentials of models and providers that LiteLLM keeps in its database. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LITELLM_SALT_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -435,8 +448,8 @@ See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — do not change; LiteLLM requires PostgreSQL 15. |
-| `db_name` | `litellm_db` | Database name. Immutable after first deploy. |
-| `db_user` | `litellm_user` | Application user. Immutable after first deploy. |
+| `db_name` | `litellm_db` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `litellm_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | _(set)_ | Additional env var names under which connection details are injected. |
@@ -503,6 +516,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated master key; it is also the password of the admin page /ui (user name: admin). |
 
 ---
 
@@ -516,8 +530,8 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | LiteLLM requires PostgreSQL; changing the engine breaks the Prisma ORM and prevents startup. |
 | `enable_cloudsql_volume` | `true` | Critical | The Auth Proxy sidecar is required for database connectivity; disabling it causes Prisma to fail at startup. |
 | `LITELLM_SALT_KEY` | auto-generated, never rotated | Critical | Rotating the salt key invalidates every previously issued virtual key; all API consumers lose access immediately. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all virtual keys and spend data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `ingress_settings` | restrict for production | Critical | `"all"` exposes the master key endpoint publicly; use `"internal"` for VPC-only API gateway deployments. |
 | `LITELLM_MASTER_KEY` | auto-generated | High | Treat as a credential; rotating it breaks all existing integrations holding the key until they are updated. |
 | `enable_redis` | `true` for multi-instance | High | Without Redis, rate-limit counters are per-instance and not shared; quotas are not enforced across replicas. |

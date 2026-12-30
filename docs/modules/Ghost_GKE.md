@@ -66,11 +66,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Ghost and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Ghost and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -141,7 +142,7 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 
 ### A. GKE Autopilot — the Ghost workload
 
-Ghost pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually request. Horizontal Pod Autoscaling sizes the deployment between the minimum and maximum replica counts.
+Ghost pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually request. Horizontal Pod Autoscaling sizes the deployment between the minimum and maximum replica counts. The `max_instance_count` variable defaults to 1, because Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. The module's `main.tf` still sets `min_instance_count = 1` and `max_instance_count = 5` in its `ghost_module` local, so this variable may not take effect on the deployed workload.
 
 - **Console:** Kubernetes Engine → Workloads → select the Ghost workload to see pods, revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
 - **CLI:**
@@ -162,8 +163,8 @@ Ghost stores all application data (posts, members, settings) in a managed Cloud 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are all surfaced in the [Outputs](#5-outputs). For the connection model, automated backups, and password rotation, see [App_GKE](App_GKE.md).
@@ -175,7 +176,7 @@ Uploaded content (images, themes, files) is written to a **Filestore (NFS)** sha
 - **Console:** Filestore → Instances for the NFS share; Cloud Storage → Buckets for the content bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<content-bucket>/          # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
@@ -191,7 +192,8 @@ Redis backs Ghost's page caching. When no external Redis host is configured and 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm Redis env vars are set in the Ghost pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
@@ -217,7 +219,7 @@ The workload is exposed through an external Cloud Load Balancing IP. `enable_cus
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -243,7 +245,8 @@ Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
 - **Dynamic URL detection.** The custom entrypoint script queries the Cloud Run/GKE metadata server at startup to discover the service URL and export it as `url` and `admin__url` for Ghost. An explicit `url` environment variable always takes precedence.
 - **Database connection.** The entrypoint maps the foundation's `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD`, and `DB_PORT` variables to Ghost's `database__connection__*` settings automatically. When `DB_HOST` starts with `/` it is treated as a Unix socket path.
 - **SMTP for email.** Ghost requires SMTP for member sign-ups, password resets, and newsletter delivery. Pre-populated `environment_variables` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) — configure them before inviting members.
-- **Admin login.** Ghost's admin panel is at `<url>/ghost`. On first boot Ghost creates an admin user interactively.
+- **Owner sign-in.** Ghost's admin area is at `<url>/ghost`. The module creates the owner before the site is public: sign in with `admin_email` (default `admin@example.com`) and the generated password in Secret Manager (output `admin_password_secret`), then change both under your profile. Without this, whoever opened a new site first became its owner. A site that already has an owner is never changed.
+- **Sign-in code by e-mail.** With a mail server set (`SMTP_HOST`), Ghost mails a code to the staff member's address at every sign-in from a browser it does not know, so set `admin_email` to an address you read. Without a mail server the code cannot be sent, so the module switches it off until `SMTP_HOST` is set.
 - **Health path.** Readiness/liveness probes target `/`, which returns HTTP 200 when Ghost is fully initialised.
 
 ---
@@ -274,7 +277,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `application_name` | `ghost` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Ghost Blog` | Friendly name shown in the Console. |
 | `application_description` | `Ghost Publishing Platform on GKE Autopilot` | Workload description annotation. |
-| `application_version` | `6.14.0` | Ghost image version tag; increment to roll out a new version. |
+| `application_version` | `6.83.0` | Ghost image version tag; increment to roll out a new version. |
+| `admin_email` | `admin@example.com` | Sign-in e-mail of the owner, created with a generated password. Only used on a site that has no owner yet. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -284,7 +288,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `cpu_limit` | `2000m` | CPU per pod; 2 vCPU minimum for Ghost 6.x. |
 | `memory_limit` | `4Gi` | Memory per pod; 4 GiB recommended (Ghost OOMs below 1 GiB). |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 to avoid cold starts and migration delays. |
-| `max_instance_count` | `5` | Maximum replicas (autoscaler ceiling). |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. The module's `main.tf` still sets `min_instance_count = 1` and `max_instance_count = 5` in its `ghost_module` local, so this variable may not take effect on the deployed workload. |
 | `container_port` | `2368` | Ghost's native HTTP port. Do not change unless your Dockerfile binds to a different port. |
 | `container_image_source` | `custom` | `custom` builds via Cloud Build (default); `prebuilt` deploys an existing image. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for socket connections. Required for Ghost. |
@@ -304,7 +308,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing required for Ghost admin and membership sessions. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -334,8 +338,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` 90s initial delay, 10 failures | HTTP probe against Ghost's root path (200 when ready). Generous delay for first-boot migrations. |
-| `liveness_probe` | HTTP `/` 60s initial delay | Liveness probe targeting Ghost's root path. |
+| `startup_probe` | HTTP `/` 90s initial delay, 10 failures | The module asks `/ghost/.well-known/jwks.json` instead of `/`, because Ghost redirects `/` to https. Generous delay for first-boot migrations. |
+| `liveness_probe` | HTTP `/` 60s initial delay | Asks the same address as the startup probe. The load balancer uses it too. |
 | `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
 
@@ -380,8 +384,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Ghost requires MySQL 8.0 — do not change. |
-| `db_name` | `ghost` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `ghost` | Application user. Immutable after first deploy. |
+| `db_name` | `ghost` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `ghost` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_database_name` | `gkeappdb` | Cloud SQL database name (App_GKE variable). Override to `ghost` for consistency. |
 | `application_database_user` | `gkeappuser` | Cloud SQL user (App_GKE variable). Override to `ghost` for consistency. |
 | `database_password_length` | `32` | Generated password length (16–64). |
@@ -393,7 +397,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -414,7 +418,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | `enable_iap` | `false` | Require Google sign-in in front of Ghost. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -449,6 +456,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the owner's generated password. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (includes the `ghost-content` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -472,17 +480,17 @@ These values are returned on a successful deployment and are the quickest way to
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | Ghost requires MySQL 8.0; any other engine breaks startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploaded content is lost on pod restart and not shared across replicas. |
 | `container_port` | `2368` | Critical | Ghost's native port; mismatching it causes all health probes to fail. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `startup_probe` initial_delay_seconds | `90` | High | Reducing below 60 causes Kubernetes to kill Ghost before it finishes running migrations. |
 | `enable_redis` | `true` | High | Without Redis, Ghost serves all pages without a cache, increasing database load. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid endpoint if Redis is on but NFS is off and no host is set. |
 | `memory_limit` | `4Gi` | High | Too little memory causes Node.js OOM during newsletter sends or theme compilation. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, multi-replica Ghost admin sessions fail intermittently. |
-| `environment_variables` SMTP settings | real SMTP server | High | No email delivery means no member sign-ups, no password resets, no newsletters. |
+| `environment_variables` SMTP settings | real SMTP server | High | No email delivery means no member sign-ups, no password resets, no newsletters. Without a mail server the admin sign-in is password only: Ghost's sign-in code by e-mail cannot be sent, so the module switches it off. Set a mail server (`SMTP_HOST`) to get the code back. |
 | `container_image_source` | `custom` | High | The upstream Ghost image lacks the custom entrypoint that maps DB credentials and detects the service URL. |
 | `min_instance_count` | `1` | Medium | `0` causes cold starts during which Ghost runs migrations, making first requests time out. |
 | `enable_iap` / `enable_cloud_armor` | enable for admin-facing | Medium | The Ghost admin panel (`/ghost`) is otherwise publicly reachable. |

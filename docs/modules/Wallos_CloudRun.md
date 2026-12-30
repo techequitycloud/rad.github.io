@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wallos and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wallos and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -125,7 +125,7 @@ cron daemon, which drives several of the defaults below:
 | Persistent state | NFS + Cloud Storage (GCS FUSE) | The SQLite directory `/var/www/html/db` is served from **NFS** (`enable_nfs = true`) — GCS FUSE cannot provide the POSIX locks SQLite needs; the `uploads` bucket is mounted via GCS FUSE at `/var/www/html/images/uploads/logos` (custom provider logos) |
 | Database | None (embedded SQLite) | `database_type = NONE`; no Cloud SQL is provisioned; confirmed no MySQL/Postgres support exists anywhere in the app |
 | Cache & queue | None | Wallos uses no Redis |
-| Secrets | Secret Manager | No app secrets generated; users live in the SQLite DB |
+| Secrets | Secret Manager | The first administrator password; users live in the SQLite DB |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default ingress is **`all`** — the service is publicly reachable out of the box |
 | Background jobs | In-container cron daemon | 8 baked-in scheduled tasks (exchange-rate refresh, renewal notifications, an email-verification poll every 2 minutes, etc.) — not modeled as a Cloud Run Job; it runs continuously inside the main container |
 
@@ -147,8 +147,9 @@ cron daemon, which drives several of the defaults below:
   actually running with allocated CPU (so `min = 1` and `cpu_always_allocated =
   true` are both required). Scaling to zero silently stops every scheduled task
   with no error — renewal notifications simply stop arriving.
-- **Default login is `admin` / `admin`.** Wallos seeds this credential on first
-  boot. Change it in the web UI immediately after deploy.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin`.
 - **Ingress defaults to `all` (public).** The service is reachable from the public
   internet out of the box. To restrict it, set `ingress_settings = "internal"`
   (VPC-only) or `internal-and-cloud-load-balancing`, or front it with the HTTPS load
@@ -160,6 +161,15 @@ cron daemon, which drives several of the defaults below:
 - **Prebuilt image.** `bellamy/wallos` is a genuine, third-party-maintained
   "latest"-tagged image (there is no official Wallos-project image); no Dockerfile
   or Cloud Build step is used.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -206,10 +216,10 @@ See [App_CloudRun](App_CloudRun.md) for GCS FUSE and CMEK options.
 
 ### C. Secret Manager
 
-Wallos generates **no application secrets** — there is no encryption key or JWT
-secret to manage, because all identity state lives in the SQLite database. Secret
-Manager is still used by the foundation for platform-managed secrets (e.g. CI/CD
-tokens if configured).
+Wallos has one application secret, the **first administrator password** (named by the
+`admin_password_secret` output). There is no encryption key or JWT secret to manage,
+because all identity state lives in the SQLite database. Secret Manager also holds
+platform-managed secrets (e.g. CI/CD tokens if configured).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -253,15 +263,16 @@ container logs — there is no separate Cloud Run Job to inspect.
 
 - **No first-deploy database setup.** There is no `db-init` job and no Cloud SQL
   instance. On first start Wallos creates its SQLite database at
-  `/var/www/html/db/wallos.db` (on the NFS mount) if it does not already exist
-  and seeds the default `admin`/`admin` user.
+  `/var/www/html/db/wallos.db` (on the NFS mount) if it does not already exist.
 - **State persistence.** Subscriptions, categories, settings, and users live
   entirely in `/var/www/html/db/wallos.db`. Because that file is on the persistent
   NFS volume, it survives restarts and redeploys. Custom provider logos
   persist separately on the `uploads` bucket.
-- **Default credentials must be changed.** The seeded `admin`/`admin` login is
-  well-known. Log in and change the password (and ideally the username) in the web
-  UI immediately after the first deploy.
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
 - **Single-writer constraint.** The embedded SQLite database does not support
   concurrent writers across instances on a shared network mount. Keep
   `max_instance_count = 1`; scaling out risks corrupting the database.
@@ -408,6 +419,7 @@ running resources.
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service details (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 | `storage_buckets` | Created Cloud Storage buckets (`db` and `uploads`). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -435,7 +447,7 @@ running resources.
 | `max_instance_count` | `1` | Critical | >1 puts concurrent writers on the SQLite file on the shared NFS volume, corrupting the database. |
 | `cpu_always_allocated` | `true` | Critical | `false` throttles CPU to near-zero between requests, starving the cron daemon of the CPU cycles it needs to run scheduled tasks. |
 | NFS volume / `uploads` GCS bucket | Never delete | Critical | The embedded SQLite DB (NFS) and custom logos (`uploads` bucket) live here; deleting either destroys that state permanently. |
-| `admin` / `admin` (seeded login) | Change on first login | Critical | Leaving the default credential lets anyone who can reach the service take full control. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Wallos. |
 | `ingress_settings` | `all` (or `internal` to restrict) | High | Default `all` exposes the service to the public internet — pair with IAP or Cloud Armor if that's not desired; set `internal` for VPC-only access. |
 | `container_port` | `80` | High | Wallos listens on 80; a different port makes the startup probe fail and the revision never becomes Ready. |
 | `startup_probe` / `liveness_probe` path | `/` | Medium | No dedicated `/health` endpoint is documented for `bellamy/wallos` — if the app ever gates its root path behind auth, the probe path needs adjusting. |

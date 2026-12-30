@@ -66,7 +66,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have recipes and meal plans you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have recipes and meal plans you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -96,7 +96,7 @@ together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Single all-in-one container (nginx + gunicorn), 1 vCPU / 1Gi by default, serverless autoscaling; scale-to-zero supported |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Tandoor has no supported production fallback engine |
 | Object storage | Cloud Storage | A dedicated `data` bucket provisioned automatically and mounted at `/opt/recipes/mediafiles` (recipe images) |
-| Cache | Redis (optional) | Genuinely optional — Django falls back to local-memory cache when unset; no Celery/background worker |
+| Cache | Redis (optional) | Genuinely optional — Django falls back to local-memory cache when unset; no Celery worker |
 | Secrets | Secret Manager | Auto-generated Django `SECRET_KEY` and initial superuser password; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
@@ -121,10 +121,10 @@ together a focused set of Google Cloud services:
   job that bootstraps a real, unique credential from Secret Manager on every
   deployment.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Tandoor has no background worker or
-  scheduled task runner — its recipe URL-import scraping runs synchronously
-  within the triggering request — so request-based billing needs no
-  override.
+  `cpu_always_allocated = false`). Importing one recipe from a web
+  address runs within the request. Recipe file imports, exports and messages to
+  connected services go on after the answer: keep the page open until an import
+  or export is finished, or it can stop part of the way.
 - **Redis is genuinely optional and disabled by default.** `CACHES['default']`
   only switches to Redis if `REDIS_HOST` is set; otherwise Django's built-in
   local-memory cache is used. There is no Celery worker or queue to keep warm.
@@ -175,7 +175,8 @@ bootstraps the superuser account.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -200,14 +201,15 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 ### D. Redis (optional cache)
 
-Redis is **disabled by default**. Tandoor has no Celery worker or background
-queue — enabling Redis only switches Django's cache backend from local-memory
+Redis is **disabled by default**. Tandoor has no Celery worker, and its
+own short background work does not use Redis — enabling Redis only switches Django's cache backend from local-memory
 to a shared Redis instance, useful for multi-instance deployments that need a
 shared cache.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -339,7 +341,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `min_instance_count` | `0` | Scale-to-zero by default. |
 | `max_instance_count` | `1` | Raise for concurrent traffic. |
 | `container_port` | `80` | Tandoor's nginx listens on port 80 (`TANDOOR_PORT`). |
-| `cpu_always_allocated` | `false` | Request-based billing — no background worker to keep warm. |
+| `cpu_always_allocated` | `false` | Request-based billing. Tandoor finishes some work after it has answered: a recipe file import or export, and messages to connected services. If the site falls asleep first, an import or export stops part of the way and such a message is lost. Importing one recipe from a web address is not affected. For work on time, set `true` with `min_instance_count = 1`. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy for socket connections. |
 | `enable_image_mirroring` | `true` | Mirror the Tandoor image into Artifact Registry. |
 
@@ -416,8 +418,11 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | `db_name_env_var_name` | `POSTGRES_DB` | Tandoor's Postgres database env var name. |
 | `db_port_env_var_name` | `POSTGRES_PORT` | Tandoor's Postgres port env var name. |
 | `admin_username` | `admin` | Initial superuser username (`DJANGO_SUPERUSER_USERNAME`). |
-| `admin_email` | `admin@techequity.cloud` | Initial superuser email (`DJANGO_SUPERUSER_EMAIL`). |
+| `admin_email` | `admin@example.com` | Initial superuser email (`DJANGO_SUPERUSER_EMAIL`). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -482,6 +487,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 ---
 
@@ -505,7 +511,7 @@ the running resources.
 | `gcs_volumes` bucket_name formula | `gcs-tandoor<tenant_prefix>-data` | High | A wrong prefix mounts a non-existent bucket, leaving the pod stuck at Init. |
 | `DJANGO_SUPERUSER_PASSWORD` (auto-generated) | Retrieve from Secret Manager before first login | Medium | Without retrieving it, you cannot log in — there is no fallback credential like Mealie's fixed default. |
 | `db_ssl_mode` (`PGSSLMODE`, set internally) | `require` on Cloud Run | High | The `db_host_env_var_name` alias resolves to the raw Cloud SQL private IP on Cloud Run (not a socket), which rejects unencrypted TCP — this module hardcodes `require` in its wiring so this should not need manual attention, but do not override it to `disable`. |
-| `enable_redis` | `false` unless needed | Low | Tandoor has no background worker; Redis only affects Django's cache backend. |
+| `enable_redis` | `false` unless needed | Low | Redis only affects Django's cache backend. |
 | `ingress_settings` | `all` for a public app | Medium | Setting to `internal` blocks browser access unless paired with IAP or a private network path. |
 | `memory_limit` | `1Gi` | High | Confirmed live: Tandoor OOM-crash-loops at 512Mi (gunicorn workers SIGKILLed). Gen2 also enforces its own 512Mi floor regardless of billing mode. |
 

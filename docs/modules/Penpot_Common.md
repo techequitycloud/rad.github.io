@@ -97,7 +97,7 @@ The absolute path to the module directory, used by wrapper modules to locate the
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `application_name` | `string` | `"penpot"` | Application name |
-| `application_version` | `string` | `"latest"` | Penpot Docker image tag applied to all three service images |
+| `application_version` | `string` | `"latest"` | Penpot Docker image tag applied to all three service images. `latest` installs 2.20.0, the release this module was tested with. |
 | `description` | `string` | `"Penpot is an open-source design and prototyping tool"` | Application description |
 | `db_name` | `string` | `"penpot"` | PostgreSQL database name |
 | `db_user` | `string` | `"penpot"` | PostgreSQL application user |
@@ -114,7 +114,9 @@ The absolute path to the module directory, used by wrapper modules to locate the
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `penpot_flags` | `string` | `"enable-registration enable-login disable-demo-users"` | Space-separated Penpot feature flags passed as `PENPOT_FLAGS` |
+| `penpot_flags` | `string` | `"disable-registration enable-login disable-demo-users"` | Space-separated Penpot feature flags passed as `PENPOT_FLAGS` |
+| `admin_email` | `string` | `"admin@example.com"` | Email address of the first account, made by the module on a site without an account; its password is in the secret `admin_password_secret`. |
+| `registration_open` | `bool` | `false` | Whether visitors can create an account themselves. Decides over a registration flag in `penpot_flags`. |
 | `public_uri` | `string` | `""` | Public URL where users access Penpot. Sets `PENPOT_PUBLIC_URI`. Auto-detected from the frontend service URL when empty. |
 | `jvm_max_heap` | `string` | `"1g"` | JVM maximum heap size. Sets `-Xmx` in `JVM_OPTS`. |
 | `jvm_min_heap` | `string` | `"512m"` | JVM initial heap size. Sets `-Xms` in `JVM_OPTS`. |
@@ -313,8 +315,8 @@ The `penpot_flags` variable accepts a space-separated list of flags. These are p
 
 | Flag | Effect |
 |---|---|
-| `enable-registration` | Allow new users to self-register. Appropriate for open or internal team deployments. |
-| `disable-registration` | Block self-registration. Admins must invite users by email. Use for closed-team or client deployments. |
+| `enable-registration` | Ignored by the module: set `registration_open = true` instead. |
+| `disable-registration` | Ignored by the module: `registration_open = false` (the default) does this. |
 | `enable-login-with-password` | Allow login with email and password (default authentication method). |
 | `enable-oidc-google` | Enable Google OAuth OIDC SSO login. Requires OIDC client credentials to be configured. |
 | `enable-oidc-github` | Enable GitHub OAuth OIDC SSO login. |
@@ -322,7 +324,7 @@ The `penpot_flags` variable accepts a space-separated list of flags. These are p
 | `enable-webhooks` | Enable webhook callbacks for design events. |
 | `enable-email-verification` | Require new users to verify their email address before accessing the platform. |
 
-Flags are additive and space-separated. The default value `"enable-registration enable-login disable-demo-users"` is appropriate for initial setup. For a closed-team deployment:
+Flags are additive and space-separated. The default value `"disable-registration enable-login disable-demo-users"` lets only accounts that exist sign in; the module makes the first one (`admin_email`). To ask for confirmed addresses as well:
 
 ```
 penpot_flags = "disable-registration enable-login-with-password disable-demo-users enable-email-verification"

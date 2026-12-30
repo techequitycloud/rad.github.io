@@ -68,7 +68,7 @@ If ClassicPress runs in **a project RAD manages for you**, you have a second opt
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy ClassicPress, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised ClassicPress and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised ClassicPress and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -136,7 +136,8 @@ Google Cloud services:
   it deterministically, so cookies and sessions survive restarts and agree across
   every cold-started instance without persisting `wp-config.php` state.
 - **No auto-install — first login is manual.** `ClassicPress_Common` generates no
-  admin-password secret and sets no auto-install flag. ClassicPress creates its
+  admin-password secret and sets no auto-install flag. A setup password (see *Setting up a new site*)
+  protects the setup page. ClassicPress creates its
   schema and admin account through its own first-run web installer once `db-init`
   has provisioned the empty database.
 - **Two GCS buckets are created but unused by default.** The variant's own
@@ -183,7 +184,8 @@ user and verifies the app user can connect.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -221,7 +223,7 @@ restarts, redeploys, and cold starts. `enable_nfs = true` is also what makes
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for NFS discovery and mount mechanics.
@@ -316,12 +318,9 @@ Monitoring, with optional uptime checks and alert policies.
   copy-skip logic for an existing `wp-content` directory is exactly what makes
   mounting NFS there safe and effective — this is how persistence is actually
   achieved, not spare/unused storage.
-- **`php_memory_limit`, `upload_max_filesize`, and `post_max_size` are accepted but
-  not currently wired into a PHP setting.** These variables are forwarded through to
-  `ClassicPress_Common`, but its `config.environment_variables` does not set any
-  corresponding `PHP_*`/`UPLOAD_MAX_FILESIZE`/`POST_MAX_SIZE` env var for the
-  upstream image to read — changing them has no observed effect on the deployed
-  container today.
+- `php_memory_limit`, `upload_max_filesize` and `post_max_size` set PHP's limits in the
+  container. The plan refuses an `upload_max_filesize` larger than `post_max_size`. On Cloud Run,
+  Google refuses every request over 32 MiB, whatever these say.
 - **Redis is optional and off by default.** When `enable_redis = true`, leaving
   `redis_host` empty lets the Foundation fall back to the co-hosted NFS-server Redis
   IP (requires `enable_nfs = true`); setting `redis_host` explicitly points
@@ -339,6 +338,38 @@ Monitoring, with optional uptime checks and alert policies.
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
   ```
+
+### After a restore into a new site: pictures and links in old posts
+
+Without a domain of your own, a new site has a new address. The restored site itself uses it, but
+ClassicPress stores complete addresses inside posts, so the pictures and links in posts written before the
+restore still point to the **old** site. Everything looks right as long as the old site runs. On the day it
+is deleted, those pictures disappear, although the files are on the new site too. With your own domain, set
+on the new site, nothing has to be done.
+
+Before you delete the old site:
+
+1. Take a backup of the new site.
+2. In its admin pages, add the plugin **Better Search Replace** and activate it.
+3. Open **Tools → Better Search Replace**. Search for the old address, for example
+   `https://OLD-ADDRESS`, and replace it with the new one, both without a slash at the end. Select all tables.
+4. Run it once with **Run as dry run** ticked and look at the number of places found, then without.
+5. Open a few old posts and look where their pictures come from.
+
+Do not replace the address with plain SQL: ClassicPress keeps some settings as lists that contain the length of
+each text, and such a list is lost when the length changes. The plugin rewrites them correctly.
+
+### Setting up a new site: the setup password
+
+ClassicPress has no administrator until someone completes its setup page, and whoever does that owns the site. So this module asks
+for a **setup password** first. You need it once:
+
+1. Read the secret that the output `setup_password_secret` names (it ends in `-setup-password`), for example in the Google Cloud
+   console under **Secret Manager**.
+2. Open `/wp-admin/install.php` on your site, enter the setup password, and choose your own administrator name and password.
+
+Sites that are already set up need nothing and notice nothing. The page also asks for the password if the database is empty for a
+moment, for example during a restore. This protection is part of the image this module builds; an image of your own does not have it.
 
 ---
 
@@ -373,8 +404,8 @@ ClassicPress are listed; every other input is inherited from
 | `display_name` | `ClassicPress` | Human-readable name shown in the Console. |
 | `description` | `ClassicPress wiki on Cloud Run` | Service description. |
 | `application_version` | `latest` | Maps to the `classicpress/classicpress` image tag via the app-specific `CLASSICPRESS_VERSION` build arg (`latest` resolves to `php8.3-apache`; the generic `APP_VERSION` build arg the Foundation injects would otherwise silently overwrite a same-named arg). |
-| `php_memory_limit` | `512M` | Accepted but not currently wired into any PHP setting — see Section 3. |
-| `upload_max_filesize` / `post_max_size` | `64M` / `64M` | Same caveat as above; validated at plan time (`upload_max_filesize ≤ post_max_size`) but not otherwise applied. |
+| `php_memory_limit` | `512M` | Most memory one page request of ClassicPress may use. Must be less than the container's memory (memory_limit). (e.g., '256M', '512M', '1G') |
+| `upload_max_filesize` / `post_max_size` | `64M` / `64M` | Largest single file and largest upload request; the first must not exceed the second. On Cloud Run at most 32 MiB per request. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -418,7 +449,7 @@ ClassicPress are listed; every other input is inherited from
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a MySQL dump from GCS or Google Drive on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore a MySQL dump from GCS or Google Drive on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -459,8 +490,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Hardcoded by `ClassicPress_Common`; changing the variable does not change the deployed database engine. |
-| `db_name` | `classicpress` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `classicpress` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `classicpress` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `classicpress` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Declared for convention mirroring only — `main.tf` hardcodes empty aliases for this variant, so setting these has no effect; ClassicPress's own entrypoint handles the `CLASSICPRESS_DB_*` aliasing. |
@@ -476,7 +507,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | TCP port 80, `failure_threshold = 20` | Generous threshold for first-boot population of `/var/www/html`. |
+| `startup_probe` | TCP port 80, first check at once, then every second, 330 attempts | Generous threshold for first-boot population of `/var/www/html`. |
 | `liveness_probe` | HTTP `/`, 300s initial delay | A 200 or a 302-to-installer both count as healthy. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Cloud Monitoring uptime check; disabled by default. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -514,6 +545,7 @@ running resources.
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
+| `setup_password_secret` | Secret with the setup password, needed once to set up a new site. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets (`data` and `classicpress-uploads`). |
@@ -542,12 +574,12 @@ running resources.
 | Media/plugin persistence at `/var/www/html/wp-content` | Keep `enable_nfs = true` (the default) | Low | With `enable_nfs = true`, Filestore is mounted at `/var/www/html/wp-content` and the upstream entrypoint's copy logic skips it on boot, so uploaded media and wp-admin-installed plugins/themes survive cold starts. Disabling `enable_nfs` removes this persistence — every cold-started instance would then start from an empty `wp-content`. |
 | `CLASSICPRESS_SALT_SEED` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all signed cookies and logged-in sessions across every instance. |
 | `database_type` | Leave at default (`MYSQL_8_0`) | Critical | `ClassicPress_Common`'s `db-init` job and entrypoint are MySQL-specific; the value is hardcoded regardless of the variable, but relying on the variable to select an engine is a dead end. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `max_instance_count` | `1` | Medium | `wp-content` (uploads/plugins/themes) is shared via the NFS mount, but the ClassicPress core files outside it are copied independently per instance; scaling beyond 1 has not been validated for concurrent-write safety on `wp-content`. |
-| First-run admin setup | Complete `/wp-admin/install.php` promptly after deploy | High | Until the installer runs, the site has no schema and no admin account — there is no generated admin-password secret to recover with. |
+| First-run admin setup | Complete `/wp-admin/install.php` with the setup password | Medium | Until then the site has no administrator. The page asks for the setup password, so strangers cannot complete it. |
 | `enable_nfs` | `true` | Medium | Provisions and pays for a Filestore instance mounted at `/var/www/html/wp-content` — the confirmed mechanism for upload/plugin/theme persistence (see Section 3). Disabling it removes that persistence. |
-| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | Any value | Low | Currently not wired into a PHP setting — do not assume changing them affects upload limits or PHP memory in the deployed container. |
+| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | At least the size of your largest file | Low | A larger file is refused. On Cloud Run at most 32 MiB per request. |
 | `memory_limit` | `2Gi` | Medium | Below ~512Mi the PHP/Apache container risks OOM under load or with heavier plugins. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency while the core files are re-copied into `/var/www/html`; uploads/plugins/themes under `wp-content` are unaffected since they persist via NFS. |
 | `enable_cloud_armor` | enable for production | Medium | The admin UI and public site are reachable without WAF protection by default. |

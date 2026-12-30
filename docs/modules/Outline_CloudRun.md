@@ -86,13 +86,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Outline's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Outline
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Outline's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Outline you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -185,7 +185,8 @@ Outline stores all application data (documents, collections, users, revisions) i
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -197,7 +198,7 @@ Uploaded attachments and images are written to a **Filestore (NFS)** share mount
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/        # bucket name is in the Outputs
   ```
@@ -211,6 +212,7 @@ Outline **requires** Redis for sessions, caching, and its background queue — i
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -348,7 +350,10 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY`: the encrypted fields of the Outline database (tokens of integrations and sign-in providers). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -379,8 +384,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudR
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Outline requires PostgreSQL — do not change to MySQL. |
-| `db_name` | `outline` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `outline` | Application user. Immutable after first deploy. |
+| `db_name` | `outline` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `outline` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `service_url_env_var_name` | `URL` | Injects the predicted service URL as `URL`. **Do not blank this** — without `URL` Outline registers zero auth providers. |
 
@@ -458,7 +463,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `OIDC_*` environment variables | configured post-deploy | Critical | Ship intentionally blank — until an IdP is configured the login page shows **zero providers** and the wiki is unusable, even though the deploy is healthy. |
 | `service_url_env_var_name` | `URL` | Critical | Blanking it removes the injected `URL`; Outline cannot build the OIDC `redirect_uri` and registers no auth providers. |
 | `database_type` | `POSTGRES_15` | Critical | Outline requires PostgreSQL; MySQL breaks startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all documents. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | `true` | Critical | Outline requires Redis for sessions and its queue; without it the container never becomes healthy. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploaded attachments are lost between instances/restarts. |
 | `enable_cloudsql_volume` | `true` | Critical | The entrypoint's Postgres connection uses the Auth Proxy socket; direct private-IP TCP is rejected by Cloud SQL without SSL config. |

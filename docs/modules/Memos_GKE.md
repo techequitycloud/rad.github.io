@@ -79,12 +79,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -125,16 +125,16 @@ no background workers:
 | Database | Cloud SQL for PostgreSQL 15 | Required — this module standardizes on Postgres via a single `MEMOS_DSN` connection URL |
 | Object storage | none | Not provisioned by this module — see the attachments note below |
 | Cache & queue | none | Memos has no queue or cache dependency |
-| Secrets | Secret Manager | Only the database password (managed by the Foundation); Memos itself has no app-level secret |
+| Secrets | Secret Manager | The database password (managed by the Foundation) and the first administrator password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
 
 - **PostgreSQL is the standardized engine.** `Memos_Common` fixes
   `database_type = "POSTGRES_15"`.
-- **No admin-bootstrap secret exists.** The **first account created through the web
-  UI becomes the host/admin** — there is no `DEFAULTUSER`-style env var and nothing
-  to retrieve from Secret Manager for first login.
+- **Generated administrator password.** The `create-admin` setup job creates the
+  user `admin` before the site is public. The `admin_password_secret` output names
+  the Secret Manager secret that holds the password.
 - **`workload_type = "Deployment"`, not `StatefulSet`.** Memos keeps no local state
   that must survive a pod restart beyond what's already in Cloud SQL — no PVC, no
   NFS mount required.
@@ -193,7 +193,8 @@ first deploy an initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -250,8 +251,10 @@ Monitoring, with optional uptime checks and alert policies.
   database. The job is safe to re-run.
 - **Schema migrations on start.** Memos applies its own internal GORM auto-migrate
   schema setup on every pod start — no separate migration job is needed.
-- **No admin-bootstrap credential to retrieve.** The first account created through
-  the web UI's sign-up form becomes the host/admin.
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `create-admin` setup job creates the account before the site is created or updated. A site that
+  already has users is not changed: on an existing site, check the user list for accounts you do not know.
 - **Database DSN is computed, not static.** `memos-entrypoint.sh` builds
   `MEMOS_DSN` from `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_NAME`/`DB_PASSWORD` at
   container start — the loopback branch (`DB_HOST=127.0.0.1`, `sslmode=disable`)
@@ -358,7 +361,7 @@ Standard App_GKE Cloud Build integration — see [App_GKE](App_GKE.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` and `create-admin` jobs. |
 
 ### Group 14 — Observability & Health
 
@@ -392,12 +395,13 @@ running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets — empty by default. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
-| `initialization_jobs` | Names of the setup jobs (includes `db-init`). |
+| `initialization_jobs` | Names of the setup jobs (includes `db-init` and `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `kubernetes_ready` | Whether the Kubernetes workload reached Ready state. |
@@ -414,8 +418,8 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| First account created via sign-up | Create it immediately after deploy | Critical | The **first** account to register becomes host/admin — if left open, any visitor who reaches the external IP first claims that role. |
-| Public self-registration | Disable after first admin | High | Memos ships with open sign-up by default. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Memos. |
+| Public self-registration | Disable in the Memos UI | High | Memos ships with open sign-up by default: anyone with the URL can create an ordinary account. |
 | `container_image_source` | `custom` (default) | High | `"prebuilt"` deploys the official image directly, which has no logic to compute `MEMOS_DSN` — it must be wired manually or the pod CrashLoopBackOffs on a failed DB connection. |
 | `stateful_pvc_enabled` | `false` (default) | Low | Memos needs no block storage; enabling it adds unnecessary SSD quota consumption. |
 | `gcs_volumes` for attachments | Add explicitly if needed | Medium | Without it, uploaded binary attachments live on the pod's ephemeral filesystem and do not survive a pod restart. |

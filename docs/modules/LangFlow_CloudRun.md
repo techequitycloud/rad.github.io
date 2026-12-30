@@ -88,14 +88,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** LangFlow's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised LangFlow and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** LangFlow's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised LangFlow and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -219,7 +218,8 @@ deploy an initialization Job creates the application database, role, and grants.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~langflow"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -400,6 +400,23 @@ All other inputs follow standard App_CloudRun behaviour.
 | `backup_schedule` | `0 2 * * *` | Automated Cloud SQL backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LANGFLOW_SECRET_KEY`: the credentials and API keys saved in LangFlow (global variables, keys in flows). It is not in a backup made since this version; older ones hold it, see below. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LANGFLOW_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
+**Older backups hold the key.** LangFlow writes its key in plain text into the file `secret_key` among its data, and backups made
+before this version copied it. The key is in such an archive as `nfs_files/secret_key`, beside the
+database: whoever can read the archive can open every credential saved in LangFlow. Backups made since leave this one file
+out, and the log of the backup job says so; LangFlow makes the file again at its next start. For the older ones:
+
+- See which archives hold it: `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep nfs_files/secret_key`
+- Limit who can read the backups bucket, and any place you copied an archive to.
+- Make a new backup first. Then delete the older archives you no longer need:
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. A deleted archive can still be brought back for a while,
+  because the bucket keeps deleted files. The backup job also removes archives older than `backup_retention_days`,
+  but it always keeps the newest three.
+- If somebody who should not have read an archive may have done so, change the passwords and tokens of the accounts
+  saved in LangFlow. Do not change `LANGFLOW_SECRET_KEY` itself: what is saved under it could no longer be read.
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -458,7 +475,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[{ name = "db-init", image = "postgres:15-alpine", script_path = "scripts/db-init.sh", execute_on_apply = true }]` | Built-in job that creates the application role, database, and grants on first deploy. Override with a non-empty list to run different jobs. |
+| `initialization_jobs` | `[{ name = "db-init", image = "postgres:15-alpine", script_path = "scripts/db-init.sh", execute_on_apply = true }]` | Built-in job that creates the application role, database, and grants on first deploy. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Scheduled Cloud Run jobs (none required by LangFlow). |
 | `additional_services` | `[]` | Sidecar/helper services deployed alongside LangFlow. |
 
@@ -525,6 +542,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: langflow_username, default admin). |
 
 ---
 

@@ -29,6 +29,7 @@ guide ([Plausible_GKE](Plausible_GKE.md)) and the foundation guides
 | Area | Provided by Plausible_Common | Where it surfaces |
 |---|---|---|
 | Cryptographic secrets | Generates `SECRET_KEY_BASE` (64 chars) and `TOTP_VAULT_KEY` (exactly 32 bytes, base64) and stores them in **Secret Manager** under service-scoped names | Injected automatically; retrieve via Secret Manager (see below) |
+| First administrator password | Generates the first password of `admin@example.com` and stores it in **Secret Manager** | `admin_password_secret_id` output |
 | Container image | Thin custom build `FROM ghcr.io/plausible/community-edition` with a cloud entrypoint; built via Cloud Build. `"latest"` pins to release `v3.2.1` via the app-specific `PLAUSIBLE_VERSION` build ARG | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** — accounts/sites configuration ONLY; all analytics events live in ClickHouse | Database section of the platform guide |
 | Database bootstrap | Defines the first-deploy `db-init` job (`postgres:15-alpine` + `create-db-and-user.sh`) creating the Postgres role and database | `initialization_jobs` output |
@@ -39,12 +40,13 @@ guide ([Plausible_GKE](Plausible_GKE.md)) and the foundation guides
 
 ---
 
-## 2. Cryptographic secrets in Secret Manager
+## 2. Secrets in Secret Manager
 
-Two secrets are generated automatically and stored in Secret Manager under
+Three secrets are generated automatically and stored in Secret Manager under
 service-scoped names (`secret-<prefix>-<app>-secret-key-base`,
-`secret-<prefix>-<app>-totp-vault-key`). They are never set in plain text and
-**must never be changed after the first deployment**:
+`secret-<prefix>-<app>-totp-vault-key`, `secret-<prefix>-<app>-admin-password`). They are
+never set in plain text. The first two **must never be changed after the first
+deployment**:
 
 - **`SECRET_KEY_BASE`** — a 64-character random string used by Phoenix (Plausible's
   web framework) to sign and encrypt sessions and cookies. Rotating it invalidates
@@ -52,6 +54,10 @@ service-scoped names (`secret-<prefix>-<app>-secret-key-base`,
 - **`TOTP_VAULT_KEY`** — exactly 32 random bytes, base64-encoded. Encrypts users'
   2FA TOTP secrets at rest. Rotating it **breaks all enrolled 2FA devices** —
   affected users can no longer complete two-factor login.
+- **First administrator password** — passed to the container as `ADMIN_PASSWORD`. At
+  every start, after the migrations and before the server, `first-admin.exs` creates the
+  user `admin@example.com` with this password, only if Plausible has no user. If the
+  check fails, the container stops with an error.
 
 Retrieve the secrets after deployment:
 
@@ -96,7 +102,8 @@ PostgreSQL and ClickHouse — run at container startup (see below), not in this 
 Inspect the config database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -159,9 +166,9 @@ correctly on first boot:
   horizontally.
 - **Cloud SQL** — `enable_cloudsql_volume = true`; the entrypoint uses the Auth
   Proxy's TCP listener rather than the Unix socket.
-- **Registration** — open by default. Create the first account at
-  `<service URL>/register`, then set `DISABLE_REGISTRATION = "true"` (or
-  `"invite_only"`) via `environment_variables` to stop further sign-ups.
+- **Registration** — open by default: anyone who finds the URL can create an ordinary
+  account. Set `DISABLE_REGISTRATION = "true"` (or `"invite_only"`) via
+  `environment_variables` to close it.
 
 ---
 
@@ -182,8 +189,9 @@ classic authenticated-health-page trap):
 | Output | Type | Description |
 |---|---|---|
 | `config` | `object` | Full application configuration (image, build config, env vars, DB settings, probes, `db-init` job) consumed by the Foundation Module. |
-| `secret_ids` | `map(string)` | `{ SECRET_KEY_BASE = <secret_id>, TOTP_VAULT_KEY = <secret_id> }`. |
+| `secret_ids` | `map(string)` | `{ SECRET_KEY_BASE = <secret_id>, TOTP_VAULT_KEY = <secret_id>, ADMIN_PASSWORD = <secret_id> }`. |
 | `secret_values` | `object` | Sensitive plaintext values for direct Kubernetes Secret injection. |
+| `admin_password_secret_id` | `string` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `storage_buckets` | `list` | Empty — Plausible needs no file storage. |
 | `path` | `string` | Module directory path, used to resolve `scripts_dir`. |
 

@@ -91,13 +91,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenWebUI's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenWebUI
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenWebUI's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to OpenWebUI you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -146,7 +146,7 @@ together a focused set of Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — sessions, conversations, and RAG data all live here |
 | Shared files | Filestore (NFS) | Optional — needed only when multiple replicas share uploaded files |
 | Object storage | Cloud Storage | A dedicated data bucket provisioned automatically |
-| Secrets | Secret Manager | Auto-generated `WEBUI_SECRET_KEY` and database password |
+| Secrets | Secret Manager | Auto-generated `WEBUI_SECRET_KEY`, first administrator password, and database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -159,8 +159,12 @@ together a focused set of Google Cloud services:
 - **`WEBUI_SECRET_KEY` is auto-generated** and stored in Secret Manager. It signs all
   user sessions; rotating it invalidates every active session simultaneously. Treat it
   as immutable after first use.
-- **New users require admin approval by default.** `default_user_role = "pending"`
-  means self-registered accounts cannot access the UI until an admin promotes them.
+- **Generated administrator password.** Open WebUI creates the account at its start, before
+  the site is public, and closes the public sign-up. The `admin_password_secret` output
+  names the Secret Manager secret that holds the password of `admin@example.com`.
+- **Public sign-up is closed on a new site.** The owner can open it in the admin
+  panel. `default_user_role = "pending"` then means self-registered accounts cannot
+  access the UI until an admin promotes them.
 - **`min_instance_count` defaults to `1`** (a warm pod, not scale-to-zero). Set it to
   `0` to allow scale-to-zero, at the cost of 30–60 s cold-start latency on the first
   request (pod + Cloud SQL proxy startup).
@@ -210,8 +214,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> \
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
     --project "$PROJECT"
   ```
 
@@ -244,7 +248,7 @@ file uploaded to one pod is not visible to another.
 - **Console:** Filestore → Instances for the NFS share.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the share is mounted inside a pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
@@ -276,7 +280,7 @@ reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -319,10 +323,14 @@ Monitoring. Optional uptime checks and alert policies are available.
   `openai_api_base_url` is configured, the UI starts but has no AI backend — all model
   inference requests fail. Supply API keys (e.g. `OPENAI_API_KEY`) via
   `secret_environment_variables`, not `environment_variables`.
-- **User registration flow.** With `default_user_role = "pending"` (the default) all
-  self-registered accounts must be promoted by an admin before they can use the UI.
-  The first admin account must be created directly through the signup page on first
-  boot.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Open WebUI creates the account at its start, before the site is public, and closes the
+  public sign-up. A site that already has users is not changed: on an existing site, check
+  the user list for accounts you do not know.
+- **User registration flow.** The owner can open the public sign-up in the admin panel.
+  With `default_user_role = "pending"` (the default) all self-registered accounts must
+  then be promoted by an admin before they can use the UI.
 - **Health path.** Both startup and liveness probes target `/health`, which returns
   HTTP 200 once the application and database connection are ready. The startup probe
   allows up to 300 seconds (30 failures × 10-second period) for first-boot migration
@@ -358,7 +366,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `openwebui` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Open WebUI` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Workload description annotation. |
-| `application_version` | `latest` | Open WebUI image version tag. Pin to a specific release in production. |
+| `application_version` | `latest` | Open WebUI release to run, as an exact tag of its image. `latest` means the tested release `v0.11.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -382,7 +390,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `ollama_base_url` | `""` | Base URL for the Ollama backend (e.g. `http://ollama:11434`). Leave empty if not using Ollama directly. |
 | `openai_api_base_url` | `""` | Base URL for an OpenAI-compatible API (e.g. `https://api.openai.com/v1`). Must include `/v1` suffix. |
 | `default_user_role` | `pending` | Role assigned to new self-registered accounts. `pending` requires admin approval; `user` grants immediate access. |
-| `enable_signup` | `true` | Allow the signup page. Set `false` after admin accounts are created in production. |
+| `enable_signup` | `true` | Allow the signup page. On a new site Open WebUI closes the sign-up when it creates the first administrator; open it in the admin panel. |
 | `webui_auth` | `true` | Enable the login form. Only set `false` for single-user or fully air-gapped deployments. |
 | `environment_variables` | `{}` | Extra non-secret settings. Do not override `DATABASE_URL` or `WEBUI_SECRET_KEY`. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for `OPENAI_API_KEY` and similar. |
@@ -394,7 +402,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing — recommended for Open WebUI's session consistency. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -453,8 +461,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `openwebui_db` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `openwebui_user` | Application user. Immutable after first deploy. |
+| `db_name` | `openwebui_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `openwebui_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -464,7 +472,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `WEBUI_SECRET_KEY`: the users' sign-in sessions with other services (Open WebUI deletes those it cannot read), the OAuth data of tool servers and, in newer releases, two-factor sign-in. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { WEBUI_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -487,6 +498,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Open WebUI. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -523,6 +537,7 @@ locate and explore the running resources.
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -548,17 +563,17 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `enable_cloudsql_volume` | `true` | Critical | Disabling breaks all database connections when using Cloud SQL. Only disable when connecting to an external PostgreSQL over TCP. |
-| `WEBUI_SECRET_KEY` (auto-generated) | immutable after first use | Critical | Rotating the key immediately logs out every active user and invalidates all remember-me tokens. |
+| `WEBUI_SECRET_KEY` (auto-generated) | immutable after first use | Critical | Rotating the key immediately logs out every active user and invalidates all remember-me tokens. The OAuth data saved for tool servers and user connections can no longer be read. |
 | `webui_auth` | `true` | Critical | Disabling removes the login form — anyone who can reach the URL has full admin access with no credentials. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; changing recreates the database/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `database_type` (fixed) | `POSTGRES_15` | Critical | Open WebUI requires PostgreSQL; any other engine breaks migrations and startup. |
 | `ollama_base_url` / `openai_api_base_url` | at least one set | High | Without a backend URL, Open WebUI starts but all model inference requests fail immediately. |
 | `default_user_role` | `pending` | High | `user` auto-approves all self-registrations; on a publicly exposed service this allows unrestricted sign-up. |
-| `enable_signup` | `true` (set `false` in prod after onboarding) | High | Combined with `default_user_role = "user"`, any visitor can self-register and access all models. |
+| `enable_signup` | `true` | High | A new site starts with the sign-up closed. Once you open it in the admin panel, `default_user_role = "user"` lets any visitor self-register and access all models. |
 | `memory_limit` | `4Gi` | High | RAG pipelines can consume 3–6 GiB under load; insufficient memory causes OOM kills mid-ingestion. |
 | `backup_schedule` | `0 2 * * *` | High | Without automated backups, the PostgreSQL database (users, conversations, RAG data) is unprotected. |
-| `application_version` | pinned release in prod | Medium | `latest` risks an unintended upgrade with a schema change that crashes startup. |
+| `application_version` | `latest` (`v0.11.4`) or an exact tag | Medium | Open WebUI release to run, as an exact tag of its image. `latest` means the tested release `v0.11.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `min_instance_count` | `1` for interactive use | Medium | `0` adds 30–60 s cold-start latency when the first request arrives (pod + Cloud SQL proxy startup). |
 | `enable_nfs` | `true` when `max_instance_count > 1` | Medium | Without shared storage, uploaded files are pod-local and invisible to other replicas. |
 | `timeout_seconds` | `300` (raise for RAG/LLM) | Medium | Document ingestion and large model responses are cut off at the load balancer timeout. |

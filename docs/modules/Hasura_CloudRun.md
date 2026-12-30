@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Hasura and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Hasura and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,7 +144,10 @@ together a focused set of Google Cloud services:
   `cpu_always_allocated = false`). Because all state is external in Postgres, a
   cold-started instance serves correctly; cold starts add a few seconds of latency
   to the first request after idle. Set `min_instance_count = 1` for latency-sensitive
-  APIs.
+  APIs. If you use event triggers, cron triggers, scheduled events or asynchronous
+  actions, also set `cpu_always_allocated = true`: with the defaults they wait until
+  the next request, and a cron or scheduled event that is more than 6 hours late
+  (Hasura's own default) is dropped.
 - **Public ingress by default.** `ingress_settings = "all"` so clients and the
   console can reach the service. Enabling IAP protects the whole service — including
   the API — behind Google identity.
@@ -192,7 +195,8 @@ the application database and user; Hasura installs its metadata schema on first 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -309,7 +313,7 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `hasura` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Hasura` | Human-readable name shown in the Console. |
 | `application_description` | `Hasura GraphQL Engine on Cloud Run` | Service description. |
-| `application_version` | `v2.36.0` | Hasura image tag; `latest` is remapped to a pinned v2.x tag at build time. |
+| `application_version` | `v2.51.11` | Hasura image tag; `latest` is remapped to a pinned v2.x tag at build time. An update from v2.36 keeps the data; since v2.50.4 Hasura no longer takes comments on tables and columns of the database into the GraphQL descriptions (`hasura metadata codemod migrate-postgres-comments` copies them once). |
 | `application_database_name` | `hasura` | PostgreSQL database name. Immutable after first deploy. |
 | `application_database_user` | `hasura` | Application database user. Password auto-generated in Secret Manager. |
 
@@ -324,7 +328,7 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `min_instance_count` | `0` | `0` enables scale-to-zero (safe — all state is in Postgres). |
 | `max_instance_count` | `3` | Autoscaling upper bound; Hasura scales horizontally. |
 | `container_port` | `8080` | Hasura binds `HASURA_GRAPHQL_SERVER_PORT = 8080`. |
-| `cpu_always_allocated` | `false` | Request-based billing — Hasura does no background work between requests. |
+| `cpu_always_allocated` | `false` | Request-based billing. Event triggers, cron triggers, scheduled events and asynchronous actions wait until the next request, and cron or scheduled events more than 6 hours late are dropped; if you use them, set `true` with `min_instance_count = 1`. |
 | `execution_environment` | `gen2` | Gen2 recommended. |
 | `timeout_seconds` | `300` | Maximum request duration (raise for long subscriptions/streaming). |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy socket for the Postgres connection. |
@@ -398,7 +402,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `database_type` | `POSTGRES_15` | Fixed — Hasura requires PostgreSQL. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
-| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Optional Postgres extensions. |
+| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Optional Postgres extensions. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -464,6 +468,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated admin secret that the console asks for (there is no user name). |
 
 ---
 

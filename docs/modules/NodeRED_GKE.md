@@ -91,11 +91,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised NodeRED and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised NodeRED and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -201,7 +201,7 @@ redeployments. All replicas share the same data.
 - **Console:** Filestore → Instances for the NFS share.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the share is mounted inside the pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls /data
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
@@ -249,6 +249,7 @@ to be shared between multiple instances. Redis is disabled by default.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -267,7 +268,7 @@ a static IP is reserved by default so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -383,7 +384,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `session_affinity` | `ClientIP` | Sticky routing required for the Node-RED editor WebSocket connections. |
 | `namespace_name` | `""` | Auto-generated from `application_name` and `tenant_id` when empty. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`; otherwise `Deployment`. |
-| `network_tags` | `["nfsserver"]` | Required for NFS firewall connectivity — do not remove when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Required for NFS firewall connectivity — do not remove when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet Configuration
 
@@ -440,7 +441,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `true` | Shared Filestore volume for Node-RED's `/data` directory. Strongly recommended. |
 | `nfs_mount_path` | `/data` | Must match Node-RED's data directory. |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes volume name for the NFS mount. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Existing NFS VM name or base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Existing NFS VM name or base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -473,9 +474,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated NFS backup cron (UTC). Leave empty to disable. |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`, which archives the site's folder on the shared disk to the backups bucket and copies the buckets to `files/<bucket>/`. Leave empty to disable. See [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (older ones are removed after a new one is complete; the newest three stay); raise to 30–90 for production/compliance. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore an archive of the backup job into a new site on deploy, before Node-RED starts. From the backups bucket only. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -484,7 +485,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Required for NFS firewall connectivity. |
+| `network_tags` | `["nfsserver"]` | Required for NFS firewall connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -493,7 +494,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Node-RED. Strongly recommended for production — the editor exposes full flow editing. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -539,6 +543,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. `false` on first apply of a new inline cluster — a second apply is required. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -553,7 +558,7 @@ to locate and explore the running resources.
 | `NODE_RED_CREDENTIAL_SECRET` (from `database_password_length`) | auto-generated | Critical | Encrypts all flow credentials. Rotating or changing the key after flows are deployed makes existing credentials permanently unreadable. |
 | `enable_auto_password_rotation` | `false` | Critical | Automatic rotation changes the encryption key; all stored flow credentials become inaccessible. Only enable with a re-encryption procedure in place. |
 | `application_name` | set once | Critical | Immutable after first deploy; renaming recreates all GCP and Kubernetes resources and disconnects the NFS share. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the restore job. |
+| `enable_backup_import` | `false` unless restoring into a new site | Critical | The restore step runs before Node-RED starts; without a valid `backup_file`, or on a site whose folder already holds files, it stops with an error and the pod does not start. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all pod scheduling. |
 | `max_instance_count` | `1` | High | Node-RED is not designed for active-active scaling. Multiple instances without shared context cause conflicting state. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, the editor WebSocket disconnects and deploy operations fail. |

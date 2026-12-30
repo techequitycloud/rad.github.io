@@ -17,7 +17,7 @@ Most configuration options in `Paperless GKE` map directly to the same options i
 
 ## What Paperless costs on RAD, and how that compares
 
-**For an office archive, Paperless on RAD's GKE Autopilot module costs about US$143 a month with no per-user licence.** GKE suits a Paperless-ngx that must stay up, scale across pods, or run beside other Kubernetes workloads. For the lowest cost, the [Cloud Run module](Paperless_CloudRun.md) runs the same Paperless for about US$99 a month. Figures are as at 8 October 2026; sources are listed at the end of this section.
+**For an office archive, Paperless on RAD's GKE Autopilot module costs about US$143 a month with no per-user licence.** GKE suits a Paperless-ngx that must stay up or run beside other Kubernetes workloads. For the lowest cost, the [Cloud Run module](Paperless_CloudRun.md) runs the same Paperless for about US$99 a month. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
 If you only need it occasionally — studying for a certification, a demo, a seasonal business — a RAD-managed project can be deleted and restored within 30 days at no extra charge, so that US$143 becomes a few dollars a month instead. See **Pause it for free**, below.
 
@@ -45,7 +45,7 @@ If you only need it occasionally — studying for a certification, a demo, a sea
 | **Total** | **about US$143**, or about US$216 without the free tier |
 
 - GKE's free tier covers the management fee of one Autopilot or zonal cluster per billing account, so it applies only if this is your only such cluster. Cloud SQL costs the same in africa-south1 (Johannesburg); the pod and VM cost about 10% more there.
-- **GKE Autopilot does not scale to zero.** At least one Paperless pod always runs, so the cost above is the same whether or not anyone is using it; extra pods are added only under load.
+- **GKE Autopilot does not scale to zero.** At least one Paperless pod always runs, so the cost above is the same whether or not anyone is using it. The default is exactly one pod (`max_instance_count = 1`).
 - **Avoid Filestore for a small deployment.** The module uses a small NFS/cache VM by default. Filestore's smallest instance is 1 TiB, which costs about US$164 a month on its own.
 
 ### How it compares
@@ -85,13 +85,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Paperless's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Paperless
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Paperless's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Paperless you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -223,7 +223,7 @@ Most variables behave identically to `App_GKE`. See [App_GKE Group 4](./App_GKE.
 | `cpu_limit` | `"2000m"` | `"1000m"` | Tesseract OCR is CPU-intensive, especially for multi-page PDFs. 2 vCPU is the minimum recommended for production. Increase to 4000m for high-volume document ingestion pipelines. |
 | `memory_limit` | `"2Gi"` | `"512Mi"` | Paperless-ngx loads document thumbnails, Tesseract language models, and ML classification models into memory. 2 Gi is the minimum; increase to 4 Gi for deployments processing large documents or multiple languages simultaneously. |
 | `min_instance_count` | `1` | `1` | Always at least one pod running. Scale-to-zero is not recommended — keeping one pod alive ensures the Celery worker process is always listening on the consumption directory. |
-| `max_instance_count` | `3` | `3` | Maximum pod replicas. Increase for high-volume document ingestion. |
+| `max_instance_count` | `1` | `1` | Maximum pod replicas. Default 1: every container runs Paperless's task scheduler, mail fetcher and folder consumer, so with more than one the same mail or document can be taken in more than once. Raise it only if you accept that. |
 | `timeout_seconds` | `300` | `300` | Not overridden — App_GKE's own default is already 300s, which comfortably covers OCR on large, multi-page PDFs. |
 | `enable_cloudsql_volume` | `true` | `true` | Cloud SQL Auth Proxy sidecar is required. Paperless-ngx connects to PostgreSQL via the Auth Proxy Unix socket. |
 | `enable_image_mirroring` | `true` | `true` | Not overridden — App_GKE already mirrors by default. Still important for Paperless-ngx: GHCR-hosted images benefit from the Artifact Registry copy to avoid rate limits and satisfy Binary Authorization requirements. |
@@ -247,7 +247,7 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 | `application_domains` | `[]` | Custom domain names (e.g. `["paperless.example.com"]`). |
 | `reserve_static_ip` | `true` | Reserves a Global Static IP for the load balancer. |
 | `static_ip_name` | `""` | Name for the reserved IP; auto-generated if blank. |
-| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `enable_cloud_armor` | `false` | Enables a Cloud Armor WAF security policy. |
 | `admin_ip_ranges` | `[]` | Admin CIDR ranges permitted through Cloud Armor. |
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Name of the Cloud Armor security policy to attach. |
@@ -292,9 +292,9 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_backup_import` | `false` | When `true`, runs a one-time import job during deployment to restore the backup specified by `backup_uri`. |
-| `backup_source` | `"gcs"` | Source system for the backup file. `"gcs"` imports from a Cloud Storage URI; `"gdrive"` imports from a Google Drive file ID. |
-| `backup_uri` | `""` | Full GCS URI (e.g. `"gs://my-bucket/backups/paperless.sql"`) or Google Drive file ID. |
+| `enable_backup_import` | `false` | When `true`, runs a one-time import job during deployment to restore the backup specified by `backup_file`. |
+| `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 | `backup_format` | `"sql"` | Format of the backup file. Supported values: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
 > **Note:** A backup import restores the PostgreSQL database only. Document files stored in the GCS media bucket must be migrated separately — copy them into the `paperless-media` bucket after the database restore completes.
@@ -313,7 +313,7 @@ Available variables: `enable_cicd_trigger`, `github_repository_url`, `github_tok
 
 These variables behave as described in [App_GKE](./App_GKE.md#group-11--workload-automation).
 
-**Default `db-init` job:** When `initialization_jobs` is empty (the default), `Paperless Common` supplies a `db-init` Kubernetes Job (image `postgres:15-alpine`, script `scripts/db-init.sh`, `execute_on_apply = true`) that creates the PostgreSQL database and application user. Django schema migrations then run automatically as part of the container entrypoint on first boot. Supplying a non-empty `initialization_jobs` list replaces the default job.
+**Default `db-init` job:** When `initialization_jobs` is empty (the default), `Paperless Common` supplies a `db-init` Kubernetes Job (image `postgres:15-alpine`, script `scripts/db-init.sh`, `execute_on_apply = true`) that creates the PostgreSQL database and application user. Django schema migrations then run automatically as part of the container entrypoint on first boot. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one.
 
 **Gotenberg and Tika as additional services:** Paperless-ngx supports optional integration with [Gotenberg](https://gotenberg.dev/) (advanced document conversion) and [Apache Tika](https://tika.apache.org/) (content extraction from Office files). These are not provisioned by default. To add them, define them in `additional_services`:
 
@@ -380,8 +380,8 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Paperless GKE Default | App GKE Default | Notes |
 |---|---|---|---|
-| `db_name` | `"paperless"` | `"gkeappdb"` | Name of the PostgreSQL database created for Paperless-ngx. **Immutable after deployment** — changing this value recreates the database and destroys all document metadata. |
-| `db_user` | `"paperless"` | `"gkeappuser"` | PostgreSQL user for Paperless-ngx. **Immutable after deployment.** |
+| `db_name` | `"paperless"` | `"gkeappdb"` | Name of the PostgreSQL database created for Paperless-ngx. **Immutable after deployment** — changing this value recreates the database and destroys all document metadata. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"paperless"` | `"gkeappuser"` | PostgreSQL user for Paperless-ngx. **Immutable after deployment.** Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | `32` | Length of the auto-generated database password. Valid range: 16–64 characters. |
 
 > **Important:** Paperless-ngx requires PostgreSQL. Do not change `database_type` to a MySQL or SQL Server variant — Paperless-ngx's Django ORM only supports PostgreSQL.
@@ -609,6 +609,7 @@ Setting `stateful_pvc_enabled = true` automatically selects `workload_type = "St
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled |
 | `github_repository_url` | GitHub repository URL connected for CI/CD |
 | `kubernetes_ready` | `true` when the GKE cluster endpoint is reachable and all Kubernetes workload resources are deployed. `false` on the first apply of a new inline cluster — re-run apply to complete the deployment. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_user, default admin). |
 
 ---
 
@@ -629,8 +630,8 @@ Setting `stateful_pvc_enabled = true` automatically selects `workload_type = "St
 | `ocr_language` | `"eng"` | **Medium** | Using the wrong language pack produces garbage OCR output. Full-text search and auto-tagging based on document content will not work correctly for non-English documents unless the correct language pack is specified. |
 | `time_zone` | `"UTC"` | **Low** | Incorrect timezone causes document dates parsed from filenames and metadata to be off by hours. Date-based filing rules and scheduler tasks run at unexpected times. |
 | `admin_email` | `"admin@example.com"` | **Medium** | The initial admin account is created with this email. Set to a real address to enable password recovery. |
-| `db_name` | `"paperless"` | **Critical** | Immutable after deployment — changing this recreates the database and destroys all document metadata, tags, correspondents, and filing rules. |
-| `db_user` | `"paperless"` | **Critical** | Immutable after deployment — changing this recreates the user, invalidates credentials, and breaks Paperless-ngx's database connection. |
+| `db_name` | `"paperless"` | **Critical** | Immutable after deployment — changing this recreates the database and destroys all document metadata, tags, correspondents, and filing rules. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"paperless"` | **Critical** | Immutable after deployment — changing this recreates the user, invalidates credentials, and breaks Paperless-ngx's database connection. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `stateful_pvc_size` | `"10Gi"` | **Medium** | If using StatefulSet with PVC for local storage, 10 Gi may fill quickly with temporary OCR working files. Monitor disk usage and expand as needed. |
 | `backup_retention_days` | `7` | **Medium** | Insufficient for compliance-sensitive document archives. Increase to 30–90 days for legal or regulatory document management deployments. |
 | `quota_memory_requests` / `quota_memory_limits` | `""` | **Critical** (GKE-specific) | Must use binary suffixes (`Gi`, `Mi`) when set. Bare integers are treated as bytes and prevent all pods from being scheduled. |

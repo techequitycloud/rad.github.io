@@ -32,9 +32,15 @@ Layer 1: App_Common (networking, database, storage, secrets, IAM)
 **Key characteristics**:
 - Uses **PostgreSQL 15**, consistent with all other modules in this ecosystem except Ghost (which requires MySQL 8.0).
 - **Creates Secret Manager secrets** — unlike Ghost Common (which creates no secrets), Formbricks Common auto-generates `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, `HUB_API_KEY`, `CUBEJS_API_SECRET`, plus GCS HMAC credentials (`S3_ACCESS_KEY`, `S3_SECRET_KEY`). SMTP and Redis secrets are provisioned conditionally based on configuration.
-- Provisions a **GCS `uploads` bucket** and configures Formbricks to use GCS's S3-compatible XML API via HMAC authentication for file storage.
+- With `enable_s3_storage = true` (default `false`), provisions a **GCS `uploads` bucket** and configures Formbricks to use GCS's S3-compatible XML API via HMAC authentication for file storage.
 - Exposes a **dedicated health endpoint** at `/api/v2/health` — a Formbricks-native route that reflects both application readiness and active database connectivity.
 - The `db-init` job creates the PostgreSQL database and user via the standard PostgreSQL client before Formbricks's Prisma migrations run at container startup.
+
+**The first account is created before the site is public.** On a site without any account, the start
+script creates `admin_email` (default `admin@example.com`), with
+the generated password from the Secret Manager secret ending in `-admin-password`. Change it after the
+first sign-in. At the first sign-in Formbricks asks this person to name the organisation; a new site has none, and surveys and API keys need one. After that, Formbricks accepts only invited people. If the accounts cannot be read,
+nothing is changed and the site does not start.
 
 ---
 
@@ -47,7 +53,7 @@ The application configuration object passed to the platform module via `applicat
 | Field | Value / Description |
 |---|---|
 | `app_name` | `"formbricks"` |
-| `application_version` | Version tag (default: `"latest"`) |
+| `application_version` | Version tag (default: `"5.4.11"`) |
 | `container_image` | `"ghcr.io/formbricks/formbricks"` (upstream GitHub Container Registry image) |
 | `image_source` | `"custom"` — a custom wrapper image is built via Cloud Build |
 | `container_port` | `3000` |
@@ -72,8 +78,8 @@ A map of environment variable names to Secret Manager secret IDs. These are pass
 | `CRON_SECRET` | `<prefix>-cron-secret` | Always |
 | `HUB_API_KEY` | `<prefix>-hub-api-key` | Always |
 | `CUBEJS_API_SECRET` | `<prefix>-cubejs-api-secret` | Always |
-| `S3_ACCESS_KEY` | `<prefix>-s3-access-key` | Always — GCS HMAC access key |
-| `S3_SECRET_KEY` | `<prefix>-s3-secret-key` | Always — GCS HMAC secret key |
+| `S3_ACCESS_KEY` | `<prefix>-s3-access-key` | With `enable_s3_storage = true` — GCS HMAC access key |
+| `S3_SECRET_KEY` | `<prefix>-s3-secret-key` | With `enable_s3_storage = true` — GCS HMAC secret key |
 | `SMTP_PASSWORD` | `<prefix>-smtp-password` | Only when `smtp_host` is configured |
 | `REDIS_URL` | `<prefix>-redis-url` | Only when `enable_redis = true` and `redis_auth` is non-empty |
 
@@ -95,6 +101,8 @@ A list of GCS bucket configurations for provisioning by the platform module:
 ---
 
 ## 3. GCS S3-Compatible Storage
+
+File uploads (pictures, logos, answers with a file) are off by default. Set `enable_s3_storage = true` to switch them on: the module then creates an `uploads` bucket and an access key (HMAC) for it. Some organisations forbid such keys (`iam.disableServiceAccountKeyCreation`); the deployment then fails. While it is off, Formbricks shows "File storage not set up".
 
 Formbricks uses the S3 API protocol for file uploads (survey response attachments, images, custom assets). On GCP, this is satisfied by GCS's XML API combined with HMAC credentials.
 
@@ -120,7 +128,7 @@ This approach is transparent to Formbricks — no code changes or plugins are re
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `application_name` | `string` | `"formbricks"` | Application name. Used as a prefix for all resource names. |
-| `application_version` | `string` | `"latest"` | Formbricks Docker image tag. |
+| `application_version` | `string` | `"5.4.11"` | Formbricks Docker image tag. |
 | `description` | `string` | `"Formbricks - Open Source Survey & Experience Management"` | Init job and service description. |
 | `tenant_id` | `string` | `"demo"` | Tenant deployment identifier used in resource naming. |
 | `resource_prefix` / `deployment_id_suffix` | `string` | `""` | Naming overrides supplied by the wrapper modules. |

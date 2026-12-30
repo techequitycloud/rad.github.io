@@ -26,7 +26,7 @@ platform guides ([Chibisafe_GKE](Chibisafe_GKE.md),
 
 | Area | Provided by Chibisafe_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic / credential secrets | Optionally generates a 24-character random `ADMIN_PASSWORD` in **Secret Manager**, gated by `enable_api_key` (default `false`) | Injected automatically when enabled; retrieve via Secret Manager (see below) |
+| Cryptographic / credential secrets | Generates a 24-character random `ADMIN_PASSWORD` in **Secret Manager** when `enable_api_key = true` (default `true` in both platform modules, `false` in this layer) | Injected automatically when enabled; retrieve via Secret Manager (see below) |
 | Container image | Combines upstream's three containers — the `chibisafe/chibisafe-server` backend (base image), the `chibisafe/chibisafe` Next.js front-end and a Caddy reverse proxy — into **one custom image** with a relocation-and-supervisor entrypoint; builds via Cloud Build using an app-specific `CHIBISAFE_VERSION` build arg | `container_image` output of the platform deployment |
 | Database engine | Fixes `database_type = "NONE"` — Chibisafe has **no Cloud SQL dependency**; state lives entirely in SQLite on the mounted volume | §Database in the platform guides (all `database_*`/`db_*` variables are inert) |
 | Database bootstrap | None — no `db-init` job is injected; `initialization_jobs` is accepted only for custom, user-supplied jobs | `initialization_jobs` output (empty unless user-supplied) |
@@ -38,25 +38,27 @@ platform guides ([Chibisafe_GKE](Chibisafe_GKE.md),
 
 ## 2. Cryptographic secrets in Secret Manager
 
-Chibisafe generates **no secrets by default**. Unlike apps that need an
-encryption key or JWT signing secret, Chibisafe's own backend manages its
-session and credential handling internally; `Chibisafe_Common` only offers one
-**optional** generated value:
+Unlike apps that need an encryption key or JWT signing secret, Chibisafe's own
+backend manages its session and credential handling internally;
+`Chibisafe_Common` offers one generated value:
 
 - **`ADMIN_PASSWORD`** (secret name suffix `api-key`) — a 24-character random
   alphanumeric string (`random_password.api_key`, `special = false`), created
-  only when `enable_api_key = true` (default `false`). It is injected as the
-  `ADMIN_PASSWORD` environment variable, which the chibisafe-server backend
-  reads to seed its **first-run** administrator account instead of the
-  well-known upstream default (username `admin`, password `admin` — change it
-  immediately after first login if you leave `enable_api_key` off). It is passed
-  only to the backend process; the entrypoint strips it from the front-end's
-  and Caddy's environment. Because it is only consumed the first time the
-  backend initialises its admin user, rotating it **after** the first boot has
-  no effect on the already-created account — treat it as a bootstrap
-  credential, not a live, rotatable password. This is a plain random password,
-  not a cryptographic key; there is nothing here whose rotation would corrupt
-  stored data (contrast with apps that hold an app-level encryption key).
+  when `enable_api_key = true` (the default in `Chibisafe_CloudRun` and
+  `Chibisafe_GKE`). The chibisafe-server backend uses it as the password of the
+  owner account `admin` when it first creates that account. With
+  `enable_api_key = false` the account has the well-known upstream password
+  `admin`. The value is passed only to the backend process; the entrypoint
+  strips it from the front-end's and Caddy's environment. It is a **first**
+  password: rotating the secret later does not change the account. This is a
+  plain random password, not a cryptographic key; there is nothing here whose
+  rotation would corrupt stored data (contrast with apps that hold an app-level
+  encryption key).
+- **Existing sites.** At every container start, before anything listens,
+  `scripts/known-password.cjs` checks the account `admin`. Only while the
+  well-known password `admin` still works, it is replaced with
+  `ADMIN_PASSWORD`. A password the owner chose is never changed. If the check
+  fails, the container stops with an error.
 - The module also runs `cleanup_orphaned_secrets` against the same secret ID
   before creating it, and gates the secret's own outputs behind a 30-second
   `time_sleep` so dependent resources (the platform's secret env var
@@ -128,7 +130,7 @@ The build reads its own `CHIBISAFE_VERSION` ARG rather than the
 generic `APP_VERSION` the Foundation injects (which would otherwise force
 `application_version = "latest"` onto an image tag that doesn't exist);
 `Chibisafe_Common`'s `main.tf` maps `application_version == "latest"` to the
-pinned default `v6.5.5` at build time.
+pinned default `v6.7.0` at build time.
 
 The entrypoint (`entrypoint.sh`) has two responsibilities. The first is
 **relocating the backend's mutable state onto the platform's single
@@ -166,7 +168,7 @@ The second is **running and supervising three processes**:
 - **Port guard.** A container port of `18000` or `18001` collides with an
   internal port; the entrypoint logs a fatal error and the container refuses to
   start.
-- **Routing** (upstream `v6.5.5` Caddyfile, in upstream's order):
+- **Routing** (upstream `v6.7.0` Caddyfile, in upstream's order):
   1. any path naming a file under the uploads directory (`/data/uploads`) is
      served directly by Caddy — the backend does not serve uploads in
      production;
@@ -178,7 +180,8 @@ The second is **running and supervising three processes**:
   **preserved** (upstream rewrites it), so the file links the backend builds
   from `Host` are correct without setting "Serve uploads from".
   `X-Forwarded-For`/`X-Real-IP` are **set to Caddy's resolved client IP**
-  rather than forwarded from the client (Google front-end ranges trusted,
+  rather than forwarded from the client (only Google's load balancers, the site's own
+  load balancer address and Cloud Run's internal address are trusted, never private ranges;
   strict rightmost selection), because the backend trusts the leftmost
   `X-Forwarded-For` entry and rate limiting and bans key on it. Plain HTTP only
   — TLS terminates at Cloud Run's front end / the GKE load balancer.
@@ -266,7 +269,7 @@ the probes from the module config built from `startup_probe`/`liveness_probe`
 
 **Status:** the full-stack image has not yet been built or deployed; the
 process layout, routing and probe behaviour described here come from the module
-source and upstream's `v6.5.5` release, not from a live deployment.
+source and upstream's `v6.7.0` release, not from a live deployment.
 
 ---
 

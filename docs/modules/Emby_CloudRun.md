@@ -137,9 +137,9 @@ focused set of Google Cloud services:
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | Cloud Run v2 | Media server, 1 vCPU / 1 GiB by default, pinned to a single warm instance |
-| Persistence | Cloud Storage + GCS FUSE | The `/config` directory (SQLite databases, metadata, plugins) is backed by a GCS bucket |
+| Persistence | Shared disk (NFS) | The `/config` directory (SQLite databases, metadata, plugins) lies on the project's shared disk. Sites made before this was the default keep it in a Cloud Storage bucket |
 | Database | Internal SQLite (embedded) | No Cloud SQL — Emby keeps all state in SQLite files under `/config` |
-| Secrets | Secret Manager | Optional auto-generated API key; no mandatory cryptographic secrets |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin`; optional API key |
 | Ingress | Cloud Run URL / Cloud Load Balancing | `internal` by default; optional external HTTPS load balancer + custom domain |
 | Image delivery | Artifact Registry | The `emby/embyserver` image is mirrored in before deployment |
 
@@ -149,19 +149,24 @@ focused set of Google Cloud services:
   databases, configuration, metadata, artwork, plugins, transcode cache, and
   logs — under a single `/config` directory. No Cloud SQL instance, no `db-init`
   job, and no Redis are provisioned (`database_type = NONE`).
-- **`/config` must persist across revisions.** On Cloud Run the `/config` path is
-  backed by a Cloud Storage bucket mounted via **GCS FUSE**
-  (`enable_gcs_storage_volume = true`). Without a persistent `/config`, every new
-  revision starts with an empty library and re-runs the first-run wizard.
+- **`/config` must persist across revisions.** A new site keeps
+  `/config` on the shared disk (`enable_nfs = true`), so the project needs one: `Services_GCP`
+  with `create_network_filesystem = true`. Without a persistent `/config`, every new
+  revision starts as a new, empty server with a new `admin` account.
+- **A site whose library is in the bucket stays there.** An update does not move files, whatever
+  `enable_nfs` says. See section C for how to move one.
 - **The container listens on port 8096.** Cloud Run routes HTTP traffic to Emby's
-  default web/API port. The web UI and first-run setup wizard are served at `/web`
-  (and `/`). Unlike Jellyfin, Emby has **no confirmed, documented unauthenticated
+  default web/API port. The web UI is served at `/web` (and
+  `/`). Unlike Jellyfin, Emby has **no confirmed, documented unauthenticated
   HTTP health endpoint** — a live container test found `/health` returns `404`
-  while `/` responds `302` to the setup wizard — so both probes default to a
+  while `/` responds `302` to the web UI — so both probes default to a
   **TCP** check on port 8096 instead of an assumed HTTP path.
-- **There are no default credentials.** On first access the setup wizard walks you
-  through creating the administrator account and adding media libraries. Nothing is
-  usable until that account exists.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. An existing site keeps its
+  accounts and passwords; for it, that secret is not used. An existing
+  server whose setup was never completed is the exception: open it now and create the
+  administrator yourself. The container logs a warning for such a server.
 - **A single warm instance is the default.** `min_instance_count = 1` keeps the media
   server warm (avoiding cold-start latency mid-stream) and `max_instance_count = 1`
   keeps a single shared SQLite library on a single volume. **Do not run multiple
@@ -172,18 +177,27 @@ focused set of Google Cloud services:
   concurrent streams. For a real media library, deploy [Emby_GKE](Emby_GKE.md)
   with a block PVC.
 - **API-key auth is optional and off by default.** `enable_api_key = false`. Primary
-  authentication is the wizard-created admin account; per-application API keys are
+  authentication is by user account and password; per-application API keys are
   created in-app under **Dashboard → API Keys**. The generated Secret Manager value
   is injected as `EMBY_API_KEY` — for operators who want a stable credential to
   hand to external API clients, not something Emby itself reads at boot.
 - **Emby Premiere is a separate, optional paid tier.** It has no bearing on whether
   this module deploys successfully or whether core streaming works — it only gates
   optional client/DVR/hardware-transcoding features the operator can unlock later.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 > **Cloud Run vs GKE — pick the right home for your library.**
-> **Cloud Run (this module)** mounts `/config` from a GCS bucket over FUSE. It is
+> **Cloud Run (this module)** mounts `/config` from the shared disk. It is
 > simple, scales to a single warm instance, and is ideal for a demo or a small
-> personal library with occasional direct-play streaming. FUSE I/O latency and the
+> personal library with occasional direct-play streaming. The latency of a network disk and the
 > per-request timeout model make it a poor fit for live transcoding or busy
 > multi-user streaming. **[Emby_GKE](Emby_GKE.md)** runs as a StatefulSet
 > with a real **block PVC** at `/config`, giving correct filesystem semantics for
@@ -226,8 +240,8 @@ and no initialization Job to create a schema; Emby creates and migrates its own
 SQLite databases on first start.
 
 Because everything important is a file under `/config`, persisting that directory
-**is** persisting the whole server. On Cloud Run it is backed by a Cloud Storage
-bucket (see below).
+**is** persisting the whole server. On Cloud Run it lies on the shared disk, and on
+older sites in a Cloud Storage bucket (see below).
 
 - **Inspect the mounted config on the running revision:**
   ```bash
@@ -235,11 +249,29 @@ bucket (see below).
     --format='value(spec.template.spec.containers[0].volumeMounts)'
   ```
 
-### C. Cloud Storage — the `/config` bucket
+### C. Where `/config` lies — shared disk or bucket
 
-A dedicated **Cloud Storage** bucket (name suffix `storage`) is provisioned
-automatically and mounted at `/config` via **GCS FUSE**
-(`enable_gcs_storage_volume = true`, gen2 execution environment). The bucket is
+| Site | `/config` |
+|---|---|
+| New | The shared disk, folder `/share/<service-name>` |
+| New, with `enable_nfs = false` | The bucket |
+| Existing, library in the bucket | The bucket, with any setting |
+| Existing, library on the shared disk | The shared disk. `enable_nfs = false` is refused: it would delete the folder |
+
+Every plan looks this up in the running service, or in the bucket when there is no service. If it cannot
+be read, the plan stops and nothing is changed.
+
+**Moving a site from the bucket to the shared disk** goes through a backup and a new site:
+
+1. Restart the old site, then run its job `SERVICE-files-export`.
+2. Make a new site (another tenant or application name) with `deploy_application = false`.
+3. Copy the folder `files/` of the old backups bucket into the backups bucket of the new site.
+4. Set `deploy_application = true` and `enable_backup_import = true`, and update the new site. Leave the backup
+   file setting at its default. The files go onto the shared disk, and people sign in with their old passwords.
+5. Set `enable_backup_import = false`. Remove the old site only when the new one shows everything.
+
+A **Cloud Storage** bucket (name suffix `storage`) is made for every site. On a site that uses the shared
+disk it stays empty: leave it so. The bucket is
 `STANDARD` class, `force_destroy = true`, versioning off, with
 `public_access_prevention = enforced`. Additional buckets can be declared via
 `storage_buckets`.
@@ -253,18 +285,17 @@ automatically and mounted at `/config` via **GCS FUSE**
 
 See [App_CloudRun](App_CloudRun.md) for GCS FUSE mount options and CMEK.
 
-### D. First-run setup & the media library
+### D. First sign-in & the media library
 
-On first access Emby serves an interactive **setup wizard** at `/web` (and `/`)
-that creates the administrator account, sets the preferred language, and lets you
-add media libraries (Movies, TV, Music, Photos). Nothing is authenticated or usable
-until you complete the wizard — there are no default credentials.
+The setup wizard is already complete when Emby opens. Sign in at `/web` (or `/`) as
+`admin` with the password from the secret named in the output `admin_password_secret`, change it, and add
+the media libraries (Movies, TV, Music, Photos) in the **Dashboard**.
 
 Media libraries point at paths inside the container. On Cloud Run, media is served
-from the mounted `/config` volume or additional GCS FUSE mounts; for large media
+from additional GCS FUSE mounts (`gcs_volumes`); for large media
 libraries prefer the GKE variant with block or NFS storage.
 
-- **Reach the wizard / web UI:**
+- **Reach the web UI:**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)'
@@ -273,14 +304,18 @@ libraries prefer the GKE variant with block or NFS storage.
 
 ### E. Secret Manager & the optional API key
 
-Emby requires **no mandatory cryptographic secrets** — there is no encryption
-key, JWT, or master password to manage. When `enable_api_key = true`, the module
+The module always generates one secret: the password of the first administrator
+(`secret-<prefix>-<app>-admin-password`, output `admin_password_secret`). It is read
+only while the site has no administrator: changing the secret does not change the
+password in Emby, and a password changed in Emby is not written back. There is no
+encryption key or JWT to manage. When `enable_api_key = true`, the module
 generates a 32-character random value and stores it in Secret Manager as
 `secret-<prefix>-<app>-api-key`, injected into the container as `EMBY_API_KEY`.
 Emby itself has no env var that consumes this at boot — the only way to get a
 usable API key inside Emby is in-app under **Dashboard → API Keys**; this secret
 exists as a stable, Secret-Manager-backed credential operators can reference
-externally. Primary auth remains the wizard admin account.
+externally. Primary auth remains the
+user accounts.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -323,19 +358,25 @@ with optional uptime checks and alert policies.
 
 ## 3. Emby Application Behaviour
 
+> **A site that keeps `/config` in the bucket: recent changes can be missing after a crash and in a backup.** The live
+> database, with its library, users and play history, then lies in a Cloud Storage bucket, and the bucket receives changes later than the application makes
+> them. Measured: a new user was still not in the bucket after half an hour, and a site restored from a backup of
+> that time did not have the user. A normal restart kept a user made seconds before it, and brought the changes
+> into the bucket. So restart the site before a backup that matters, and move it to the shared disk (section 2 C).
+
 - **No initialization Job.** Emby needs no `db-init` step — it creates and
   migrates its own SQLite databases under `/config` the first time it starts. Leave
   `initialization_jobs` empty unless you have custom data-loading tasks.
-- **First-run wizard creates the admin.** The `/web` setup wizard walks you through
-  creating the administrator account and adding libraries. Until it is completed the
-  server has no users and no content.
+- **First sign-in.** Sign in as `admin` with the generated password, change it, and add
+  the libraries. If the container cannot tell whether there is an administrator, it stops
+  and starts again instead of opening the site.
 - **`/config` is the single source of truth — persist it.** All library state is on
-  the GCS-backed `/config` volume. Deleting or repointing that bucket wipes the
-  library, plugins, and users. Because GCS FUSE is not a true POSIX filesystem,
-  keep Cloud Run to light/demo use and move a real library to the GKE block-PVC
-  variant.
+  the `/config` volume. Deleting that folder or bucket wipes the
+  library, plugins, and users. Keep Cloud Run to light/demo use and a large
+  library on the GKE block-PVC variant.
 - **Custom image is a thin wrapper.** The Dockerfile is
-  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, so
+  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, plus an entrypoint
+  script that creates the administrator of a new site, so
   `image_source = "custom"` and the Foundation mirrors it into Artifact Registry
   (`enable_image_mirroring = true`). `application_version = "latest"` resolves to the
   pinned `4.10.0.15` via the app-specific `EMBY_VERSION` build arg — it is **not**
@@ -345,7 +386,7 @@ with optional uptime checks and alert policies.
 - **No dedicated health path — TCP probes.** Startup and liveness probes both use a
   **TCP** check against port 8096, which passes as soon as Emby's listener binds.
   A live test confirmed `/health` returns `404` (no such endpoint) while `/`
-  responds `302` to the setup wizard — ruling out an HTTP path as the probe target,
+  responds `302` to the web UI — ruling out an HTTP path as the probe target,
   unlike Jellyfin which documents a working `/health`.
 - **Transcoding is CPU-heavy and GPU-less.** Cloud Run has no GPU, so prefer
   direct-play clients. Size `cpu_limit` up for live transcoding and `memory_limit`
@@ -430,9 +471,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC) of the `/config` bucket. |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC): starts the job `SERVICE-files-export`. It writes `/config` from the shared disk into an archive, `backups/backup-<time>.tar.gz`, with a checked copy of every SQLite database. On a site that keeps `/config` in the bucket it copies the bucket's files to `files/storage/` of the backups bucket instead (no archive). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a `/config` snapshot on deploy (`tar` default). |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore on deploy, into a **new** site only: the job `SERVICE-files-import` puts the archive back onto the shared disk, and only into a folder that holds no files (on a running site it stops with an error and changes nothing). The backup of a site that kept `/config` in the bucket has no archive: copy its `files/` folder into the new backups bucket, leave the backup file setting at its default, and its files go onto the shared disk. See *A site that has only buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.* |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -462,11 +503,11 @@ retained for foundation compatibility. Also hosts `nfs_instance_name` /
 
 | Variable | Default | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Provision the Emby `/config` bucket (created automatically) and any extras. |
+| `create_cloud_storage` | `true` | Provision the Emby `storage` bucket (created automatically) and any extras. |
 | `storage_buckets` | `[]` | Additional GCS buckets beyond the auto-provisioned `storage` bucket. |
-| `enable_nfs` | `false` | Provision Cloud Filestore (NFS); enable for large shared media libraries. |
-| `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
-| `gcs_volumes` | `[]` | Additional GCS FUSE volume mounts (the `/config` bucket is added automatically). |
+| `enable_nfs` | `true` | Keep `/config` of a **new** site on the shared disk. An existing site stays where its library is (section 2 C). |
+| `nfs_mount_path` | `/config` | Always `/config` when the shared disk holds Emby's data. Another path counts only for a bucket site that uses the shared disk for media. |
+| `gcs_volumes` | `[]` | Additional GCS FUSE volume mounts for example for media. A bucket site's `/config` bucket is added automatically. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
 ### Group 12 — Database Backend
@@ -518,7 +559,7 @@ running resources.
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
-| `storage_buckets` | Created Cloud Storage buckets (including the `/config` bucket). |
+| `storage_buckets` | Created Cloud Storage buckets (including the `storage` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
@@ -529,6 +570,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 
 ---
 
@@ -541,10 +583,10 @@ running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `/config` GCS bucket | Never delete/repoint | Critical | The `/config` bucket holds the SQLite library, users, and metadata; removing it wipes the entire server. |
-| `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite file over FUSE and corrupt the library. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `execution_environment` | `gen2` | High | Gen1 cannot mount GCS FUSE, so `/config` never persists. |
+| The folder on the shared disk, or the `/config` bucket | Never delete | Critical | It holds the SQLite library, users, and metadata; removing it wipes the entire server. |
+| `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite file and corrupt the library. |
+| `enable_backup_import` | `false` unless restoring into a new site | Critical | On a running site, which already holds files, the import job `SERVICE-files-import` stops with an error and the update fails; nothing is changed. It restores only into a new site. |
+| `execution_environment` | `gen2` | High | Gen1 can mount neither the shared disk nor a bucket, so `/config` never persists. |
 | `min_instance_count` | `1` | High | Scale-to-zero cold-starts interrupt in-progress streams and re-load the library. |
 | `memory_limit` | `1Gi` (raise for large libraries) | High | Too little memory OOM-kills the server while scanning or transcoding a large library. |
 | `cpu_limit` | `1000m` (raise for transcoding) | High | Live transcoding on Cloud Run (no GPU) saturates CPU; prefer direct-play. |
@@ -552,7 +594,7 @@ running resources.
 | `startup_probe`/`liveness_probe` type | `TCP` (default) | High | An assumed HTTP `/health` path 404s on Emby (verified live) — an HTTP probe here would never pass. |
 | `ingress_settings` | `internal` unless public | Medium | `all` exposes the media server to the internet — pair with IAP or Cloud Armor. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short to recover an older library snapshot. |
-| First-run wizard | Complete immediately | Medium | An un-configured server has no admin; anyone who reaches it can claim the admin account. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Emby. |
 | `enable_api_key` | Understand it's operator-only | Low | Emby itself never reads `EMBY_API_KEY` at boot — create in-app API keys under Dashboard → API Keys for actual Emby REST auth. |
 
 ---

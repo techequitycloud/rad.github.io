@@ -46,14 +46,8 @@ on every start. No secret DSN is ever baked into the image.
 
 A single application secret is generated automatically and stored in Secret Manager:
 
-- **`FOCALBOARD_ADMIN_PASSWORD`** — a 24-character random alphanumeric string
-  (`special = false`). Provisioned under the name
-  `secret-<resource_prefix>-focalboard-admin-password` and injected into the container
-  as the `FOCALBOARD_ADMIN_PASSWORD` SERVICE secret env, mirroring the credential
-  pattern used by the other Application modules. Focalboard runs in **native auth
-  mode**, so the first account registered through the web UI becomes the workspace
-  owner — this secret is available for operators who script an initial account or a
-  bootstrap step, but Focalboard does not consume it to auto-create an admin.
+- **`FOCALBOARD_ADMIN_PASSWORD`** — a 24-character random alphanumeric string (`special = false`).
+  The first account of a new site is created before the site is public.
 
 Retrieve the secret after deployment:
 
@@ -114,7 +108,8 @@ as the application user, so upgrading the version needs no separate migration st
 job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

@@ -79,7 +79,8 @@ Proxy and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -99,9 +100,9 @@ comes up correctly on first boot:
 - **NEXTCLOUD_UPDATE=1** — `occ upgrade` runs automatically on every container start.
   Set to `0` in `environment_variables` when managing upgrades manually across major
   versions.
-- **Trusted proxies** — `TRUSTED_PROXIES=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16`
-  is set so Nextcloud honours client IPs and the HTTPS scheme behind GKE's load
-  balancer and Cloud Run's proxy layer.
+- **Visitor addresses** — Apache takes the visitor's address from Google's load balancers only, so Nextcloud's limit on
+  wrong passwords applies to the visitor who caused it. Do not set `TRUSTED_PROXIES` to private ranges: visitors could then
+  invent an address.
 - **OVERWRITEPROTOCOL=https** — Nextcloud generates all share links and WebDAV
   endpoints using HTTPS.
 - **Redis wiring** — when `enable_redis = true`, `REDIS_HOST` and `REDIS_HOST_PORT`
@@ -151,9 +152,11 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~nc-data"
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Custom Nextcloud image extending `nextcloud:<version>-apache`. Accepts `APP_VERSION`, `NEXTCLOUD_VERSION`, `PHP_MEMORY_LIMIT`, `UPLOAD_MAX_FILESIZE`, and `POST_MAX_SIZE` as Docker `ARG` values baked at build time. The base image tag comes from `NEXTCLOUD_VERSION`, not `APP_VERSION` — the Foundation force-injects `APP_VERSION = application_version` (often `"latest"`, and `nextcloud:latest-apache` does not exist), so the Dockerfile derives its own `NEXTCLOUD_VERSION` arg (`"latest"` mapped to `"stable"`) for the `FROM` tag. |
-| `entrypoint.sh` | Entrypoint wrapper: sets `NEXTCLOUD_DATA_DIR` to `nextcloud-data` under the NFS mount (`NFS_MOUNT_PATH`, passed from the wrapper's `nfs_mount_path`, default `/mnt/nfs`) for user file data, and resolves `OVERWRITEHOST`/`OVERWRITECLIURL` from the service URL at runtime. `config.php` is not symlinked to or stored on NFS — it is reconstructed locally from Secret Manager secrets on every start (see the "Post-install config secrets" row in §1). |
+| `Dockerfile` | Custom Nextcloud image extending `nextcloud:<version>-apache`. Accepts `APP_VERSION`, `NEXTCLOUD_VERSION`, `PHP_MEMORY_LIMIT`, `UPLOAD_MAX_FILESIZE`, and `POST_MAX_SIZE` as Docker `ARG` values baked at build time. The base image tag comes from `NEXTCLOUD_VERSION`, not `APP_VERSION` — the Foundation force-injects `APP_VERSION = application_version` (often `"latest"`, and `nextcloud:latest-apache` does not exist), so the Dockerfile derives its own `NEXTCLOUD_VERSION` arg (`"latest"` mapped to `"35.0.4"`) for the `FROM` tag. |
+| `entrypoint.sh` | Entrypoint wrapper: sets `NEXTCLOUD_DATA_DIR` to `nextcloud-data` under the NFS mount (`NFS_MOUNT_PATH`, passed from the wrapper's `nfs_mount_path`, default `/mnt/nfs`) for user file data, and resolves `OVERWRITEHOST`/`OVERWRITECLIURL` from the service URL at runtime. With `NC_CRON_JOB=1` (the `nextcloud-cron` job) it runs Nextcloud's `cron.php` once and exits instead of starting Apache. `config.php` is not symlinked to or stored on NFS — it is reconstructed locally from Secret Manager secrets on every start (see the "Post-install config secrets" row in §1). |
 | `db-init.sh` | Idempotent MySQL setup script — creates the database with `utf8mb4`, creates the user with `mysql_native_password`, grants privileges, and verifies connectivity. |
+| `zz-rad.config.php` | Read by Nextcloud at every request: keeps the settings the administrator changes on the shared disk (`nextcloud-data/.rad-settings.json`), and shows the maintenance page to containers of another release. |
+| `link-apps.sh` | Keeps apps from the app store on the shared disk (`nextcloud-custom_apps`). |
 | `post-install-config-secrets.sh` | Post-installation hook: reads `instanceid`, `passwordsalt`, and `secret` from Nextcloud's `config.php` after `occ maintenance:install` and writes them to Secret Manager. |
 
 ---

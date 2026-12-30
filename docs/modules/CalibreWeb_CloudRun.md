@@ -85,11 +85,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -134,7 +135,7 @@ deployment wires together a focused set of Google Cloud services:
 | Config/library persistence | Shared NFS (Filestore / NFS VM) | `/config` is mounted from the shared NFS server by default (`enable_nfs = true`, `nfs_mount_path = "/config"`). The `storage`-suffixed bucket is still provisioned but **not** mounted — `enable_gcs_storage_volume` is exposed as a module variable on `CalibreWeb_CloudRun` and defaults to `false`, because GCS FUSE corrupts Calibre-Web's SQLite `app.db`. |
 | Database | None | `database_type = "NONE"`; no Cloud SQL instance, user, or `db-init` job |
 | Cache & queue | None | `enable_redis` is declared for foundation-variable mirroring but **hardcoded to `false`** in `main.tf` regardless of the variable's value |
-| Secrets | Secret Manager | Auto-generated `CALIBRE_ADMIN_PASSWORD` — provisioned but **not** the credential Calibre-Web actually authenticates with on first login (see §3) |
+| Secrets | Secret Manager | Auto-generated `CALIBRE_ADMIN_PASSWORD`: the first password of `admin` (see §3) |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL (`ingress_settings = all`); optional external HTTPS load balancer + custom domain via Cloud Armor |
 
 **Sensible defaults worth knowing up front:**
@@ -165,11 +166,11 @@ deployment wires together a focused set of Google Cloud services:
   (mirroring the App_CloudRun foundation default) but is **inert** — `main.tf`
   passes a hardcoded `enable_redis = false` to the Foundation call, and
   `redis_host`/`redis_port`/`redis_auth` are declared but never forwarded.
-- **The generated admin password is not the working login.** The upstream
-  LinuxServer image ships a built-in default login (`admin` / `admin123`); the
-  `CALIBRE_ADMIN_PASSWORD` Secret Manager secret is provisioned for a stronger
-  credential but is not wired into the container automatically. Change the password
-  in the Calibre-Web UI on first sign-in.
+- **The first administrator is `admin`, with a generated password.** The upstream image starts
+  with the publicly known password `admin123`. Before the web server starts, this module replaces
+  it with `CALIBRE_ADMIN_PASSWORD` from Secret Manager, on a new site and on an existing one that
+  still uses the known password. If this step fails, Calibre-Web does not start. A password you
+  set yourself is never changed, so changing the secret later does not change the login.
 - **`enable_cloudsql_volume` is hardcoded off.** `main.tf` passes
   `enable_cloudsql_volume = false` to the Foundation regardless of the module
   variable's value, fully suppressing the Cloud SQL Auth Proxy sidecar — correct,
@@ -177,6 +178,15 @@ deployment wires together a focused set of Google Cloud services:
 - **Image version is pinned via an app-specific build ARG.** The Dockerfile reads
   `CALIBREWEB_VERSION` (not the generic `APP_VERSION` the Foundation injects); when
   `application_version = "latest"` the build is pinned to a known-good `0.6.24`.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -226,8 +236,7 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse mount options and CMEK.
 One Calibre-Web secret is generated automatically and stored in Secret Manager:
 `CALIBRE_ADMIN_PASSWORD` (a 24-character random value,
 `secret-<prefix>-<app>-admin-password`), injected into the Cloud Run revision as a
-secret environment variable. It is **not** applied as the actual Calibre-Web login —
-see §3.
+secret environment variable. It is the first password of the user `admin`; see §3.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -280,14 +289,10 @@ Uptime checks are disabled by default (`uptime_check_config.enabled = false`).
 - **First-boot storage layout.** The image drops privileges to `PUID=1000`/
   `PGID=1000` (injected as environment variables by `CalibreWeb_Common`) and keeps
   all state under `/config` (the NFS-mounted volume): `app.db`, Calibre's
-  `metadata.db`, config, cache, and logs. The ebook library itself lives under
-  `/books` (empty on first run — the in-app setup wizard points Calibre-Web at it).
-- **`CALIBRE_ADMIN_PASSWORD` is provisioned but not applied.** The Secret-Manager
-  secret exists so a strong password is available and so a future
-  image/entrypoint can consume it — it is not wired into the container's actual
-  login flow. The upstream image's built-in first-login credentials are
-  `admin` / `admin123`. Change the admin password in the Calibre-Web UI immediately
-  after first sign-in.
+  `metadata.db`, config, cache, and logs. The books lie in `/config/books`, on the same
+  disk; `/books` is a link to it. A new site starts with an empty library there, so there is no wizard to fill in.
+- **`CALIBRE_ADMIN_PASSWORD` is the first password of `admin`.** A start step of the image sets it
+  before the web server starts; the log then says `Now with the password from Secret Manager`.
 - **Health path.** Both the startup and liveness probes issue an **HTTP GET `/`**
   (Calibre-Web's login page), which returns `200` with no authentication required —
   probes pass as soon as the server is serving, independent of any login state.
@@ -383,9 +388,9 @@ for Calibre-Web are listed; every other input is inherited from
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no Cloud SQL database, the job `SERVICE-files-export` archives the `/config` folder on the shared disk (with a checked copy of every SQLite file) and copies the bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore `/config` from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore `/config` from a files archive on deploy, into a new site only and from the backups bucket only — see [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -400,7 +405,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Not applicable — Calibre-Web has no SQL database. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | `""` / `""` / `false` | Not applicable. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | NFS discovery/naming inputs — moot since `enable_nfs = false` by default (Group 11) and Calibre-Web has no NFS-based storage path. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | NFS discovery/naming inputs — moot since `enable_nfs = false` by default (Group 11) and Calibre-Web has no NFS-based storage path. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
 
@@ -491,6 +496,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 Note: `outputs.tf` does not expose the Secret Manager secret ID for
 `CALIBRE_ADMIN_PASSWORD` at the top level (unlike `CalibreWeb_GKE`'s
@@ -510,7 +516,7 @@ Note: `outputs.tf` does not expose the Secret Manager secret ID for
 |---|---|---|---|
 | `/config` persistence model | Use `CalibreWeb_GKE` for production libraries | Critical | This module has no block-PVC option; `/config` is **NFS**-backed by default (`enable_nfs = true`, `nfs_mount_path = "/config"`), which avoids the gcsfuse SQLite corruption. Do not set `enable_gcs_storage_volume = true` at this path — gcsfuse's relaxed consistency model corrupts `app.db`/`metadata.db` under real usage, and it would also double-mount `/config`. The module's own description flags this variant as dev/light-use only. |
 | `max_instance_count` | `1` | Critical | Above 1, multiple Cloud Run instances write to the **same** gcsfuse-mounted SQLite files concurrently — a real risk of database corruption, distinct from (and in some ways riskier than) the GKE variant's per-replica PVC forking. |
-| `CALIBRE_ADMIN_PASSWORD` (auto-generated) | Change the login in the UI on first sign-in | High | The generated secret is not applied automatically; the working first-login credential is the upstream default `admin`/`admin123` until changed manually. |
+| `CALIBRE_ADMIN_PASSWORD` (auto-generated) | Read it from Secret Manager for the first sign-in | High | It is the password of `admin` until you change it in the UI. Changing the secret later does not change the login. |
 | `enable_redis` | Ignore — inert | Low | `main.tf` hardcodes `enable_redis = false` regardless of this variable; Calibre-Web has no Redis dependency. |
 | `enable_cloudsql_volume` | Ignore — inert | Low | `main.tf` hardcodes `enable_cloudsql_volume = false`; Calibre-Web has no Cloud SQL dependency. |
 | `min_instance_count` | `1` (default) | Medium | Keeps one instance always warm to avoid a cold start while Calibre-Web loads its library index; this module does not expose `cpu_always_allocated`, so CPU is still billed request-based (Foundation default) rather than always-on. |

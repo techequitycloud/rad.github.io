@@ -56,7 +56,8 @@ WordPress requires **MySQL 8.0**; the engine is fixed and PostgreSQL is not supp
 The job runs on **every** `tofu apply` because it is idempotent — it safely skips steps that are already complete. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -95,7 +96,7 @@ gcloud run services logs read <service-name> --project "$PROJECT" --region "$REG
 
 - **Table prefix** — `WORDPRESS_TABLE_PREFIX` is set to `wp_`. Override via `environment_variables` only when migrating an existing database with a non-standard prefix.
 - **Debug mode** — `WORDPRESS_DEBUG` is set to `false`. Enable in development environments only; debug mode may expose sensitive information in HTTP responses.
-- **Redis object cache** — when `enable_redis = true`, `WP_REDIS_HOST` and `WP_REDIS_PORT` are injected and the `docker-entrypoint.sh` configures the WP Redis plugin. When `redis_host` is left empty, the `$(REDIS_HOST)` placeholder is resolved at container start time to the NFS server's IP address — enabling Redis on the NFS VM without knowing its IP at plan time.
+- **Redis object cache** — when `enable_redis = true`, `WP_REDIS_HOST` and `WP_REDIS_PORT` are injected and written to `wp-config.php`. They take effect only after you install and enable an object-cache plugin. Keys carry a prefix unique to the installation (`WP_REDIS_PREFIX`), so a site that is deleted and created again under the same name does not read the old cache. `WP_REDIS_SELECTIVE_FLUSH` is on, so clearing the cache does not touch other applications' keys. When `redis_host` is left empty, the `$(REDIS_HOST)` placeholder is resolved at container start time to the NFS server's IP address — enabling Redis on the NFS VM without knowing its IP at plan time.
 
 Platform-specific adjustments handled here:
 
@@ -135,3 +136,9 @@ For the WordPress-specific, user-facing configuration (variables by group, outpu
 
 - [WordPress on Google Cloud Run](Wordpress_CloudRun.md) — this configuration deployed on Cloud Run.
 - [WordPress on GKE Autopilot](Wordpress_GKE.md) — this configuration deployed on GKE.
+
+## Setup password
+
+`scripts/setup-gate.php` runs before `wp-admin/install.php` and `wp-admin/setup-config.php` and asks for the password in the
+secret `…-setup-password` (variable `RAD_SETUP_PASSWORD`). Without that variable the pages stay closed. They always answer 200,
+because health checks use them. Apache attaches it to the file, so `.htaccess` and `.user.ini` cannot switch it off.

@@ -26,7 +26,8 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 |---|---|---|
 | Container image | Pins the official `metabase/metabase` image and builds a custom Cloud Build layer with the platform entrypoint | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
-| Database bootstrap | Defines the first-deploy `db-init` job that creates the database and user | `initialization_jobs` output |
+| Database bootstrap | Defines the setup jobs: `db-init` (database and user) and `create-admin` (first administrator) | `initialization_jobs` output |
+| Secrets | One: the generated first password of `admin@example.com` | `admin_password_secret_id` output |
 | Fixed environment variables | Sets `MB_JETTY_PORT = "3000"` and `JAVA_TIMEZONE = "UTC"` — these must not be overridden | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe behaviour targeting `/api/health` with generous JVM-aware delays | §Observability in the platform guides |
 | Object storage | Returns an empty storage bucket list — Metabase stores all state in PostgreSQL | `storage_buckets` output (empty) |
@@ -49,10 +50,17 @@ The job runs with `execute_on_apply = true` (runs during `tofu apply`), up to
 directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
+
+After `db-init`, the `create-admin` job (`scripts/create-admin.sh`) runs in the
+Metabase image, before the site is created or updated. If the database already has
+users, it changes nothing. If not, it starts Metabase on an address only the job can
+reach and completes the setup as `admin@example.com` with the password from Secret
+Manager. Any unclear answer fails the job, and with it the deployment.
 
 ---
 
@@ -95,18 +103,18 @@ applications.
 
 Inspect probe events on GKE:
 ```bash
-kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
 ```
 
 ---
 
-## 5. No application secrets
+## 5. Secrets — the first administrator password
 
-Unlike some other application modules, `Metabase_Common` does not generate an
-application-level admin password. Metabase manages its own internal encryption
-key and user credentials through its first-boot setup wizard. The only secret
-this layer is involved with is the **database password**, which is generated and
-managed by the foundation module.
+`Metabase_Common` generates one secret: the first password of `admin@example.com`,
+used only by the `create-admin` job (§2). The output `admin_password_secret_id` names
+it; the platform guides return it as `admin_password_secret`. Metabase manages its
+own internal encryption key. The **database password** is generated and managed by
+the foundation module.
 
 Retrieve the database password secret name from the platform deployment output
 `database_password_secret`, then access it with:

@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -130,7 +130,23 @@ focused set of Google Cloud services:
 - **No Cloud SQL.** MongoDB is its own database engine; Cloud SQL is not
   provisioned and `enable_cloudsql_volume` is hardcoded to `false`.
 - **SSD-backed PVC is essential.** Without a StatefulSet PVC, all data is lost on
-  every pod restart. `stateful_pvc_enabled = true` auto-selects a StatefulSet.
+  every pod restart. It is on by default (`stateful_pvc_enabled = true`) and selects a StatefulSet.
+- **Sites made before the disk was the default.** If `stateful_pvc_enabled` was never set, the database had
+  no disk. The next update gives the site a new, **empty** disk: export the data with `mongodump` before the
+  update and import it with `mongorestore` afterwards. It brings back databases, indexes and
+  database users.
+
+  ```bash
+  # Before the update: the pod of the running site
+  kubectl get pods -n NAMESPACE
+  kubectl exec -n NAMESPACE POD -- sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" \
+    -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' > mongo.archive.gz
+  ls -l mongo.archive.gz   # must not be empty
+
+  # After the update: the new pod is NAME-0. Stop the applications that write to it first.
+  kubectl exec -i -n NAMESPACE POD -- sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" \
+    -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' < mongo.archive.gz
+  ```
 - **Single-node mode only.** `min_instance_count` and `max_instance_count` are
   both fixed at 1. MongoDB replica sets require additional authentication-key and
   `rs.initiate()` setup that is out of scope for this module.
@@ -205,10 +221,16 @@ pod via the Secret Store CSI driver and never appears in plain text.
     --secret=<secret-name> --project "$PROJECT"
   ```
 
+The secret is called `secret-<resource-prefix>-mongo-root-password`. A site with an `application_name` of its own has that
+name in it too: `secret-<resource-prefix>-<application_name>-mongo-root-password`.
+A site with its own name that was installed before release 13.14 gets this secret at its next update; the password stays the
+same. Do that update without changing `database_password_length` or `restore_data_keys`, or the secret would get
+another password than the database has. Update such a site before you install a second MongoDB for the same tenant.
+
 To retrieve the root password for a `mongosh` connection:
 ```bash
 ROOT_PASS=$(gcloud secrets versions access latest \
-  --secret=<resource-prefix>-mongo-root-password --project "$PROJECT")
+  --secret=<secret-name> --project "$PROJECT")
 kubectl exec -n "$NAMESPACE" <pod-name> -- \
   mongosh --username admin --password "$ROOT_PASS" --authenticationDatabase admin
 ```
@@ -365,7 +387,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `service_type` | `ClusterIP` | `ClusterIP` restricts access to within the cluster (sufficient for in-cluster consumers via DNS); `LoadBalancer` exposes port 27017 with an external IP. |
-| `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
+| `workload_type` | `null` | Always a `StatefulSet` with the disk (`stateful_pvc_enabled = true`, the default), also when `Deployment` is set here. |
 | `session_affinity` | `None` | No session stickiness required for MongoDB wire-protocol connections. |
 | `gke_cluster_name` | `""` | GKE cluster name; leave empty for auto-discovery. |
 | `namespace_name` | `""` | Kubernetes namespace; leave empty to auto-generate. |
@@ -377,7 +399,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Set `true` to enable PVC-backed StatefulSet. **Required for data durability.** |
+| `stateful_pvc_enabled` | `true` | A disk of its own for `/data/db`, on by default. With `false` **all data is lost at every restart**. |
 | `stateful_pvc_size` | `20Gi` | Storage size. Cannot be decreased after creation; provision 2–3× expected data volume. |
 | `stateful_pvc_mount_path` | `/data/db` | Must match MongoDB's `--dbpath`. Do not change. |
 | `stateful_pvc_storage_class` | `standard-rwo` | GKE Autopilot SSD default. Use `premium-rwo` for high-throughput workloads. |
@@ -441,8 +463,21 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated `mongodump` backup cron (UTC). **Verify the backup job is active** — a missed backup combined with PVC deletion causes permanent data loss. |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`, which a site with a data disk (`stateful_pvc_enabled = true`) gets: a snapshot of the disk is archived to the backups bucket (`backups/backup-<time>.tar.gz`). The archive holds MongoDB's data files as they were at that moment, as after a power cut; it is **not** a `mongodump`, and the module has no `mongodump` job (add one with `cron_jobs` if you want dumps). Without a data disk there is no backup job. See [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (older ones are removed after a new one is complete; the newest three stay); raise to 30–90 for production/compliance. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the password of the site that made the backup. See below. |
+
+**The password after a restore.** MongoDB keeps its administrator in the data files, with the password of the site that made
+the backup. The password itself is only in that site's secret (the output `data_key_secrets` names it), not in a backup. Keep
+its value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`), and give it to the
+site you restore into at its first deployment: `restore_data_keys = { MONGO_INITDB_ROOT_PASSWORD = "..." }`. From release
+13.14 each backup notes a fingerprint of it, and a restore into a site with another password stops before it changes
+anything and says how to go on. Without the old password the data is not lost, but only MongoDB's own way of starting
+without sign-in opens it. A password you supply yourself in `secret_environment_variables` is not compared: give the new
+site the same secret. The administrator also keeps the old site's name: give the new site the same `mongo_root_username`.
+
+After the update to 13.14, make a new backup and note the password: older backups carry no fingerprint, and a restore from
+them only warns.
 
 ### Group 19 — Custom Domain & Static IP
 
@@ -451,7 +486,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `true` | Provisions the Gateway HTTPS ingress (zero-config `<ip>.nip.io` hostname when `application_domains` is empty) — unusual for a non-HTTP database service; actual `mongodb://` traffic is served by the L4 LoadBalancer Service, not this HTTP(S) ingress. |
 | `application_domains` | `[]` | Custom domain names. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags for firewall rules. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -461,6 +496,9 @@ access instead via `service_type = "ClusterIP"` or Kubernetes NetworkPolicy.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Not recommended for MongoDB. Use NetworkPolicy or ClusterIP. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -516,16 +554,16 @@ locate and explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `stateful_pvc_enabled` | `true` | Critical | Without a PVC, all MongoDB data is lost on every pod restart, rolling update, or node eviction. |
+| `stateful_pvc_enabled` | `true` (default) | Critical | Without a PVC, all MongoDB data is lost on every pod restart, rolling update, or node eviction. |
 | `stateful_pvc_mount_path` | `/data/db` (default) | Critical | Must match MongoDB's `--dbpath`. Mounting elsewhere causes `mongod` to write to the ephemeral layer — all data lost on restart. |
 | `MONGO_INITDB_ROOT_PASSWORD` | auto-generated (default) | Critical | MongoDB starts without authentication if the env var is absent. Any caller inside the cluster gains unrestricted admin access. Never remove or clear it. |
 | `mongo_root_username` / `mongo_initdb_database` | set once | Critical | Baked into the data directory on first init. Changing after the PVC exists causes startup failure. |
 | `quota_memory_requests` / `quota_memory_limits` | binary units (`4Gi`) | Critical | Bare integers are read as bytes by Kubernetes, blocking all pod scheduling. |
 | `stateful_pvc_size` | `20Gi` min, size for workload | High | A full disk causes `mongod` to crash with `No space left on device`. Provision 2–3× expected data volume. Size cannot be decreased after creation. |
 | `memory_limit` | `4Gi` for production | High | WiredTiger cache is ~50% of `(limit − 1 GiB)`. Insufficient cache causes excessive disk I/O and severe query degradation. |
-| `workload_type` | `null` (auto StatefulSet with PVC) | High | Explicitly setting `Deployment` alongside `stateful_pvc_enabled = true` fails at plan time. Standalone MongoDB requires StatefulSet for stable PVC binding. |
+| `workload_type` | `null` (default) | Low | With the disk the module always uses a `StatefulSet`; a `Deployment` set here has no effect. |
 | `application_version` | test major upgrades first | High | MongoDB major version upgrades change the on-disk storage format. Downgrading is not supported. Always test against a replica of the production PVC. |
-| `backup_schedule` | active and tested | High | MongoDB has no built-in automatic backup outside this module's `mongodump` job. A missed backup combined with deletion of the persistent volume on destroy results in permanent data loss. |
+| `backup_schedule` | active and tested | High | The only scheduled backup is the foundation's archive of a snapshot of the data disk (not a `mongodump`), and only on a site with a data disk. A missed backup combined with deletion of the persistent volume on destroy results in permanent data loss. |
 | `service_type` | `ClusterIP` for DB-tier services (already the default) | High | `LoadBalancer` exposes port 27017 with a public IP. Leave the `ClusterIP` default in place unless external access is explicitly required, and use firewall rules or NetworkPolicy if you do switch it. |
 | `termination_grace_period_seconds` | `60` (default) | High | Too short a grace period risks journal corruption on shutdown if in-flight writes have not been flushed. |
 | `cpu_limit` | `2000m` for production | Medium | Aggregation pipelines and index builds are CPU-intensive. Below `500m`, complex queries degrade significantly. |

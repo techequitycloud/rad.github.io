@@ -85,14 +85,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Langfuse's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Langfuse and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Langfuse's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised Langfuse and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -149,9 +148,9 @@ scope. The deployment wires together a focused set of Google Cloud services:
 
 **Sensible defaults worth knowing up front:**
 
-- **Langfuse v2 (Postgres-only) is pinned.** The image is built `FROM langfuse/langfuse:2`
+- **Langfuse v2 (Postgres-only) is pinned.** The image is built `FROM langfuse/langfuse:2.95.11`
   via the `LANGFUSE_VERSION` build ARG. Even `application_version = "latest"` resolves to
-  `2`. Deploying v3 would require ClickHouse + Redis + S3 that this module does not provision.
+  `2.95.11`. Deploying v3 would require ClickHouse + Redis + S3 that this module does not provision.
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared application
   layer; selecting any other engine breaks startup.
 - **`NEXTAUTH_SECRET` and `SALT` are generated automatically** and stored in Secret Manager.
@@ -161,8 +160,10 @@ scope. The deployment wires together a focused set of Google Cloud services:
 - **Prisma migrations run on every start.** The cloud entrypoint composes `DATABASE_URL`
   from the injected `DB_*` vars, then hands off to Langfuse's own startup, which runs
   `prisma migrate deploy`. The `db-init` job only creates the role and database.
-- **The first user to sign up becomes the owner.** `AUTH_DISABLE_SIGNUP = "false"` is
-  injected; there is no pre-seeded admin credential. Disable sign-up after onboarding.
+- **Sign-up is closed and the administrator is created for you.** `registration_open = false`
+  sets `AUTH_DISABLE_SIGNUP = "true"`. At its first start Langfuse creates the account in
+  `admin_email` and an organization named Main. The password is in Secret Manager (output
+  `admin_password_secret`).
 - **`min_instance_count = 1` with `cpu_always_allocated = true`.** One instance stays warm so
   Langfuse's background processing (batched ingestion, scheduled work) keeps running between
   requests; CPU is not throttled to zero while idle.
@@ -209,7 +210,8 @@ then applies its schema via `prisma migrate deploy` on start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=langfuse --database=langfuse --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See
@@ -235,8 +237,10 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 Two cryptographic secrets are generated automatically and stored in Secret Manager:
 `NEXTAUTH_SECRET` (signs the auth session JWTs) and `SALT` (hashes API keys). Both are
-injected as secret env vars and are required at boot. The database password is managed
-separately by the foundation.
+injected as secret env vars and are required at boot. The secret that holds `SALT` has a name
+ending in `-superuser-password`, but it is not a login password. The administrator's password is
+in its own secret (output `admin_password_secret`). The database password is managed separately
+by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -290,10 +294,20 @@ Monitoring, with optional uptime checks and alert policies.
   written to Secret Manager. Changing `NEXTAUTH_SECRET` invalidates all active sessions;
   changing `SALT` permanently invalidates all existing API keys (SDK clients then get `401`).
   Only rotate during a planned maintenance window.
-- **First user is the owner.** On first visit, the Langfuse sign-up page creates the initial
-  account, which becomes the instance owner (no seeded credential). After onboarding, set
-  `AUTH_DISABLE_SIGNUP = "true"` in `environment_variables` and apply via **Update** to prevent
-  further self-service registration.
+- **First sign-in.** Langfuse creates the administrator at its first start, with an organization
+  named Main. Sign in with the address in `admin_email` (default `admin@example.com`) and the
+  generated password:
+  ```bash
+  gcloud secrets versions access latest --project "$PROJECT" --secret=<admin_password_secret output>
+  ```
+  Langfuse uses this password only when it creates the account. A password you change later in
+  Langfuse stays, and the secret then no longer matches it.
+- **Adding people.** Sign-up is closed (`registration_open = false`), and Langfuse cannot add a
+  person who has no account. Set `registration_open = true` and apply with **Update**, let the
+  person sign up, then set it back to `false`.
+- **Existing sites.** Accounts that exist keep working; only new sign-ups stop. At its next start
+  Langfuse also adds the administrator account and the organization Main. An account that already
+  has the address in `admin_email` keeps its password.
 - **Ingestion endpoints.** The default `ingress_settings = "all"` lets your LLM app's SDK
   clients POST traces to the public ingestion API. Enabling IAP blocks these unauthenticated
   calls — keep IAP off if SDKs must reach the service, or authorize the callers explicitly.
@@ -338,14 +352,16 @@ specific to or notable for Langfuse are listed; every other input is inherited f
 | `application_name` | `langfuse` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Langfuse Helpdesk` | Human-readable name shown in the Console. Leftover clone-rot text in `variables.tf` (Langfuse is an LLM observability platform, not a helpdesk) — override with e.g. `"Langfuse"` for an accurate display name. |
 | `description` | `Langfuse - Open-source helpdesk and customer support platform` | Service description. Same clone-rot leftover as `display_name` — override for an accurate description. |
-| `application_version` | `2` | Langfuse image tag. Pinned to the v2 (Postgres-only) line. |
+| `application_version` | `2.95.11` | Langfuse release to run, as an exact tag of its image. `latest` means the tested release `2.95.11`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `2` follows every new release without a test and is not recommended. |
+| `admin_email` | `admin@example.com` | Email address the administrator signs in with. Langfuse creates this account at its first start, with an organization named Main; the password is in Secret Manager (output admin_password_secret). An account that has this address already keeps its password. (e.g., 'you@example.com') |
+| `registration_open` | `false` | Whether visitors can create an account on Langfuse themselves. Default false: only the administrator has an account. Langfuse cannot add a person who has no account, so to add one, set this to true, let them sign up, and set it back. Accounts that exist keep working either way. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `custom` | Langfuse builds a thin wrapper image from `langfuse/langfuse:2`. |
+| `container_image_source` | `custom` | Langfuse builds a thin wrapper image from `langfuse/langfuse:2.95.11`. |
 | `cpu_limit` | `2000m` | CPU per instance; 2 vCPU recommended. |
 | `memory_limit` | `4Gi` | Memory per instance; minimum 2 GiB. |
 | `cpu_always_allocated` | `true` | Keep CPU allocated so background processing runs between requests. |
@@ -372,7 +388,7 @@ specific to or notable for Langfuse are listed; every other input is inherited f
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings. Do not set `NEXTAUTH_SECRET`, `SALT`, or `DATABASE_URL` here — they are managed by the module. Set `AUTH_DISABLE_SIGNUP = "true"` here after onboarding. |
+| `environment_variables` | `{}` | Extra non-secret settings. Do not set `NEXTAUTH_SECRET`, `SALT`, or `DATABASE_URL` here — they are managed by the module. Open or close sign-up with `registration_open`, not with `AUTH_DISABLE_SIGNUP` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -384,6 +400,9 @@ specific to or notable for Langfuse are listed; every other input is inherited f
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SALT`: the hashes of all API keys of Langfuse projects (an API key is accepted only when its hash made with this salt is the stored one). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -424,8 +443,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Langfuse requires PostgreSQL. |
-| `db_name` | `langfuse` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `langfuse` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `langfuse` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `langfuse` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -478,6 +497,7 @@ resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the administrator. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
@@ -504,13 +524,13 @@ resources.
 |---|---|---|---|
 | `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all active sessions, forcing immediate re-login for everyone. |
 | `SALT` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently invalidates all existing API keys — every SDK client using them gets `401` until re-keyed. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all trace data. |
-| `application_version` | `2` (v2 line) | Critical | Setting a v3 tag points the build at an image needing ClickHouse + Redis + S3 that this module does not provision — the service fails to start. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `application_version` | `2.95.11` (v2 line) | Critical | Langfuse release to run, as an exact tag of its image. `latest` means the tested release `2.95.11`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `2` follows every new release without a test and is not recommended. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup fails the import job. |
 | `memory_limit` | `4Gi` (≥ 2Gi) | High | Below 2 GiB, Langfuse's Next.js server OOM-kills during first-boot migrations or under ingestion load. |
 | `ingress_settings` | `all` | High | Setting to `internal` blocks all external SDK ingestion calls. |
 | `enable_iap` | only when SDK ingestion not needed | High | IAP blocks all unauthenticated requests, including SDK trace ingestion. |
-| `AUTH_DISABLE_SIGNUP` (auto-injected `"false"`) | Disable after first owner | High | Leaving sign-up open lets anyone with the URL create an account. |
+| `registration_open` | `false`; `true` only while a person signs up | High | While it is `true`, anyone with the URL can create an account. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero (`0`) stops background processing and adds cold-start latency to the first request after idle. |
 | `cpu_always_allocated` | `true` | Medium | Request-based billing throttles background processing to ~0 CPU between requests. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

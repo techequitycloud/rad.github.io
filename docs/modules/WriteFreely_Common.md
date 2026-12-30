@@ -28,6 +28,8 @@ platform guides ([WriteFreely_GKE](WriteFreely_GKE.md),
 | Container image | Builds a **thin custom wrapper** on top of the official `writeas/writefreely` image, adding a config-gen entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** (`database_type = MYSQL_8_0`) as the engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
+| Administrator | Generates the administrator's password, stores it in **Secret Manager**, and defines the job `writefreely-first-admin` that creates the administrator before the site is public | `initialization_jobs` and `admin_password_secret` outputs |
+| Closed registration | Puts nginx in front of WriteFreely; nginx refuses the web sign-up form while registration is closed | §Application behaviour in the platform guides |
 | Schema initialization | The entrypoint runs `writefreely db init` on every start to create the tables | §Application behaviour in the platform guides |
 | Object storage | Declares a **Cloud Storage** data bucket (`writefreely-uploads`) | `storage_buckets` output |
 | Core settings | Renders `config.ini` from injected `DB_*` vars; sets bind address, port, public host, registration state | Application behaviour in the platform guides |
@@ -118,7 +120,13 @@ the WriteFreely binary and:
    are absent.
 4. **Initialises the schema** — runs `writefreely db init` (tolerant of "tables
    already exist" so restarts do not fail).
-5. **Serves** — `exec writefreely serve` as PID 1, binding `0.0.0.0:8080`.
+5. **Creates the administrator, in the job only** — the job `writefreely-first-admin`
+   runs the same image with `WF_FIRST_ADMIN = 1`. The entrypoint then runs
+   WriteFreely's own command to create the administrator and ends. A site that has an
+   administrator is not changed. The password is not printed.
+6. **Starts nginx** — nginx listens on `0.0.0.0:8080` and passes every request to
+   WriteFreely. While registration is closed it refuses `POST /auth/signup` with `403`.
+7. **Serves** — `exec writefreely serve`, listening on `127.0.0.1:8081` only.
 
 The public host used for generated links comes from `WF_PUBLIC_URL`, falling back to
 `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL` injected by the foundation.
@@ -144,10 +152,12 @@ deployment a one-shot job (`db-init`) runs using `mysql:8.0-debian` and idempote
 
 The job is safe to re-run (`CREATE ... IF NOT EXISTS`, `max_retries = 3`). The
 *table* schema itself is created by the application entrypoint (`writefreely db init`),
-not by this job. Inspect the database directly with:
+not by this job. A second job, `writefreely-first-admin`, runs after `db-init` and
+creates the administrator (see §5). Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -159,14 +169,23 @@ The instance, database, and user names are in the platform deployment outputs.
 `WriteFreely_Common` establishes the baseline WriteFreely environment so the
 application comes up correctly on first boot:
 
-- **Bind & port** — `WF_BIND = "0.0.0.0"`, `WF_PORT = "8080"`; `DB_PORT = "3306"`.
+- **Bind & port** — `WF_BIND = "0.0.0.0"`, `WF_PORT = "8080"` (the address and port nginx
+  listens on; WriteFreely itself listens on the loopback address); `DB_PORT = "3306"`.
 - **Public host** — `WF_PUBLIC_URL` is set to the predicted service URL when known,
   and the entrypoint falls back to the foundation-injected `CLOUDRUN_SERVICE_URL` /
   `GKE_SERVICE_URL` at runtime — so federation links and redirects use the real host.
 - **Registration** — `open_registration = false` by default (override with
   `WF_OPEN_REGISTRATION`), `single_user = false`, `max_blogs = 1`, `federation =
-  false`, `public_stats = true`. No administrator account is created automatically —
-  see the first-run steps in the platform guides.
+  false`, `public_stats = true`. WriteFreely itself (all releases up to 0.16.0) still
+  accepts the web sign-up form when registration is closed, so nginx in the module's
+  image refuses `POST /auth/signup` with `403` while registration is closed.
+- **Administrator** — the job `writefreely-first-admin` creates the administrator
+  (`admin_username`, default `siteadmin`; `admin` and `administrator` are reserved by
+  WriteFreely and refused) with a generated password stored in Secret Manager as
+  `secret-<resource-prefix>-writefreely-admin-password`. The platform variants report
+  the secret's name in the output `admin_password_secret`. Sign in at `/login`. A site
+  that has an administrator is not changed. If you change the password in WriteFreely
+  afterwards, the secret no longer matches.
 - **Site metadata** — `WF_SITE_NAME` (default `WriteFreely`) and
   `WF_SITE_DESCRIPTION` (empty) can be supplied via `environment_variables`.
 

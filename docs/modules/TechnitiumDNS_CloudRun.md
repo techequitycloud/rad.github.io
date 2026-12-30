@@ -69,7 +69,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have custom zone configuration you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have custom zone configuration you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -123,6 +123,16 @@ its own:
   deploying this module.
 
 ---
+
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files in the bucket. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 4 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -340,6 +350,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

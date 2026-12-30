@@ -68,11 +68,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised WordPress and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised WordPress and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -115,7 +115,7 @@ WordPress runs as a PHP/Apache web workload. The deployment wires together a foc
 | Database | Cloud SQL for MySQL 8.0 | Required — WordPress does not support PostgreSQL |
 | Shared files | Filestore (NFS) | `wp-content` directory (uploads, plugins, themes) shared across all replicas |
 | Object storage | Cloud Storage | A dedicated `wp-uploads` media bucket |
-| Cache | Redis | Optional object cache; enabled by default to reduce database load |
+| Cache | Redis | Endpoint supplied by default; used only after you install an object-cache plugin |
 | Secrets | Secret Manager | Auto-generated database password and eight WordPress authentication keys and salts |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
@@ -123,8 +123,12 @@ WordPress runs as a PHP/Apache web workload. The deployment wires together a foc
 
 - **MySQL 8.0 is mandatory.** The database engine is fixed; selecting PostgreSQL or `NONE` breaks startup.
 - **NFS is required for a functional site.** WordPress stores uploaded media, installed plugins, and active themes under `wp-content/`. Without a shared NFS volume, each pod has an isolated and ephemeral `wp-content` — plugins are lost on restart and replicas serve different versions of the site.
+- **Upgrade WordPress with `application_version`, not from its admin page.** WordPress core lives on the container's own disk; only `wp-content` is on the shared volume. A core update made inside WordPress would be undone by the next restart, while its database stays upgraded. The module therefore turns core updates off inside WordPress, automatic and manual, and says so on **Dashboard → Updates**. Plugin, theme and translation updates still work there and are kept.
+- **You are responsible for security releases of WordPress itself.** They no longer install by themselves. When [wordpress.org](https://wordpress.org/news/category/releases/) announces one, set `application_version` to that exact release (for example `7.2`) and apply; the image is rebuilt and the site restarts on it. Never set an older release than the one the site already ran. To go back to WordPress's own update behaviour, set `WORDPRESS_ALLOW_CORE_UPDATES = "true"` in `environment_variables`, knowing that updates then last only until the next restart.
+- **Redis: keep it reachable once a cache plugin is enabled.** With *Redis Object Cache* enabled, WordPress shows an error page if Redis cannot be reached. Disable the cache in the plugin, or delete `wp-content/object-cache.php`, before removing Redis. Keys are prefixed per installation and *Flush Cache* clears only this site's keys, so sites and other applications can share one Redis. Other object-cache plugins were not tested and may clear all of it.
+- **The database upgrade is WordPress's own step.** After a new release is deployed, WordPress upgrades its tables when an administrator next opens `/wp-admin` and confirms *Update WordPress Database*. The `db-init` job only creates the database and user.
 - **Eight WordPress authentication keys and salts are auto-generated** and stored in Secret Manager; you never set them in plain text.
-- **Redis object cache is enabled by default.** Reduces database load by caching the results of expensive queries. Requires a Redis host to be reachable (defaults to the NFS server IP when `redis_host` is left empty).
+- **A Redis endpoint is configured by default, but caching needs a plugin.** Install and enable an object-cache plugin to use it. Requires a Redis host to be reachable (defaults to the NFS server IP when `redis_host` is left empty).
 - **Session affinity is `ClientIP`.** WordPress uses PHP sessions for the admin panel; requests from a browser must be pinned to one pod.
 - **The startup probe is TCP, not HTTP.** WordPress may not yet respond to HTTP requests during database initialisation on first boot; a TCP probe only checks that Apache's port is open.
 
@@ -160,8 +164,8 @@ WordPress stores all site data (posts, users, settings, comments) in a managed C
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are all surfaced in the [Outputs](#5-outputs). For the connection model, automated backups, and password rotation, see [App_GKE](App_GKE.md).
@@ -173,7 +177,7 @@ WordPress's `wp-content` directory is mapped onto a **Filestore (NFS)** share mo
 - **Console:** Filestore → Instances for the NFS share; Cloud Storage → Buckets for the media bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/          # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -190,12 +194,13 @@ See [App_GKE](App_GKE.md) for NFS provisioning, GCS Fuse, and CMEK options.
 
 ### D. Redis object cache
 
-Redis backs WordPress's object cache via the **WP Redis** plugin, storing the results of expensive database queries in memory and dramatically reducing page load times and database load on busy sites. When `redis_host` is left empty and NFS is enabled, the NFS server IP is used as the Redis endpoint (the default shared deployment model).
+The module supplies a Redis endpoint (`WP_REDIS_HOST`, `WP_REDIS_PORT`) and the PHP `redis` extension, but **WordPress caches nothing in Redis until you install and enable an object-cache plugin**, for example *Redis Object Cache*. When `redis_host` is left empty and NFS is enabled, the NFS server IP is used as the Redis endpoint (the default shared deployment model).
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # From inside a WordPress pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -224,7 +229,7 @@ By default the workload is exposed through an external Cloud Load Balancing IP. 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -259,6 +264,38 @@ Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
   kubectl get jobs -n "$NAMESPACE" --sort-by=.metadata.creationTimestamp
   ```
 
+### After a restore into a new site: pictures and links in old posts
+
+Without a domain of your own, a new site has a new address. The restored site itself uses it, but
+WordPress stores complete addresses inside posts, so the pictures and links in posts written before the
+restore still point to the **old** site. Everything looks right as long as the old site runs. On the day it
+is deleted, those pictures disappear, although the files are on the new site too. With your own domain, set
+on the new site, nothing has to be done.
+
+Before you delete the old site:
+
+1. Take a backup of the new site.
+2. In its admin pages, add the plugin **Better Search Replace** and activate it.
+3. Open **Tools → Better Search Replace**. Search for the old address, for example
+   `https://OLD-ADDRESS`, and replace it with the new one, both without a slash at the end. Select all tables.
+4. Run it once with **Run as dry run** ticked and look at the number of places found, then without.
+5. Open a few old posts and look where their pictures come from.
+
+Do not replace the address with plain SQL: WordPress keeps some settings as lists that contain the length of
+each text, and such a list is lost when the length changes. The plugin rewrites them correctly.
+
+### Setting up a new site: the setup password
+
+WordPress has no administrator until someone completes its setup page, and whoever does that owns the site. So this module asks
+for a **setup password** first. You need it once:
+
+1. Read the secret that the output `setup_password_secret` names (it ends in `-setup-password`), for example in the Google Cloud
+   console under **Secret Manager**.
+2. Open `/wp-admin/install.php` on your site, enter the setup password, and choose your own administrator name and password.
+
+Sites that are already set up need nothing and notice nothing. The page also asks for the password if the database is empty for a
+moment, for example during a restore. This protection is part of the image this module builds; an image of your own does not have it.
+
 ---
 
 ## 4. Configuration Variables
@@ -287,7 +324,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `application_name` | `wordpress` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Wordpress` | Friendly name shown in the Console. |
 | `application_description` | `Wordpress CMS on GKE` | Workload description annotation. |
-| `application_version` | `latest` | WordPress image version tag passed as `APP_VERSION` build argument. Use a pinned version (e.g. `6.7.1`) in production for reproducible builds. |
+| `application_version` | `latest` | WordPress release to build. `latest` installs the release this module is tested with (7.2); set an exact version (e.g. `7.2`) to choose your own. |
 | `php_memory_limit` | `512M` | PHP `memory_limit` baked into the container image at build time. Increase for heavy plugin workloads (e.g. WooCommerce, Elementor). |
 | `upload_max_filesize` | `64M` | Maximum size of a single file upload. Must be ≤ `post_max_size`. |
 | `post_max_size` | `64M` | Maximum size of all POST data in a single HTTP request. Must be ≥ `upload_max_filesize`. |
@@ -319,7 +356,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing required for WordPress PHP sessions in the admin panel. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -358,7 +395,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Supplying a non-empty list replaces the default entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Recurring scheduled tasks. Use to replace `wp-cron` with a dedicated schedule for reliable WordPress cron execution. |
 
 ### Group 12 — CI/CD & GitHub Integration
@@ -372,7 +409,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Shared Filestore volume for WordPress `wp-content` (keep enabled). |
-| `nfs_mount_path` | `/var/www/html/wp-content` | Mount path inside the container. The startup script symlinks `wp-content` here. |
+| `nfs_mount_path` | `/var/www/html/wp-content` | Mount path inside the container. WordPress reads and writes `wp-content` here directly. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -431,7 +468,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of WordPress. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -466,6 +506,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
+| `setup_password_secret` | Secret with the setup password, needed once to set up a new site. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
@@ -495,8 +536,8 @@ These values are returned on a successful deployment and are the quickest way to
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all WordPress data. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` in the GCS bucket fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
-| `container_image_source` | `custom` | High | The custom WordPress image wires the NFS symlink and Cloud SQL socket. Using `prebuilt` with the vanilla WordPress image breaks Cloud SQL socket connectivity. |
-| `nfs_mount_path` | `/mnt/nfs` (do not change after deploy) | High | The startup script symlinks `wp-content` to this path; changing it after initial deployment breaks the symlink. |
+| `container_image_source` | `custom` | High | The custom WordPress image wires the Cloud SQL socket, database settings and PHP limits. Using `prebuilt` with the vanilla WordPress image breaks Cloud SQL socket connectivity. |
+| `nfs_mount_path` | `/var/www/html/wp-content` (do not change) | High | The share is mounted directly over `wp-content`. Any other path leaves uploads, plugins and themes on the container's own disk, and they are lost on restart. |
 | `memory_limit` | `2Gi` | High | WordPress with popular plugins (WooCommerce, Elementor) requires at least 2 GiB; insufficient memory causes PHP fatal errors. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, admin users are logged out on every request that lands on a different pod. |
 | `enable_redis` | `true` | Medium | With multiple replicas, isolated per-pod in-memory caches cause redundant database queries. |

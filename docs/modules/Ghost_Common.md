@@ -62,7 +62,8 @@ Ghost requires **MySQL 8.0**; the engine is fixed at `MYSQL_8_0` inside `Ghost_C
 The job runs on every apply (`execute_on_apply = true`) and is idempotent. Inspect the database directly:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -76,6 +77,8 @@ The instance, database, and user names are in the platform deployment outputs.
 - **Database client** — `database__client = "mysql"` is injected via the entrypoint. Without it Ghost silently uses SQLite, even when all other database connection variables are present.
 - **Migrations on start** — Ghost runs its database migrations automatically on each startup, so version upgrades apply schema changes without a manual step.
 - **URL awareness** — the entrypoint discovers and exports the service URL at startup so Ghost generates correct absolute links in newsletters and admin navigation. This is essential when using custom domains or Cloud Run's dynamic `run.app` URL.
+- **The owner** — Ghost has no owner on a new site, and whoever completed its setup first owned it. The job `ghost-first-owner` now completes the setup with `admin_email` and a generated password (Secret Manager) before the site is public, and the site does not start while it has no owner. A site that has an owner is not changed, and the running site never receives the password.
+- **Sign-in code by e-mail** — switched off by the entrypoint while no mail server is set, because Ghost could not send it and the sign-in would fail; on again as soon as `SMTP_HOST` is set.
 - **SMTP pre-population** — the calling Application Module pre-populates `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, and `EMAIL_FROM` as default environment variables. Set real SMTP values before inviting members — without a working SMTP configuration, Ghost cannot send sign-up confirmations, password resets, or newsletters.
 
 ---

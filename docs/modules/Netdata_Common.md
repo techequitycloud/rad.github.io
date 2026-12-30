@@ -31,12 +31,12 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by Netdata_Common | Where it surfaces |
 |---|---|---|
 | Container image | Thin wrapper `FROM netdata/netdata:<version>` built via Cloud Build (Kaniko) and mirrored into **Artifact Registry** | `container_image` output of the platform deployment |
-| Image version pinning | App-specific `NETDATA_VERSION` build arg (defaults to `v2.2.6` when `application_version = "latest"`) | Build config |
+| Image version pinning | App-specific `NETDATA_VERSION` build arg (defaults to `v2.13.1` when `application_version = "latest"`) | Build config |
 | Database engine | **None** — `database_type = "NONE"`; Netdata keeps metrics in its own on-disk dbengine | §Database in the platform guides |
 | Database bootstrap | **None** — no `db-init` job is injected; only user-supplied `initialization_jobs` run | `initialization_jobs` output |
 | Object storage | Declares one **Cloud Storage** data bucket (suffix `storage`) that persists `/var/lib/netdata` on Cloud Run | `storage_buckets` output |
 | Persistence volume | Mounts the storage bucket as a **GCS FUSE** volume at `/var/lib/netdata` (`enable_gcs_storage_volume`), toggled off on GKE when a block PVC is used | §Persistence |
-| Optional admin credential | When `enable_admin_password = true`, generates a 32-char password in **Secret Manager** and injects it as `NETDATA_ADMIN_PASSWORD` | `secret_ids` / `secret_values` outputs |
+| Login of the dashboard | When `enable_admin_password = true` (the default), generates a 32-char password in **Secret Manager** and injects it as `NETDATA_ADMIN_PASSWORD`; a proxy in the image asks for it | `secret_ids` / `secret_values` outputs |
 | Core settings | Sets `NETDATA_LISTENER_PORT = "19999"` (matches `container_port`) | Application behaviour |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/v1/info` | §Observability in the platform guides |
 
@@ -50,14 +50,14 @@ Artifact Registry (avoiding a runtime pull from Docker Hub). The `Dockerfile` is
 thin wrapper:
 
 ```dockerfile
-ARG NETDATA_VERSION=v2.2.6
+ARG NETDATA_VERSION=v2.13.1
 FROM netdata/netdata:${NETDATA_VERSION}
 ```
 
 - **`image_source = "custom"`** with `container_build_config.enabled = true`.
 - **`NETDATA_VERSION` is an app-specific build arg**, deliberately *not* the generic
   `APP_VERSION` the Foundation injects. When `application_version = "latest"` the
-  wrapper pins `v2.2.6` (a real tag) rather than a non-existent `netdata:latest`
+  wrapper pins `v2.13.1` (a real tag) rather than a non-existent `netdata:latest`
   wrapper build; any explicit `application_version` is honoured verbatim.
 - No custom entrypoint is layered on — the upstream image's own entrypoint starts
   the agent.
@@ -88,18 +88,18 @@ Netdata does **not** use Cloud SQL, MySQL, PostgreSQL, or any managed database:
 
 ## 4. Persistence and object storage
 
-Netdata persists its metrics database (dbengine), alarm log, and health state under
-**`/var/lib/netdata`**; `/var/cache/netdata` holds the ephemeral round-robin cache.
-How `/var/lib/netdata` is backed differs by platform, and this layer wires both:
+Netdata persists its metrics database (dbengine) and alarm log under **`/var/cache/netdata`**, and
+its identity, alert silencers and the settings made in its web page under **`/var/lib/netdata`**.
+How they are backed differs by platform, and this layer wires both:
 
 - **Cloud Run** — the declared Cloud Storage bucket is mounted as a **GCS FUSE**
   volume at `/var/lib/netdata` (`enable_gcs_storage_volume = true`). One data bucket
   is declared in the `storage_buckets` output (suffix `storage`, `STANDARD` class,
   `force_destroy = true`, `public_access_prevention = enforced`). Its location is
   left empty so the Foundation places it in the auto-discovered deployment region.
-- **GKE** — a per-pod **block PVC** (StatefulSet) is mounted at the same
-  `/var/lib/netdata`; the wrapper sets `enable_gcs_storage_volume = false` in that
-  case to avoid a double-mount at the same path. Block storage is required on GKE
+- **GKE** — a per-pod **block PVC** (StatefulSet) is mounted at
+  `/var/cache/netdata`, and the start script keeps `/var/lib/netdata` on it too; the wrapper
+  sets `enable_gcs_storage_volume = false` in that case. Block storage is required on GKE
   because GCS FUSE cannot provide the filesystem semantics Netdata's SQLite/dbengine
   files need.
 
@@ -111,25 +111,23 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~netdata"
 
 ---
 
-## 5. Optional admin password in Secret Manager
+## 5. The login of the dashboard
 
-Netdata's local dashboard is **unauthenticated by default**. When
-`enable_admin_password = true`, this layer:
+Netdata itself has no login. With `enable_admin_password = true` (the default), this layer:
 
 1. Generates a **32-character** random password (`random_password`, no special
    characters),
 2. Stores it in Secret Manager as
    `secret-<wrapper_prefix>-netdata-admin-password`,
 3. Injects it into the container as the **`NETDATA_ADMIN_PASSWORD`** environment
-   variable so an operator-side auth layer (a reverse proxy doing basic-auth, or a
-   Netdata Cloud claim flow) can reference a stable, secret-backed credential
-   instead of a hand-managed one.
+   variable. The proxy in the module's image (`scripts/rad-auth-entrypoint.sh`) then asks every visitor for
+   the user `admin` and this password, except on `/api/v1/info`, which the health checks need.
 
 The injection path differs by platform: **Cloud Run** injects it via the Foundation's
 `module_secret_env_vars` (Secret Manager → secret env), while **GKE** injects it via
 `explicit_secret_values` (a native Kubernetes Secret) so both variants deliver the
-same raw value. When `enable_admin_password = false`, no secret is created and the
-`secret_ids` output is empty.
+same raw value. When `enable_admin_password = false`, no secret is created, the
+`secret_ids` output is empty and the dashboard is open to everybody who reaches it.
 
 Retrieve it after deployment:
 

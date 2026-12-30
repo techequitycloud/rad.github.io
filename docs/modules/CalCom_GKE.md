@@ -93,11 +93,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -166,6 +167,28 @@ Google Cloud services:
   giving Cal.com a loopback `127.0.0.1` PostgreSQL endpoint with plaintext (the proxy
   terminates mTLS).
 - **Redis is disabled by default.** Enable it only for cache / rate-limit backing.
+- **The administrator is created for you.** On a new site the `cal-prepare` job creates the account from `admin_email` with a generated
+  password before the site is public. Read the password from the secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Cal.com afterwards if you like; the module never resets it.
+  Cal.com opens its admin pages only after you turn on two-factor authentication (**Settings → Security**) and sign in again.
+- **Visitors cannot register.** A new site refuses sign-up; the administrator invites people. Without this anybody who
+  finds the address could make an account and publish booking pages on your site. To open registration, add
+  `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` to `environment_variables`. A site you already use is closed in the same way at its
+  next update; the accounts that exist stay.
+- **Reminders and workflow e-mails.** Two scheduled jobs call Cal.com's timed work: one every 5 minutes (reminders, workflow
+  e-mails, scheduled webhooks, the task queue) and one a day (clean-up). A reminder therefore goes out up to 5 minutes late.
+  They need working mail settings: `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD` and
+  `EMAIL_FROM` in `environment_variables`. The older names `EMAIL_SMTP_*` and `EMAIL_EMAIL_FROM` are still accepted.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your accounts and passwords stay. Before this version anybody could claim a new site, so look under **Settings → Admin → Users** for
+  accounts you do not know.
+- **The setup page never opens to the public.** Cal.com does not start while the site has no users. The reason is in the log.
+  Restore the database from a backup, then deploy again.
 
 ---
 
@@ -208,8 +231,8 @@ Cal.com applies its schema via Prisma on boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -239,6 +262,7 @@ is true, the NFS server VM's IP is used as the Redis endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm env injected into the running pod:
@@ -273,7 +297,7 @@ Cal.com's generated booking/OAuth links are correct.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -315,10 +339,9 @@ Monitoring. Optional uptime checks and alert policies are available.
   ```
   Or set `environment_variables`/`webapp_url` in the module configuration before
   deploying.
-- **First-run setup.** Open the external URL and complete the Cal.com onboarding to
-  create the initial administrator/owner account, then configure at least one connected
-  calendar. Self-hosted Cal.com allows self-service sign-up by default — restrict it
-  (or front the service with IAP) if the instance should not be public.
+- **First-run setup.** Open the external URL, sign in as the administrator (see section 1), complete the
+  onboarding and configure at least one connected calendar. Visitors cannot register;
+  the administrator invites people (see section 1).
 - **Health path.** The startup probe targets `/` (a 307 redirect, which the kubelet
   accepts); the liveness probe targets `/api/auth/providers`, which returns a literal 200.
   The liveness probe is mirrored into the Gateway health check, which requires 200, so
@@ -349,7 +372,8 @@ All other inputs follow standard App_GKE behaviour.
 |---|---|---|
 | `application_name` | `calcom` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Cal.com` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Cal.com image tag (sets `CALCOM_VERSION`); pin to a specific release in production. |
+| `application_version` | `latest` | Cal.com release to run, as an exact tag of its image. `latest` means the tested release `v6.2.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 | `webapp_url` | `""` | Public URL for `NEXT_PUBLIC_WEBAPP_URL`/`NEXTAUTH_URL`. Empty → the runtime cluster URL; set to the LoadBalancer/custom-domain address once known. |
 
 All other inputs follow standard App_GKE behaviour.
@@ -365,7 +389,7 @@ All other inputs follow standard App_GKE behaviour.
 | `min_instance_count` | `0` | Minimum replicas. |
 | `max_instance_count` | `3` | Maximum replicas. |
 | `enable_cloudsql_volume` | `true` | Auth Proxy sidecar for socket/loopback connections. Keep `true` for PostgreSQL connectivity. |
-| `enable_image_mirroring` | `true` | Mirror the Cal.com image into Artifact Registry before deployment. |
+| `enable_image_mirroring` | `true` | Mirror the Cal.com image into Artifact Registry before deployment. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -422,8 +446,8 @@ All other inputs follow standard App_GKE behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `calcom` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `calcom` | Application database user. Immutable after first deploy. |
+| `db_name` | `calcom` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `calcom` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Fixed to PostgreSQL 15; other engines are unsupported. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_postgres_extensions` | `true` | **GKE-only default** — overrides `CalCom_Common`'s own off-by-default. Triggers `App_GKE`'s privileged `<service>-db-extensions` Kubernetes Job. |
@@ -451,6 +475,9 @@ All other inputs follow standard App_GKE behaviour.
 
 All other inputs follow standard App_GKE behaviour.
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ### Group 22 — VPC Service Controls & Audit Logging
 
 | Variable | Default | Description |
@@ -459,6 +486,8 @@ All other inputs follow standard App_GKE behaviour.
 | `enable_audit_logging` | `false` | Detailed Cloud Audit Logs. |
 
 All other inputs follow standard App_GKE behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `CALENDSO_ENCRYPTION_KEY`: the credentials of connected calendars and apps and the two-factor secrets of the users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -475,6 +504,7 @@ and explore the running resources.
 | `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach Cal.com. |
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
@@ -507,7 +537,7 @@ and explore the running resources.
 |---|---|---|---|
 | `CALENDSO_ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all stored calendar/OAuth credentials undecryptable — every integration must be re-authorised. |
 | `NEXTAUTH_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | Cal.com's Prisma schema targets PostgreSQL only; any other engine breaks startup. |
 | `webapp_url` | External LoadBalancer / domain URL | Critical | A wrong or unset URL is baked into every booking/OAuth link; the image's `localhost:3000` default makes the server refuse to boot. |
 | `enable_redis` + `redis_host`/`enable_nfs` | consistent pair | High | Redis on with no host and no NFS fails a plan-time precondition — `REDIS_URL` would be empty and Cal.com cannot connect. |
@@ -516,7 +546,7 @@ and explore the running resources.
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar provides the PostgreSQL loopback endpoint; disabling it with a real DB is blocked by a plan-time guard. |
 | `enable_postgres_extensions` / `postgres_extensions` | `true` / `["vector", "uuid-ossp"]` | High | GKE defaults these on (unlike `CalCom_Common`'s own off default and unlike `CalCom_CloudRun`, which doesn't forward them at all) so the privileged `db-extensions` job pre-creates `vector` — without it, Cal.com's own unprivileged `CREATE EXTENSION IF NOT EXISTS` hits a permission-denied error on Cloud SQL. |
 | `enable_iap` | only for private instances | High | IAP blocks all unauthenticated requests — including embeds and public booking pages. |
-| Open sign-up | disable for private instances | High | Self-hosted Cal.com allows self-service sign-up; leaving it open lets anyone with the URL create an account. |
+| `NEXT_PUBLIC_DISABLE_SIGNUP` | `"true"` (default) | High | With `"false"`, anyone with the URL can create an account. |
 | `min_instance_count` ≤ `max_instance_count` | keep ordered | Medium | A conflicting HPA range fails a plan-time precondition. |
 | `startup_probe` timing | keep the generous default | Medium | Too tight a window fails the probe during first-boot Prisma migrations, wedging the rollout. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

@@ -24,7 +24,7 @@ platform guides ([Emby_GKE](Emby_GKE.md),
 
 | Area | Provided by Emby_Common | Where it surfaces |
 |---|---|---|
-| Authentication | **No mandatory generated secrets** — the admin account is created through Emby's first-run setup wizard | Emby web UI on first access |
+| Authentication | Generates the password of the first administrator, `admin`, and stores it in **Secret Manager**; the container creates the account before a new site is reachable | `admin_password_secret` output of the platform deployment |
 | Optional API key | When `enable_api_key = true`, generates a 32-char random API key and stores it in **Secret Manager**, injected as `EMBY_API_KEY` | Injected automatically; retrieve via Secret Manager (see below) |
 | Container image | Thin-wraps the official `emby/embyserver` image so the foundation can mirror it into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | **None** — Emby uses internal SQLite databases under `/config` (`database_type = "NONE"`) | §Database in the platform guides |
@@ -37,10 +37,11 @@ platform guides ([Emby_GKE](Emby_GKE.md),
 
 ## 2. Secrets in Secret Manager
 
-Emby has **no mandatory generated secrets**. Unlike database-backed
-applications, it does not use an encryption key or a JWT signing secret —
-authentication is configured entirely through the **first-run setup wizard**, where
-you create the administrator account on first access to the web UI.
+The layer always generates one secret: the password of the first administrator, `admin`,
+stored as `secret-<prefix>-<app>-admin-password`. The container reads it only while the site
+has no administrator. Changing the secret later does not change the password in Emby, and a
+password changed in Emby is not written back. An existing site keeps its accounts and
+passwords. Emby uses no encryption key and no JWT signing secret.
 
 The **only optional secret** is an API key, gated behind `enable_api_key`
 (default `false`):
@@ -49,8 +50,7 @@ The **only optional secret** is an API key, gated behind `enable_api_key`
   in Secret Manager under the name `secret-<prefix>-<app>-api-key` (for example
   `secret-<prefix>-emby-api-key`), and injected into the container as `EMBY_API_KEY`
   via the foundation's `module_secret_env_vars` mechanism on both Cloud Run and GKE.
-- When `enable_api_key = false` (the default), no secret is created and the module's
-  secret map is empty.
+- When `enable_api_key = false` (the default), no API key secret is created.
 
 **Note.** Emby itself has no documented env var that consumes `EMBY_API_KEY` at boot
 — like Jellyfin (the module this one was cloned from), Emby's own API keys are
@@ -97,26 +97,26 @@ you need custom data loading or migration tasks, you can supply your own
 
 ## 4. Container image and entrypoint
 
-Emby uses a **thin-wrapper Dockerfile** — it does not add a custom entrypoint
-script and runs the upstream image's own entrypoint (s6-overlay-based) unchanged:
+Emby uses a **thin-wrapper Dockerfile** on top of the official image. It adds one
+entrypoint script, which creates the administrator of a new site and then runs the upstream
+image's own command (s6-overlay-based):
 
 ```dockerfile
 ARG EMBY_VERSION=4.10.0.15
 FROM emby/embyserver:${EMBY_VERSION}
 ```
 
-- **`image_source = "custom"`** — this is set purely so the foundation
-  builds/mirrors the image into Artifact Registry; there is no application code
-  layered on top.
+- **`image_source = "custom"`** — the foundation builds the image with Cloud Build into
+  Artifact Registry. The build adds only `entrypoint.sh` and `admin-first.sh`.
 - **App-specific build ARG** — the Dockerfile reads `EMBY_VERSION`, **not** the
   generic `APP_VERSION` that the foundation injects (and would force to `latest`).
   When `application_version = "latest"` the Common layer pins the build to
   `4.10.0.15`; otherwise it passes the requested version straight through.
-- **No entrypoint translation** — because Emby needs no database wiring or URL
-  rewriting at boot, the upstream image's default startup is used as-is. A local
+- **No configuration translation** — Emby needs no database wiring or URL rewriting at
+  boot. A local
   `docker build` + `docker run` verification confirmed the image boots cleanly with
   only `EMBY_CONFIG_DIR` set, reaches Emby Server's own startup logic, and serves
-  a 302 redirect to the setup wizard on `/`.
+  a 302 redirect on `/`.
 
 ---
 
@@ -131,8 +131,7 @@ first boot and write its state to the persistent volume:
 - **Container port `8096`** — Emby serves HTTP on port 8096 by default, matching
   the module's `container_port`.
 - **No telemetry, queue, or execution-mode settings** — there is nothing further to
-  configure at boot; the rest of setup (admin account, libraries) happens through the
-  web UI's first-run wizard.
+  configure at boot; the administrator adds the libraries in the web UI.
 
 Platform-specific mounting of `/config`:
 
@@ -149,13 +148,13 @@ Both the startup and liveness probes are **TCP** checks against port 8096, not H
 Unlike Jellyfin (the clone source, which documents an unauthenticated `/health`
 endpoint returning `200`), Emby has **no confirmed, documented unauthenticated HTTP
 health endpoint** — a live container test found `/health` returns `404`, while `/`
-responds with a `302` redirect to the setup wizard, confirming the server is
+responds with a `302` redirect to the web UI, confirming the server is
 listening but ruling out an HTTP path as the probe target. TCP passes as soon as
 Emby's listener binds the port, independent of any specific path or auth behavior
 that has not been verified upstream.
 
 - **Startup probe** — TCP port 8096, `initial_delay = 15s`, `timeout = 5s`,
-  `period = 10s`, `failure_threshold = 10`.
+  `period = 10s`, `failure_threshold = 55`.
 - **Liveness probe** — TCP port 8096, `initial_delay = 30s`, `timeout = 5s`,
   `period = 30s`, `failure_threshold = 3`.
 
@@ -189,7 +188,7 @@ draws the tight regional `SSD_TOTAL_GB` quota — and scaling the app to zero do
 **not** release the PVC, so a campaign of stateful modules can exhaust that quota.
 Emby is exactly the media/SQLite case this affects: it doesn't need SSD IOPS,
 so on a quota-constrained project override to HDD with
-`-var stateful_pvc_storage_class=standard` (`pd-standard`, drawing the much larger
+`-var stateful_pvc_storage_class=rad-hdd-rwo` (`pd-standard`, drawing the much larger
 `DISKS_TOTAL_GB` quota instead) — still a real block device, so it preserves the
 SQLite write-locking integrity the block PVC exists for.
 

@@ -66,7 +66,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised your content types or uploaded assets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised your content types or uploaded assets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -96,7 +96,7 @@ focused set of Google Cloud services:
 | Shared files | Filestore (NFS) | Media uploads shared across all instances (gen2 required) |
 | Object storage | Cloud Storage | A dedicated uploads bucket (`strapi-uploads` suffix) |
 | Cache (optional) | Redis / Memorystore | Optional; disabled by default |
-| Secrets | Secret Manager | Five auto-generated cryptographic secrets plus the database password |
+| Secrets | Secret Manager | Six auto-generated cryptographic secrets plus the database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -104,10 +104,14 @@ focused set of Google Cloud services:
 - **PostgreSQL is required.** Strapi's data layer is wired to PostgreSQL; MySQL and
   `NONE` break startup.
 - **A custom container image is built via Cloud Build.** `container_image_source`
-  defaults to `"custom"` — the module builds a production-ready two-stage Node.js 20
+  defaults to `"custom"` — the module builds a production-ready two-stage Node.js 24
   image on every version increment.
-- **Five cryptographic secrets are auto-generated.** `JWT_SECRET`, `ADMIN_JWT_SECRET`,
-  `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`, and `APP_KEYS` are generated and stored in
+- **The first administrator exists before the site is public.** Strapi creates the super admin
+  `admin@example.com`, with a generated password in Secret Manager, before it accepts visitors. The
+  output `admin_password_secret` names the secret. An existing administrator is never changed. On a
+  site that was once open without an administrator, check the user list for unknown accounts.
+- **Six cryptographic secrets are auto-generated.** `JWT_SECRET`, `ADMIN_JWT_SECRET`,
+  `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, and `APP_KEYS` are generated and stored in
   Secret Manager on first deploy and must never change after that.
 - **NFS is enabled by default.** Strapi stores uploaded media under `/uploads`.
   Without a shared NFS volume (gen2 required), media is lost between instances.
@@ -122,6 +126,15 @@ focused set of Google Cloud services:
   first request.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -158,7 +171,8 @@ initialization Cloud Run Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -175,7 +189,7 @@ as the Strapi GCS upload provider.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<uploads-bucket>/        # bucket name is in the Outputs
   ```
@@ -184,9 +198,10 @@ See [App_CloudRun](App_CloudRun.md) for the NFS mount, GCS Fuse, and CMEK.
 
 ### D. Secret Manager
 
-Five Strapi cryptographic secrets are generated on first deploy and stored in Secret
+Six Strapi cryptographic secrets are generated on first deploy and stored in Secret
 Manager: `JWT_SECRET`, `ADMIN_JWT_SECRET`, `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`,
-and `APP_KEYS` (four comma-joined keys). The database password is also stored here.
+`ENCRYPTION_KEY`, and `APP_KEYS` (four comma-joined keys). The database password and the first
+administrator's password are also stored here.
 All secrets are injected into the service at runtime.
 
 - **Console:** Security → Secret Manager.
@@ -201,13 +216,15 @@ See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
 ### E. Redis cache (optional)
 
 When `enable_redis = true`, Redis is used as a session store and REST API response
-cache via the `strapi-plugin-redis` and `strapi-plugin-rest-cache` plugins. When
+cache via the `@strapi-community` Redis and REST cache plugins. Nothing is cached until you list
+content types in `REST_CACHE_CONTENT_TYPES`. When
 `redis_host` is left null and NFS is enabled, the NFS host IP is used as the Redis
 endpoint at runtime.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -252,14 +269,24 @@ Monitoring, with optional uptime checks and alert policies.
 - **Email delivery (optional).** If `SMTP_HOST` is set in `environment_variables`,
   `config/plugins.js` automatically enables the `nodemailer` email provider for
   Strapi notifications. Set `SMTP_PASSWORD` via `secret_environment_variables`.
+- **Updating from Strapi 4 needs your permission.** Earlier versions of this module
+  installed Strapi 4.24.2, even though the version setting said `5.0.0`. Moving to
+  Strapi 5 changes the database permanently. The `db-init` job therefore stops the
+  update, before the running site is replaced, until you set
+  `allow_strapi_4_upgrade = true`. Take a database backup first: it is the only way
+  back to Strapi 4. Strapi 5 also changes the format of API responses, so check any
+  front end that reads the API.
+- **Uploaded files are private by default.** Links to uploaded files return 403 to
+  visitors. Set `public_uploads = true` to let anyone with a link open a file.
+  Listing the bucket stays denied. After you turn it off again, a recently opened file
+  can stay available for up to an hour from Google's cache.
 - **Health probe.** Both startup and liveness probes target `/_health` via HTTP —
-  Strapi's dedicated health endpoint that returns 200 only when the application and
-  database connection are ready. The startup probe (`startup_probe` — the value
-  actually applied; `startup_probe_config` is a separate, inert variable) allows up
-  to ~90 seconds (60s initial delay + 3 × 10-second period) for first-boot
-  initialisation.
-- **Cryptographic secrets are immutable after first deploy.** All five auto-generated
-  secrets sign active sessions and API tokens. Regenerating any of them immediately
+  Strapi's own health endpoint, which answers 204 once Strapi has started. The startup
+  probe (`startup_probe`; `startup_probe_config` is a separate setting with no effect)
+  checks every 5 seconds from the start and allows up to 240 seconds. Keep its initial
+  delay at 0: visitors wait for the whole delay when the service starts from zero.
+- **Cryptographic secrets are immutable after first deploy.** The six auto-generated
+  secrets sign sessions, hash API tokens and encrypt stored tokens. Regenerating any of them immediately
   invalidates all active sessions and tokens.
 - **Admin login.** There is no default admin user; Strapi's first-run wizard creates
   the initial administrator on first browser visit to the admin panel.
@@ -294,7 +321,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `strapi` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Strapi CMS` | Friendly name shown in the Console. |
 | `application_description` | `Strapi CMS on Cloud Run` | Service description. |
-| `application_version` | `5.0.0` | Image tag; increment to trigger a new Cloud Build run and revision. Does **not** select the Strapi package version — `@strapi/strapi` is pinned in `Strapi_Common/scripts/package.json` (currently `4.24.2`) and this variable has no effect on it. |
+| `application_version` | `latest` | Strapi 5 release to install. `latest`, and the older saved value `5.0.0`, install the release this module was tested with (`5.68.0`). Any other `5.x.y` installs that release. A site still on Strapi 4 is not updated until `allow_strapi_4_upgrade` is `true`. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -308,6 +335,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `2000m` | CPU per instance. |
 | `memory_limit` | `2Gi` | Memory per instance; Strapi needs headroom for Node.js and admin panel. |
 | `min_instance_count` | `0` | Minimum instances (0 = scale-to-zero). Set to `1` to eliminate cold starts. |
+| `cpu_always_allocated` | `false` | Request-based billing. Strapi sends webhooks and the administrator's password mail after it has answered, so they can be late, by about a minute in a test with another app (Rallly). Set `true` if you need them at once: the site still sleeps when idle, but you then pay for the whole time the container is up (at the default size about US$0.14 an hour, list price in us-central1, December 2026). |
 | `max_instance_count` | `1` | Maximum instances; increase after validating NFS shared state. |
 | `container_port` | `1337` | Port the Cloud Run service routes traffic to (Cloud Run default). |
 | `execution_environment` | `gen2` | gen2 is required for NFS mounts. |
@@ -341,6 +369,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Note: this module uses `backup_file` (not `backup_uri`). |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `ENCRYPTION_KEY`: the API tokens Strapi keeps encrypted so that it can show them again; `API_TOKEN_SALT`: the hashes of the Strapi API tokens (under another salt no API token is accepted); `TRANSFER_TOKEN_SALT`: the hashes of the Strapi transfer tokens (under another salt no transfer token is accepted). They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "...", API_TOKEN_SALT = "...", TRANSFER_TOKEN_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -353,7 +384,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. |
 
 ### Group 10 — Load Balancer, CDN & Cloud Armor
@@ -390,7 +421,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[{ name="db-init", execute_on_apply=true }]` | The built-in `db-init` job runs on every apply. Override with a non-empty list to replace it. |
+| `initialization_jobs` | `[]` | Extra setup jobs. The built-in `db-init` job always runs, unless you add your own job with that name. |
 | `cron_jobs` | `[]` | Recurring Cloud Run jobs triggered by Cloud Scheduler. |
 | `additional_services` | `[]` | Co-deployed Cloud Run services (e.g. background workers). |
 
@@ -398,7 +429,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/_health`, 60s initial delay, 3 retries | The probe actually applied. `startup_probe_config` is also declared but is superseded by this value and has no effect. |
+| `startup_probe` | HTTP `/_health`, no initial delay, every 5s, 48 retries | The probe actually applied. `startup_probe_config` is also declared but is superseded by this value and has no effect. |
 | `liveness_probe` | HTTP `/_health`, 30s initial delay, 3 retries | The probe actually applied. `health_check_config` is also declared but is superseded by this value and has no effect. |
 | `uptime_check_config` | disabled, path `/` | Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -431,6 +462,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Default `run.app` URL of the service. |
+| `admin_password_secret` | Secret Manager secret with the first password of `admin@example.com`. |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |

@@ -79,7 +79,8 @@ Vikunja itself runs its schema migrations on the **first application startup** �
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -136,10 +137,12 @@ comes up correctly on first boot:
 - **Database type** — `VIKUNJA_DATABASE_TYPE = postgres`.
 - **Public URL** — derived at runtime from the platform-injected service URL.
 - **JWT secret** — `VIKUNJA_SERVICE_JWTSECRET` injected from Secret Manager.
-- **First-run ownership** — Vikunja ships no pre-seeded admin; the **first
-  registered account becomes the owner**. After creating it, disable open
-  registration by setting `VIKUNJA_SERVICE_ENABLEREGISTRATION = "false"` via
-  `environment_variables`.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. To add people, set `registration = "open"` until they have registered, then `closed`.
 
 Platform-specific adjustments handled here:
 

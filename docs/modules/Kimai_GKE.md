@@ -90,14 +90,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Kimai's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Kimai and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Kimai's nightly backups are written
+  to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete
+  the project — even though the project itself is recoverable for 30 days. If you've
+  customised Kimai and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -140,7 +139,7 @@ delete.  [Kimai Cloud pricing](https://www.kimai.org/en/pricing). Prices change;
 
 ## 1. Overview
 
-Kimai runs as a Symfony/PHP pod (the official `kimai/kimai2:apache` image,
+Kimai runs as a Symfony/PHP pod (the official `kimai/kimai2` image,
 wrapped in a thin custom build) on GKE Autopilot. The deployment wires
 together a focused set of Google Cloud services:
 
@@ -148,7 +147,7 @@ together a focused set of Google Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | Symfony/PHP pod, 1 vCPU / 2 GiB by default; single replica by default (GKE has no scale-to-zero) |
 | Database | Cloud SQL for MySQL 8.0 | Required — `Kimai_Common` fixes the engine; PostgreSQL is not supported |
-| Object storage | Cloud Storage | A `storage` bucket, GCS-FUSE-mounted at `/opt/kimai/var/data` for uploaded invoice logos/templates and plugin data |
+| Object storage | Cloud Storage | A `storage` bucket, GCS-FUSE-mounted at `/opt/kimai/var/data` for invoices and uploaded templates |
 | Secrets | Secret Manager | Auto-generated `APP_SECRET` (Symfony signing key) and `ADMINPASS` (admin password); database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer; custom domain and reserved static IP are supported (see §4 for the defaults this module's own live deployment actually used) |
 
@@ -161,7 +160,7 @@ together a focused set of Google Cloud services:
   Kimai's single `DATABASE_URL` connection string at container startup from
   Foundation-injected secret values (see §3).
 - **`container_port = 8001`**, not port 80 — confirmed via local `docker run`
-  testing and live deployment. This is the `:apache` image variant's actual
+  testing and live deployment. This is the image's actual
   listening port.
 - **`enable_cloudsql_volume = true`** — this is the **opposite default** from
   `Kimai_CloudRun`. A Cloud SQL Auth Proxy sidecar is injected into the pod
@@ -179,10 +178,9 @@ together a focused set of Google Cloud services:
   Cloud Filestore NFS at `/var/lib/kimai`, but the real persistent storage
   path is the GCS-FUSE-mounted `storage` bucket at `/opt/kimai/var/data`.
   Nothing writes to the NFS mount. Safe to disable.
-- **No separate migrate job.** `kimai:install` (schema creation and
-  migrations) runs on every container boot, idempotently, as part of the
-  vendor's own entrypoint chain — only a single `db-init` job is needed to
-  create the database and user beforehand.
+- **No separate migrate job.** The start script installs or upgrades the tables,
+  one container at a time. If that fails, or the database is from a newer Kimai,
+  Kimai does not start. See [Kimai_Common](Kimai_Common.md).
 
 ---
 
@@ -226,7 +224,8 @@ first boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -236,8 +235,8 @@ the connection model, automated backups, and password rotation.
 ### C. Cloud Storage
 
 Two GCS buckets can exist for this deployment: a `storage` bucket provisioned
-by `Kimai_Common` and GCS-FUSE-mounted at `/opt/kimai/var/data` (uploaded
-invoice logos/templates, plugin data), and a **separate**, generic
+by `Kimai_Common` and GCS-FUSE-mounted at `/opt/kimai/var/data` (invoices and
+uploaded templates), and a **separate**, generic
 Foundation-level bucket (`storage_buckets`, defaulting to a bucket named
 `data`) that Kimai does not read or write unless you wire it up explicitly.
 
@@ -275,7 +274,7 @@ deployment was run with both set `false` — see [Outputs](#5-outputs) and §4).
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -305,8 +304,8 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   image `FROM kimai/kimai2` whose `entrypoint.sh` composes `DATABASE_URL` at
   container start from the Foundation-injected
   `DB_USER`/`DB_NAME`/`DB_PASSWORD`/`DB_IP` env vars — URL-encoding the
-  password with `php -r 'echo rawurlencode(...)'` — before handing off
-  unmodified to the vendor's own `docker-php-entrypoint /entrypoint.sh`.
+  password with `php -r 'echo rawurlencode(...)'` — before `rad-setup.php`
+  prepares the database and the official start script takes over.
 - **`DB_IP` resolves to the Auth Proxy sidecar's loopback on GKE.** The
   wrapper reads the host from `$DB_IP` (aliased via `db_host_env_var_name =
   "DB_IP"`). On GKE, with `enable_cloudsql_volume = true` (the default), this
@@ -326,11 +325,9 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   EXTERNAL_IP=$(kubectl get svc -n "$NAMESPACE" -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/en/login"   # expect 200
   ```
-- **Admin bootstrap runs on every boot, idempotently.** The vendor's own
-  entrypoint runs `kimai:user:create admin "$ADMINMAIL" ROLE_SUPER_ADMIN
-  "$ADMINPASS"` on every container start whenever `ADMINPASS` is set — a
-  no-op once the account exists. **The username is always `admin`**,
-  hardcoded by the vendor image regardless of `admin_email`'s value.
+- **The administrator is created once,** when the site has no account at all:
+  name `admin`, address `admin_email`, password from Secret Manager. Later starts
+  never create or change an account.
 - **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -359,8 +356,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `application_name` | `kimai` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Kimai` | Human-readable name shown in the Console. |
 | `application_description` | `Kimai time tracking on GKE` | Kubernetes workload description. |
-| `application_version` | `latest` | Image tag driving the `kimai/kimai2` build. `"latest"` maps to the maintained `:apache` rolling tag; any other value maps to `"<version>-apache"`. |
-| `admin_email` | `admin@example.com` | Super-admin account email, injected as `ADMINMAIL`. The account username is always `admin`, hardcoded by the vendor entrypoint. |
+| `application_version` | `latest` | Kimai version. `latest` installs 2.77.0; any release such as `2.76.0` can be given. A newer version upgrades the database at the next start; going back needs a database backup. |
+| `admin_email` | `admin@example.com` | Super-admin account email, injected as `ADMINMAIL`. The first account is named `admin`. Used only once, for a site without any account. |
 | `enable_gcs_storage_volume` | `true` | GCS-FUSE-mount the `storage` bucket at `/opt/kimai/var/data`. |
 
 ### Group 4 — Runtime & Scaling
@@ -369,7 +366,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `container_image_source` | `custom` | Builds the `DATABASE_URL`-composing wrapper image via Cloud Build — required, not optional, for this module. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | GKE has no scale-to-zero; single replica by default. |
-| `container_port` | `8001` | Kimai's `:apache` image variant listens on 8001, confirmed via local testing and live deployment. |
+| `container_port` | `8001` | Kimai's image listens on 8001, confirmed via local testing and live deployment. |
 | `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Per-pod resource limits. |
 | `php_memory_limit` | `512M` | PHP `memory_limit` (the vendor entrypoint reads the lowercase `memory_limit` env var directly). |
 | `enable_cloudsql_volume` | `false` | Cloud SQL Auth Proxy sidecar on `127.0.0.1`. **Keep `true` on GKE** — the wrapper's `DB_IP` alias depends on it. |
@@ -386,7 +383,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in single `db-init` job. There is no separate migrate job — `kimai:install` runs on every container boot, idempotently. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in single `db-init` job. There is no separate migrate job: `scripts/rad-setup.php` installs or upgrades the tables when the container starts. |
 
 ### Group 13 — Filesystem (NFS)
 
@@ -416,7 +413,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `enable_custom_domain` | `true` | Kubernetes Ingress with `application_domains`. This module's own live-verified deployment set this `false` (see `config/deploy.tfvars`). |
 | `reserve_static_ip` | `true` | A stable IP that survives redeploys. This module's own live-verified deployment set this `false` too. |
-| `network_tags` | `["nfsserver"]` | Firewall targeting; required for NFS connectivity when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Firewall targeting; required for NFS connectivity when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 15 — Redis
 
@@ -454,6 +451,7 @@ the running resources.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -471,7 +469,7 @@ the running resources.
 |---|---|---|---|
 | `container_image_source` | `custom` | **Critical** | Switching to `prebuilt` deploys the stock `kimai/kimai2` image with no wrapper entrypoint — `DATABASE_URL` is never composed, so the pod cannot reach MySQL at all. |
 | `enable_cloudsql_volume` | `true` on GKE | **Critical** | Setting `false` removes the Auth Proxy sidecar the wrapper entrypoint's `DB_IP` alias depends on to reach Cloud SQL — the pod cannot connect. |
-| `container_port` | `8001` | Critical | The `:apache` image variant listens on 8001, not 80 — pointing the platform at the wrong port makes the service unreachable even though the container is healthy. |
+| `container_port` | `8001` | Critical | The image listens on 8001, not 80 — pointing the platform at the wrong port makes the service unreachable even though the container is healthy. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all timesheets, projects, and invoices. |
 | `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Kimai uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and active sessions. |
 | Default administrator account (username always `admin`, password in the `ADMINPASS` secret) | Retrieve the generated password from Secret Manager and log in promptly | High | The admin password is a real, per-deployment generated secret, not a public well-known default — but still worth confirming who has read access to the secret. |

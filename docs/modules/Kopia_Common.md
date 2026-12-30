@@ -58,8 +58,12 @@ characteristics:
 
 | Secret | Env var | Content | Rotation |
 |---|---|---|---|
-| `secret-<prefix>-admin-password` | `ADMIN_PASSWORD` | 24-character random password. The server operator's HTTP Basic Auth login — gates the Web UI **and** the separate control API (`KOPIA_SERVER_PASSWORD` / `KOPIA_SERVER_CONTROL_PASSWORD`) | Safe to rotate at any time |
-| `secret-<prefix>-repo-password` | `REPO_PASSWORD` | 32-character random password. The repository's own content-encryption password (`KOPIA_PASSWORD`) — derives the key that decrypts **every snapshot ever written** | **Set once, at first deploy. Never rotate independently of the actual repository content — there is no supported re-encrypt path, and doing so permanently orphans every existing snapshot.** |
+| `secret-<prefix>-admin-password` (see the note) | `ADMIN_PASSWORD` | 24-character random password. The server operator's HTTP Basic Auth login — gates the Web UI **and** the separate control API (`KOPIA_SERVER_PASSWORD` / `KOPIA_SERVER_CONTROL_PASSWORD`) | Safe to rotate at any time |
+| `secret-<prefix>-repo-password` (see the note) | `REPO_PASSWORD` | 32-character random password. The repository's own content-encryption password (`KOPIA_PASSWORD`) — derives the key that decrypts **every snapshot ever written** | **Set once, at first deploy. Never rotate independently of the actual repository content — there is no supported re-encrypt path, and doing so permanently orphans every existing snapshot.** |
+
+**The names.** With the default `application_name` (`kopia`) `<prefix>` is the prefix of the tenant. With any other name it
+is the prefix of the tenant, a hyphen and the application name, so that two Kopia sites of one tenant do not share their
+secrets. The output `data_key_secrets` gives the exact name of the repository password's secret.
 
 Retrieve either secret after deployment:
 

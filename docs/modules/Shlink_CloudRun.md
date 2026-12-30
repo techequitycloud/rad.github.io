@@ -65,12 +65,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -116,7 +116,7 @@ Shlink runs as a PHP (RoadRunner) container on Cloud Run v2. The deployment wire
 - **Migrations run automatically on container start.** The official image handles schema install and upgrades; no separate migrate step exists.
 - **Scale-to-zero by default.** Shlink is a stateless request/response app (redirects + REST API); it costs nothing when idle. The trade-off is a ~5–15 s cold start on the first request after idling.
 - **Health probes target `/rest/health`** — a public, unauthenticated endpoint that returns HTTP 200 with `{"status":"pass"}`. Shlink has **no web homepage**; `/` returns 404 by design.
-- **`DEFAULT_DOMAIN` is left empty** because the `run.app` URL is not known until after deploy — set it post-deploy so generated short URLs use the right host. `IS_HTTPS_ENABLED=true` is pre-set.
+- **The short-URL host is set by itself.** The container works out `DEFAULT_DOMAIN` and `IS_HTTPS_ENABLED` from the site's address at each start, so short URLs carry the right host without a setting. Set `DEFAULT_DOMAIN` in `environment_variables` only to pin a domain of your own; that value wins.
 - The **database password** is generated automatically and stored in Secret Manager, injected as `DB_PASSWORD`.
 
 ---
@@ -148,7 +148,8 @@ Shlink stores everything — short URLs, visit records, tags, domains, and API k
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -176,6 +177,7 @@ Shlink can use Redis for caching and distributed locks — worthwhile only when 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -216,7 +218,7 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
     -H "X-Api-Key: $API_KEY" -H "Content-Type: application/json" \
     -d '{"longUrl": "https://cloud.google.com/run"}'
   ```
-- **`DEFAULT_DOMAIN` after deploy.** Shlink embeds its public host into every generated short URL. The service URL is unknown at plan time, so `DEFAULT_DOMAIN` ships empty — set it (via the `environment_variables` input on an Update) to the `run.app` hostname or your custom short domain once known.
+- **`DEFAULT_DOMAIN` for a domain of your own.** Left empty, short URLs carry the `run.app` host. Behind a load balancer or custom domain, set it in `environment_variables` and update.
 - **Geolocation is opt-in.** Visit geolocation needs a MaxMind GeoLite2 license: set `GEOLITE_LICENSE_KEY` in `environment_variables`. Without it, visits are still recorded — just not geolocated.
 - **Scaling constraints.** Instances are stateless (all state in PostgreSQL), so scale-out is safe. If you raise `max_instance_count` well beyond the default 3 and rely on Shlink's cached counters/locks, enable Redis (`enable_redis = true`).
 - **Health verification:**
@@ -275,7 +277,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Plain-text env vars. Notable Shlink options: `DEFAULT_DOMAIN` (public short-URL host — set post-deploy), `GEOLITE_LICENSE_KEY` (MaxMind key for visit geolocation). `DB_DRIVER=postgres`, `DB_PORT=5432`, `IS_HTTPS_ENABLED=true` are injected automatically. |
+| `environment_variables` | `{}` | Plain-text env vars. Notable Shlink options: `DEFAULT_DOMAIN` (only for a short domain of your own), `GEOLITE_LICENSE_KEY` (MaxMind key for visit geolocation). `DB_DRIVER=postgres`, `DB_PORT=5432` are injected automatically. |
 | `secret_environment_variables` | `{}` | Extra Secret Manager references. `DB_PASSWORD` and `INITIAL_API_KEY` are wired automatically. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -302,8 +304,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Shlink's supported Cloud SQL engine here — do not change. |
-| `db_name` | `shlink` | Base database name (tenant-prefixed by the foundation). Immutable after first deploy. |
-| `db_user` | `shlink` | Base application user (tenant-prefixed). Immutable after first deploy. |
+| `db_name` | `shlink` | Base database name (tenant-prefixed by the foundation). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `shlink` | Base application user (tenant-prefixed). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `db_password_env_var_name` | `DB_PASSWORD` | Pre-set — Shlink reads `DB_PASSWORD` directly. |
 
@@ -377,13 +379,13 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Shlink is wired for PostgreSQL here (`DB_DRIVER=postgres`); another engine breaks startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all short URLs and visit data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `environment_variables` `DB_USER` / `DB_NAME` | never set manually | Critical | Overrides the foundation's tenant-scoped names → `password authentication failed for user "shlink"`. Leave them unset. |
 | `container_port` | `8080` | Critical | Shlink's native port; mismatching it fails all health probes. |
 | `enable_cloudsql_volume` | `true` | Critical | Shlink expects the Auth Proxy Unix socket; disabling it breaks the DB connection path. |
 | probe / uptime `path` | `/rest/health` | High | `/` returns **404 by design** — probing it kills healthy revisions. |
 | `startup_probe` failure_threshold | `30` | High | Reducing it can kill the container before first-boot migrations complete. |
-| `DEFAULT_DOMAIN` | set post-deploy | High | Left empty, generated short URLs may carry the wrong host; set it to the `run.app` or custom domain. |
+| `DEFAULT_DOMAIN` | empty, or a domain of your own | High | Empty is right on the `run.app` address. Behind a custom domain, short URLs carry the `run.app` host until it is set. |
 | `enable_iap` | `false` for public links | High | IAP in front of Shlink gates every short-link redirect behind Google sign-in. |
 | `max_instance_count` w/o Redis | `3` | Medium | Many instances without Redis lose shared caching/locking; enable `enable_redis` before scaling wide. |
 | `min_instance_count` | `0` (default) or `1` | Medium | `0` is near-free but adds a ~5–15 s cold start to the first redirect after idle. |

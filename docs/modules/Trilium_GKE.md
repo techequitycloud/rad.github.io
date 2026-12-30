@@ -81,11 +81,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Trilium and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Trilium and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -130,7 +130,7 @@ together a deliberately small set of Google Cloud services:
 | Compute | GKE Autopilot | Node.js pod, 1 vCPU / 1 GiB by default — but see scaling notes below |
 | Database | None (embedded SQLite) | Trilium's entire document store is a single SQLite file, `document.db`, on the persistent volume |
 | Persistent storage | Block PVC (default) | StatefulSet PVC at `/home/node/trilium-data`; set `stateful_pvc_enabled = false` to fall back to a GCS FUSE volume |
-| Secrets | Secret Manager | None generated — Trilium has no env-var-driven credential |
+| Secrets | Secret Manager | One secret: the generated Trilium password (output `admin_password_secret`) |
 | Ingress | Cloud Load Balancing | External LoadBalancer by default (Trilium is a browser-facing web UI) |
 
 **Sensible defaults worth knowing up front:**
@@ -143,17 +143,29 @@ together a deliberately small set of Google Cloud services:
 - **`service_type = "LoadBalancer"` by default.** Trilium is a browser-facing web
   UI, so it is exposed externally out of the box (unlike database-style workloads,
   which default to `ClusterIP`).
-- **No seeded credential.** Trilium has **no** env-var-driven auth bootstrap. On
-  first visit, the app itself presents a "Set Password" screen; complete it before
-  sharing the URL.
+- **The password is generated.** The module generates a password and keeps it in
+  Secret Manager (output `admin_password_secret`). On a new site it is set before
+  the site can be reached. Sign in with it, then change it in Trilium under
+  Options → Password.
 - **Health probe is `/api/health-check`, not `/`.** The root path (`/`) returns a
-  302 redirect to the setup/login screen. Only `/api/health-check` returns an
+  302 redirect to the login screen. Only `/api/health-check` returns an
   unauthenticated `200 {"status":"ok"}` — confirmed live via local container testing.
 - **Block PVC by default.** `stateful_pvc_enabled = true` (the default) keeps the
   embedded SQLite file, which runs in WAL mode, off GCS FUSE — SQLite does not
-  support WAL on a network filesystem. The `stateful_pvc_storage_class` default is `"standard"`
+  support WAL on a network filesystem. The `stateful_pvc_storage_class` default is `"rad-hdd-rwo"`
   (HDD `pd-standard`) — Trilium needs no SSD IOPS, and HDD draws from the much
   larger `DISKS_TOTAL_GB` quota instead of the tight `SSD_TOTAL_GB` quota.
+- **Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not
+  used: it belongs to the older in-tree disk driver, and a disk made with it
+  cannot take a snapshot, so the files backup cannot work. `rad-hdd-rwo` is a
+  class the foundation makes: still a hard disk (`pd-standard`), one per
+  cluster, shared by all sites, and it stays when a site is removed. A site made
+  before this change keeps its `standard` disk: the class of a disk cannot be
+  changed, and the module ignores a change of this setting on an existing site.
+  Its backup job fails within about half a minute with a message that names the
+  cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new site,
+  with the data moved by the application's own export and import. (Proven on
+  Radicale; not run on Trilium.)
 - **`fsGroup`/`mount_options` set to 1000.** Trilium's container runs as the `node`
   user, uid/gid 1000 (confirmed via `docker run ... id node`); without matching
   ownership, the volume mounts root-owned and the app fails to boot.
@@ -179,7 +191,7 @@ is no meaningful horizontal autoscaling to observe.
 - **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   ```
 
 See [App_GKE](App_GKE.md) for Autopilot scaling and the workload type
@@ -211,7 +223,7 @@ can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -233,14 +245,17 @@ Optional uptime checks and alert policies are available.
 
 ## 3. Trilium Application Behaviour
 
-- **No first-deploy database setup job.** Trilium creates and migrates its own
-  SQLite schema on first web visit, via its own setup wizard — there is no
+- **No first-deploy database setup job.** On the first start of a new site the
+  container's start script creates the Trilium document — there is no
   Terraform-managed `db-init` job to inspect.
-- **First-run "Set Password" screen.** Navigating to the root URL for the first
-  time presents a password-setup form (no default admin/username — Trilium is a
-  single-user app). There is no pre-seeded credential in Secret Manager to look up.
+- **The password is set at the first start.** Trilium has one user and no username.
+  On a new site the start script sets the generated password on the container's
+  internal address, before the site can be reached. A site that already has a
+  password is never changed. A site whose document cannot be read is not started,
+  and the site does not start without a password.
 - **Health path.** Startup and liveness probes target `/api/health-check`, which
-  returns `200 {"status":"ok"}` once the HTTP server is listening.
+  returns `200 {"status":"ok"}` once the HTTP server is listening. On a new site
+  that is after the password has been set.
 - **Single-writer constraint.** Never raise `max_instance_count` above `1` — the
   embedded SQLite database is not safe for concurrent writers from multiple pods.
 - **PVC vs GCS FUSE trade-off.** The block PVC (default) gives real POSIX file
@@ -261,8 +276,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `trilium` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Docker image version tag; mapped to a pinned build ARG (`TRILIUM_VERSION`) internally. |
-| `enable_password` | `false` | Reserved for parity with other single-user editor modules. **No effect** — Trilium has no env-var-driven password bootstrap. |
+| `application_version` | `latest` | Docker image version tag; mapped to a pinned build ARG (`TRILIUM_VERSION`) internally. `latest` builds v0.108.1. An update changes the document for good: go back only with a backup. Update desktop and mobile apps that sync with the site to the same version. |
+| `enable_password` | `false` | Reserved for parity with other single-user editor modules. **No effect** — the module always generates the password and sets it before a new site is public. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -288,7 +303,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Keep `true` — real POSIX file locking and WAL support for the SQLite document.db. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size. |
 | `stateful_pvc_mount_path` | `/home/node/trilium-data` | Container mount path. |
-| `stateful_pvc_storage_class` | `standard` | HDD by default — no SSD IOPS need; keeps deployments off the tight `SSD_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD by default — no SSD IOPS need; keeps deployments off the tight `SSD_TOTAL_GB` quota. |
 | `stateful_fs_group` | `1000` | Matches Trilium's uid/gid (the `node` user). |
 
 ### Group 16 — Database Backend
@@ -322,6 +337,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach Trilium. |
 | `storage_buckets` | Created Cloud Storage buckets. |
+| `admin_password_secret` | Secret Manager secret that holds the generated Trilium password. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
@@ -337,9 +353,9 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|---|
 | `max_instance_count` | `1` | Critical | Raising it risks concurrent writers corrupting the embedded SQLite database. |
 | `stateful_fs_group` / GCS mount_options | `1000` | Critical | Wrong uid/gid mounts the data directory root-owned; the non-root Trilium process fails to boot. |
-| First-visit "Set Password" step | Complete immediately | Critical | An un-set-password Trilium instance on a public LoadBalancer IP is reachable by anyone until the password is set. |
+| Generated password | Change it after the first sign-in | Low | The generated password stays readable in Secret Manager for everyone who may read the project's secrets. Change it in Trilium under Options → Password; the module never sets it again. |
 | `startup_probe` / `liveness_probe` path | `/api/health-check` | High | Pointing probes at `/` gets a 302 redirect, which most HTTP health checks treat as a failure, blocking the pod from ever becoming Ready. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Medium | `standard-rwo` (SSD) draws from the tight `SSD_TOTAL_GB` quota unnecessarily for a workload with no IOPS need. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Medium | `standard-rwo` (SSD) draws from the tight `SSD_TOTAL_GB` quota unnecessarily for a workload with no IOPS need. |
 | `service_type` | `LoadBalancer` for normal use | Medium | Setting `ClusterIP` makes the note-taking UI unreachable from a browser without a port-forward. |
 
 ---

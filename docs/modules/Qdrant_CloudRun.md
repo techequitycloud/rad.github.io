@@ -72,11 +72,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -129,6 +129,13 @@ a focused set of Google Cloud services:
 - **Single-instance by default.** `max_instance_count = 1` is strongly
   recommended. Qdrant is a single-writer store — multiple instances writing to
   the same GCS FUSE mount corrupt collections.
+- **Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+  the old one still runs, and both would write the same files in the bucket. A small extra container
+  (`rad-one-owner`) prevents that: the new container waits until the old one has ended, so the site
+  is not reachable for a short time at an update (about 30 to 90 seconds measured). At most one
+  container runs, also with a higher `max_instance_count`. The **first** update of a site from before
+  this change is longer (about 5 minutes measured). Do not set the scaling by hand to more than one
+  container and do not split the visitors between two versions; see the App_CloudRun guide.
 - **Internal ingress by default.** `ingress_settings = "internal"` restricts
   access to the VPC. Changing to `"all"` (public internet) requires
   `enable_api_key = true` — a plan-time validation blocks the combination
@@ -246,6 +253,13 @@ available.
 
 ## 3. Qdrant Application Behaviour
 
+> **The last minute can be missing after a crash.** The live database, with its collections, lies in a Cloud
+> Storage bucket, and the bucket receives changes a little later than the application writes them. Measured on
+> PocketBase: a copy of the bucket was 53 seconds behind, and 7 of 115 records were missing after a restore
+> from it. It was not measured on this application, which stores its data the same way. The same applies to
+> every nightly backup, which copies the bucket. For work you cannot repeat, use [Qdrant_GKE](Qdrant_GKE.md),
+> which keeps the database on a disk of its own by default.
+
 - **No database bootstrap.** Qdrant manages its own embedded storage engine.
   No initialization job is injected by default. The service starts immediately
   after the container is ready.
@@ -347,7 +361,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore on deploy, into a **new** site only: the job `SERVICE-files-import` copies the storage bucket back from `files/storage/` of the backups bucket, and only into a bucket that holds no files (on a running site it stops with an error and changes nothing). There is no archive, so the backup file setting can stay at its default; copy the old site's `files/` folder into the new backups bucket first. See *A site that has only buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.* The storage was copied file by file while Qdrant ran and is not checked: as after a power cut. |
 | `backup_file` | `backup.sql` | Filename of the backup to import; only used when `enable_backup_import = true`. Listed in the platform under Group 13 (Jobs). |
 | `additional_services` | `[]` | Supplementary Cloud Run services deployed alongside Qdrant (e.g. a sidecar worker or proxy). Not used by default. |
 | `additional_containers` | `[]` | In-pod sidecar containers sharing the same Cloud Run service and localhost. Not used by default — Qdrant has no companion process. |
@@ -368,7 +382,7 @@ setting it has no effect on this application module).
 | `enable_nfs` | `false` | Qdrant uses GCS for storage — enable NFS only for custom init jobs that need a shared filesystem. Requires Gen2. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM to use. Leave empty for auto-discovery. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `nfs_volume_name` | `nfs-data-volume` | Cloud Run volume name for the NFS mount. Override for a second NFS share. |
 | `enable_custom_sql_scripts` | `false` | Not applicable — Qdrant has no SQL database. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | `""` / `""` / `false` | Not applicable — accepted for Foundation compatibility only. |
@@ -503,7 +517,7 @@ running resources.
 | `enable_iap` / `enable_cloud_armor` | enable for exposed deployments | High | Without access controls, the Qdrant REST API is reachable by any caller on the allowed network. |
 | `secret_propagation_delay` | `30` | Medium | In large projects, Secret Manager replication may exceed 30 s; increase to `60` to prevent reading an empty API key secret. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring into a new site | Critical | On a running site, whose bucket already holds files, the import job `SERVICE-files-import` stops with an error and the update fails; nothing is changed. It restores only into a new site. |
 | `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | leave at defaults | Low | Inert — `main.tf` hardcodes Redis off regardless of these values. Setting them has no effect and does not indicate misconfiguration. |
 | `database_type` / `sql_instance_name` and the other Group 12 database variables | leave at defaults | Low | Inert for Qdrant — `Qdrant_Common` never wires database credentials into the container, so changing these does not create a usable database connection. |
 | `container_image` / `container_image_source` / `container_build_config` / `container_resources` | leave at defaults | Low | Inert — `Qdrant_Common` fixes the real image, build source, and resource shape. |

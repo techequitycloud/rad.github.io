@@ -96,8 +96,8 @@ the application database, user, and grants privileges.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -114,7 +114,7 @@ bucket is also provisioned; the workload service account is granted access autom
   data bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -165,7 +165,7 @@ be enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -276,7 +276,7 @@ specific to or notable for Sample_GKE are listed; every other input is inherited
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `Deployment` | `"Deployment"` (stateless) or `"StatefulSet"`. |
 | `session_affinity` | `ClientIP` | Sticky routing — recommended when Redis session storage is used. |
-| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | Leave empty to auto-discover the Services_GCP-managed cluster. |
 | `namespace_name` | `""` | Leave empty to auto-generate from application name and tenant ID. |
 
@@ -337,7 +337,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `true` | Shared Filestore volume mounted at `nfs_mount_path`. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_instance_name` | `""` | Name of an existing NFS VM; leave empty for auto-discovery. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -378,7 +378,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -393,7 +393,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `false` | Provision Gateway API Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | GKE node/pod network tags for firewall rules. |
+| `network_tags` | `["nfsserver"]` | GKE node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -402,7 +402,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of the application. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -466,7 +469,7 @@ and explore the running resources.
 | `database_type` | `POSTGRES` / `POSTGRES_15` | Critical | PostgreSQL 15 is fixed by `Sample_Common`; changing to MySQL or `NONE` breaks the `db-init` job and startup. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `application_name` | set once | Critical | Embedded in resource names and Secret Manager secret IDs. Changing after deploy orphans existing secrets and rebuilds all named resources. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling. |
 | `container_port` | `8080` | Critical | Mismatch causes the startup probe to fail — pod never enters Ready state. |
 | `startup_probe_config` / `health_check_config` path | `/healthz` for a DB-free check | Medium | The defaults (TCP `/` startup, HTTP `GET /` liveness) hit the visitor-counter route, adding a database write to every liveness check. |

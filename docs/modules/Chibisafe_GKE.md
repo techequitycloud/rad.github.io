@@ -18,7 +18,7 @@ Next.js front-end and a Caddy reverse proxy); this module combines them into one
 custom-built image.
 
 > **Status:** the full-stack image has not yet been built or deployed, so the
-> behaviour below is described from the module source and upstream's `v6.5.5`
+> behaviour below is described from the module source and upstream's `v6.7.0`
 > release, not verified live.
 
 This guide focuses on the cloud services Chibisafe uses and how to explore and
@@ -92,11 +92,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -140,7 +141,7 @@ deployment wires together a focused set of Google Cloud services:
 | Database | None | Chibisafe keeps its SQLite database, uploads, and logs on the persistent volume — no Cloud SQL instance is created |
 | Block storage | GKE StatefulSet PVC | Default 20Gi `standard-rwo` PVC mounted at `/data`, holding the SQLite DB, uploads, and logs |
 | Object storage | Cloud Storage | A `storage` bucket is always provisioned; only mounted as a GCS FUSE volume when the StatefulSet PVC is disabled |
-| Secrets | Secret Manager | Optional `ADMIN_PASSWORD` (gated by `enable_api_key`, off by default) |
+| Secrets | Secret Manager | `ADMIN_PASSWORD`, the first password of `admin` (gated by `enable_api_key`, on by default) |
 | Ingress | Kubernetes Gateway / Cloud Load Balancing | Custom domain + managed certificate enabled **by default** (`enable_custom_domain = true`) |
 
 **Sensible defaults worth knowing up front:**
@@ -160,7 +161,7 @@ deployment wires together a focused set of Google Cloud services:
   copies in the `chibisafe/chibisafe` Next.js front-end (`/opt/chibisafe-web`) and a
   static Caddy `2.11.4` binary. The build reads its own `CHIBISAFE_VERSION` build
   arg (not the generic `APP_VERSION` the Foundation injects; one tag pins backend
-  and front-end); `application_version = "latest"` is pinned to `v6.5.5` at build
+  and front-end); `application_version = "latest"` is pinned to `v6.7.0` at build
   time.
 - **No Redis, ever.** The variant mirrors an `enable_redis` variable for Foundation
   convention parity, but `main.tf` always forwards `enable_redis = false` to
@@ -168,11 +169,11 @@ deployment wires together a focused set of Google Cloud services:
 - **Custom domain is on by default.** Unlike most modules, `enable_custom_domain =
   true` out of the box; set `application_domains` for the managed certificate to
   actually attach to a hostname.
-- **No mandatory secrets.** `enable_api_key = false` by default — the backend
-  creates the first-run owner account `admin` with the well-known upstream
-  password `admin`; change it immediately after first login in the web UI. Flip
-  `enable_api_key` to `true` to pre-seed a random `ADMIN_PASSWORD` from Secret
-  Manager instead.
+- **Generated admin password.** `enable_api_key = true` by default — the owner
+  account `admin` gets a random password from Secret Manager, named by the
+  `chibisafe_api_key_secret_id` output. With `false` it has the well-known
+  upstream password `admin`; switch it off only for a site that nobody else can
+  reach.
 - **All state lives under one mount.** The entrypoint symlinks the image's
   `/app/database`, `/app/uploads`, and `/app/logs` directories into subdirectories
   of the single persistent volume (`/data`), migrating any image-seeded contents on
@@ -199,9 +200,9 @@ better fit than a Deployment for a single-writer SQLite app.
   external IP (if any).
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector=app~chibisafe
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -233,14 +234,14 @@ GCS FUSE mount details.
 
 ### C. Secret Manager
 
-Chibisafe generates **no secrets by default**. The only optional secret is a
-random admin password, gated by `enable_api_key` (default `false`): when enabled,
+Chibisafe has one generated secret, a random admin password, gated by
+`enable_api_key` (default `true`):
 a 24-character random value is stored in Secret Manager (name suffix `api-key`)
 and delivered to the pod as a **native Kubernetes Secret** (via
 `explicit_secret_values`, not the usual Secret Manager → SecretSync path) injected
-as the `ADMIN_PASSWORD` environment variable — Chibisafe's backend seeds its
-first-run admin account from this value instead of the well-known upstream
-default.
+as the `ADMIN_PASSWORD` environment variable — Chibisafe's backend uses it for the
+owner account `admin` instead of the well-known upstream default. The output
+`chibisafe_api_key_secret_id` names the secret.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -256,8 +257,8 @@ and rotation.
 
 `enable_custom_domain = true` by default, exposing Chibisafe through a Kubernetes
 Gateway with a Google-managed certificate once `application_domains` is populated.
-The internal Service defaults to `ClusterIP`; switch `service_type` to
-`LoadBalancer` for a direct external IP instead of (or alongside) the Gateway path.
+While the Gateway is on, the Service behind it is `ClusterIP`. With
+`enable_custom_domain = false`, `service_type = "LoadBalancer"` gives a direct external IP.
 
 - **Console:** Network services → Gateways, or Load balancing (if `service_type =
   LoadBalancer`); VPC network → IP addresses for the reserved static IP.
@@ -300,10 +301,11 @@ wiring.
   boot. This is idempotent across restarts — already-symlinked directories are left
   alone.
 - **Admin account.** On first boot the backend creates the owner account `admin`.
-  If `enable_api_key = true`, a random value is generated and injected as
-  `ADMIN_PASSWORD`, which the backend uses as that account's password instead of
-  the well-known upstream default (`admin`); otherwise log in with `admin`/`admin`
-  and change it immediately. `ADMIN_PASSWORD` is passed only to the backend
+  With `enable_api_key = true` (the default), its password is the generated
+  `ADMIN_PASSWORD`; with `false` it is the well-known upstream default (`admin`),
+  so change it immediately. On an existing site the password is replaced at
+  container start only while `admin` still works; a password you chose is never
+  changed. `ADMIN_PASSWORD` is passed only to the backend
   process — the entrypoint strips it from the front-end's and Caddy's environment.
 - **No DB env-var aliasing.** `database_type = NONE` — there is no `DB_HOST`/
   `DB_USER` injection or aliasing to worry about; SQLite lives entirely on the
@@ -321,7 +323,7 @@ wiring.
   the container exits with status 1, so Kubernetes restarts it (chosen over
   supervisord, which would keep a container looking healthy with a dead
   front-end).
-- **Routing** (upstream's `v6.5.5` Caddyfile, same order): any path naming a file
+- **Routing** (upstream's `v6.7.0` Caddyfile, same order): any path naming a file
   under `/data/uploads` is served directly by Caddy (the backend does not serve
   uploads in production); `/api/*` → backend (the REST API — see the `api_url`
   output); `/docs*` → backend (the Scalar OpenAPI reference); everything else →
@@ -380,8 +382,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `chibisafe` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `chibisafe/chibisafe-server` image tag; `latest` is pinned to `v6.5.5` at build time via the app-specific `CHIBISAFE_VERSION` build arg. |
-| `enable_api_key` | `false` | Generates a random value in Secret Manager, injected as `ADMIN_PASSWORD` via a native Kubernetes Secret, seeding the first-run admin credential instead of the upstream default. |
+| `application_version` | `latest` | `chibisafe/chibisafe-server` image tag; `latest` is pinned to `v6.7.0` at build time via the app-specific `CHIBISAFE_VERSION` build arg. |
+| `enable_api_key` | `true` | Generates a random value in Secret Manager, injected as `ADMIN_PASSWORD` via a native Kubernetes Secret: the first password of `admin` instead of the upstream default. On an existing site it replaces the password only while the upstream default still works. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -409,7 +411,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Required — SQLite does not tolerate GCS FUSE's POSIX file locking. Auto-resolves `workload_type` to `StatefulSet`. |
 | `stateful_pvc_size` | `20Gi` | Size the PVC to hold the SQLite DB plus all uploaded files. |
 | `stateful_pvc_mount_path` | `/data` | The entrypoint symlinks `/app/database`, `/app/uploads`, and `/app/logs` into this mount. |
-| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; draws the `SSD_TOTAL_GB` quota — override to `standard` (HDD) on quota-constrained projects. |
+| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; draws the `SSD_TOTAL_GB` quota — override to `rad-hdd-rwo` (HDD) on quota-constrained projects. |
 | `stateful_fs_group` | `3000` | Matches the Chibisafe Helm chart's UID 1000 / GID 2000 convention so the PVC is group-writable. |
 
 ### Group 10 — Observability
@@ -459,7 +461,7 @@ locate and explore the running resources.
 | `service_external_ip` | External LoadBalancer IP (when `service_type = LoadBalancer` and a static IP is reserved). |
 | `service_url` | URL of the Chibisafe web UI (served at `/`). The same address serves the REST API under `/api`, the OpenAPI reference at `/docs` and uploaded files by name. External with a reserved LoadBalancer IP, otherwise the in-cluster URL. |
 | `api_url` | Base URL of the REST API (`<service_url>/api`), for upload clients and scripts; `GET <api_url>/health` returns `200 {"status":"yes"}`. |
-| `chibisafe_api_key_secret_id` | Secret Manager secret ID for the optional admin-password secret. Empty when `enable_api_key = false`. |
+| `chibisafe_api_key_secret_id` | Secret Manager secret ID holding the first password of `admin`. Empty when `enable_api_key = false`. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -491,13 +493,13 @@ locate and explore the running resources.
 | `workload_type` | `null` (→ `StatefulSet`) | Critical | Forcing `Deployment` alongside `stateful_pvc_enabled = true` fails at plan time; forcing it via `stateful_pvc_enabled = false` instead trades SQLite integrity for GCS FUSE risk (see above). |
 | `max_instance_count` | `1` | High | Chibisafe is a single-writer SQLite app; scaling beyond 1 pod risks split writers and corrupted state even though each StatefulSet replica gets its own PVC. |
 | `stateful_fs_group` | `3000` | High | A mismatched or unset `fsGroup` leaves the PVC mount without group-write access for the container's UID, causing write failures for the SQLite DB and uploads. |
-| `stateful_pvc_storage_class` | `standard-rwo` (override to `standard` if constrained) | Medium | SSD-backed `standard-rwo` draws the tight `SSD_TOTAL_GB` quota; a campaign of stateful apps can exhaust it. Scale-to-zero does **not** release the PVC — only deletion does. |
+| `stateful_pvc_storage_class` | `standard-rwo` (override to `rad-hdd-rwo` if constrained) | Medium | SSD-backed `standard-rwo` draws the tight `SSD_TOTAL_GB` quota; a campaign of stateful apps can exhaust it. Scale-to-zero does **not** release the PVC — only deletion does. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace (only relevant if `enable_resource_quota = true`). |
 | `enable_custom_domain` | `true` with `application_domains` set | Medium | Left on with an empty `application_domains`, the Gateway/managed-certificate path has no hostname to attach to. |
 | `enable_redis` | any value (inert) | Low | `main.tf` always forwards `enable_redis = false` — changing this variable has no effect; do not rely on it to add Redis connectivity. |
 | `container_port` | `8000` (fixed) | Low | The variable is declared for convention parity but not forwarded to App_GKE; changing it does not change the Caddy proxy's actual listening port. |
 | `database_type` / `db_*` variables | `NONE` / inert | Low | Chibisafe has no SQL database; these exist only for Foundation-variable mirroring and are silently ignored. |
-| `enable_api_key` | `true` if the service is externally reachable; otherwise change the default password at first login | Medium | With it off, the `admin` account starts with the well-known upstream password `admin` — change it at first login, especially if the service is externally reachable. Per-request API keys are minted inside the app. |
+| `enable_api_key` | `true` | High | With it off, the `admin` account starts with the well-known upstream password `admin`, which anyone who can reach the service can use. Per-request API keys are minted inside the app. |
 
 ---
 

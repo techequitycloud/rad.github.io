@@ -64,7 +64,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have built dashboards or saved datasets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have built dashboards or saved datasets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -92,7 +92,7 @@ together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Python/Gunicorn service, 2 vCPU / 2 GiB by default, request-based autoscaling |
 | Database | Cloud SQL for PostgreSQL 15 | Required — stores dashboards, charts, datasets, and user settings |
 | Object storage | Cloud Storage | A dedicated data bucket provisioned automatically |
-| Cache & async queries | Redis | Disabled by default; strongly recommended for production multi-user deployments |
+| Cache & async queries | Redis | Optional and disabled by default; recommended for production multi-user deployments |
 | Secrets | Secret Manager | Auto-generated `SUPERSET_SECRET_KEY` and database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
@@ -106,13 +106,23 @@ together a focused set of Google Cloud services:
 - **Two-phase initialisation runs automatically.** A `db-init` job creates the
   PostgreSQL database and user; then an `app-init` job runs schema migrations and
   creates the admin user. Both run on every deploy but are idempotent.
-- **Redis is disabled by default.** Without Redis, Celery workers have no broker;
-  async query execution and dashboard caching are unavailable. Enable for production.
+- **Redis is optional and disabled by default.** Without it only the web server runs:
+  asynchronous queries are not available, and each web process keeps its own cache in
+  memory. With `enable_redis = true` each container also runs a Celery worker.
 - The health probe targets **`/health`** — Superset's Gunicorn readiness endpoint.
 - **`gen2` execution environment is used.** Required for full Linux compatibility
   and, when NFS is enabled, NFS volume mounts.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+databases 0 and 1, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -149,7 +159,8 @@ and user, and the `app-init` job applies the schema migrations.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -159,7 +170,7 @@ connection model, backups, and password rotation.
 ### C. Cloud Storage
 
 A dedicated **Cloud Storage** bucket is provisioned automatically for Superset data
-exports, chart outputs, and report files. The service account is granted access
+exports and chart outputs. The service account is granted access
 automatically.
 
 - **Console:** Cloud Storage → Buckets.
@@ -173,13 +184,27 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse mounts and CMEK.
 
 ### D. Redis cache and async query engine
 
-Redis serves as Superset's caching backend and Celery broker. When enabled, it powers
-async SQL execution, dashboard cache warming, and scheduled reports. Without Redis,
-all queries run synchronously and block Gunicorn workers.
+Redis is optional (`enable_redis`, off by default). When it is on, it holds the dashboard
+and query caches, and it is the queue of asynchronous SQL Lab queries, thumbnails and
+cache warming. Each container then runs a Celery worker next to the web server, which
+takes this work from the queue. The start script watches both; if one ends, the container
+restarts. The worker is part of the same container, so there are no separate worker
+services. Allow 1 GiB of memory on top.
+
+To use asynchronous queries, also switch on **Asynchronous query execution** on the
+database connection in Superset. Without Redis, all queries run synchronously and occupy
+Gunicorn workers.
+
+On Cloud Run a container has CPU only while it answers a request, and this module has no
+setting to change that. The worker therefore stands still while nobody uses the site.
+
+Alerts & Reports (scheduled reports, dashboards by e-mail) are not available, with or
+without Redis. They need a browser, which the image does not have, and no beat process runs.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -244,9 +269,11 @@ Monitoring. An uptime check against `/health` is available but disabled by defau
   database connection credentials stored in Superset's metadata. Changing it after
   the first deploy invalidates all sessions and makes stored credentials unreadable.
   The key is auto-generated as a 50-character random string in Secret Manager.
-- **Async queries and scheduled reports.** Superset's Celery workers use Redis as the
-  broker and result backend. Without Redis, async queries and scheduled reports are
-  unavailable. Configure `enable_redis = true` and supply `redis_host` for production.
+- **Asynchronous queries.** With `enable_redis = true` each container runs a Celery worker
+  that takes asynchronous SQL Lab queries, thumbnails and cache warming from the queue in
+  Redis. Without Redis only the web server runs and asynchronous queries are not available.
+- **No Alerts & Reports.** Scheduled reports and e-mailed dashboards do not run in this
+  module: the image has no browser and there is no beat process.
 - **Health path.** Readiness/liveness probes target `/health`, which returns HTTP 200
   when the Gunicorn worker pool is ready.
 - **Inspect running jobs:**
@@ -285,7 +312,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `superset` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Apache Superset` | Friendly name shown in the Console. |
 | `application_description` | `Apache Superset - Data Exploration and Visualisation Platform` | Service description. |
-| `application_version` | `latest` | Superset image version tag; pin to a specific release for production. |
+| `application_version` | `latest` | Superset release to run, as an exact tag of its image. `latest` means the tested release `6.1.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -325,7 +352,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SUPERSET_SECRET_KEY`: the passwords of the database connections saved in Superset. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SUPERSET_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -339,7 +369,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. See [App_CloudRun](App_CloudRun.md). |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Superset does not require NFS. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Superset does not require NFS. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
 
@@ -390,8 +420,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable Redis for Celery and caching. **Strongly recommended for production.** |
-| `redis_host` | `""` | Redis hostname or IP. Required when `enable_redis = true`. |
+| `enable_redis` | `false` | Enable Redis for the caches and for the queue of asynchronous work; each container then runs a Celery worker. Recommended for production. Allow 1 GiB more memory. Measured on Cloud Run with a few queries: about 1.1 GiB for the web server and the worker together. |
+| `redis_host` | `""` | Redis hostname or IP. Empty uses the Redis on the tenant's NFS server. |
 | `redis_port` | `6379` | Redis port (number in the Cloud Run variant). |
 | `redis_auth` | `""` | Optional Redis authentication password (sensitive). |
 
@@ -432,6 +462,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the initial Superset admin password for user 'admin'. |
 
 ---
 
@@ -446,14 +477,14 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | Superset requires PostgreSQL; changing breaks startup. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling removes the Auth Proxy sidecar; all PostgreSQL connections fail. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all dashboards and metadata. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `enable_redis` | `true` for production | High | Without Redis, Celery workers have no broker; async queries and scheduled reports are unavailable. |
-| `redis_host` | set explicitly | High | Required when `enable_redis = true`; empty causes Celery workers to fail on startup. |
-| `container_resources.memory_limit` | `2Gi` minimum | High | Under 1 GiB Gunicorn workers are OOM-killed during query execution. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `enable_redis` | `true` for production | Medium | Without Redis no Celery worker runs: asynchronous queries are not available, and each web process keeps its own cache. Alerts & Reports are not available either way. |
+| `redis_host` | set explicitly | High | Empty uses the Redis on the tenant's NFS server. A wrong address leaves the caches and the queue without a server. |
+| `container_resources.memory_limit` | `2Gi` minimum | High | Under 1 GiB Gunicorn workers are OOM-killed during query execution. With `enable_redis = true` allow 1 GiB on top for the Celery worker. |
 | `container_resources.cpu_limit` | `2000m` | High | Under 1000m the app-init migration job may time out in its 30-minute window. |
-| `min_instance_count` | `1` | High | `0` adds cold-start latency and risks missed async work; Superset takes 30–60 s to start. |
+| `min_instance_count` | `1` | High | `0` adds cold-start latency; Superset takes 30–60 s to start. While no instance runs, nothing takes work from the queue. |
 | `startup_probe.failure_threshold` | `12` or higher | High | Reducing too far causes Cloud Run to kill the container before Superset finishes database migrations. |
-| `application_version` | pin to a specific release | Medium | `latest` triggers uncontrolled upgrades that may introduce breaking API changes. |
+| `application_version` | `latest` (`6.1.0`) or an exact tag | Medium | Superset release to run, as an exact tag of its image. `latest` means the tested release `6.1.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `enable_iap` / `enable_cloud_armor` | enable for production | Medium | Without them, the Superset login form is publicly reachable. |
 | `timeout_seconds` | `600` | Medium | Reducing below 120 s causes long-running analytical queries to be aborted mid-execution. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

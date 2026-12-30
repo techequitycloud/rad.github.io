@@ -47,36 +47,34 @@ For the infrastructure that actually provisions and runs UrBackup, see the
 |---|---|---|
 | Container image | Thin wrapper `FROM uroni/urbackup-server:${URBACKUP_VERSION}` (Docker Hub) plus a symlink-redirecting entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
 | Datastore | Fixes `database_type = "NONE"` — no Cloud SQL. UrBackup bootstraps its own embedded SQLite database on first boot | §Application behaviour in the platform guide |
-| Secrets | **None.** UrBackup creates its admin account through its own first-run web UI setup wizard | n/a — `secret_ids`/`secret_values` outputs are empty maps |
+| Secrets | One: `ADMIN_PASSWORD`, the generated first password of the user `admin` | `secret_ids`, `secret_values` and `admin_password_secret_id` outputs |
 | Persistent storage | Declares an OPTIONAL escape-hatch `storage` GCS bucket (unmounted by default) — NOT where UrBackup's actual data lives, see §3 | `storage_buckets` output |
 | Core settings | Fixes `container_port = 55414`, single-server scaling (`max_instance_count = 1`), NOT-scale-to-zero (`min_instance_count = 1`) | Application behaviour in the platform guide |
 | Health checks | Supplies TCP-only startup/liveness probes against port `55414` | §Observability in the platform guide |
 
 ---
 
-## 2. No secrets — first-run web UI setup
+## 2. Secrets — the first administrator password
 
-Unlike most Common modules in this catalogue that generate at least one
-Secret-Manager-backed credential, `UrBackup_Common` creates **none**. The base
-image has no documented env var for pre-seeding an admin account — the first
-browser visit to the web UI (port `55414`) presents UrBackup's own setup
-wizard to create the admin account interactively.
+While UrBackup has no user, it asks nobody for a password: every visitor of the
+web UI (port `55414`) could see and restore all backups. The base image has no
+documented env var for an admin account.
 
-`secret_ids` and `secret_values` are still exported as empty-map outputs
-(rather than omitted entirely), matching the established zero-secret pattern
-already used elsewhere in this catalogue (Beszel, Audiobookshelf, Element,
-CloudBeaver) — this keeps the `UrBackup_GKE` variant's forwarding wiring
-(`module_secret_env_vars = module.urbackup_app.secret_ids`) uniform with every
-other Common module, without special-casing the zero-secret case.
+`UrBackup_Common` therefore generates a password, keeps it in Secret Manager (output
+`admin_password_secret_id`), and passes it to the container as `ADMIN_PASSWORD`
+through the `secret_ids` and `secret_values` outputs. `scripts/first-admin.sh` runs at
+every container start: if UrBackup has no user, it creates the user `admin` with
+UrBackup's own tool before the server starts. An existing user is never changed. If
+the answer is unclear, the container stops with an error.
 
 ---
 
-## 3. Container image and entrypoint — a build-time patch, not a wrapper script
+## 3. Container image and entrypoint
 
 The custom image wraps `uroni/urbackup-server:<version>` (the official Docker
 Hub image, published from `github.com/uroni/urbackup-server-docker`) with a
-one-line `sed` patch to the base image's OWN entrypoint — no separate wrapper
-script:
+`sed` patch to the base image's OWN entrypoint and a start script that creates the
+first administrator (§2). In short:
 
 ```dockerfile
 ARG URBACKUP_VERSION=2.5.x
@@ -87,7 +85,8 @@ RUN sed -i \
       /usr/bin/entrypoint.sh \
     && grep -q '/var/urbackup/backups' /usr/bin/entrypoint.sh
 
-ENTRYPOINT ["/usr/bin/entrypoint.sh"]
+COPY --chmod=0755 first-admin.sh /usr/bin/first-admin.sh
+ENTRYPOINT ["/usr/bin/first-admin.sh"]   # then runs /usr/bin/entrypoint.sh
 CMD ["run"]
 ```
 

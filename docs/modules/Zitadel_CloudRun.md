@@ -72,11 +72,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Zitadel and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Zitadel and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -131,8 +131,8 @@ focused set of Google Cloud services:
 - **`ZITADEL_MASTERKEY` is generated automatically and immutable.** It is exactly 32
   bytes and encrypts all sensitive data at rest. **Never rotate it after first boot** —
   doing so makes previously-encrypted data (client secrets, key material) unreadable.
-- **Zitadel runs its own setup + migrations.** The container starts with
-  `zitadel start-from-init`, which creates the schema and applies migrations
+- **Zitadel runs its own setup + migrations.** The container first runs
+  `zitadel init` and `zitadel setup`, which create the schema and apply migrations
   idempotently on first boot — there is no separate migrate job.
 - **A first-instance admin is created on first boot.** Organization `ZITADEL` and human
   admin `zitadel-admin` are seeded with a generated password from Secret Manager
@@ -194,7 +194,8 @@ role with `CREATEDB`/`CREATEROLE`; Zitadel then creates its own schema via
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~zitadel"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -272,13 +273,35 @@ log lines show the resolved DB SSL mode and external domain.
   creates the application database and a role with `LOGIN CREATEDB CREATEROLE`, then
   grants privileges on the database and `public` schema. The job is safe to re-run. It
   does **not** create Zitadel's schema — Zitadel does that itself.
-- **Setup + migrations on start.** The container runs `zitadel start-from-init`, which
-  creates the schema and applies migrations idempotently on every start. Upgrading the
+- **Setup + migrations on start.** The container runs `zitadel init` and `zitadel setup` before
+  `zitadel start`: they create the schema and apply migrations idempotently on every start. Upgrading the
   application version applies schema changes without a separate migration step.
+- **Version 4, with the sign-in pages inside Zitadel.** The module installs version 4 and keeps
+  its built-in sign-in pages (`/ui/login`). Zitadel's newer ones, "Login V2", need a second
+  service that the module does not install, so do not switch on the `loginV2` feature in the
+  Console: sign-in would then lead to a page that is not there.
+- **Updating a site from version 2 or 3.** `application_version = "latest"` installs version 4 on a new
+  site only. An existing site stays on its major version (`v2.71.19` or `v3.4.15`), and the plan says
+  so. To move it, make a backup, then set `application_version` to `v4.23.2`. After that
+  `latest` keeps it on version 4. Each update asks both the label `zitadel-major` on the secret with the
+  master key and the site that runs. If they disagree, or neither gives an answer, `latest` is refused and you name
+  the version. That is also so after a move to version 4 that failed: the label says `to-4` until an update has
+  seen version 4 serve the site.
+  Zitadel supports that only by way of version 3.4, so the container first runs the
+  database steps of 3.4, once, and then starts version 4; you need not install 3.4 yourself.
+  Users, projects and applications stay. Everybody may have to sign in once more,
+  because version 4 signs its tokens with new keys
+  ([Zitadel's notice](https://zitadel.com/docs/support/advisory/a10017)). There is no way back to
+  version 2 other than a backup, so take one first.
+- **Licence.** Since version 3, Zitadel is under the AGPL 3.0 (version 2 was under Apache 2.0). Running it
+  unchanged asks nothing of you; whoever changes its code and offers it to others over a network
+  must offer them the changed code.
 - **`ZITADEL_MASTERKEY` is immutable after first boot.** It is generated once (exactly
   32 bytes) and written to Secret Manager. Changing it makes all previously-encrypted
   data unreadable. Only touch it in a planned, understood migration.
-- **First-run admin.** Log in with username `zitadel-admin` (default) and the password
+- **First-run admin.** Log in with the full login name `zitadel-admin@zitadel.<external domain>` (on a
+  site without its own domain that is the host in its address; the short name alone is answered with "User could not be
+  found") and the password
   from Secret Manager:
   ```bash
   gcloud secrets versions access latest \
@@ -330,7 +353,7 @@ specific to or notable for Zitadel are listed; every other input is inherited fr
 |---|---|---|
 | `application_name` | `zitadel` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Zitadel` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Zitadel image tag; mapped to a pinned tag (`v2.71.0`) when `latest`. Pin explicitly in production. |
+| `application_version` | `latest` | Zitadel image tag. `latest` is the pinned `v4.23.2` for a new site; an existing site stays on its major version. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -374,6 +397,9 @@ specific to or notable for Zitadel are listed; every other input is inherited fr
 | `backup_schedule` | `0 2 * * *` | Automated Cloud SQL backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ZITADEL_MASTERKEY`: everything Zitadel keeps encrypted (signing keys, secrets of sign-in providers and applications, two-factor secrets). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ZITADEL_MASTERKEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. **A backup of version 2 or 3 that you restore into a new site on `latest` ends on version 4**; the site the backup came from is not touched. To stay on the old version, name it in `application_version` at the first deployment. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -407,8 +433,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | PostgreSQL only (13/14/15). MySQL is rejected at plan time. |
-| `db_name` | `zitadel` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `zitadel` | Application database user (granted `CREATEDB`/`CREATEROLE`). Immutable after first deploy. |
+| `db_name` | `zitadel` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `zitadel` | Application database user (granted `CREATEDB`/`CREATEROLE`). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -472,6 +498,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: zitadel-admin). |
 
 ---
 
@@ -486,13 +513,13 @@ resources.
 |---|---|---|---|
 | `ZITADEL_MASTERKEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all previously-encrypted data (client secrets, key material) permanently unreadable. |
 | `database_type` | `POSTGRES_15` | Critical | Zitadel only supports PostgreSQL; MySQL/other is rejected at plan time, and a wrong engine breaks startup. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and destroys all identity data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup source fails the import job. |
 | `ZITADEL_EXTERNALDOMAIN` | Match the browser/host | Critical | If it doesn't match the host users reach, the OIDC issuer and Console redirects are wrong and every login/token exchange fails. Set it explicitly behind a custom domain. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy socket is required for PostgreSQL connectivity; disabling it with a database configured is blocked by a plan-time guard. |
 | `ingress_settings` | `all` | High | `internal` blocks the Console and all external OIDC/OAuth clients. |
 | `enable_iap` | only for private consoles | High | IAP requires Google sign-in for all requests, blocking OIDC/machine clients and token endpoints. |
-| `application_version` | Pin a release | High | `latest` maps to a pinned tag today, but pinning explicitly avoids surprise migrations on redeploy. |
+| `application_version` | Pin a release | High | `latest` stays on the major version of the site; naming a version 4 on a site of version 2 or 3 changes its database for good, so make a backup first. |
 | `memory_limit` | `4Gi` | Medium | Setting too low risks OOM under load; gen2 also enforces a 512 MiB floor. |
 | `min_instance_count` | `1` | Medium | `0` (scale-to-zero) adds cold-start latency to token/login requests after idle. |
 | `enable_nfs` | `false` (default) | Low | Zitadel stores no state on disk; turning it on only adds an unused NFS mount. |

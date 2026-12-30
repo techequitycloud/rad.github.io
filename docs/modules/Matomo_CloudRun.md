@@ -84,13 +84,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Matomo and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Matomo and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -128,7 +127,7 @@ card, bank transfer or mobile money.
 
 ## 1. Overview
 
-Matomo runs as a PHP/Apache container (the official `matomo:5-apache` image) on Cloud Run v2. The deployment wires together a focused set of Google Cloud services:
+Matomo runs as a PHP/Apache container (the official Matomo image with this module's start script) on Cloud Run v2. The deployment wires together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
@@ -136,20 +135,20 @@ Matomo runs as a PHP/Apache container (the official `matomo:5-apache` image) on 
 | Database | Cloud SQL for MySQL 8.0 | Required — Matomo supports only MySQL/MariaDB |
 | Shared files | Filestore (NFS) | Persists the Matomo document root `/var/www/html` (gen2 required) |
 | Object storage | Cloud Storage | A dedicated `matomo-data` bucket provisioned automatically |
-| Cache | Redis | Enabled by default; falls back to the NFS host IP when no Redis host is given |
-| Secrets | Secret Manager | Database password managed automatically |
+| Cache | Redis | Address passed to the container only; Matomo does not use it unless you configure it |
+| Secrets | Secret Manager | Database password, first owner's password and configuration key, all generated |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
 
 - **MySQL 8.0 is mandatory.** Matomo requires MySQL/MariaDB; PostgreSQL is not supported.
-- **The official prebuilt image is deployed directly.** `container_image_source = "prebuilt"` means no Cloud Build step — the `matomo:<application_version>` image is mirrored into Artifact Registry (to avoid Docker Hub rate limits) and deployed as-is.
+- **The image is built by Cloud Build** from the official `matomo:<application_version>` image. It adds a start script that installs, updates and repairs the site and keeps the web installer closed.
 - **The database connection is TCP over the VPC, not a socket.** `enable_cloudsql_volume = false` by default: the Foundation injects the Cloud SQL instance's private IP as `MATOMO_DATABASE_HOST`, and Matomo's PHP client connects directly over the private network. There is no Auth Proxy socket sidecar.
-- **`MATOMO_DATABASE_*` env vars pre-fill the installer.** Host, username, database name, and password are injected by the Foundation; `MATOMO_DATABASE_ADAPTER=mysql` and `MATOMO_DATABASE_TABLES_PREFIX=matomo_` are set by `Matomo_Common`.
-- **NFS persists the document root.** `nfs_mount_path` defaults to `/var/www/html`, where Matomo keeps `config.ini.php`, installed plugins, and generated assets. The image entrypoint populates an empty volume from `/usr/src/matomo` on first start.
+- **`MATOMO_DATABASE_*` env vars carry the database settings.** Host, username, database name, and password are injected by the Foundation; `MATOMO_DATABASE_ADAPTER=mysql` and `MATOMO_DATABASE_TABLES_PREFIX=matomo_` are set by `Matomo_Common`.
+- **NFS persists the document root.** `nfs_mount_path` defaults to `/var/www/html`, where Matomo keeps `config.ini.php`, installed plugins, and generated assets. The start script copies Matomo to an empty volume.
 - **A `db-init` job runs on every apply** to idempotently create the Matomo MySQL database and user.
 - **Scale-to-zero by default.** `min_instance_count = 0` and `max_instance_count = 1`; cold starts take 10–30 seconds. Set `min_instance_count = 1` for always-on production.
-- The **database password** is generated automatically and stored in Secret Manager. Matomo has no other application secrets.
+- The database password, the first owner's password and the key of the configuration copy are generated automatically and stored in Secret Manager.
 
 ---
 
@@ -180,7 +179,8 @@ Matomo stores all analytics data (visits, reports, users, site configuration) in
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -192,7 +192,7 @@ Matomo's document root `/var/www/html` — configuration (`config.ini.php`), ins
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
@@ -201,18 +201,19 @@ See [App_CloudRun](App_CloudRun.md) for the NFS mount, GCS Fuse, and CMEK.
 
 ### D. Redis cache
 
-Redis backs Matomo's object cache, reducing database load and improving page load times. When no external Redis host is configured and NFS is enabled, the NFS host IP is used as the Redis endpoint.
+The module passes `REDIS_HOST` and `REDIS_PORT` to the container, but Matomo does not use them by itself. To use Redis as Matomo's cache, configure the `[Cache]` section of `config.ini.php`.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
 ### E. Secret Manager
 
-The database password is stored in Secret Manager and injected into the service at runtime as `MATOMO_DATABASE_PASSWORD`; plaintext never appears in configuration. Matomo requires no other application secrets.
+The database password, the first owner's password (`-admin-password`) and the key of the configuration copy (`-config-key`) are stored in Secret Manager and injected at runtime.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -251,12 +252,16 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
 ## 3. Matomo Application Behaviour
 
 - **First-deploy database setup.** A `db-init` Job (image `mysql:8.0-debian`) connects to Cloud SQL — preferring the Auth Proxy Unix socket when mounted, falling back to a TCP connection over the private IP — and idempotently creates the Matomo database, creates the application user, and grants full privileges. It also verifies the application user can connect, which both catches credential problems early and warms MySQL 8's `caching_sha2_password` auth cache so the PHP client's subsequent TCP connections use the fast auth path. The job runs on every apply and is safe to re-run.
-- **Web installer completes setup.** The `db-init` job creates only the *empty* database; browsing to the service URL for the first time launches Matomo's web installer, whose database screen is pre-filled from the injected `MATOMO_DATABASE_*` env vars. You create the superuser account and register your first tracked website there.
-- **Document-root persistence.** On first start the official image's entrypoint copies the Matomo application from `/usr/src/matomo` into the (empty) NFS volume at `/var/www/html`. All subsequent state — `config.ini.php`, plugins, generated assets — persists there across restarts and version upgrades.
+- **Installation without the web installer.** The `matomo-setup` job creates the tables, the first owner and a first website named "My website". Sign in as `admin` with the password from the Secret Manager secret that ends in `-admin-password`, then change the password, the e-mail address and the website's name and address. To choose other values before the first deployment, set `MATOMO_ADMIN_USER`, `MATOMO_ADMIN_EMAIL`, `MATOMO_FIRST_SITE_NAME` and `MATOMO_FIRST_SITE_URL` in `environment_variables`. The generated password is used only for a database without tables. A site that already has an owner keeps its users and passwords.
+- **The web installer is always closed.** The image answers 503 while `config/config.ini.php` is missing or incomplete. Without this, Matomo shows its installer to every visitor, with a link that deletes all tables.
+- **A lost configuration is restored.** Each start keeps an encrypted copy of `config.ini.php` in the database; its key is in the secret that ends in `-config-key`. If the file or the whole shared disk is lost, the next start copies the program again and restores the file. If there is no copy yet, a new file is written: all data stays, but API tokens must be created again, and settings that were only in the old file (mail server, trusted hosts, extra plugins) must be set again.
+- **When the start stops.** If the database cannot be reached, a query fails, or the database is empty although the site was installed before, the container stops and changes nothing. The reason is in the log, in lines that start with `[matomo-setup]`.
+- **Updates.** Applying a newer `application_version` updates the program on the shared disk and then the database. During the update, which takes a few minutes, the site answers 503 and does not count visits. A site last updated before 26 December 2026 may answer 500 instead of 503 during its next update; the stored data is not affected. Plugins, logos and settings you added stay. An older release is never installed over a newer one. The next major version (5 to 6) needs `allow_matomo_major_upgrade = true`; check your plugins and back up first. The log shows the time just before each database upgrade, for a point-in-time restore of Cloud SQL.
+- **Visitor addresses.** Matomo stores the address that Google's front end reports. A visitor cannot choose it with a forged `X-Forwarded-For` header. Do not add `proxy_client_headers` to `config.ini.php`.
 - **Database connection is plain TCP.** With `enable_cloudsql_volume = false`, Matomo's PHP MySQL client connects to the Cloud SQL private IP over the VPC. The `MATOMO_DATABASE_ADAPTER=mysql` and `MATOMO_DATABASE_TABLES_PREFIX=matomo_` env vars are set by `Matomo_Common`.
 - **Report archiving.** Out of the box Matomo processes reports on page view (browser-triggered archiving), which suits low-to-medium traffic and the module's scale-to-zero default. For high-traffic sites, schedule `console core:archive` via the `cron_jobs` input so report processing runs as a Cloud Run Job instead of inside visitor requests.
-- **Health path.** Startup uses a TCP probe (port-listening) with a generous 20-failure threshold to cover the first-boot copy from `/usr/src/matomo`; liveness targets `/` over HTTP, which returns 200 — or 302 to the installer on a fresh deploy — once Apache and PHP are up.
-- **PHP tuning variables are build args.** `php_memory_limit`, `upload_max_filesize`, and `post_max_size` apply only when `container_image_source = "custom"` (they are Docker build args); with the default prebuilt image they have no effect.
+- **Health path.** The startup probe waits up to about 10 minutes for the port, which covers the first copy of the program. The liveness probe requests `/`, which answers 200 once Matomo is installed.
+- **PHP settings.** `php_memory_limit`, `upload_max_filesize` and `post_max_size` are applied on each start.
 
 ---
 
@@ -285,7 +290,8 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `application_name` | `matomo` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Matomo` | Friendly name shown in the Console. |
-| `application_version` | `5-apache` | Matomo image tag — use an Apache variant tag; increment to roll out a new revision. |
+| `application_version` | `6-apache` | Tag of the official Matomo image to build on. `6-apache` is the newest Matomo 6, `5-apache` the newest Matomo 5. |
+| `allow_matomo_major_upgrade` | `false` | Allows an existing site to move to the next major Matomo version. |
 | `php_memory_limit` / `upload_max_filesize` / `post_max_size` | `512M` / `64M` / `64M` | PHP tuning build args — only effective with `container_image_source = "custom"`. |
 
 All other inputs in this group follow standard App_CloudRun behaviour.
@@ -295,7 +301,7 @@ All other inputs in this group follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `prebuilt` | Deploys the official Matomo image directly; `custom` builds via Cloud Build. |
+| `container_image_source` | `custom` | Builds this module's image. `prebuilt` deploys the image in `container_image`; with an empty value or the official Matomo image, this module's image is still used. |
 | `container_image` | `""` | Leave empty to use `matomo:<application_version>`. |
 | `cpu_limit` | `1000m` | CPU per instance; 1 vCPU minimum for Matomo. |
 | `memory_limit` | `2Gi` | Memory per instance; 2 GiB recommended for report generation. |
@@ -333,7 +339,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. `backup_file` is a file name in the backups bucket; `backup_uri` is not used. |
 
 ### Groups 8–10 — CI/CD, Custom SQL, Domain & Cloud Armor
 
@@ -354,8 +360,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Matomo requires MySQL — do not change to PostgreSQL. |
-| `db_name` | `matomo` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `matomo` | Application user. Immutable after first deploy. |
+| `db_name` | `matomo` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `matomo` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Automated DB password rotation. |
 
@@ -372,7 +378,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | TCP, 30s initial delay, 15s period, 20 failures | Generous threshold for the first-boot document-root copy. |
+| `startup_probe` | TCP, first check at once, then every second, 600 attempts | Generous threshold for the first-boot document-root copy. |
 | `liveness_probe` | HTTP `/`, 300s initial delay, 60s period, 3 failures | Matomo serves 200/302 on `/` once PHP and Apache are up. |
 | `uptime_check_config` | disabled, path `/` | Cloud Monitoring uptime check — off by default; enable for production. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -381,7 +387,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `true` | Use Redis as Matomo's object cache backend. |
+| `enable_redis` | `true` | Passes the Redis address to the container. Matomo does not use it by itself. |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS host IP. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -422,6 +428,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -432,23 +439,21 @@ Returned on a successful deployment — the quickest way to locate and explore t
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `database_type` | `MYSQL_8_0` | Critical | Matomo supports only MySQL/MariaDB; any other engine breaks the installer. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all analytics data. |
-| `enable_nfs` | `true` | Critical | Without the persistent document root, `config.ini.php` and plugins are lost on every restart — Matomo re-enters the installer. |
+| `database_type` | `MYSQL_8_0` | Critical | Matomo supports only MySQL/MariaDB; any other engine breaks the installation. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_nfs` | `true` | Critical | Without the persistent document root, plugins and files you added are lost on every restart. Only `config.ini.php` is restored from the database. |
 | `nfs_mount_path` | `/var/www/html` | Critical | Mounting anywhere else leaves the document root on ephemeral disk. |
 | `container_port` | `80` | Critical | Apache listens on 80; mismatching it fails all health probes. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2; gen1 cannot mount Filestore. |
-| `enable_cloudsql_volume` | `false` | High | Matomo is wired for TCP via `MATOMO_DATABASE_HOST` (private IP); flipping to the socket without rewiring the host env leaves the installer pointing at an unreachable host. |
-| `application_version` | Apache variant tag (e.g. `5-apache`) | High | The fpm/alpine variants have no Apache and don't serve HTTP on port 80. |
+| `enable_cloudsql_volume` | `false` | High | Matomo is wired for TCP via `MATOMO_DATABASE_HOST` (private IP); flipping to the socket without rewiring the host env leaves Matomo pointing at an unreachable host. |
+| `application_version` | Apache variant tag (e.g. `6-apache`) | High | The fpm/alpine variants have no Apache and don't serve HTTP on port 80. |
 | `max_instance_count` | `1` | High | Multiple instances against the same NFS document root are not validated for Matomo session/config safety. |
 | `memory_limit` | `2Gi` | High | Too little memory fails PHP report generation and archive processing. |
-| `enable_redis` | `true` | Medium | Without an object cache, all cache reads hit MySQL, increasing load. |
 | `min_instance_count` | `0` (dev) / `1` (prod) | Medium | `0` adds a 10–30 s cold start for the first tracked pageview after idle. |
 | `cron_jobs` (core:archive) | set for high traffic | Medium | Browser-triggered archiving slows visitor-facing requests on busy sites. |
 | `enable_iap` | `false` for public trackers | Medium | IAP in front of the service blocks the tracking endpoint your websites call. |
 | `uptime_check_config.enabled` | `true` for prod | Low | No external availability signal; failures surface only via user reports. |
-| `php_memory_limit` etc. | defaults | Low | Build args only — silently inert with the default prebuilt image. |
 
 ---
 

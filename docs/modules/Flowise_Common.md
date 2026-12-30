@@ -23,7 +23,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Area | Provided by Flowise_Common | Where it surfaces |
 |---|---|---|
-| Admin credential | Generates the Flowise admin password and stores it in **Secret Manager** as `FLOWISE_PASSWORD` | Retrieve via Secret Manager (see below) |
+| First account | Generates the password of the first account and stores it in **Secret Manager**; the job `flowise-first-account` creates the account before the site is public, and the site refuses to start while it has none | Retrieve via Secret Manager (see below) |
 | Credential-encryption key | Generates the key Flowise encrypts stored credentials with and injects it as `FLOWISE_SECRETKEY_OVERWRITE`, so saved credentials stay readable after a container is replaced | Secret Manager (`secret-<resource_prefix>-flowise-encryption-key`) |
 | Container image | Pins the `flowiseai/flowise` base image and the custom Dockerfile that extends it with `flowise-entrypoint.sh` | `container_image` output of the platform deployment |
 | Database engine | Defaults to **Cloud SQL for PostgreSQL 15**; sets `DATABASE_TYPE=postgres` and `DATABASE_PORT=5432` | §Database in the platform guides |
@@ -73,7 +73,8 @@ the `postgres:15-alpine` image. It is safe to re-run. Inspect the database direc
 with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

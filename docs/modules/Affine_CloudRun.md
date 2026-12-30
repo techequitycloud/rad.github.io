@@ -75,11 +75,11 @@ need — far better than running AFFiNE continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything AFFiNE writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -123,7 +123,7 @@ AFFiNE's self-host server runs as a single Node.js container on Cloud Run v2. Th
 | Real-time collaboration | Redis | **Mandatory** — Yjs document-sync pub/sub and the job queue; the NFS host co-hosts the default Redis |
 | Blob storage | Filestore / NFS | Uploaded attachments persisted at `/root/.affine/storage` (gen2 required) |
 | Object storage | Cloud Storage | A dedicated `storage` bucket provisioned automatically |
-| Secrets | Secret Manager | Database password managed automatically; AFFiNE needs no app secret |
+| Secrets | Secret Manager | Database password and the first administrator's password, both generated automatically |
 | Container image | Cloud Build + Artifact Registry | Thin custom build over `ghcr.io/toeverything/affine` |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS LB + custom domain |
 
@@ -133,13 +133,19 @@ AFFiNE's self-host server runs as a single Node.js container on Cloud Run v2. Th
 - **Redis is mandatory.** A plan-time validation fails the deploy if `enable_redis = false`. With no explicit `redis_host`, the NFS server IP is used as the Redis endpoint.
 - **Single instance by design.** `min_instance_count = 1`, `max_instance_count = 1`, `cpu_always_allocated = true` — real-time collaboration WebSockets must stay reachable and CPU-fed, and per-process collab state plus filesystem blobs make horizontal scaling unsafe.
 - **No Cloud SQL socket.** `enable_cloudsql_volume = false`: AFFiNE consumes a URL-authority `DATABASE_URL` that cannot carry the socket path's colons, so the entrypoint connects over the instance private IP with `sslmode=require`.
-- **Two init jobs on apply.** `db-init` idempotently creates the database and user; `affine-migrate` runs AFFiNE's `self-host-predeploy` (schema migration + signing-key generation) before the server starts.
-- **No application secret.** AFFiNE persists its own signing key in PostgreSQL during migration; only the auto-generated **database password** lives in Secret Manager.
+- **Three init jobs on apply.** `db-init` idempotently creates the database and user; `affine-migrate` runs AFFiNE's `self-host-predeploy` (schema migration + signing-key generation) before the server starts; `affine-prepare` creates the administrator on a new site before the site is public.
+- **Generated administrator password.** The module generates the password of the first administrator and stores it in Secret Manager (output `admin_password_secret`). AFFiNE persists its own signing key in PostgreSQL during migration, so the only other secret is the auto-generated **database password**.
 - **Health probes target `/`** — AFFiNE returns HTTP 200 on its root path once ready.
-- **`application_version = "latest"` maps to `stable`** — AFFiNE publishes no `latest` image tag.
+- **`application_version` is an exact release (`0.27.5`)** — `latest` means that same tested release. AFFiNE's moving tag `stable` once brought a release that did not start with this module, so the module no longer follows it. To move to a newer release: take a backup, set `application_version` to its exact number and apply; the job `affine-migrate` updates the database first and fails if AFFiNE's tables are missing afterwards. Try a new release on a copy of the site first, and never go back to an older one.
 - **Full-text/vector search is disabled** (`AFFINE_INDEXER_ENABLED = "false"`) — the indexer needs a vector backend not provisioned here.
 
 ---
+
+
+**Low Redis databases, shared.** AFFiNE accepts only small Redis database numbers, so it cannot use
+the site's own block on the tenant's shared Redis. It uses the first databases, counted from 0: cache,
+session data, live editing and queued jobs. Two AFFiNE sites in one tenant share all of these.
+Give the second one a Redis of its own with `redis_host`.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -168,7 +174,8 @@ AFFiNE stores workspaces, documents, users, and its own signing key in a managed
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -180,6 +187,7 @@ Redis carries AFFiNE's Yjs document-sync pub/sub and its background job queue �
 - **Console:** Memorystore → Redis (if using a managed instance); Compute Engine → VM instances (the NFS/Redis host).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info clients
   ```
@@ -191,7 +199,7 @@ Uploaded blobs (images, attachments, file embeds) are written to an **NFS** shar
 - **Console:** Filestore → Instances (or Compute Engine → VM instances for the self-managed NFS VM); Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/        # bucket name is in the Outputs
   ```
@@ -200,7 +208,7 @@ See [App_CloudRun](App_CloudRun.md) for the NFS mount, GCS Fuse, and CMEK.
 
 ### E. Secret Manager
 
-The auto-generated database password is the only secret — AFFiNE generates and stores its signing key inside PostgreSQL during the `affine-migrate` job, so no application secret exists to manage or rotate.
+Two secrets are generated: the database password and the password of the first administrator (output `admin_password_secret`). AFFiNE generates and stores its signing key inside PostgreSQL during the `affine-migrate` job, so there is no signing secret to manage or rotate.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -239,10 +247,11 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
 ## 3. AFFiNE Application Behaviour
 
 - **Two-stage database setup.** On apply, `db-init` (image `postgres:15-alpine`) idempotently creates the AFFiNE role and database, grants privileges, and best-effort grants `cloudsqlsuperuser` so migrations can `CREATE EXTENSION`. Then `affine-migrate` runs AFFiNE's `node ./scripts/self-host-predeploy` using the built app image — idempotent schema migration **plus signing-key generation**. Both are safe to re-run; `affine-migrate` retries up to 3 times.
-- **Signing key lives in the database.** Unlike most apps there is no `APP_SECRET`-style env var: the key generated by `self-host-predeploy` is persisted in PostgreSQL, so the deployment carries no application secret to desync or rotate.
+- **Signing key lives in the database.** Unlike most apps there is no `APP_SECRET`-style env var: the key generated by `self-host-predeploy` is persisted in PostgreSQL, so the deployment carries no signing secret to desync or rotate.
 - **DSN assembly at startup.** The cloud entrypoint builds `DATABASE_URL` from the Foundation-injected `DB_*` vars (URL-encoding the credentials) and maps `REDIS_HOST/PORT/AUTH` to AFFiNE's `REDIS_SERVER_*`. On Cloud Run it connects to the Cloud SQL private IP with `sslmode=require`; a preset `DATABASE_URL` env var takes precedence.
 - **External URL.** `AFFINE_SERVER_EXTERNAL_URL` defaults to the Cloud Run service URL. Set it explicitly (via `environment_variables`) once a custom domain is live so share links and invite emails use the right host.
-- **First-run setup.** Open the service URL and create the first account — on a fresh AFFiNE self-host instance the first registered user becomes the server administrator, and the admin panel is at `<url>/admin`.
+- **First administrator.** A new AFFiNE site has no user. Before the site is public, the `affine-prepare` job creates the administrator with the e-mail from `admin_email` and a generated password. The password is in Secret Manager (output `admin_password_secret`). Sign in with both and then change the password; the admin panel is at `<url>/admin`. On a site that has users the job changes nothing.
+- **No start without users.** At every start the site refuses to run while it has no users; deploy again so that `affine-prepare` creates the administrator. If the database holds workspaces but no users, nothing is changed and the site does not start: restore the database from a backup.
 - **Health path.** Startup, liveness, and readiness probes target `/`, which returns HTTP 200 once the server is ready (startup window: 60 s initial delay + up to 30 × 15 s).
 - **Scaling constraint.** The service is pinned to exactly one always-on instance. Blobs on the NFS filesystem and per-process Yjs state make multiple instances unsafe; scale vertically (`cpu_limit` / `memory_limit`) instead.
 - **Verification:**
@@ -281,7 +290,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `affine` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `stable` | Image tag for `ghcr.io/toeverything/affine`; `latest` maps to `stable`. Increment to trigger a rebuild and new revision. |
+| `application_version` | `0.27.5` | Exact AFFiNE release; `latest` means the tested release `0.27.5`. To move to a newer release set its exact number, and try it on a copy first. Change it to trigger a rebuild and new revision. |
+| `admin_email` | `admin@example.com` | Sign-in e-mail of the first administrator, who is created with a generated password (output `admin_password_secret`). Set it to your own address. Only used on a new site. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -331,7 +341,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty for the built-in `db-init` (`postgres:15-alpine`) + `affine-migrate` (built app image) jobs. |
+| `initialization_jobs` | `[]` | Leave empty for the built-in `db-init` (`postgres:15-alpine`) + `affine-migrate` + `affine-prepare` (both built app image) jobs. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -374,12 +384,13 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the generated password of the first administrator. |
 | `database_host` / `database_port` | DB endpoint / port (host is sensitive). |
 | `storage_buckets` | Created Cloud Storage buckets (includes the AFFiNE `storage` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs (`db-init`, `affine-migrate`). |
+| `initialization_jobs` | Names of the setup jobs (`db-init`, `affine-migrate`, `affine-prepare`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
@@ -399,7 +410,7 @@ Cross-variable validation runs at plan time (`validation.tf`): it enforces Postg
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | AFFiNE requires PostgreSQL; MySQL is rejected at plan time. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all workspaces. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | `true` | Critical | Mandatory — real-time collaboration and the job queue need Redis; `false` fails the plan. |
 | `redis_host` | `""` (NFS) or explicit | Critical | Redis on with NFS off and no host set fails validation; a wrong host breaks doc sync at runtime. |
 | `enable_nfs` | `true` | Critical | Without NFS, uploaded blobs land on ephemeral disk and vanish on every revision/restart — and the default Redis host disappears. |
@@ -411,9 +422,10 @@ Cross-variable validation runs at plan time (`validation.tf`): it enforces Postg
 | `min_instance_count` | `1` | High | Scale-to-zero drops active collaboration sessions and adds cold-start delays. |
 | `memory_limit` | `4Gi` (≥ `2Gi`) | High | Node.js OOM during document sync or migration below 2Gi. |
 | `environment_variables` `PORT` | never set | High | `PORT` is Cloud Run-reserved; setting it makes every Job creation fail with HTTP 400. |
-| `application_version` | `stable` (pinned tag) | Medium | Nonexistent tags (e.g. literal `latest`) fail the image build; the module maps `latest` → `stable`. |
+| `application_version` | an exact release (default `0.27.5`) | Medium | A moving tag such as `stable` brings an untested AFFiNE release with the next image build; a release that does not exist fails the build. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2. |
 | `AFFINE_SERVER_EXTERNAL_URL` | service URL / custom domain | Medium | Wrong host breaks invite links and share URLs. |
+| `admin_email` | your own address | Low | The default is a placeholder address. The first administrator signs in with this address and the generated password; change the password after the first sign-in. |
 
 ---
 

@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -119,15 +119,17 @@ deployment wires together a small set of Google Cloud services:
 | Database | Cloud SQL PostgreSQL 15 | Holds request/user data; migrations run automatically on every boot |
 | Object storage | Cloud Storage | A `storage` bucket mounted at `/app/config` via GCS FUSE — holds `settings.json`, Seerr's own app settings |
 | Cache & queue | none | Seerr has no Redis or queue dependency |
-| Secrets | Secret Manager | Only the generated database password — Seerr seeds no credentials of its own (its first admin comes from the app's own web setup wizard) |
+| Secrets | Secret Manager | The generated database password and the generated password of the administrator (output `admin_password_secret`) |
 | Ingress | Cloud Run URL | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
 
-- **Genuinely prebuilt — no custom image.** `Seerr_Common`'s `scripts/`
-  directory is empty. `container_image_source = "prebuilt"` deploys
+- **Genuinely prebuilt — no custom image.** `container_image_source = "prebuilt"` deploys
   `ghcr.io/seerr-team/seerr` directly; there is no Cloud Build step for the
-  main image.
+  main image. Only the container's start command is replaced (next item).
+- **The administrator is created for you; there is no setup wizard.** Before Seerr
+  listens, the start command creates a local administrator (`admin_email`, generated
+  password in Secret Manager) on a site that has no user. See §3.
 - **`DB_TYPE=postgres` is set unconditionally.** Seerr's own datasource logic
   (`process.env.DB_TYPE === 'postgres'`, confirmed via `/app/dist/datasource.js`
   in the actual image) falls back to an in-container SQLite file — wiped on
@@ -189,8 +191,8 @@ PostgreSQL.
 
 ### D. Secret Manager
 
-Only the auto-generated database password lives here — Seerr has no
-admin-credential secret of its own.
+Two secrets live here: the auto-generated database password and the generated
+password of the administrator (output `admin_password_secret`).
 
 - **CLI:**
   ```bash
@@ -219,9 +221,32 @@ admin-credential secret of its own.
   `dbConnection.runMigrations()` explicitly on every boot, so there is no
   `db-init`/migrate job in this module and none is needed. `initialization_jobs`
   is empty by default.
-- **First-run setup is entirely in the app's own web UI.** There is no seeded
-  admin credential of any kind — visit the service URL after first deploy and
-  complete Seerr's setup wizard: connect Jellyfin/Plex/Emby, then Sonarr/Radarr.
+- **The administrator is created before Seerr listens.** A new Seerr site shows its
+  setup wizard to anybody: whoever signs in first with a Plex, Jellyfin or Emby
+  account becomes administrator. This module closes that. Before Seerr listens, the
+  container's start command creates a local administrator on a site that has no
+  user — the e-mail in `admin_email`, a generated password in Secret Manager — and
+  marks the site as set up with the kind of media server in `media_server_type`.
+  The public setup wizard is not offered any more, and sign-in through a media server
+  is switched off. A stranger can no longer become administrator by signing in first
+  or by naming a server of their own. A site that already has users and its own setup
+  is never changed.
+- **After the installation.**
+  1. Read the password; the output `admin_password_secret` names the secret:
+     ```bash
+     gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
+     ```
+  2. Sign in at `/login` with the e-mail and the password (the "Seerr account"
+     sign-in).
+  3. Enter the media server under Settings. For Jellyfin or Emby: its address and an
+     API key created in the media server's dashboard. Until then the stored key is a
+     placeholder text. Then connect Sonarr/Radarr.
+  4. Switch on sign-in through the media server under Settings → Users, if users of
+     the media server shall sign in.
+
+  Connecting a Plex server with this local administrator is not tested.
+- **`media_server_type` can be changed** and applied again as long as no server is
+  connected. Afterwards it is ignored.
 - **Health path.** Startup and liveness probes both target `GET /api/v1/status`
   — an unauthenticated `200` with JSON payload once the app has finished
   booting and connecting to Postgres.
@@ -243,8 +268,8 @@ exports.isPgsql = process.env.DB_TYPE === 'postgres';
 If `DB_TYPE` is not set to exactly `postgres`, Seerr **silently** falls back
 to an in-container SQLite database file — no error, no warning in the logs,
 and a deployment that otherwise looks completely healthy (the container
-boots, the health check passes, the UI loads). Every write — including the
-entire first-run setup — goes to a file wiped clean on the next restart or
+boots, the health check passes, the UI loads). Every write — including every
+setting you make — goes to a file wiped clean on the next restart or
 cold start.
 
 `Seerr_Common` closes this gap with a static environment variable set
@@ -282,6 +307,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `seerr` | Base name for resources. |
 | `display_name` | `Seerr` | Human-readable name shown in the platform UI. |
 | `application_version` | `latest` | Pulled directly as the `ghcr.io/seerr-team/seerr` image tag — no build step involved. |
+| `admin_email` | `admin@example.com` | Sign-in email of the site's administrator. On a site that has no user the module creates this administrator with a generated password (Secret Manager, output `admin_password_secret`) before the site can be reached; the setup wizard is not shown. (e.g., `you@example.com`) |
+| `media_server_type` | `jellyfin` | Kind of media server you will connect: `jellyfin`, `emby` or `plex`. After the installation sign in as the administrator, enter the server under Settings, then switch on sign-in through the media server under Settings, Users. The kind can be changed here and applied again as long as no server is connected. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -331,6 +358,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `initialization_jobs` | Created initialization job names (empty for Seerr). |
+| `admin_password_secret` | Secret Manager secret with the generated password of the administrator. |
 
 ---
 
@@ -346,6 +374,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `max_instance_count` | Set `1` if settings changes (media-server config, discovery sliders, notification agents) must never race | Medium | `settings.json` is a single mutable file, not a transactional database — concurrent writers from multiple instances risk a lost write. The module default is `5`, looser than the single-writer-safe value. |
 | `gcs_volumes` / storage at `/app/config` | Leave the automatic `storage` mount in place | **Critical** | Removing or misconfiguring this volume loses every app-level setting (media servers, sliders, notification agents) on the next cold start, even though Postgres data is untouched. |
 | Probe path | Leave at `/api/v1/status` | High | An authenticated or nonexistent probe path would leave the revision permanently unhealthy even though the app booted fine. |
+| `admin_email` | Your own address | Medium | It is the administrator's sign-in name on a site that has no user. Changing it later does not change an administrator that exists. |
+| `media_server_type` | The kind of server you will connect | Medium | It is applied only while no media server is connected; afterwards it is ignored. |
 
 ---
 

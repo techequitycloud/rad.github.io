@@ -24,6 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Area | Provided by OpenWebUI_Common | Where it surfaces |
 |---|---|---|
 | Session key | Generates `WEBUI_SECRET_KEY` and stores it in **Secret Manager** | Injected as a secret env var in both platform variants |
+| First administrator password | Generates the first password of `admin@example.com` and stores it in **Secret Manager** | Injected as `ADMIN_PASSWORD`; `admin_password_secret_id` output |
 | Container image | Pins `ghcr.io/open-webui/open-webui` and wraps it with a custom entrypoint | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy `db-init` job that creates the database and user | `initialization_jobs` output |
@@ -33,7 +34,18 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ---
 
-## 2. Session key in Secret Manager
+## 2. Secrets in Secret Manager
+
+**First administrator password.** On a new Open WebUI the first account becomes the
+administrator. `OpenWebUI_Common` generates a password and passes it to the container
+as `ADMIN_PASSWORD`; `entrypoint.sh` hands it to Open WebUI as `WEBUI_ADMIN_PASSWORD`,
+with `WEBUI_ADMIN_EMAIL = admin@example.com`. Open WebUI then creates the account
+before it answers visitors and closes the public sign-up. It ignores these settings
+once there is a user, so existing accounts are never changed. The output
+`admin_password_secret_id` names the secret; the platform guides return it as
+`admin_password_secret`.
+
+**Session key.**
 
 The `WEBUI_SECRET_KEY` is generated automatically and stored as a Secret Manager
 secret — it is never set in plain text. Open WebUI uses it to sign all user sessions.
@@ -67,7 +79,8 @@ is supported. On the first deployment a one-shot `db-init` job runs
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> \
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
   --project "$PROJECT"
 ```
 
@@ -85,7 +98,8 @@ comes up correctly on first boot:
   set for the application to have a functioning AI backend.
 - **User registration policy** — `DEFAULT_USER_ROLE`, `ENABLE_SIGNUP`, and `WEBUI_AUTH`
   control who can register and how new accounts are activated (configurable in Group 5
-  of the platform modules).
+  of the platform modules). On a new site the public sign-up is closed when the first
+  administrator is created; the owner can open it in the admin panel.
 - **Telemetry opt-outs** — `SCARF_NO_ANALYTICS=true`, `DO_NOT_TRACK=true`, and
   `ANONYMIZED_TELEMETRY=false` are hard-coded, mirroring the official image defaults.
 - **Data directory** — `DATA_DIR=/app/backend/data` tells Open WebUI where to write

@@ -46,7 +46,7 @@ The application configuration object passed to the platform module via `applicat
 | Field | Value / Description |
 |---|---|
 | `app_name` | `"umami"` |
-| `application_version` | Version tag (default: `"postgresql-latest"`) |
+| `application_version` | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
 | `container_image` | `"ghcr.io/umami-software/umami"` (GitHub Container Registry source image) |
 | `image_source` | `"custom"` — a wrapper image is built via Cloud Build to map DB_* variables to `DATABASE_URL` |
 | `enable_image_mirroring` | `true` (hardcoded) — mirrors the image from GitHub Container Registry into Artifact Registry |
@@ -102,7 +102,7 @@ The secret is created with `replication { auto {} }` (automatic multi-region rep
 |---|---|---|---|
 | `project_id` | `string` | — | GCP project ID. **Required.** |
 | `application_name` | `string` | `"umami"` | Application name. Used as a base name for resources. |
-| `application_version` | `string` | `"postgresql-latest"` | Umami image tag. Must be a `postgresql-` prefixed tag. |
+| `application_version` | `string` | `"3.5.1"` | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
 | `display_name` | `string` | `"Umami"` | Human-readable display name. |
 | `description` | `string` | `"Umami - Privacy-focused web analytics"` | Application description. |
 | `tenant_id` | `string` | `"demo"` | Unique identifier for the deployment environment. Used in secret IDs. |
@@ -280,17 +280,17 @@ module "app_cloudrun" {
 
 ## 11. First-Login Instructions
 
-After deployment, navigate to the Umami service URL. The default credentials are:
+After deployment, navigate to the Umami service URL. Sign in with:
 
 | Field | Value |
 |---|---|
 | Username | `admin` |
-| Password | `umami` |
+| Password | in the secret named by the output `admin_password_secret` |
 
-**Change these immediately after first login.** The default credentials are publicly known and will expose your analytics dashboard if left unchanged.
+Umami itself creates this user with the publicly known password `umami`. The deployment replaces it before Umami starts, and only while it still works: a password you chose yourself is never changed.
 
 To change the admin password:
-1. Log in with the default credentials.
+1. Log in as `admin`.
 2. Navigate to **Settings → Profile**.
 3. Update the username and password.
 4. Click **Save**.

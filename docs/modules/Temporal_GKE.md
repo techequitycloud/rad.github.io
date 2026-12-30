@@ -68,7 +68,26 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If your workflow history matters to you, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+**There is no nightly backup of this app.** The module makes no backup job for it, because Temporal's databases are not managed as the module's own. They are covered only by the automatic backups of the Cloud SQL server, which go with the project. If your workflow history matters to you, export Temporal's databases to a place outside the project before you delete it. For a default install with nothing irreplaceable in it, this does not matter.
+
+**Export and bring back the databases by hand.** Temporal has two: the main one and one for the search, with `_visibility` at the end of its name. They belong together, so stop Temporal first and copy both. `NS` is the site's namespace, `INSTANCE` the Cloud SQL instance, `BUCKET` a bucket of yours that this instance's service account may write to and read from.
+
+```bash
+kubectl get deployment "$NS" -n "$NS" -o json \
+  | jq -r '.spec.template.spec.containers[0].env[] | select(.name | test("DBNAME$|^POSTGRES_USER$")) | "\(.name)=\(.value)"'
+kubectl scale deployment "$NS" -n "$NS" --replicas=0     # Temporal stops; wait until its pod is gone
+gcloud sql export sql "$INSTANCE" "gs://$BUCKET/temporal.sql.gz" --database="$DBNAME"
+gcloud sql export sql "$INSTANCE" "gs://$BUCKET/temporal_visibility.sql.gz" --database="$VISIBILITY_DBNAME"
+kubectl scale deployment "$NS" -n "$NS" --replicas=1     # only if the site stays
+```
+
+To bring them back into a new site:
+
+1. Deploy it with `deploy_application = false`. This makes the two databases, still empty, and does not start Temporal. Temporal must not have run yet, because its first start fills them.
+2. Import both files with `gcloud sql import sql "$INSTANCE" FILE --database=NAME --user=USER`. `USER` is the `POSTGRES_USER` of the new site. The names of the databases and of this user end with the new site's own letters and digits, so look them up in the instance.
+3. Set `deploy_application = true` and update.
+
+Tried on 30 December 2026 with Temporal 1.25.0, in the same project and tenant: the namespace and its running workflow were there, and a new workflow could be started.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -76,7 +95,7 @@ In your own project, or once the 30-day restore window has passed, the alternati
 
 Deleting saves money only once Temporal would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$4.55 a day), that works out to about 3 days or more, or about 1 day or more in a RAD-managed one (139 credits a day). Most of the running cost here is the database and the GKE pod; they stop only when nothing else in the project uses them, so deleting Temporal while something else shares the project saves only this app's own compute part.
 
-Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
+Keep data first: this app has no nightly backup. Export Temporal's databases yourself before deleting if you want to keep them; the steps are above, under "There is no nightly backup of this app".
 
 ### Lab sessions and Managed Environments
 
@@ -146,7 +165,7 @@ launches all four Temporal services in a single container.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload
@@ -172,8 +191,8 @@ configuration automatically.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive session to inspect schemas and data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database names, user, and the Secret Manager secret for the
@@ -254,8 +273,8 @@ Monitoring. Optional uptime checks and alert policies are available.
   `google_sql_user`/`google_sql_database` Terraform resources via the Cloud SQL Admin
   API. The `temporalio/auto-setup` image then runs all schema migrations on its own
   first start (see [Temporal_Common](Temporal_Common.md) §6 for the full breakdown,
-  including the `temporal-db-init.sh` and `schema-init.sh` bootstrapping scripts that
-  ship with the modules but are not currently wired into any Job).
+  including the `schema-init.sh` script, which ships with the module but is not wired into
+  any Job).
 - **Schema initialisation on every start.** `auto-setup` detects the current schema
   version at startup. If the schema is already up-to-date, startup proceeds
   immediately. If pending migrations exist, they are applied before any Temporal
@@ -443,8 +462,8 @@ mirrored Temporal image. See [App_GKE](App_GKE.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
+| `backup_schedule` | `0 2 * * *` | No effect on Temporal: the foundation manages no database for it (`database_type = "NONE"`), and the site has no disk, shared disk or bucket of its own, so no backup job is created. Temporal's databases are covered by the Cloud SQL instance's own backups. |
+| `backup_retention_days` | `7` | No effect here: it is the age after which a backup job removes its own archives, and this site has no backup job. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -454,9 +473,9 @@ Not applicable for Temporal. See [App_GKE](App_GKE.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
+| `enable_custom_domain` | `false` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
-| `reserve_static_ip` | `true` | Stable external IP across redeploys (only useful with `LoadBalancer`). |
+| `reserve_static_ip` | `false` | Stable external IP across redeploys (only useful with `LoadBalancer`). |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -465,7 +484,10 @@ Not applicable for Temporal. See [App_GKE](App_GKE.md).
 | `enable_iap` | `false` | IAP is not recommended for Temporal gRPC — use `enable_network_segmentation` instead. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -538,7 +560,7 @@ locate and explore the running resources.
 | `elasticsearch_url` | `host:port` or `http://host:port` | High | Required when `enable_elasticsearch = true`; an empty value causes immediate startup crash. |
 | `service_type` | `ClusterIP` (internal) | Medium | Exposing Temporal Frontend as `LoadBalancer` without network policy allows any external host to submit workflows. |
 | `enable_pod_disruption_budget` | `true` | Medium | Without PDB, GKE node upgrades can evict all Temporal pods simultaneously, interrupting all in-flight workflow executions. |
-| `backup_schedule` | `0 2 * * *` | Medium | An empty or disabled schedule leaves no recovery path for a Cloud SQL failure. |
+| `backup_schedule` | `0 2 * * *` | Low | Creates no backup job on Temporal. Recovery from a Cloud SQL failure depends on the instance's own backups (Services_GCP), not on this setting. |
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |
 | `stateful_pvc_enabled` | `false` | Medium | Temporal stores all state in Cloud SQL; PVCs add no benefit and can cause Autopilot scheduling failures. |
 

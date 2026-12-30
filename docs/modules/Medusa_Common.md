@@ -30,7 +30,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Cryptographic secrets | Generates `JWT_SECRET`, `COOKIE_SECRET` (both mandatory in production), and a bootstrapped admin password, all in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap + 4-stage init chain | Defines `db-init` → `medusa-migrate` → `medusa-verify` → `medusa-admin-create`, each depending on the previous | `initialization_jobs` output |
-| Object storage (optional) | When `enable_gcs_storage = true`, provisions a GCS bucket **plus** a dedicated service account and auto-generated HMAC key for Medusa's S3-compatible file provider | `storage_buckets` / `storage_sa_email` outputs |
+| Object storage | Always declares a GCS bucket and mounts it at `/server/static`, where Medusa keeps uploaded files. When `enable_gcs_storage = true`, also creates a dedicated service account and HMAC key and sets the `S3_*` variables; the built image does not use them, so Medusa is not switched to S3 | `storage_buckets` / `storage_sa_email` outputs; `config.gcs_volumes` |
 | Core settings | Sets `MEDUSA_WORKER_MODE = "shared"`, `STORAGE_PROVIDER`, and conditionally `REDIS_URL` / `S3_*` | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/health` | §Observability in the platform guides |
 
@@ -40,21 +40,21 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 Medusa publishes no official Docker image. `Medusa_Common` sets `image_source =
 "custom"` and points Cloud Build at a Dockerfile in `scripts/` with build arg
-`MEDUSA_STARTER_REF = "main"` — the branch of the `medusajs/dtc-starter` monorepo
-template to clone. Only `apps/backend` (the Medusa server + built-in Admin UI, same
+`MEDUSA_STARTER_REF` — the commit of the `medusajs/dtc-starter` monorepo
+template to build. Only `apps/backend` (the Medusa server + built-in Admin UI, same
 process and port) is built; `apps/storefront`, a separate Next.js storefront app,
 is explicitly out of scope for this module.
 
 The build is a two-stage Dockerfile:
 
-1. **Builder** (`node:20-alpine` + git/python3/make/g++ + `pnpm@10`): clones
+1. **Builder** (`node:22-alpine` + git/python3/make/g++ + `pnpm@10`): clones
    `dtc-starter` at `$MEDUSA_STARTER_REF`, `pnpm install --frozen-lockfile` at the
    monorepo root, then `pnpm build` inside `apps/backend`. This produces a
    **self-contained** standalone app at `.medusa/server`, complete with its own
    `package.json`.
 2. `.medusa/server` is copied to `/server-build` — a fresh directory with no
    ancestor `pnpm-workspace.yaml` — before `pnpm install --prod` runs there.
-3. **Runtime** (`node:20-alpine`, `NODE_ENV=production`): copies in the installed
+3. **Runtime** (`node:22-alpine`, `NODE_ENV=production`): copies in the installed
    build output and `entrypoint.sh`, exposes port 9000.
 
 ### Why the copy-to-`/server-build` step exists
@@ -75,7 +75,7 @@ lesson for any future from-source Dockerfile built on a pnpm/npm workspace
 monorepo.
 
 `application_version` does **not** select what gets built — the Dockerfile has no
-`ARG` consuming it. Only `MEDUSA_STARTER_REF` (hardcoded to `main`) controls which
+`ARG` consuming it. Only `MEDUSA_STARTER_REF` (a fixed commit) controls which
 branch is cloned, so every build pulls whatever is current on that branch; a fully
 pinned, reproducible build requires overriding `container_build_config.build_args`
 with a specific tag or commit.
@@ -143,13 +143,14 @@ sequential jobs run instead, each depending on the previous:
    table(s)"` on a successful deploy.
 4. **`medusa-admin-create`** — runs `npx medusa user -e <email> -p <password>` on
    the built image to create the first admin login, using the auto-generated admin
-   password secret and `var.admin_email` (default `admin@techequity.cloud`).
+   password secret and `var.admin_email` (default `admin@example.com`).
    Live-verified: logged `"User created successfully."`.
 
 All four are safe to re-run; inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -185,8 +186,9 @@ init job's `args`):
   officially-recommended split server/worker topology doesn't map cleanly onto a
   single Cloud Run/GKE service, so this module always runs both in one process.
 - **`STORAGE_PROVIDER`** — `"s3"` when `enable_gcs_storage = true`, otherwise
-  `"local"` (ephemeral container filesystem — uploaded files do not survive a
-  restart or redeploy).
+  `"local"`. The built image does not read this variable. With either value
+  uploaded files are written to `/server/static`, where the storage bucket is
+  mounted by default, so they survive a restart.
 - **Redis is required in production.** Medusa logs `"redisUrl not found. A fake
   redis instance will be used."` and boots anyway if Redis is unreachable — this is
   a dev/test fallback, not a supported production mode; there is no documented
@@ -205,18 +207,50 @@ and the running server logs `"Server is ready on port: 9000"`.
 
 ---
 
-## 8. Object storage (optional)
+## 8. Object storage
 
-When `enable_gcs_storage = true`, a dedicated **Cloud Storage** bucket
+A dedicated **Cloud Storage** bucket
 (`gcs-<service_name>-storage`, CORS-enabled for `GET`/`PUT`/`POST`/`DELETE`/`HEAD`)
-is declared here and provisioned by the foundation. Unlike some other apps in this
-catalogue, no manual secret setup is needed: `Medusa_Common` also creates a
-dedicated service account and an HMAC access-key/secret-key pair automatically,
-stored as `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` secrets and wired straight
-into the running container. This is architecturally plausible (GCS's S3-interop
-XML API + `forcePathStyle`) per Medusa's S3 file-storage provider shape, but is
-**unverified against real Medusa upload traffic** — smoke-test a file upload via
-the Admin UI after enabling it.
+is always declared here and provisioned by the foundation, whatever the value of
+`enable_gcs_storage`. By default it is mounted at `/server/static`, the folder
+where Medusa writes product pictures and other uploaded files, on Cloud Run and
+on GKE. The owner's own `gcs_volumes` are added to this mount. It is left out
+only when something else already sits at `/server/static`: an owner's
+`gcs_volumes` entry with that `mount_path`, the shared
+disk (`enable_nfs` with `nfs_mount_path` at that path), or on GKE a persistent
+disk (`stateful_pvc_enabled` with `stateful_pvc_mount_path` at that path).
+Uploaded files then live on that mount instead. The platform modules pass
+those paths in as `other_mount_paths`. This rule was checked in a plan, not on
+a running site.
+
+Two changes in the image go with the mount:
+
+- Uploaded pictures get the site's own address. Before, Medusa gave every
+  uploaded picture the address `http://localhost:9000/static/...`, which no
+  visitor can open.
+- Private files (order and customer exports, product import files) are no
+  longer written into the public static folder. They go to `/server/private`
+  inside the container and are temporary.
+
+Tested on real sites on 25 December 2026, on Cloud Run and on GKE, with the
+default mount: an uploaded
+picture had the site's address and was still there, identical, after a restart
+and after a second apply.
+
+**Existing sites:** files uploaded before the update were inside the container
+and are lost when the update replaces it. Nothing copies them. Owners must
+download them first.
+
+**Known limits:** an export cannot be downloaded from the admin pages at the
+moment.
+
+`enable_gcs_storage = true` does not switch Medusa to S3. It only sets
+`STORAGE_PROVIDER = "s3"` and the `S3_*` variables, and creates a dedicated
+service account and an HMAC access-key/secret-key pair, stored as the
+`S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` secrets. The built image does not
+use them: its `medusa-config.ts` registers only the local file provider (read
+in the code and the pinned starter, not tested). Uploaded files go to
+`/server/static` either way.
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"

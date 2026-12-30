@@ -98,13 +98,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** PeerTube's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to PeerTube
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** PeerTube's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to PeerTube you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -154,7 +154,7 @@ wires together a focused set of Google Cloud services:
 | Compute | GKE Autopilot | Node.js pod on port 9000; 2 vCPU / 2 GiB by default (conservative — raise for real transcoding) |
 | Database | Cloud SQL for PostgreSQL 15 | Required — `pg_trgm`/`unaccent` extensions pre-created; PeerTube migrates its own schema; Cloud SQL Auth Proxy sidecar |
 | Cache & queue | Redis | **Mandatory, not optional** — PeerTube's BullMQ job queue (transcoding, federation delivery, notifications) has no in-memory fallback |
-| Object storage | Cloud Storage | A public `videos` bucket (S3-compatible, HMAC credentials) for video/streaming-playlist files; a private `data` bucket (GCS FUSE, with an explicit UID/GID fix) for local state |
+| Object storage | Cloud Storage | A `videos` bucket (S3-compatible, HMAC credentials) with public folders for video, playlist and caption files; a private `data` bucket (GCS FUSE, with an explicit UID/GID fix) for local state |
 | Secrets | Secret Manager | Auto-generated `PEERTUBE_SECRET`, `PT_INITIAL_ROOT_PASSWORD`, S3 HMAC access/secret key pair; database password |
 | Ingress | Kubernetes Service / Gateway | Default `LoadBalancer` Service — required public for federation; optional custom domain via Kubernetes Gateway |
 
@@ -183,13 +183,18 @@ wires together a focused set of Google Cloud services:
   TCP (an absolute architectural ceiling), but GKE's networking model *can*
   expose additional TCP ports via extra LoadBalancer Service ports — that
   wiring is simply not implemented yet.
-- **The `videos` bucket is deliberately public.** PeerTube's own architecture
-  requires browsers to fetch video/streaming-playlist files directly from
-  object storage, not proxied through the app — the bucket overrides the
-  Foundation's secure-by-default `public_access_prevention = "enforced"` to
-  `"inherited"` so the required `allUsers:objectViewer` grant can apply (the
-  same fix already proven on the Cloud Run variant — see
-  [PeerTube_CloudRun](PeerTube_CloudRun.md) §3).
+- **Videos are read straight from the `videos` bucket.** PeerTube's own
+  architecture lets browsers fetch these files directly
+  from object storage, so the folders of videos, playlists, captions, pictures
+  and torrents are public. Whoever has a file's address can read it, also of a
+  private or unlisted video; nobody can list the files. Original uploads and
+  the users' data exports are in the same bucket and are private: PeerTube
+  gives them out by signed links. The bucket has `public_access_prevention =
+  "inherited"`, which such public folders need.
+- **Sites installed before this rule** had the whole bucket public and
+  listable, originals and data exports too. Their next update closes it.
+- **Version 9 with an older module could not take any upload**: it stored
+  thumbnails in a bucket that is not the site's. The next update cures it.
 - **On a RAD-managed self-serve project, a project-level org-policy override
   is applied first, then waited on.** RAD-managed projects inherit a folder
   org policy enforcing `constraints/storage.publicAccessPrevention`, which
@@ -234,6 +239,15 @@ wires together a focused set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume you have run
@@ -248,7 +262,7 @@ reported in the deployment [Outputs](#5-outputs).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for Workload Identity, autoscaling, and rollout
@@ -265,7 +279,8 @@ reached via a Cloud SQL Auth Proxy sidecar on `127.0.0.1`.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~peertube"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -280,7 +295,7 @@ as the default Redis host.
 
 - **CLI:**
   ```bash
-  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<service-name> -o jsonpath='{.items[0].metadata.name}')
+  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<application-name> -o jsonpath='{.items[0].metadata.name}')
   kubectl exec -n "$NAMESPACE" "$POD" -- env | grep -i PEERTUBE_REDIS
   ```
 
@@ -288,17 +303,16 @@ as the default Redis host.
 
 Two GCS buckets are provisioned:
 
-- **`videos`** — public (`public_access_prevention = "inherited"`,
-  `allUsers:objectViewer`), CORS-enabled, accessed via PeerTube's native
+- **`videos`** — public folders for what browsers fetch (read only, no
+  listing), the rest private; CORS-enabled, accessed via PeerTube's native
   S3-compatible client (AWS SDK) against GCS's S3-interop XML endpoint using
-  HMAC credentials from a dedicated service account. Holds all five PeerTube
-  object-storage classes (web-videos, streaming-playlists,
-  original-video-files, user-exports, captions) under distinct prefixes.
+  HMAC credentials from a dedicated service account. Holds every kind of
+  file PeerTube 9 keeps in object storage, each in a folder of its own.
 - **`data`** — private, mounted via the **GCS FUSE CSI driver** at `/data`
   with explicit `uid=999,gid=999,file-mode=664,dir-mode=775` mount options
   (see §3 for why this is load-bearing on GKE). Holds PeerTube's local
-  (non-object-storage) state: avatars, thumbnails, previews, storyboards,
-  torrents, plugins, logs, and tmp/cache.
+  (non-object-storage) state: plugins, logs, tmp/cache, and the settings an administrator changes
+  on the website (`/data/config`).
 
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
@@ -446,14 +460,14 @@ entrypoint's own `chown` rather than the image's declared `USER`.
 **Verified live, 2026-07-22:**
 
 ```bash
-kubectl get pods -n "$NAMESPACE" -l app=<service-name>
+kubectl get pods -n "$NAMESPACE" -l app=<application-name>
 # 3/3 Running, 0 restarts (down from 5 before the fix)
 
 kubectl logs -n "$NAMESPACE" <pod> | head -20
 # HTTP server listening on 0.0.0.0:9000
 # Creating the administrator ... Username: root
 
-POD=$(kubectl get pods -n "$NAMESPACE" -l app=<service-name> -o jsonpath='{.items[0].metadata.name}')
+POD=$(kubectl get pods -n "$NAMESPACE" -l app=<application-name> -o jsonpath='{.items[0].metadata.name}')
 kubectl exec -n "$NAMESPACE" "$POD" -- ls -la /data
 # every entry (logs/, avatars/, torrents/, plugins/, ...) owned peertube:peertube
 
@@ -484,7 +498,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `peertube` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `PeerTube` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Resolves to the maintained `production` Docker Hub tag via the dedicated `PEERTUBE_VERSION` build ARG — not the generic Foundation `APP_VERSION` (which would otherwise win the merge and produce an unresolvable `latest` tag). |
+| `application_version` | `latest` | PeerTube release to run, as an exact tag of its image. `latest` means the tested release `v9.0.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `production` follows every new release without a test and is not recommended. |
 | `host` | `""` | `PEERTUBE_WEBSERVER_HOSTNAME` — the public federation domain. **Immutable after first real use.** Left empty derives it from the predicted GKE service URL. |
 | `admin_email` | `admin@example.com` | Email assigned to the auto-created `root` administrator account. |
 | `enable_open_registration` | `false` | Allow new users to sign themselves up. |
@@ -500,7 +514,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `container_port` | `9000` | PeerTube's native `PEERTUBE_LISTEN_PORT` default. |
 | `min_instance_count` / `max_instance_count` | `0` / `3` | `0` enables scale-to-zero on the minimum; `3` is the HPA cost ceiling. |
 | `enable_cloudsql_volume` | `true` | Runs the Cloud SQL Auth Proxy sidecar; App_GKE prefers its `127.0.0.1` loopback for `PEERTUBE_DB_HOSTNAME`, so PeerTube's `PEERTUBE_DB_SSL="false"` default is correct unmodified (see §1). |
-| `enable_image_mirroring` | `true` | Mirror the base image into Artifact Registry. |
+| `enable_image_mirroring` | `true` | Mirror the base image into Artifact Registry. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 
 ### Group 6 — GKE Backend Configuration
 
@@ -537,8 +551,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | PeerTube requires PostgreSQL. |
-| `db_name` | `peertube` | The database actually created and injected as `PEERTUBE_DB_NAME`. Immutable after first deploy. |
-| `db_user` | `peertube` | The role actually created and injected as `PEERTUBE_DB_USERNAME`; password auto-generated in Secret Manager. |
+| `db_name` | `peertube` | The database actually created and injected as `PEERTUBE_DB_NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `peertube` | The role actually created and injected as `PEERTUBE_DB_USERNAME`; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_postgres_extensions` | `true` | Installs `postgres_extensions` after provisioning. |
 | `postgres_extensions` | `["pg_trgm", "unaccent"]` | Required by PeerTube's install guide; not created by PeerTube itself. |
 
@@ -576,6 +590,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `enable_vpc_sc` | `false` | Enforce a VPC-SC perimeter (requires `organization_id`). |
 | `enable_audit_logging` | `false` | Detailed Cloud Audit Logs. |
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `PEERTUBE_SECRET`: the two-factor secrets of the PeerTube accounts. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { PEERTUBE_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -602,6 +618,7 @@ the running resources.
 | `cicd_enabled` / `artifact_registry_repository` | CI/CD status and Artifact Registry repo. |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
 | `vpc_sc_enabled` / `audit_logging_enabled` | VPC-SC and audit logging status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: root). |
 
 ---
 
@@ -615,7 +632,7 @@ the running resources.
 | `/data` GCS FUSE `mount_options` | Leave `PeerTube_Common`'s `uid=999`/`gid=999` fix in place | **Critical** | Without it, the pod crash-loops with `Error: EACCES: permission denied, mkdir '/data/logs'` on every restart — a GKE-only failure mode not seen on Cloud Run (see §3). |
 | `host` (`PEERTUBE_WEBSERVER_HOSTNAME`) | Set your real domain before first real use | Critical | Baked into every ActivityPub actor/object URI at creation time; changing it after real accounts/videos exist breaks federation for everything created under the old value. |
 | `enable_redis` | `true` (never disable) | Critical | PeerTube has no in-memory fallback for BullMQ — transcoding, federation delivery, and notifications all stop working without Redis. |
-| `videos` bucket `public_access_prevention` | `"inherited"` (set by `PeerTube_Common`, do not override to `"enforced"`) | Critical | PeerTube's architecture requires browsers to fetch video files directly from object storage; `"enforced"` blocks the required `allUsers:objectViewer` grant with a `412` error at apply time. |
+| `videos` bucket `public_access_prevention` | `"inherited"` (set by `PeerTube_Common`, do not override to `"enforced"`) | Critical | PeerTube's architecture requires browsers to fetch video files directly from object storage; `"enforced"` blocks the public folders with a `412` error at apply time. |
 | `database_type` | `POSTGRES_15` | Critical | PeerTube requires PostgreSQL; the `pg_trgm`/`unaccent` extensions and Sequelize schema are Postgres-specific. |
 | `startup_probe` | Leave `type = "TCP"` | High | PeerTube's DB/Redis migrations and admin bootstrap take longer than a typical HTTP readiness window allows; an HTTP probe against a not-yet-ready API can prevent the pod from ever becoming Ready. |
 | `cpu_limit` / `memory_limit` | Raise substantially for real transcoding load | High | The `2000m`/`2Gi` defaults are deliberately conservative for demo/VOD use; PeerTube's own FAQ recommends up to 8 vCPU/8Gi for real production transcoding — undersized resources stall or fail transcode jobs. |

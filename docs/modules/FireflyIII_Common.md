@@ -91,7 +91,8 @@ the database and role. The `db-init` job is safe to re-run. Inspect the database
 directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -129,9 +130,9 @@ alongside `DB_HOST` and `DB_PORT`:
   not required).
 - **`DB_HOST`** — the Cloud SQL private IP on Cloud Run; `127.0.0.1` on GKE (the
   proxy sidecar).
-- **`TRUSTED_PROXIES = "**"`** — Firefly runs behind the Cloud Run / GKE Gateway
-  reverse proxy, so it trusts all proxies to build correct absolute URLs and honour
-  `X-Forwarded-*`.
+- **`TRUSTED_PROXIES`** — set when the container starts: Google's load balancers, Cloud Run's internal address and
+  the site's own public address. Firefly III blocks an address after a few wrong passwords, so it must see
+  each visitor's real address. A value in `environment_variables` is kept.
 - **`APP_ENV = "production"`**.
 - **`APP_URL`** — set to the predicted service URL on Cloud Run (via `service_url`);
   on GKE it is left to the operator to set the real browser host via
@@ -173,10 +174,9 @@ gcloud storage buckets list --project "$PROJECT"
 
 ## 8. First run
 
-No admin credential is pre-seeded in Secret Manager. On first visit, Firefly III
-serves a **`/register`** form; the **first account created becomes the site
-owner/administrator**. After creating it, disable open registration in
-**Administration → Settings** to prevent unauthorised account creation. Firefly III's
+Without users, Firefly III
+lets the first visitor who registers become the owner. The `firefly-prepare` job therefore creates the
+owner before the site is public, and the site does not start while there are no users. Firefly III's
 own Personal Access Tokens (for its REST API and the companion Data Importer) are
 created from the running app — they are separate from the platform's
 `STATIC_CRON_TOKEN`.

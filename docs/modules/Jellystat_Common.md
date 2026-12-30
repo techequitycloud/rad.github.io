@@ -27,6 +27,7 @@ platform guides ([Jellystat_GKE](Jellystat_GKE.md),
 | Area | Provided by Jellystat_Common | Where it surfaces |
 |---|---|---|
 | Cryptographic secret | Generates `JWT_SECRET` (50-char alphanumeric) and stores it in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
+| Setup password | Generates a password and stores it in **Secret Manager**; the browser asks for it until Jellystat is set up | `setup_password_secret` output |
 | Container image | References the official prebuilt `cyfershepard/jellystat` image — no custom build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
@@ -36,20 +37,23 @@ platform guides ([Jellystat_GKE](Jellystat_GKE.md),
 
 ---
 
-## 2. Cryptographic secret in Secret Manager
+## 2. Secrets in Secret Manager
 
-One secret is generated automatically and stored in Secret Manager:
+Two secrets are generated automatically and stored in Secret Manager:
 
 - **`JWT_SECRET`** — a 50-character random alphanumeric string. Used by
   Jellystat to sign its own session/auth tokens (mirrors the pattern used for
   Django's `SECRET_KEY`). Rotating it invalidates all active user sessions
   (users must log back in) but causes no data loss.
+- **`RAD_SETUP_PASSWORD`** — the setup password (user name `setup`). It is
+  asked until Jellystat has an account and a connected media server, and is
+  not used after that.
 
-Retrieve the secret after deployment:
+Retrieve the secrets after deployment:
 
 ```bash
 # List secrets for this deployment (name includes the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~jwt-secret"
+gcloud secrets list --project "$PROJECT" --filter="name~jellystat"
 
 # Read the secret version:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
@@ -104,7 +108,8 @@ redundant.
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -117,7 +122,10 @@ outputs.
 `Jellystat_Common` references the official Docker Hub image directly
 (`container_image = "cyfershepard/jellystat"`, `image_source = "prebuilt"`,
 `container_build_config.enabled = false`) — no Dockerfile, no custom build,
-no entrypoint wrapper. `container_port = 3000` matches Jellystat's own
+no entrypoint wrapper. `scripts/setup-gate.mjs`, which asks for the setup
+password, is loaded into the unchanged image through the `NODE_OPTIONS`
+environment variable; a `NODE_OPTIONS` value from `environment_variables` is
+kept and added to it. `container_port = 3000` matches Jellystat's own
 hardcoded listening port (not configurable via environment variable, per
 upstream issue #314).
 

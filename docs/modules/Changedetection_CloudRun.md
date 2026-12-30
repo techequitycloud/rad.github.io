@@ -77,11 +77,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -126,7 +127,7 @@ no database and no cache:
 | Database | _None_ | `database_type = NONE` — changedetection.io stores all state on disk, not in SQL |
 | Persistent datastore | Cloud Storage (GCS FUSE) | One data bucket mounted at `/datastore` holding watch config, snapshots, and history |
 | Cache & queue | _None_ | Redis is not used; explicitly disabled |
-| Secrets | Secret Manager | No app secret is injected; the REST API token is created in the web UI |
+| Secrets | Secret Manager | The first password of a new site; the REST API token is created in the web UI |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -146,15 +147,25 @@ no database and no cache:
   CPU stays request-based (`cpu_always_allocated = false`), which is enough for plain
   HTTP checks; set it to `true` for browser/Playwright fetches or heavy filters.
 - **Public ingress by default.** `ingress_settings = "all"` so the web dashboard is
-  reachable from a browser. The UI ships with **no login** — set a password in
-  **Settings → General** immediately, and/or enable IAP.
+  reachable from a browser. A new site has a generated
+  password (output `admin_password_secret`); IAP can be added in front of it.
 - **`BASE_URL` is injected automatically.** The predicted Cloud Run service URL is
   injected under `BASE_URL` (`service_url_env_var_name = "BASE_URL"`) so notification
   links resolve to the real service address.
 - **Version pinning.** With `application_version = "latest"` the image build pins a
-  known-good tag (`0.50.19`) via the app-specific `CHANGEDETECTION_VERSION` build arg.
+  known-good tag (`0.71.5`) via the app-specific `CHANGEDETECTION_VERSION` build arg.
 
 ---
+
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files in the bucket. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 5 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -212,7 +223,7 @@ in-process. `enable_redis = false` is set explicitly and no Redis inputs are wir
 
 ### E. Secret Manager
 
-No application secret is injected into the container — the optional REST API token is
+One application secret: the first password of a new site (output `admin_password_secret`). The optional REST API token is
 generated inside the web UI (**Settings → API**), and the datastore uses no encryption
 key. Secret Manager is still available for any operator-supplied
 `secret_environment_variables`.
@@ -265,9 +276,10 @@ optional uptime checks and alert policies.
 - **The datastore is the only stateful asset.** Everything the app remembers — watches,
   snapshots, diff history, notification config, and any UI password — lives in the GCS
   datastore bucket. Protect it accordingly; recreating the bucket wipes all state.
-- **No login by default.** The dashboard ships open. Set a password under
-  **Settings → General → Password** immediately after first access, and/or enable IAP
-  in front of the service. There is no default admin account or credential.
+- **Password.** A new site starts with a generated password. Read it with
+  `gcloud secrets versions access latest --secret=<admin_password_secret>` and change it under
+  **Settings → General** if you like; your own password stays. A site installed before this keeps what it had:
+  if that was no password, set one now, because anybody with the address can use the site.
 - **REST API token is created in the UI.** To use the REST API, generate a token under
   **Settings → API** and pass it as the `x-api-key` header. It is not injected via an
   environment variable.
@@ -324,7 +336,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | `application_name` | `changedetection` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Changedetection.io` | Human-readable name shown in the Console. |
 | `description` | `changedetection.io — self-hosted website change detection and monitoring/notification service` | Service description. |
-| `application_version` | `latest` | Image version tag. `latest` pins the build to `0.50.19` via `CHANGEDETECTION_VERSION`; pin explicitly for reproducible deploys. |
+| `application_version` | `latest` | Image version tag. `latest` pins the build to `0.71.5` via `CHANGEDETECTION_VERSION`; pin explicitly for reproducible deploys. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -352,7 +364,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `ingress_settings` | `all` | Public browser access to the dashboard. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Route only RFC 1918 traffic via VPC. |
-| `enable_iap` | `false` | Require Google sign-in in front of the dashboard (recommended — the app has no login by default). |
+| `enable_iap` | `false` | Require Google sign-in in front of the dashboard (in addition to the app's own password). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access through IAP. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -371,7 +383,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no database, back up the datastore bucket. |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no database, the job `SERVICE-files-export` copies the datastore bucket into `files/storage/` of the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -471,6 +483,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the password a new site starts with. A site installed before this, or whose owner set another password under Settings, does not use it. |
 
 ---
 
@@ -485,11 +498,11 @@ running resources.
 |---|---|---|---|
 | Datastore GCS bucket | Never delete/recreate | Critical | The bucket holds every watch, snapshot, and history entry — deleting it loses all monitoring state permanently. |
 | `max_instance_count` | `1` | Critical | Multiple instances write the same FUSE-mounted datastore concurrently and corrupt `url-watches.json`; the app has no distributed locking. |
-| Web UI password | Set immediately | High | The dashboard ships with **no login**; leaving it open on public ingress exposes all watches and notification config to anyone with the URL. |
+| Web UI password | The generated one, or your own | High | A new site has a password from the start. A site installed before this may have none: anybody with the address then sees and changes all watches. |
 | `application_name` | Set once | High | Immutable after first deploy; renaming recreates the datastore bucket and orphans existing data. |
 | `enable_gcs_storage_volume` / datastore mount | Keep enabled | High | Without the `/datastore` mount, state is written to ephemeral container disk and lost on every revision/restart. |
 | `execution_environment` | `gen2` | High | GCS FUSE requires gen2; `gen1` cannot mount the datastore bucket (blocked at plan time). |
-| `ingress_settings` | `all` (or IAP) | High | Public ingress + no login = open dashboard. Pair `all` with a UI password or IAP; `internal` blocks browser access entirely. |
+| `ingress_settings` | `all` (or IAP) | High | Everybody can open the sign-in page. Keep the password, or add IAP; `internal` blocks browser access entirely. |
 | `service_url_env_var_name` / `BASE_URL` | Real service URL | Medium | A wrong `BASE_URL` produces broken absolute links in change notifications. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero (`0`) stops the in-process fetch scheduler while idle, so watches are not checked until the next inbound request. |
 | `enable_cloudsql_volume` / `database_type` | `false` / `NONE` | Low | changedetection.io has no database; enabling Cloud SQL wiring provisions unused infrastructure. |

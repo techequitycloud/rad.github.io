@@ -89,11 +89,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -141,7 +142,7 @@ at `/data`. The deployment wires together a focused set of Google Cloud services
 | Database | None (bundled CouchDB) | `database_type = "NONE"` — CouchDB, MinIO, and Redis all run inside the pod |
 | Object storage | Cloud Storage | One data bucket provisioned automatically; Budibase's own asset store is the bundled MinIO |
 | Cache & queue | Bundled Redis | Runs inside the pod on loopback; `enable_redis` is off by default |
-| Secrets | Secret Manager | Seven auto-generated internal credentials injected as service secret env vars |
+| Secrets | Secret Manager | Seven auto-generated internal credentials and the generated password of the first administrator, injected as service secret env vars |
 | Ingress | Cloud Load Balancing | External LoadBalancer Service by default; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -158,6 +159,10 @@ at `/data`. The deployment wires together a focused set of Google Cloud services
   `API_ENCRYPTION_KEY`, `REDIS_PASSWORD`, `COUCH_DB_PASSWORD`). These must never be
   rotated after first boot — the data on `/data` is keyed with them and becomes
   unreadable if they change.
+- **The administrator exists before the site is open.** A new site starts with the
+  administrator `admin_email` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier
+  keeps its accounts; for it, that secret is not used.
 - **Port 80 is fixed.** The all-in-one image's nginx proxy serves the whole app on
   port 80, so `container_port` and the pod probes are pinned to 80.
 - **No external database or `db-init` job.** Budibase self-provisions CouchDB and
@@ -186,7 +191,7 @@ the pod requests. Because it holds all state on its PVC it runs as a single repl
   ```bash
   kubectl get statefulset,pods,svc,pvc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -252,7 +257,9 @@ Redis unless deliberately externalising the cache.
 Seven internal credentials are generated automatically and stored in Secret Manager,
 then injected as service secret env vars: `INTERNAL_API_KEY`, `JWT_SECRET`,
 `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `API_ENCRYPTION_KEY`, `REDIS_PASSWORD`, and
-`COUCH_DB_PASSWORD`. They must never be rotated after first boot.
+`COUCH_DB_PASSWORD`. They must never be rotated after first boot. An eighth secret, named by
+the output `admin_password_secret`, holds the first administrator's password; Budibase uses
+it only while it has no user.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -273,7 +280,7 @@ can be enabled, and a static IP can be reserved so the address survives redeploy
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -307,9 +314,10 @@ Optional uptime checks and alert policies are available.
   encrypted stored data; changing `JWT_SECRET` invalidates all sessions; changing the
   MinIO or CouchDB credentials breaks access to the object/document stores on the PVC.
   Only rotate during a planned reset.
-- **First-run setup.** Budibase self-hosted ships with **no default admin account**.
-  Reach the LoadBalancer URL after deploy and create the initial administrator
-  (email + password) through the setup screen before use.
+- **First sign-in.** There is no setup screen to complete. Open the service URL, sign in
+  with `admin_email` and the password from the secret named by the output
+  `admin_password_secret`, then change the password. A password changed in Budibase is not
+  written back to Secret Manager.
 - **Health path.** The startup probe targets `/`; the liveness probe — which is also
   mirrored into the Gateway health check — targets `/builder`, because `/` answers with a
   redirect and the load balancer's backend check needs a literal `200`. `/builder` is
@@ -338,7 +346,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `budibase` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `3.39.29` | Budibase image tag; used as `FROM budibase/budibase:<tag>` for the thin wrapper build. Increment to trigger a new build. |
+| `application_version` | `3.39.29` | Budibase release to run, as an exact tag of its image. `latest` means the tested release `v4.6.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no user. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -391,6 +400,8 @@ All other inputs follow standard App_GKE behaviour.
 
 All other inputs follow standard App_GKE behaviour.
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `API_ENCRYPTION_KEY`: the API keys of the users and other values Budibase stores encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { API_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -421,6 +432,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -443,7 +455,7 @@ locate and explore the running resources.
 | `database_type` | `NONE` | High | Selecting an external engine provisions an unused Cloud SQL instance; Budibase never connects to it. |
 | `memory_limit` | `4Gi` | High | Running CouchDB + MinIO + Redis + the app tier below ~2 GiB causes OOM kills at startup. |
 | `stateful_pvc_size` | `20Gi`+ | Medium | Undersizing risks the PVC filling as app data/attachments grow, wedging CouchDB/MinIO writes. |
-| First admin account | Create immediately after deploy | High | Budibase self-hosted ships with no default admin — an unclaimed instance can be claimed by anyone who reaches the URL. |
+| First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Budibase. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 
 ---
@@ -459,5 +471,5 @@ described in **[Budibase_Common](Budibase_Common.md)**.
 ## Related guides
 
 - [Hands-on lab: Budibase on GKE Autopilot](../labs/Budibase_GKE.md) — deploy it step by step, with the console screens and commands at each stage.
-- [Budibase on Google Cloud Run](Budibase_CloudRun.md) — the same application on Cloud Run, for when you need the other deployment target.
+- [Budibase on Google Cloud Run](Budibase_CloudRun.md) — no longer offered for new sites, because Cloud Run erases Budibase's data. The page explains how to move an existing site here.
 - [Budibase Common — Shared Application Configuration](Budibase_Common.md) — the configuration shared by both deployment targets.

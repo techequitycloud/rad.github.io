@@ -152,7 +152,7 @@ together a deliberately small set of Google Cloud services:
   defaults to the public `matrix.org`.
 - **Custom build with a pinned version.** `container_image_source = "custom"` builds
   a thin image over `vectorim/element-web`. `application_version = "latest"` resolves
-  to the pinned known-good tag `v1.11.86` via an app-specific `ELEMENT_VERSION` build
+  to the pinned known-good tag `v1.12.38` via an app-specific `ELEMENT_VERSION` build
   ARG.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`,
   `cpu_always_allocated = false`). A static asset server costs nothing at idle and
@@ -191,7 +191,7 @@ environment, and traffic splitting.
 
 The Element image is built by Cloud Build from a thin Dockerfile that layers a
 `config.json`-generating entrypoint on top of `vectorim/element-web`, then pushed to
-Artifact Registry. `application_version = "latest"` builds the pinned `v1.11.86`.
+Artifact Registry. `application_version = "latest"` builds the pinned `v1.12.38`.
 
 - **Console:** Cloud Build → History; Artifact Registry → Repositories.
 - **CLI:**
@@ -231,6 +231,9 @@ who can even load the client UI to your Google identities, enable IAP (`enable_i
   ```
 
 See [App_CloudRun](App_CloudRun.md) for IAP setup and the OAuth consent screen.
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### E. Cloud Logging & Monitoring
 
@@ -302,7 +305,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `element` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Element` | Human-readable name shown in the Console. Not customised for Element in `variables.tf` — override with e.g. `"Element"` for a clearer display name. |
-| `application_version` | `latest` | Element image tag; `latest` builds the pinned `v1.11.86`. Pin a specific `element-web` tag in production. |
+| `application_version` | `latest` | Element image tag; `latest` builds the pinned `v1.12.38`. Pin a specific `element-web` tag in production. |
 | `homeserver_url` | `""` | Matrix homeserver base URL written into `config.json`. Blank → `matrix.org`. |
 | `homeserver_name` | `""` | Matrix server name (delegation identity) advertised by Element. Blank → `matrix.org`. |
 
@@ -345,7 +348,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 Inherited from [App_CloudRun](App_CloudRun.md) and **no-ops for Element** (nothing to
 back up). `backup_schedule`, `backup_retention_days`, `enable_backup_import`,
-`backup_source`, `backup_uri`, `backup_format`.
+`backup_source`, `backup_file`, `backup_format`.
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -442,7 +445,7 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `homeserver_url` / `homeserver_name` | Your real homeserver, or blank for matrix.org | High | A wrong or unreachable homeserver leaves users unable to log in — the UI loads but authentication fails. |
-| `application_version` | Pin a real `element-web` tag | High | `latest` is not a valid `element-web` tag; the module pins `v1.11.86`, but a hand-set `latest` in a raw build ARG would fail with `MANIFEST_UNKNOWN`. |
+| `application_version` | Pin a real `element-web` tag | High | `latest` is not a valid `element-web` tag; the module pins `v1.12.38`, but a hand-set `latest` in a raw build ARG would fail with `MANIFEST_UNKNOWN`. |
 | `ingress_settings` | `all` for public UI | High | `internal` makes the client UI unreachable from browsers outside the VPC. |
 | `container_image_source` | `custom` | High | Switching to `prebuilt` with an image that lacks the `config.json` entrypoint ships Element pointed at the wrong homeserver (or none). |
 | `memory_limit` | `512Mi` | Medium | The gen2 execution environment rejects anything below 512 MiB at plan time, regardless of billing mode. |

@@ -83,12 +83,10 @@ project — far better than running it continuously.
   Restoring is admitted like creating a new project: your purchased credit balance must still clear
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Ollama and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+- **There is no nightly backup by default.** `backup_schedule` is empty. With a schedule, the models
+  are copied to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project. Models can be downloaded again; if you made your own, copy them out before you delete.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -104,8 +102,8 @@ need it.**
 - **Most of the running cost is usually the database and any shared file/cache VM.** They stop only
   when nothing else in the project uses them, so deleting Ollama while something else shares the
   project saves only this app's own compute part.
-- **Keep your data first.** Nightly backups go to a bucket inside the deployment and are deleted
-  with it, so copy the latest backup out before deleting if you want to keep it.
+- **Keep your data first.** There is no nightly backup by default: copy models you made yourself out
+  of the models bucket before deleting. Models from a public library can be downloaded again.
 
 ### Lab sessions and Managed Environments
 
@@ -132,7 +130,7 @@ of Google Cloud services:
 | Compute | GKE Autopilot | Ollama pods, 8 vCPU / 16 GiB by default (7B models), horizontally autoscaled |
 | Model storage | Cloud Storage + GCS Fuse CSI | Models bucket mounted at `/mnt/gcs`; weights persist across pod restarts |
 | Secrets | Secret Manager | No app-managed secrets — Ollama requires no credentials |
-| Ingress | Kubernetes ClusterIP | Internal-only by default; use `LoadBalancer` only when external access is required |
+| Ingress | Internal LoadBalancer | An address inside the VPC by default, never reachable from the internet |
 
 **Sensible defaults worth knowing up front:**
 
@@ -141,11 +139,11 @@ of Google Cloud services:
 - **GCS Fuse is the persistence layer.** Model weights are stored in a dedicated GCS bucket
   and mounted into the pod at `/mnt/gcs`. Pod restarts load models from GCS rather than
   re-downloading them.
-- **ClusterIP by default.** Ollama is designed as a shared in-cluster inference endpoint. Any
-  pod in the same cluster reaches it at
-  `http://<service-name>.<namespace>.svc.cluster.local:11434`. Setting `service_type =
-  "LoadBalancer"` exposes the unauthenticated API publicly — do not do this without IAP or
-  Cloud Armor.
+- **Internal LoadBalancer by default.** Any pod in the same cluster reaches Ollama at
+  `http://<service-name>.<namespace>.svc.cluster.local:11434`, and other workloads in the VPC
+  reach it at the internal address. The default `service_annotations` make the address internal.
+  Ollama has no authentication, so a public LoadBalancer is refused at plan time. Set
+  `service_type = "ClusterIP"` to allow access from inside the cluster only.
 - **Automatic model pull.** When `default_model` is set and no custom `initialization_jobs`
   are provided, a Kubernetes Job named `model-pull` is created on first deployment and stores
   the model in the GCS bucket.
@@ -169,8 +167,8 @@ request. Horizontal Pod Autoscaling scales the deployment between the minimum an
 replica counts.
 
 - **Console:** Kubernetes Engine → Workloads → select the Ollama workload to see pods and
-  events. Kubernetes Engine → Services & Ingress shows the ClusterIP (or external IP when
-  `service_type = "LoadBalancer"`).
+  events. Kubernetes Engine → Services & Ingress shows the internal LoadBalancer address
+  (or the ClusterIP when `service_type = "ClusterIP"`).
 - **CLI:**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
@@ -190,6 +188,12 @@ Ollama model weights are stored in a dedicated GCS bucket (named
 `<resource_prefix>-models`) and mounted into every pod via the **GCS Fuse CSI driver** at
 `/mnt/gcs`. The environment variable `OLLAMA_MODELS` is set to
 `/mnt/gcs/ollama/models` so Ollama discovers and caches models there.
+
+**One Ollama per tenant.** The name of the models bucket holds the tenant but not the application's name. A second
+Ollama for the same tenant, on Cloud Run or on GKE, is refused with `RAD_NAME_IN_USE`, and another
+`application_name` does not help: give the second one another `tenant_id`. This applies to a restore into a new site
+as well. Restore under another `tenant_id`, or copy the backup out of the backups bucket, remove the old site and
+install it again.
 
 - **Console:** Cloud Storage → Buckets → select the models bucket to browse downloaded model
   files.
@@ -222,9 +226,9 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### D. Networking & ingress
 
-By default the Ollama service is exposed only within the cluster (ClusterIP). When
-`service_type = "LoadBalancer"` is set, an external Cloud Load Balancing IP is provisioned.
-A custom domain, Cloud Armor WAF, and IAP can be layered on for external access scenarios.
+By default the Ollama service has an internal LoadBalancer: an address inside the VPC that the
+internet cannot reach. With `service_type = "ClusterIP"` only the cluster itself can reach it.
+For access from outside, use a custom domain together with IAP.
 
 - **Console:** Kubernetes Engine → Services & Ingress; Network services → Load balancing;
   VPC network → IP addresses.
@@ -326,7 +330,7 @@ specific to or notable for Ollama are listed; every other input is inherited fro
 | `max_instance_count` | `3` | Maximum replicas (autoscaler ceiling). Each pod independently loads the model into memory — size accordingly. |
 | `timeout_seconds` | `300` | Pod termination grace period. Increase for long-running inference requests. |
 | `termination_grace_period_seconds` | `60` | Seconds Kubernetes waits before force-killing the pod after SIGTERM. |
-| `service_type` | `ClusterIP` | Kubernetes Service type. `ClusterIP` keeps the API internal. `LoadBalancer` exposes it publicly without authentication. |
+| `service_type` | `LoadBalancer` | Kubernetes Service type. With the default `service_annotations` the LoadBalancer is internal to the VPC. `ClusterIP` limits access to the cluster. |
 | `session_affinity` | `None` | Session affinity for the Kubernetes Service. `ClientIP` improves multi-turn context continuity but skews load distribution. |
 | `enable_image_mirroring` | `true` | Mirror `ollama/ollama` to Artifact Registry to avoid Docker Hub rate limits. |
 | `enable_vertical_pod_autoscaling` | `false` | Let Autopilot tune resource requests automatically. |
@@ -343,8 +347,8 @@ specific to or notable for Ollama are listed; every other input is inherited fro
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled. |
 | `enable_cloud_armor` | `false` | Attach a Cloud Armor (WAF) policy to the Ingress backend. |
 | `application_domains` | `[]` | Custom hostnames for the load balancer. |
-| `enable_custom_domain` | `true` | Configure a custom domain and managed certificate. |
-| `reserve_static_ip` | `true` | Reserve a stable external IP address. |
+| `enable_custom_domain` | `false` | Configure a custom domain and managed certificate. |
+| `reserve_static_ip` | `false` | Reserve a stable external IP address. |
 | `enable_vpc_sc` | `false` | Enforce a VPC-SC perimeter (requires `organization_id`). |
 | `enable_audit_logging` | `false` | Detailed Cloud Audit Logs. |
 
@@ -357,8 +361,10 @@ specific to or notable for Ollama are listed; every other input is inherited fro
 
 ### Group 7 — Backup & Maintenance
 
-Not applicable for Ollama — model weights are stored durably in GCS. These variables are
-present for interface compatibility only. See [App_GKE](App_GKE.md).
+No backup job runs by default: `backup_schedule` is empty, and Ollama has no database. With a
+schedule, the CronJob `<service>-files-export` copies the models bucket into `files/models/` of
+the backups bucket; `enable_backup_import` copies it back into the empty bucket of a new site.
+See "A site without a SQL database" in [App_GKE](App_GKE.md).
 
 ### Group 8 — CI/CD & GitHub Integration
 
@@ -376,7 +382,7 @@ pod scheduling.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty and set `default_model` to use the auto-generated model-pull job. Provide a non-empty list to replace it entirely. |
+| `initialization_jobs` | `[]` | Leave empty and set `default_model` to use the auto-generated model-pull job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Recurring Kubernetes CronJobs for model management or other tasks. |
 | `additional_services` | `[]` | Additional containers deployed as separate Kubernetes Deployments (e.g., a Qdrant vector database alongside Ollama). |
 | `enable_topology_spread` | `false` | Spread pods across zones for higher availability. |
@@ -477,10 +483,10 @@ explore the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `service_type` | `ClusterIP` | Critical | `LoadBalancer` exposes the unauthenticated Ollama API publicly on port 11434. Ollama has no built-in auth. |
+| `service_annotations` | keep `networking.gke.io/load-balancer-type = "Internal"` | Critical | Ollama has no built-in auth. Without this annotation the LoadBalancer would be public, so the plan is refused. |
 | `container_resources.memory_limit` | `16Gi` (7B) / `8Gi` (3B) | Critical | Insufficient memory causes OOM-kill mid-inference and crash-loops the pod. Allocate at least 2× the quantised model weight size. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8Gi`) | Critical | Bare integers (e.g., `"4"`) are treated as bytes by Kubernetes and block all pod scheduling in the namespace. |
-| `enable_iap` | `true` if `service_type = "LoadBalancer"` | Critical | Without IAP or VPC restriction, the Ollama API is unauthenticated and publicly reachable. |
+| `enable_iap` | `true` with a Gateway (`enable_custom_domain`, `enable_cdn` or `enable_cloud_armor`) | Critical | A Gateway is public and Ollama has no authentication, so the plan is refused without IAP. |
 | `container_resources.cpu_limit` | `8` (7B) / `4` (3B) | High | Too few CPUs makes token generation extremely slow. For production 7B inference, 6–8 cores are needed. |
 | `min_instance_count` | `1` | High | `0` enables scale-to-zero but causes 60–120 s cold starts while the model reloads from GCS. |
 | `model_pull_timeout_seconds` | `3600` | High | A short timeout causes the model-pull Job to fail before the download completes for models over 2 GB. |

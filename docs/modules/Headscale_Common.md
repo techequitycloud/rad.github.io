@@ -202,9 +202,9 @@ Headscale ships with no web-based signup flow and no default admin account.
 Creating the first "user" (namespace) and issuing a pre-auth key for
 registering client nodes both happen via the `headscale` CLI, run against the
 same `/ko-app/headscale` binary the running service uses — `headscale users
-create <name>` followed by `headscale preauthkeys create --user <name>`. See
+create <name>` followed by `headscale preauthkeys create --user <ID>` (`headscale users list` shows the ID). See
 the platform guides' Application Behaviour sections and the hands-on labs for
-the concrete Cloud Run Job / `kubectl exec` mechanics on each platform.
+the concrete shell (`gcloud beta run services ssh`) / `kubectl exec` mechanics on each platform.
 
 ---
 

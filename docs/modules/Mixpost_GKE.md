@@ -81,12 +81,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,7 +148,10 @@ Cloud services:
   (falling back to `sync`/`file` only when disabled). When `redis_host` is empty,
   the module defaults to the NFS server IP — a plan-time validation guard
   enforces that either `redis_host` is set or `enable_nfs` is `true`.
-- **`min_instance_count = 1`, `max_instance_count = 5`.** Unlike the Cloud Run
+- **`min_instance_count = 1`, `max_instance_count = 1`.** One pod by default:
+  every container runs Mixpost's scheduler and queue workers, so with more than
+  one a scheduled post can be handled more than once. Raise
+  `max_instance_count` only if you accept that. Unlike the Cloud Run
   variant's cold-start default, GKE keeps at least one pod running continuously,
   so the supervisord-managed Laravel scheduler and queue worker operate without
   any external cron — the CLAUDE.md convention of externalising scheduled work
@@ -157,10 +160,7 @@ Cloud services:
 - **NFS is enabled by default** (`enable_nfs = true`, mounted at `/mnt/nfs`) for
   shared media/file storage, and doubles as the default Redis host.
 - **Session affinity is `ClientIP`** so a client's requests reach the same pod.
-- **No separate migration job.** The prebuilt `inovector/mixpost` image runs
-  `php artisan migrate --force` and seeds the admin account itself on every boot
-  via its built-in supervisord entrypoint; the only init job is the idempotent
-  `db-init` database/user creation.
+- **No separate migration job.** The prebuilt `inovector/mixpost` image runs `php artisan migrate --force` itself at every start. Init jobs: `db-init` (database and user) and `first-account` (the first account, only on a site without one).
 - **Laravel DB env mapping.** `main.tf` hardcodes
   `db_user_env_var_name = "DB_USERNAME"` and `db_name_env_var_name = "DB_DATABASE"`
   so the tenant-scoped `DB_USER`/`DB_NAME` the Foundation creates are exposed
@@ -193,7 +193,7 @@ same NFS volume and shared DB and deadlock).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -213,7 +213,8 @@ proxy sidecar to shut down.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -249,7 +250,7 @@ shared across pods.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -281,7 +282,7 @@ redeploys). A custom domain with a Google-managed certificate can be enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -313,14 +314,8 @@ Monitoring. Optional uptime checks and alert policies are available.
   proxy sidecar on port 9091 to shut it down. The job is safe to re-run
   (`execute_on_apply = true`, `max_retries = 1`).
 - **No separate migration job.** The prebuilt `inovector/mixpost` image's
-  built-in supervisord entrypoint runs `php artisan migrate --force` and seeds
-  the admin account on every boot; there is no distinct migrate init job.
-- **Admin account defaults are baked into the image, not configurable via this
-  module.** Initial login defaults to `admin@example.com` / `changeme` regardless
-  of `mixpost_admin_email` — that variable is declared for variant forwarding but
-  is **not currently injected** into the running config (the image seeds the
-  admin account itself). Change the admin password immediately after first
-  login.
+  built-in supervisord entrypoint runs `php artisan migrate --force` on every boot; there is no distinct migrate init job.
+- **The first account is created for you.** While Mixpost has no account, every visitor gets its installation page and creates the only account. The job `first-account` therefore creates it before the site is public: sign-in email `mixpost_admin_email`, password generated and kept in Secret Manager (output `admin_password_secret`). The site does not start while it has no account. A site that already has an account is not changed. Change the password after the first sign-in.
 - **DB env-var mapping.** The Foundation injects `DB_HOST` (`127.0.0.1`, the
   proxy sidecar), `DB_PORT`, and `DB_PASSWORD`; `main.tf` hardcodes
   `db_user_env_var_name = "DB_USERNAME"` and `db_name_env_var_name = "DB_DATABASE"`
@@ -333,18 +328,11 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **NFS-backed rollouts use `Recreate`.** Updates terminate the old pod before
   starting the new one, avoiding two pods deadlocking on the shared NFS volume
   and DB locks.
-- **Health probes are TCP, not HTTP, at the pod level.** Mixpost answers `/`
-  with a `302` redirect to `https://<app_url>/`; the GKE kubelet HTTP probe
-  **follows redirects**, landing on `https://<pod-ip>:443` where nothing
-  listens — connection refused, probe failure, restart loop (`0/1` pods) even
-  though the app serves fine on `:80`. `startup_probe_config` and
-  `health_check_config` (the variables the Foundation actually uses for the
-  Deployment's `startupProbe`/`livenessProbe`) therefore default to
-  `type = "TCP"` on port 80. (Cloud Run's probe does not follow redirects, which
-  is why the same HTTP probe works unmodified on that variant.) The separate
-  `startup_probe`/`liveness_probe` variables forwarded into the application
-  config default to HTTP and are cosmetic at the config-object level — the real
-  pod probes come from `startup_probe_config`/`health_check_config`.
+- **Kubernetes asks the page `/`; the load balancer only checks the port.** Mixpost answers
+  `/` with a `302` redirect to its login page. Kubernetes accepts that, the load balancer
+  accepts only a `200`. An HTTP check there would leave the site unreachable (`503`) although
+  the pod is healthy. All of this is set in the module: the variables `startup_probe_config`,
+  `health_check_config`, `startup_probe` and `liveness_probe` have no effect.
 - **Scheduler runs continuously in-pod.** With `min_instance_count = 1`, one pod
   is always running, so the supervisord-managed Laravel scheduler and queue
   worker publish scheduled posts without any external Cloud Scheduler wiring
@@ -380,7 +368,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `cpu_limit` | `2000m` | 2 vCPU default. |
 | `memory_limit` | `2Gi` | 2 GiB default. |
 | `min_instance_count` | `1` | Keeps the in-pod Laravel scheduler/queue worker running continuously. |
-| `max_instance_count` | `5` | HPA maxReplicas ceiling. |
+| `max_instance_count` | `1` | HPA maxReplicas ceiling. Default 1: every container runs Mixpost's scheduler and queue workers, so with more than one a scheduled post can be handled more than once. Raise it only if you accept that. |
 | `container_port` | `80` | nginx + PHP-FPM serve plain HTTP. |
 | `enable_cloudsql_volume` | `true` | Auth Proxy sidecar (TCP loopback) — required on GKE; disabling it hangs the `db-init` job. |
 
@@ -396,9 +384,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe_config` | TCP `/`, 90s delay, period 15s, failure_threshold 20 | The actual pod-level startup probe. TCP avoids the 302-redirect trap. |
-| `health_check_config` | TCP `/`, 120s delay, period 30s, failure_threshold 3 | The actual pod-level liveness probe. TCP for the same reason. |
-| `startup_probe` / `liveness_probe` | HTTP `/` (90s / 120s) | Forwarded into the application config object; cosmetic — superseded by the TCP probes above for the real Deployment spec. |
+| `startup_probe_config` / `health_check_config` | TCP `/` | No effect: the module sets both checks itself. |
+| `startup_probe` / `liveness_probe` | HTTP `/` (90s / 120s) | No effect, for the same reason. |
 
 ### Group 13 — Filesystem (NFS)
 
@@ -435,11 +422,13 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `mixpost_admin_email` | `admin@example.com` | Declared for variant forwarding; **not currently injected into the running config** — the image seeds `admin@example.com` / `changeme` itself regardless. |
+| `mixpost_admin_email` | `admin@example.com` | Sign-in email of the first account. The job `first-account` creates it with a generated password (Secret Manager, output `admin_password_secret`) before the site is public. Only used while the site has no account. |
 | `mail_from_name` | `Mixpost` | Sender display name on outgoing emails. |
 | `mail_from_address` | `mixpost@example.com` | Sender address on outgoing emails. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the access tokens of the connected social accounts and the other encrypted values in Mixpost. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -473,6 +462,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first account (sign-in email: mixpost_admin_email) |
 
 ---
 
@@ -490,10 +480,9 @@ locate and explore the running resources.
 | `APP_KEY` (auto-generated) | Never change | Critical | Rotating the Laravel key after first boot invalidates encrypted session/cookie data and any encrypted DB fields. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling it makes the `db-init` job's `quitquitquit` shutdown signal miss the not-yet-started proxy, hanging the job indefinitely on GKE. |
 | `enable_redis` + `redis_host` / `enable_nfs` | `true` + NFS on, or an explicit `redis_host` | High | Enabling Redis with no host source (no `redis_host`, no NFS) leaves `REDIS_HOST` empty — blocked at plan time by `validation.tf`, but overriding both to off/empty breaks queueing, caching, and sessions. |
-| `startup_probe_config` / `health_check_config` | `type = "TCP"` | High | Switching these to HTTP reintroduces the 302-redirect-to-`:443` failure — the Deployment restart-loops at `0/1` even though the app is healthy. |
 | `enable_nfs` | `true` | High | Disabling it removes both shared media persistence and (unless `redis_host` is set) the default Redis host, degrading publishing reliability. |
 | `min_instance_count` | `1` | High | Scaling to `0` stops the in-pod Laravel scheduler and queue worker — scheduled social posts silently stop publishing. |
-| `mixpost_admin_email` | Retrieve real credentials post-deploy | Medium | The variable is not injected into the running config; the first login is always `admin@example.com` / `changeme` regardless — change it immediately after first login. |
+| `mixpost_admin_email` | Set your own address before the first deployment | Medium | It is the sign-in email of the first account. Read the password from the secret named in the output `admin_password_secret` and change it after the first sign-in. |
 | `memory_limit` | `2Gi` | High | Below the working set for PHP-FPM + supervisord-managed workers, pods OOM under load. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any registered social-platform OAuth redirect URIs. |

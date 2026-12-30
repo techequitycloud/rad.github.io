@@ -89,8 +89,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. InvenTree's own nightly export of the database is kept in that bucket; for a default install with nothing irreplaceable beyond what's in the database, this is the only copy worth keeping.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -203,7 +202,8 @@ schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -240,8 +240,8 @@ files for `enable_custom_sql_scripts`.
 
 ### E. Secret Manager
 
-`InvenTree_Common` generates no application secrets. The only secret is the
-database password, managed by the foundation. Any credential-named key you put
+Two secrets are created: the password of the first administrator (from
+`InvenTree_Common`) and the database password, managed by the foundation. Any credential-named key you put
 in `environment_variables` is moved into Secret Manager automatically while
 `protect_sensitive_environment_variables = true`.
 
@@ -285,6 +285,9 @@ flow to Cloud Monitoring. The uptime check is **off** by default
 
 ## 3. InvenTree Application Behaviour
 
+- **InvenTree's own backup** (Settings > Automatic Backup) is off by default. Switched on, it saves the database and the
+  uploaded files to `/home/inventree/data/backup` on the shared disk. It comes on top of the module's nightly backup, and
+  the disk is deleted together with the deployment. In module versions before this one it always failed.
 - **Two-stage init chain.** `db-init` (`mysql:8.0-debian`, 3 retries, 600 s)
   creates the MySQL user and database and verifies the user can connect.
   `migrate` (the app image, 2 vCPU / 2 GiB, 1800 s, depends on `db-init`) runs
@@ -301,9 +304,14 @@ flow to Cloud Monitoring. The uptime check is **off** by default
   sets `INVENTREE_USE_X_FORWARDED_PROTO = "true"` and
   `INVENTREE_SESSION_COOKIE_SECURE = "true"`, so absolute links are `https://`
   and cookies are secure behind Cloud Run's TLS termination.
-- **Static files.** The web container runs `collectstatic` on every start (the
-  vendor `init.sh` does not). A failure there is logged as a warning and the
-  container still starts — the UI may then render unstyled.
+- **First sign-in on a new site.** The very first sign-in in the browser can come back to
+  the sign-in form although the password is right. Sign in once more. Seen on 28 December
+  2026 on two sites, only once on each.
+- **Static files.** The web container copies the scripts, styles and pictures of the
+  web interface to the shared disk, once for each InvenTree version. The first start of
+  a version therefore takes longer. If the copy fails, the reason is in the log
+  (`[startup] ERROR`), the API still works, and the web interface stays blank; the next
+  start tries again.
 - **Background worker.** The `qcluster` sidecar runs `/cloud-entrypoint.sh
   invoke worker` with the app's infrastructure env and secrets
   (`inherit_app_env = true`), and with `INVENTREE_AUTO_UPDATE` and
@@ -315,11 +323,13 @@ flow to Cloud Monitoring. The uptime check is **off** by default
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 302
   ```
-- **First administrator.** The module creates no InvenTree user, and the
-  `admin_email` input is not used. Create the first superuser yourself — for
-  example with InvenTree's own `INVENTREE_ADMIN_USER`, `INVENTREE_ADMIN_EMAIL`
-  and `INVENTREE_ADMIN_PASSWORD` settings (see the InvenTree documentation),
-  supplied through `environment_variables` / `secret_environment_variables`.
+- **First administrator.** If the site has no administrator, the setup job creates
+  one: user name `admin`, with the address in `admin_email` and a generated password
+  in Secret Manager. The output `admin_password_secret` names the secret:
+  ```bash
+  gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
+  ```
+  A site that already has an administrator is left as it is.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -356,9 +366,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `inventree` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `InvenTree` | Human-readable name shown in the Console. |
 | `application_version` | `1.5.4` | `inventree/inventree` tag, passed as the `INVENTREE_VERSION` build ARG. Pin an exact version — this variant's value is the one that takes effect. |
-| `php_memory_limit` | `512M` | **Not used** — InvenTree is a Python application. |
-| `admin_email` | `admin@example.com` | **Not used** — no administrator account is created. |
-| `enable_gcs_storage_volume` | `true` | **Not used** — no bucket is mounted by this setting. |
+| `php_memory_limit` | `512M` | **Not used** — InvenTree is a Python application. Not shown in the form: this setting has no effect; the app is not written in PHP. |
+| `admin_email` | `admin@example.com` | Address of the administrator `admin`, which the setup job creates if the site has none. |
+| `enable_gcs_storage_volume` | `true` | **Not used** — no bucket is mounted by this setting. Not shown in the form: this setting has no effect; the module decides about the storage. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -404,7 +414,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -457,14 +467,14 @@ at their defaults to use the Services_GCP server. See
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `migrate` chain. A non-empty list replaces it entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `migrate` chain. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | No platform-scheduled recurring tasks by default — InvenTree's own scheduling runs in the `qcluster` sidecar. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `GET /`, 30 s delay, 15 s period, 60 retries | A long window for a cold first start. |
+| `startup_probe` | HTTP `GET /`, 30 s delay, 15 s period, 38 retries | Allows 600 s for a start. More than 600 s in total becomes a fixed wait at every start. |
 | `liveness_probe` | HTTP `GET /`, 60 s delay, 30 s period, 3 retries | Matches the vendor image's health check (the document root). |
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Cloud Monitoring uptime check — off by default. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -494,6 +504,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Project-number `run.app` URL of the service — the one InvenTree accepts. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the administrator `admin`. |
 | `service_location` | Region the service runs in. |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
 | `database_instance_name` | Cloud SQL instance name. |
@@ -525,10 +536,10 @@ running resources.
 |---|---|---|---|
 | `enable_nfs` / `nfs_mount_path` | `true` / `/home/inventree/data` | **Critical** | With the defaults (`false` / `/var/lib/inventree`) the data directory is ephemeral: uploaded media, plugins, `config.yaml` and the generated secret key are lost on every cold start, and a new secret key invalidates all sessions and password-reset tokens. Enabling NFS at the default path mounts a directory InvenTree never uses. |
 | Service URL used by people | the project-number URL (`service_url` output) or a custom domain | High | The hash-form `*.a.run.app` URL returns HTTP 500 (`INVE-E7`), because the host does not match `INVENTREE_SITE_URL`. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and loses all inventory data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `storage_buckets` | leave at default unless you mean to replace it | High | The list replaces the default — adding one bucket destroys the `data` bucket and anything in it. |
 | `environment_variables` | do not set `INVENTREE_AUTO_UPDATE=true` | Critical | Re-enables in-process migrations in both containers: a race on one schema and a probe kill mid-migration. A half-migrated database cannot be repaired by re-running `migrate` (it fails with `Duplicate column name`) — it has to be dropped and recreated. |
-| `initialization_jobs` | `[]` | High | Any non-empty list replaces `db-init` → `migrate`; without them the schema is never created and the app exits on start. |
+| `initialization_jobs` | `[]` | High | A job of yours named `db-init` or `migrate` replaces the built-in one; without it the schema may never be created and the app exits on start. |
 | `container_image_source` | `custom` | Critical | `prebuilt` deploys the stock image without the wrapper entrypoint — no `INVENTREE_DB_*` mapping, so InvenTree cannot reach MySQL. |
 | `application_version` | an exact tag | Medium | Pin it on this variant; a pin set only in `InvenTree_Common` is overridden. |
 | `cpu_always_allocated` / `enable_background_worker` | `true` / `true` | Medium | With request-based CPU the worker is frozen between requests; without the sidecar no background tasks run. Both fail silently. |

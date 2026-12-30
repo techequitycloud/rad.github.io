@@ -81,7 +81,7 @@ If Flowise runs in **a project RAD manages for you**, you have an option beyond 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$345 a month of keeping it running.** Deploy Flowise, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -171,8 +171,8 @@ first deploy an initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -221,7 +221,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -251,13 +251,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   health endpoint `/api/v1/ping`, which returns HTTP 200 when the application is
   ready. The startup probe allows up to 5 minutes of startup budget (30 failures
   × 10-second interval) to accommodate first-boot database initialisation.
-- **Admin login.** The initial admin username is configurable via `flowise_username`
-  (default `admin`). The admin password is auto-generated and stored in Secret
-  Manager; retrieve it with:
-  ```bash
-  gcloud secrets versions access latest \
-    --secret=<resource_prefix>-flowise-password --project "$PROJECT"
-  ```
+- **First account.** The module creates the first account, the owner of the site, before the site is public: sign in with `admin_email` (default `admin@example.com`) and the generated password in Secret Manager (output `admin_password_secret`). `flowise_username` is only its display name. Without this, whoever called Flowise's registration first owned a new site. A site that already has an account is never changed, and Flowise accepts no second registration.
 - **DB variable remapping.** `flowise-entrypoint.sh` unconditionally maps
   `DB_HOST`, `DB_USER`, `DB_NAME`, and `DB_PASSWORD` (injected by the platform)
   to `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_NAME`, and `DATABASE_PASSWORD`
@@ -270,6 +264,11 @@ Monitoring. Optional uptime checks and alert policies are available.
   Running more than one replica without Redis causes flow executions to fail when
   requests are load-balanced to a different pod. Keep `max_instance_count = 1`
   unless Redis is configured.
+
+**Links in mails.** Flowise puts its own address (`APP_URL`) into invitations and mails for a forgotten password, and sends
+none without it. The container takes the address of the site. With a domain name of your own, set `APP_URL` in
+`environment_variables`. The mail server itself is up to you: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+`SMTP_SECURE` and `SENDER_EMAIL`.
 
 ---
 
@@ -302,7 +301,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_display_name` | `Flowise` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
 | `application_version` | `latest` | Flowise image version tag; update to roll out a new release. |
-| `flowise_username` | `admin` | Flowise admin username injected as `FLOWISE_USERNAME`. Change before exposing publicly. |
+| `flowise_username` | `admin` | Display name of the first account. |
+| `admin_email` | `admin@example.com` | Sign-in e-mail of the first account, created with the generated password. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -336,7 +336,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing recommended for the Flowise UI. |
 | `workload_type` | `null` | Defaults to `Deployment` for Flowise (stateless). |
-| `network_tags` | `["nfsserver"]` | Node/pod tags for firewall rules. |
+| `network_tags` | `["nfsserver"]` | Node/pod tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -432,6 +432,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: `{ FLOWISE_SECRETKEY_OVERWRITE = "the old site's key" }`. See below. |
+
+**The key of saved credentials.** Flowise encrypts every saved credential (API keys of model providers and tools) with `FLOWISE_SECRETKEY_OVERWRITE`, which this module generates and keeps in the secret named by the output `data_key_secrets`. The key is not in a backup. In a site with another key the credentials are listed but empty, and Flowise reports no error. So each backup notes a fingerprint of the key, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the key where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`), and give it to the site you restore into at its first deployment with `restore_data_keys`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the foundation guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -454,7 +457,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Flowise. Recommended for production. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -482,6 +488,7 @@ locate and explore the running resources.
 
 | Output | Description |
 |---|---|
+| `data_key_secrets` | The secret that holds the key of saved credentials. Not in a backup; keep its value with your backup copies. |
 | `service_name` | Kubernetes Service name. |
 | `namespace` | Namespace the workload runs in. |
 | `service_cluster_ip` | In-cluster ClusterIP. |
@@ -508,6 +515,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first account |
 
 ---
 
@@ -523,7 +531,7 @@ locate and explore the running resources.
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
-| `flowise_username` | change from `admin` | High | The default username is publicly known; combined with a guessed password it grants full access to all AI flows. |
+| `admin_email` | your own address | Medium | The first account signs in with this address and the generated password; change both under your profile after the first sign-in. |
 | `FLOWISE_SECRETKEY_OVERWRITE` | leave unset after first deploy | High | Changing or removing this after the first deploy permanently scrambles all stored LLM API keys and vector-store credentials. |
 | `container_resources.memory_limit` | `1Gi` | High | Below 512Mi the Node.js process is OOM-killed on startup. Production with large flow graphs needs 2Gi. |
 | `max_instance_count` | `1` (without Redis) | High | Multiple replicas without a shared Redis store cause flow executions to fail when requests are routed to a different pod. |

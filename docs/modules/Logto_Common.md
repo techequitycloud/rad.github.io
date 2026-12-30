@@ -24,12 +24,12 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by Logto_Common | Where it surfaces |
 |---|---|---|
 | Container image | Thin wrapper built `FROM svhd/logto:<version>` (community core + admin console) via Cloud Build; mirrored into Artifact Registry | `container_image` output of the platform deployment |
-| Cloud entrypoint | `entrypoint.sh` composes `DB_URL` from the injected `DB_*` vars and derives `ENDPOINT` / `ADMIN_ENDPOINT` from the service URL before handing off to the image's seed-then-start command | Runtime behaviour on both platforms |
+| Cloud entrypoint | `entrypoint.sh` composes `DB_URL` from the injected `DB_*` vars and derives `ENDPOINT` from the service URL before handing off to the image's seed-then-start command | Runtime behaviour on both platforms |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database and role with `CREATEDB CREATEROLE` and grants schema ownership | `initialization_jobs` output |
 | Application secrets | **None** — Logto generates and stores its OIDC signing keys in the database (seeded on first boot), so no external application secret is created | `secret_ids` output is empty `{}` |
 | Object storage | Declares one **Cloud Storage** bucket (`storage`) | `storage_buckets` output |
-| Core settings | Sets `TRUST_PROXY_HEADER = "1"` and derives `ENDPOINT` / `ADMIN_ENDPOINT` from the injected service URL | Application behaviour in the platform guides |
+| Core settings | Sets `TRUST_PROXY_HEADER = "1"` and derives `ENDPOINT` from the injected service URL | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup / liveness / readiness probes targeting `/api/status` | §Observability in the platform guides |
 
 ---
@@ -85,7 +85,8 @@ when the database has no Logto tables). The `db-init` job is safe to re-run. Ins
 the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database (`logto`), and user (`logto`) names are in the platform
@@ -115,10 +116,14 @@ The entrypoint runs before Logto starts and:
   - `127.0.0.1` / `localhost` (GKE Auth Proxy sidecar) → plain TCP, no SSL (the proxy
     terminates TLS);
   - a private IP → TCP with `sslmode=no-verify`.
-- **Derives `ENDPOINT` / `ADMIN_ENDPOINT`** from the injected `CLOUDRUN_SERVICE_URL` /
-  `GKE_SERVICE_URL`. Logto builds its OIDC issuer and all absolute URLs from
-  `ENDPOINT`, so it must match the browser-facing host. Operators can override
-  `ENDPOINT` for a custom domain.
+- **Derives `ENDPOINT`** from the injected `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`.
+  Logto builds its OIDC issuer and all absolute URLs from `ENDPOINT`, so it must match
+  the browser-facing host. Operators can override `ENDPOINT` for a custom domain.
+- **Sets `ADMIN_ENDPOINT` to `http://localhost:3002`**, the address at which the owner
+  opens the console through a tunnel.
+- **Loads `console-host.cjs` into Node.** Logto decides by the name in a request whether
+  it is meant for the console, on its public port too. The hook makes the public port
+  answer 404 to a request that names the console's address.
 - **Sets `TRUST_PROXY_HEADER = "1"`** so Logto honours the `X-Forwarded-*` headers
   behind the Cloud Run / GKE HTTPS front end.
 - **Hands off** to the image's own boot command
@@ -135,22 +140,19 @@ The wrapper is a POSIX-`sh` script (the `svhd/logto` base is Node/Alpine with no
 
 - **Ports.** Logto core (the API / OIDC endpoint) listens on **3001** and is the port
   published on both platforms (`container_port = 3001`). The **admin console listens on
-  3002** and is **not reachable** through the single Cloud Run port / single GKE Service
-  port — see the caveat below.
+  3002** and is **not published** — see the note below.
 - **`PORT` is never set.** Cloud Run reserves the `PORT` env var (it auto-injects
   `PORT=3001`) and rejects any user-provided value; Logto core defaults to 3001,
   matching `container_port`.
 - **No Redis.** Logto uses PostgreSQL for all persistence, so `enable_redis` defaults
   to `false` and no `REDIS_URL` is injected.
-- **`TRUST_PROXY_HEADER = "1"`** and `ENDPOINT` / `ADMIN_ENDPOINT` derived at runtime
+- **`TRUST_PROXY_HEADER = "1"`** and `ENDPOINT` derived at runtime
   (see §4).
 
-> **Admin console caveat.** Because Cloud Run and a single GKE Service publish only one
-> port, only the core (3001) is reachable. The admin console (3002) — where the first
-> administrator account and application registrations are created — is not exposed
-> through the published port. To complete first-run setup, reach the console on 3002
-> directly (for example `kubectl port-forward` on GKE, or a second exposure), or front
-> Logto with a proxy that routes to both ports. See the platform guides for details.
+> **The admin console is private.** The first person who opens it becomes the
+> administrator, so it is never published. On Cloud Run it is a private service of its own
+> (`<service-name>-console`), opened with `gcloud run services proxy`; on GKE it is reached
+> with `kubectl port-forward`. See the platform guides.
 
 ---
 

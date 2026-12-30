@@ -27,31 +27,28 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Container image | References the official `ghcr.io/mealie-recipes/mealie` image directly — no custom build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15**; sets `DB_ENGINE=postgres` explicitly | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
+| First administrator | Generates the password and defines the `secure-admin` setup job that sets it | `admin_password_secret_id` and `initialization_jobs` outputs |
 | Object storage | Declares a `data` GCS bucket (recipe images) and mounts it at `/app/data` via `gcs_volumes` | `storage_buckets` output |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/app/about` | §Observability in the platform guides |
 
 ---
 
-## 2. No app-specific secrets — and the fixed initial admin credential
+## 2. The first administrator password
 
-`Mealie_Common` generates no Secret Manager secrets of its own. Mealie has
+Mealie creates `changeme@example.com` with a publicly known password. It has
 **no environment-configurable initial admin credential**: as of Mealie v3.x,
-the settings that used to be overridable (`DEFAULT_EMAIL`/`DEFAULT_PASSWORD`)
-are now underscore-prefixed, private pydantic-settings fields
-(`_DEFAULT_EMAIL`/`_DEFAULT_PASSWORD`) with no environment binding at all —
-upstream's own source docstring states "it should no longer be set by end
-users." An earlier revision of this module generated and injected a
-`DEFAULT_PASSWORD` secret expecting it to seed the admin account; verified
-live that Mealie silently ignores it, so that mechanism was removed.
+`_DEFAULT_EMAIL`/`_DEFAULT_PASSWORD` are private pydantic-settings fields with
+no environment binding.
 
-**Every fresh Mealie deployment always bootstraps the same well-known
-initial account: `changeme@example.com` / `MyPassword`.** Mealie forces a
-password reset on first login, which is the actual security boundary —
-operators **must log in immediately after first deploy and change both the
-password and (recommended) the admin email**, since the initial credential
-is publicly documented upstream, not a generated secret. See the platform
-guides' *Configuration Pitfalls* section for this called out as a Critical
-risk item.
+`Mealie_Common` therefore generates a password, keeps it in Secret Manager
+(output `admin_password_secret_id`), and defines the `secure-admin` setup job.
+The job runs in Mealie's own image after `db-init` and before the site is
+created or updated. On a new site it has Mealie create its tables and
+administrator, then replaces the password. On an existing site it replaces the
+password only if the publicly known one still works; a password chosen by the
+owner is never changed. If the check is unclear, the deployment stops with an
+error. A backup restored from an older site can bring back the known password;
+the next deployment replaces it.
 
 The database password is generated and managed separately by the foundation.
 See [App_Common](App_Common.md) for the shared secret and Workload Identity
@@ -74,10 +71,12 @@ idempotently:
 6. Signals the Cloud SQL Auth Proxy to shut down gracefully.
 
 Mealie then applies its own internal migrations automatically on every
-startup — no separate migration job runs at the platform layer.
+startup — no separate migration job runs at the platform layer. On a new site
+the `secure-admin` job (§2) creates the tables before the first start.
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---

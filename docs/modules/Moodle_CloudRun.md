@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -187,8 +187,8 @@ user and enables the `pg_trgm` extension for Moodle's full-text search.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -209,7 +209,7 @@ provisioned; the service account is granted access automatically.
   the data bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   ```
@@ -224,10 +224,17 @@ Redis host is configured and NFS is enabled, the NFS host IP is used as the Redi
 endpoint — suitable for development. For production with multiple instances, set
 `redis_host` to a Cloud Memorystore instance IP.
 
+Moodle keeps sign-in sessions in Redis, and the default Redis is shared by every
+application of the tenant. Each installation therefore uses its own key prefix, built from
+its database name and its generated cron password, so one site never accepts another
+site's sign-ins. Rotating the cron password signs everyone out once. Do not set
+`session_redis_prefix` to the same value on two sites.
+
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping           # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -245,12 +252,9 @@ instances at runtime; plaintext never appears in configuration files.
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-The database password secret name is in the [Outputs](#5-outputs). After deployment,
-update the SMTP password secret with your real SMTP credential:
-```bash
-echo -n "your-smtp-password" | \
-  gcloud secrets versions add <smtp-password-secret> --data-file=- --project "$PROJECT"
-```
+The database password secret name is in the [Outputs](#5-outputs). The SMTP password secret is
+not used: enter your mail server and its password in Moodle's admin pages (see *Outgoing mail*
+below).
 
 See [App_CloudRun](App_CloudRun.md) for rotation details.
 
@@ -320,10 +324,10 @@ available.
   HTTP 200 when PHP is operational. The startup probe allows up to 10 minutes
   (`failure_threshold = 20`, `period_seconds = 30`) for first-boot schema creation
   and plugin registration.
-- **SMTP outbound email.** SMTP settings are injected as environment variables.
-  Override the defaults using `environment_variables` (see Group 6). The SMTP
-  password is auto-generated and stored in Secret Manager; update the secret with
-  your real credential after deployment.
+- **Outgoing mail.** Set your mail server in Moodle: sign in as the administrator and open
+  *Site administration → Server → Email → Outgoing mail configuration*. The values are kept in the
+  database. The `MOODLE_SMTP_*` variables and the generated SMTP password have no effect. Use port
+  587 or 465; Google Cloud blocks port 25.
 - **`wwwroot` resolution.** Moodle's `config.php` resolves `wwwroot` from the
   `APP_URL` environment variable, falling back to `CLOUDRUN_SERVICE_URL`. When
   `application_domains` is set, `MOODLE_REVERSE_PROXY` and `ENABLE_REVERSE_PROXY`
@@ -332,9 +336,9 @@ available.
 - **Scale-to-zero.** `min_instance_count = 0` is the default; the first request
   after idle will cold-start the PHP/Apache container. Set `min_instance_count = 1`
   in production to eliminate cold-start latency for students.
-- **Admin login.** The initial admin username and email are configurable via
-  `environment_variables`. The admin password is set during Moodle's first install
-  via `admin/cli/install_database.php`.
+- **Admin login.** The administrator is `admin`; the password is in Secret Manager
+  (`…-admin-password`). The address is `admin@example.com` until you change it in the
+  administrator's profile in Moodle.
 
 ---
 
@@ -367,7 +371,7 @@ defaults.
 | `application_name` | `moodle` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Moodle LMS` | Friendly name shown in the Console. |
 | `description` | `Moodle LMS - Online learning and course management platform` | Service description annotation. |
-| `application_version` | `4.5.1` | Container image version tag; increment to roll out a new version. |
+| `application_version` | `4.5.17` | Moodle release to build and run (a tag of the Moodle repository without the `v`; `latest` means the tested release). Setting a higher release upgrades the database in the `moodle-install` job; visitors see a maintenance page meanwhile. Take a backup first: Moodle cannot be downgraded, and a lower release is refused by that job. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -395,7 +399,7 @@ defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings. Override auto-injected SMTP defaults here (e.g., `MOODLE_SMTP_HOST`, `MOODLE_ADMIN_EMAIL`). |
+| `environment_variables` | `{}` | Extra non-secret settings. They cannot replace the `MOODLE_*` values that the module sets; outgoing mail and the administrator's address are set in Moodle. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 
@@ -405,7 +409,7 @@ defaults.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & GitHub Integration
 
@@ -443,8 +447,8 @@ this to install additional PostgreSQL extensions or seed data. See
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed at PostgreSQL 15 — do not change. |
-| `db_name` | `moodle` | Database name. Immutable after first deploy. |
-| `db_user` | `moodle` | Application database user. Immutable after first deploy. |
+| `db_name` | `moodle` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `moodle` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -516,6 +520,7 @@ locate and explore the running resources.
 | `cicd_enabled` / `cicd_configuration` | CI/CD status and details (repo, trigger, registry). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the generated password of the Moodle administrator (username \"admin\"). Read it with: `gcloud secrets versions access latest --secret=<this value>` |
 
 ---
 
@@ -527,10 +532,10 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Moodle requires PostgreSQL; `MOODLE_DB_TYPE = "pgsql"` is hardcoded — any other engine breaks startup. |
-| `enable_nfs` | `true` | Critical | Without shared NFS storage, `moodledata` is not shared across instances and uploads are lost on restart. |
+| `enable_nfs` | `true` | Critical | Moodle has no other place for its uploaded files. Without it the deployment is refused. |
 | `execution_environment` | `gen2` (default) | Critical | NFS volume mounts are not supported in gen1; the service will not start with NFS enabled. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` | `true` | High | Without a shared session store, users on multi-instance deployments are logged out on each new instance. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid endpoint if Redis is on but NFS is off and no host is set. |
 | `memory_limit` | `2Gi` | High | Too little memory causes PHP OOM during course imports or large file uploads. |

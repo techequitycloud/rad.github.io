@@ -46,9 +46,8 @@ never set in plain text:
   JWT session/auth tokens. Rotating it invalidates all active sessions — only
   rotate during a maintenance window.
 - **`ADMIN_PASSWORD`** — a 24-character random password for the bootstrapped first
-  super-admin account. This secret is injected **only** into the `admin-bootstrap`
-  init job's `secret_env_vars` — it is never present in the running server
-  container's environment.
+  super-admin account. The container's start script and the `admin-bootstrap` job read it; the
+  start script removes it from the environment before Infisical itself starts.
 
 A fourth secret, **`REDIS_URL`**, is created conditionally: only when
 `enable_redis = true` **and** `redis_auth != ""`. When `redis_auth` is empty (the
@@ -91,22 +90,23 @@ engines are not supported. Two initialization jobs run in sequence:
    every apply and is safe to re-run.
 2. **`admin-bootstrap`** — a one-shot job using `infisical/cli:latest`, depending
    on `db-init`. It runs `infisical bootstrap --ignore-if-bootstrapped` against
-   the running server's HTTP API (`INFISICAL_API_URL`, set from `site_url`, and
-   when that is empty resolved at runtime from the platform-injected
-   `GKE_SERVICE_URL`/`CLOUDRUN_SERVICE_URL`, with localhost only as a last resort)
+   the running server's HTTP API (on GKE at its address inside the cluster, on
+   Cloud Run at `site_url` or the service's own address)
    to create the first super-admin account, organization, and instance-admin
    machine identity — avoiding the "open until the first visitor claims it"
    web-UI signup window. `execute_on_apply = false`: on **Cloud Run**, init jobs
    run strictly *before* the Service is created, so this job cannot reach a live
-   server at apply time and must be triggered manually after the first healthy
-   deploy. On **GKE**, `execute_on_apply` only gates Terraform's *wait* for the
-   job — the job's pod is scheduled immediately regardless, and it retries (up to
-   20 attempts, 15 seconds apart) until the server answers at `site_url`.
+   server at apply time; there the server's own start script creates the
+   administrator, and the job is only for repeating the step by hand. On **GKE** the job starts beside the server and tries for 10 minutes; the
+   deployment waits for the result and ends with an error when the site has no
+   administrator. On both, only the server's own answer counts
+   (`/api/v1/admin/config`), not the CLI's.
 
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

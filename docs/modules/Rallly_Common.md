@@ -26,8 +26,8 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Cryptographic secrets | Generates `SECRET_PASSWORD` (32-char) and `NEXTAUTH_SECRET` (32-char), plus an optional `SMTP_PWD`, and stores them in **Secret Manager** | Injected automatically as secret env vars via the `secret_ids` output |
 | Container image | Wraps the official `lukevella/rallly` image with a thin cloud entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
-| Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, role, and grants | `initialization_jobs` output |
-| Core env defaults | Sets `NEXT_PUBLIC_BASE_URL` / `NEXTAUTH_URL` (public base URL) and the `NOREPLY_EMAIL` / `SUPPORT_EMAIL` / `SMTP_*` mail settings | Application behaviour in the platform guides |
+| Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, role, and grants, and the job `rallly-first-admin` that creates the administrator on a site without accounts | `initialization_jobs` output |
+| Core env defaults | Sets `NEXT_PUBLIC_BASE_URL` / `NEXTAUTH_URL` (public base URL) the `NOREPLY_EMAIL` / `SUPPORT_EMAIL` / `SMTP_*` mail settings, and `REGISTRATION_ENABLED` / `INITIAL_ADMIN_EMAIL` | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/status` | §Observability in the platform guides |
 
 Rallly stores **all** state in PostgreSQL — it declares **no object storage** (no GCS
@@ -94,10 +94,15 @@ safe to re-run. Note that Rallly's **application schema** is created separately 
 container's own `./docker-start.sh` runs `prisma migrate deploy` on every start (see
 §4), so `db-init` only provisions the empty database and role.
 
+A second job, `rallly-first-admin`, runs after `db-init` and before the site is created or
+updated. It uses the Rallly image, applies the migrations, and adds the administrator
+(`admin_email`) if the site has no account. On a site that has an account it changes nothing.
+
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database (`rallly`), and user (`rallly`) names are in the platform
@@ -149,9 +154,14 @@ up correctly on first boot:
   `noreply@rallly.local` (override with `mail_from`).
 - **SMTP** — when `smtp_host` is set, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and
   `SMTP_SECURE` are injected as plain env vars and `SMTP_PWD` as a secret. Rallly uses
-  **passwordless, email-based authentication** (NextAuth email provider): users
-  register and log in by receiving a verification link/code, so a working SMTP
-  configuration is effectively required for anyone to sign in.
+  **passwordless, email-based authentication** (NextAuth email provider): people
+  sign in by receiving a verification link/code, so a working SMTP configuration is
+  effectively required for anyone to sign in.
+- **Registration**: closed by default. `registration_open = false` sets
+  `REGISTRATION_ENABLED = "false"`; `true` opens it. Accounts that exist keep working, and
+  guests answer polls without an account.
+- **Administrator**: `admin_email` (default `admin@example.com`) must be an address the owner
+  can read, because the sign-in code goes there.
 
 ---
 

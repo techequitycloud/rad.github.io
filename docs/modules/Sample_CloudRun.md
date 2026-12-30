@@ -90,7 +90,8 @@ database, user, and grants privileges.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -106,7 +107,7 @@ execution environment. A dedicated **Cloud Storage** bucket is also provisioned.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
@@ -271,7 +272,7 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -302,7 +303,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `true` | Shared Filestore volume. Requires `gen2` execution environment. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_instance_name` | `""` | Name of an existing NFS VM; leave empty for auto-discovery. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Data bucket / additional buckets / GCS Fuse mounts. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -389,7 +390,7 @@ resources.
 | `database_type` (via `Sample_Common`) | PostgreSQL 15 (fixed) | Critical | The `db-init` script uses PostgreSQL-specific commands; a different engine breaks database setup. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `application_name` | set once | Critical | Embedded in Cloud Run service name, Artifact Registry repo, and Secret Manager secret IDs. Changing orphans existing secrets. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `container_port` | `8080` | Critical | Mismatch causes the TCP startup probe to fail — revision never becomes healthy. |
 | `enable_cloudsql_volume` | `true` | Critical | `false` with PostgreSQL: all DB connections fail at startup. The `db-init` job also fails. |
 | `execution_environment` | `gen2` | High | `gen1` with `enable_nfs = true`: NFS mount fails at container startup. |

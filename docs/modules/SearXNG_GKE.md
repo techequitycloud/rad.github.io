@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -184,7 +184,8 @@ Redis is enabled, the module defaults to `127.0.0.1` (a sidecar Redis pod).
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -214,7 +215,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -296,7 +297,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `searxng` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `SearXNG Search` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
-| `application_version` | `latest` | SearXNG image tag; pin to a specific version for production. |
+| `application_version` | `latest` | SearXNG release to run, as an exact tag of its image. `latest` means the tested release `2026.12.26-34c191342`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -326,7 +327,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `None` | SearXNG is stateless; even distribution is preferred. |
 | `workload_type` | `null` | Auto-resolves to `Deployment` (SearXNG is stateless — leave null). |
-| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. |
+| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -425,7 +426,10 @@ Not applicable to SearXNG (no database). See
 | `enable_iap` | `false` | Require Google sign-in in front of SearXNG (internal deployments). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -488,7 +492,7 @@ locate and explore the running resources.
 | `enable_limiter` | `true` for public deployments | High | Without it the limiter stays off however Redis is configured, and a publicly invokable instance is open to scraping that exhausts upstream engine quotas. |
 | `redis_host` | Memorystore IP or explicit value | High | When `enable_redis = true` and `redis_host = ""`, the module defaults to `127.0.0.1` — there is no sidecar Redis in the default GKE setup, so rate limiting is silently disabled. |
 | `vpc_egress_setting` (via foundation) | ensure outbound internet access | High | SearXNG fetches results from external engines; outbound internet must not be blocked. |
-| `application_version` | pinned (not `latest`) | Medium | Using `latest` makes deployments non-reproducible; a new SearXNG release may change config schema. |
+| `application_version` | `latest` (`2026.12.26-34c191342`) or an exact tag | Medium | SearXNG release to run, as an exact tag of its image. `latest` means the tested release `2026.12.26-34c191342`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `enable_cloud_armor` | `true` for public deployments | Medium | Without Cloud Armor, there is no WAF/DDoS protection on the public endpoint. |
 | `enable_iap` | `true` for internal-only | Medium | For internal search deployments, IAP restricts access to authenticated Google accounts. |
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |

@@ -63,7 +63,8 @@ Windmill requires **PostgreSQL 16**; the engine is fixed and no other database t
 The job uses `postgres:16-alpine` and is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -88,7 +89,7 @@ This shim ensures Windmill configures itself correctly regardless of whether it 
 
 - **Combined server+worker mode** — `MODE=server,worker` and `NUM_WORKERS=3` run the API server and script execution workers in a single process. This is appropriate for Cloud Run and single-pod GKE deployments; for dedicated worker scaling define additional Kubernetes Deployments or increase `max_instance_count`.
 - **Linux namespace isolation disabled** — `DISABLE_NSJAIL=true` is always injected. Both Cloud Run and GKE Autopilot lack `CAP_SYS_ADMIN` and user namespaces; Windmill's sandbox requires this flag.
-- **Worker group** — `WORKER_GROUP=default` means all scripts and flows route to the default worker pool unless overridden.
+- **Worker group** — `WORKER_GROUP=default` means all scripts and flows route to the default worker pool unless overridden. `WORKER_TAGS` holds all of Windmill's default tags, so this pool also runs SQL, GraphQL and REST jobs, which Windmill otherwise gives to a separate `native` group.
 - **Structured JSON logging** — `JSON_FMT=true` and `RUST_LOG=windmill=info` ensure logs are structured and parseable by Cloud Logging.
 - **Prometheus metrics endpoint** — `METRICS_ADDR=:9001` exposes Windmill's internal metrics for scraping within the VPC.
 - **Service URL** — `BASE_URL` and `BASE_INTERNAL_URL` are set from the platform-injected service URL so OAuth redirects, webhook callbacks, and Windmill UI deep-links all resolve correctly.

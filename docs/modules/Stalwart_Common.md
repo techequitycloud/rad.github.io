@@ -22,8 +22,8 @@ platform guide ([Stalwart_GKE](Stalwart_GKE.md)) and the foundation guides
 
 | Area | Provided by Stalwart_Common | Where it surfaces |
 |---|---|---|
-| Application secrets | **None.** The database credential is minted by the foundation; the bootstrap administrator is supplied by the operator as `STALWART_RECOVERY_ADMIN` | `secret_ids` / `secret_values` outputs are empty |
-| Container image | Wraps the official `stalwartlabs/stalwart` image (default tag `v0.16.22`) with an entrypoint that generates `config.json`; builds via Cloud Build | `container_image` output of the platform deployment |
+| Application secrets | The administrator, unless you map your own `STALWART_RECOVERY_ADMIN`. The database credential is minted by the foundation | `secret_ids` output |
+| Container image | Wraps the official `stalwartlabs/stalwart` image (default tag `v0.16.26`) with an entrypoint that generates `config.json`; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | **Cloud SQL for MySQL 8.0** (`database_type = "MYSQL_8_0"`), reached over the private IP with no Auth Proxy (`enable_cloudsql_volume = false`) | §Database in the platform guide |
 | Database bootstrap | **No job.** The foundation's `db-create` step creates the database and user; Stalwart creates its own schema on first connect | `initialization_jobs` is empty unless you supply jobs |
 | Object storage | Declares **no** buckets | `storage_buckets` output (empty) |
@@ -53,7 +53,7 @@ container start.
 
 The Dockerfile is `FROM stalwartlabs/stalwart:${STALWART_VERSION}`. The build
 argument is app-specific (the generic `APP_VERSION` the foundation injects is not
-used); the default tag is `v0.16.22`, and the platform module's own
+used); the default tag is `v0.16.26`, and the platform module's own
 `application_version` is the value that takes effect. The Dockerfile switches to
 root only to copy the entrypoint, returns to the image's unprivileged `stalwart`
 user (uid 2000, which owns `/etc/stalwart` and `/var/lib/stalwart`), sets the new
@@ -122,15 +122,18 @@ jobs; none are needed for Stalwart itself.
 
 ## 5. Administrator access, secrets and replicas
 
-- **Administrator.** `STALWART_RECOVERY_ADMIN`, with the value `username:password`,
-  belongs in `secret_environment_variables` (from Secret Manager). If it is unset,
-  Stalwart generates a random administrator password and prints it to the
-  container log once. The `admin_username` and `admin_email` inputs of this layer
-  are informational only.
-- **Secrets.** This layer creates no secrets and enables no APIs.
+- **Administrator.** This layer creates `admin` with a random password, stores `username:password` in
+  Secret Manager and passes it as `STALWART_RECOVERY_ADMIN`. It creates none if you map your own. Stalwart
+  itself prints no password in this setup. The `admin_username` and `admin_email` inputs of this layer are
+  informational only.
+- **Secrets.** The administrator is the only secret this layer creates; it enables the Secret Manager API.
 - **Public URL.** `STALWART_PUBLIC_URL` is the base URL Stalwart publishes for
-  OAuth, OIDC and JMAP discovery. It is empty by default on purpose — a wrong value
-  is handed to clients in discovery documents.
+  OAuth, OIDC and JMAP discovery. When it is empty, the start script uses the site's own
+  `https` address. Set it once you have a domain, because clients are sent to this address.
+- **Administration page.** Stalwart 0.16 downloads the page behind `/admin` from the makers' latest
+  release, which has been a page for Stalwart 1.x since 2026-10-26 and refuses every sign-in
+  ("Sign-in is not configured"). At each start the start script replaces that address with the last page
+  for 0.16 (v1.0.11). An address you chose yourself stays.
 - **Single replica.** Running more than one Stalwart replica requires its
   coordinator, which needs Redis. Stalwart's Redis connection is a URL
   (`redis://user:pass@host:port`), so a Memorystore AUTH string would have to be

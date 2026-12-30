@@ -88,14 +88,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Kimai's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Kimai and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Kimai's nightly backups are written
+  to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete
+  the project — even though the project itself is recoverable for 30 days. If you've
+  customised Kimai and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -138,7 +137,7 @@ delete.  [Kimai Cloud pricing](https://www.kimai.org/en/pricing). Prices change;
 
 ## 1. Overview
 
-Kimai runs as a Symfony/PHP container (the official `kimai/kimai2:apache`
+Kimai runs as a Symfony/PHP container (the official `kimai/kimai2`
 image, wrapped in a thin custom build) on Cloud Run v2. The deployment wires
 together a focused set of Google Cloud services:
 
@@ -146,7 +145,7 @@ together a focused set of Google Cloud services:
 |---|---|---|
 | Compute | Cloud Run v2 | Symfony/PHP service, 1 vCPU / 2 GiB by default, serverless autoscaling; scale-to-zero by default |
 | Database | Cloud SQL for MySQL 8.0 | Required — `Kimai_Common` fixes the engine; PostgreSQL is not supported |
-| Object storage | Cloud Storage | A `storage` bucket, GCS-FUSE-mounted at `/opt/kimai/var/data` for uploaded invoice logos/templates and plugin data |
+| Object storage | Cloud Storage | A `storage` bucket, GCS-FUSE-mounted at `/opt/kimai/var/data` for invoices and uploaded templates |
 | Secrets | Secret Manager | Auto-generated `APP_SECRET` (Symfony signing key) and `ADMINPASS` (admin password); database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
@@ -160,7 +159,7 @@ together a focused set of Google Cloud services:
   Foundation-injected secret values — Cloud Run cannot do this at plan time
   (see §3).
 - **`container_port = 8001`**, not port 80 — confirmed via local `docker run`
-  testing and live deployment. This is the `:apache` image variant's actual
+  testing and live deployment. This is the image's actual
   listening port.
 - **`enable_cloudsql_volume = false`.** Cloud Run connects to Cloud SQL over
   the **private IP directly (TCP)**, not the Auth Proxy Unix socket. The GKE
@@ -176,10 +175,9 @@ together a focused set of Google Cloud services:
   Cloud Filestore NFS at `/var/lib/kimai`, but the real persistent storage
   path is the GCS-FUSE-mounted `storage` bucket at `/opt/kimai/var/data`.
   Nothing writes to the NFS mount. Safe to disable.
-- **No separate migrate job.** `kimai:install` (schema creation and
-  migrations) runs on every container boot, idempotently, as part of the
-  vendor's own entrypoint chain — only a single `db-init` job is needed to
-  create the database and user beforehand.
+- **No separate migrate job.** The start script installs or upgrades the tables,
+  one container at a time. If that fails, or the database is from a newer Kimai,
+  Kimai does not start. See [Kimai_Common](Kimai_Common.md).
 
 ---
 
@@ -221,7 +219,8 @@ creates the schema on the container's own first boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -231,8 +230,8 @@ model, backups, and password rotation.
 ### C. Cloud Storage
 
 Two GCS buckets can exist for this deployment: a `storage` bucket provisioned
-by `Kimai_Common` and GCS-FUSE-mounted at `/opt/kimai/var/data` (uploaded
-invoice logos/templates, plugin data), and a **separate**, generic
+by `Kimai_Common` and GCS-FUSE-mounted at `/opt/kimai/var/data` (invoices and
+uploaded templates), and a **separate**, generic
 Foundation-level bucket (`storage_buckets`, defaulting to a bucket named
 `data`) that Kimai does not read or write unless you wire it up explicitly.
 
@@ -298,8 +297,8 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   `DATABASE_URL` at container start from the Foundation-injected
   `DB_USER`/`DB_NAME`/`DB_PASSWORD`/`DB_IP` env vars — URL-encoding the
   password with `php -r 'echo rawurlencode(...)'` (the image has no
-  `python3`; it *is* a PHP image) — before handing off unmodified to the
-  vendor's own `docker-php-entrypoint /entrypoint.sh`.
+  `python3`; it *is* a PHP image) — before `rad-setup.php`
+  prepares the database and the official start script takes over.
 - **`DB_IP`, not the standard `DB_HOST`.** The wrapper reads the host from
   `$DB_IP` (aliased via `db_host_env_var_name = "DB_IP"`), which resolves to
   the raw Cloud SQL private IP on Cloud Run — a plain host with no colons,
@@ -319,11 +318,9 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"   # expect 200
   ```
-- **Admin bootstrap runs on every boot, idempotently.** The vendor's own
-  entrypoint runs `kimai:user:create admin "$ADMINMAIL" ROLE_SUPER_ADMIN
-  "$ADMINPASS"` on every container start whenever `ADMINPASS` is set — a
-  no-op once the account exists. **The username is always `admin`**,
-  hardcoded by the vendor image regardless of `admin_email`'s value.
+- **The administrator is created once,** when the site has no account at all:
+  name `admin`, address `admin_email`, password from Secret Manager. Later starts
+  never create or change an account.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -359,9 +356,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `kimai` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Kimai` | Human-readable name shown in the Console. |
-| `description` | `Kimai IT asset management on Cloud Run` | Leftover generic text in the shipped default (inherited from an earlier clone source — Kimai is time tracking, not asset management); cosmetic only, does not affect deployment. |
-| `application_version` | `latest` | Image tag driving the `kimai/kimai2` build. `"latest"` maps to the maintained `:apache` rolling tag; any other value maps to `"<version>-apache"`. |
-| `admin_email` | `admin@example.com` | Super-admin account email, injected as `ADMINMAIL`. The account username is always `admin`, hardcoded by the vendor entrypoint. |
+| `description` | `Kimai time tracking on Cloud Run` | Text shown with the service. |
+| `application_version` | `latest` | Kimai version. `latest` installs 2.77.0; any release such as `2.76.0` can be given. A newer version upgrades the database at the next start; going back needs a database backup. |
+| `admin_email` | `admin@example.com` | Super-admin account email, injected as `ADMINMAIL`. The first account is named `admin`. Used only once, for a site without any account. |
 | `php_memory_limit` | `512M` | PHP `memory_limit` (the vendor entrypoint reads the lowercase `memory_limit` env var directly). |
 | `enable_gcs_storage_volume` | `true` | GCS-FUSE-mount the `storage` bucket at `/opt/kimai/var/data`. |
 
@@ -375,7 +372,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `memory_limit` | `2Gi` | Memory per instance. |
 | `min_instance_count` | `0` | `0` enables scale-to-zero. |
 | `max_instance_count` | `1` | Autoscaling upper bound. |
-| `container_port` | `8001` | Kimai's `:apache` image variant listens on 8001, confirmed via local testing and live deployment. |
+| `container_port` | `8001` | Kimai's image listens on 8001, confirmed via local testing and live deployment. |
 | `execution_environment` | `gen2` | Gen2 required for GCS Fuse mounts. |
 | `enable_cloudsql_volume` | `false` | Cloud Run connects over the Cloud SQL private IP directly via TCP instead of the Auth Proxy socket. |
 | `enable_image_mirroring` | `true` | Mirror the image into Artifact Registry. |
@@ -405,7 +402,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. `backup_file` is a file name in the backups bucket. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -452,7 +450,7 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in single `db-init` job. There is no separate migrate job — `kimai:install` runs on every container boot, idempotently. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in single `db-init` job. There is no separate migrate job: `scripts/rad-setup.php` installs or upgrades the tables when the container starts. |
 | `cron_jobs` | `[]` | No platform-scheduled recurring tasks by default. |
 
 ### Group 14 — Observability & Health
@@ -507,6 +505,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -526,11 +525,11 @@ the running resources.
 |---|---|---|---|
 | `container_image_source` | `custom` | **Critical** | Switching to `prebuilt` deploys the stock `kimai/kimai2` image with no wrapper entrypoint — `DATABASE_URL` is never composed, so the app cannot reach MySQL at all (Kimai has no other way to receive a working connection string on Cloud Run). |
 | `db_host_env_var_name` | `DB_IP` | Critical | The wrapper composes `DATABASE_URL` from this specific alias. Clearing it, or renaming it away from what `entrypoint.sh` expects, leaves the wrapper reading an empty host and the app cannot connect. |
-| `container_port` | `8001` | Critical | The `:apache` image variant listens on 8001, not 80 — pointing the platform at the wrong port makes the service unreachable even though the container is healthy. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all timesheets, projects, and invoices. |
+| `container_port` | `8001` | Critical | The image listens on 8001, not 80 — pointing the platform at the wrong port makes the service unreachable even though the container is healthy. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Kimai uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and active sessions. |
 | Default administrator account (username always `admin`, password in the `ADMINPASS` secret) | Retrieve the generated password from Secret Manager and log in promptly | High | Unlike some catalogue apps, the admin password here is a real, per-deployment generated secret — not a public well-known default — but it is still worth confirming who has read access to the secret. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency to the first request after idle. |
 | `enable_nfs` | `false` unless needed for another purpose | Low / cost | Defaults `true` and provisions a Filestore share that Kimai never uses — a needless recurring cost; real persistence is the GCS-FUSE-mounted `storage` bucket. |
 | `enable_cloud_armor` | enable for production | Medium | The service is publicly reachable without WAF protection by default. |

@@ -77,7 +77,7 @@ If Fider runs in **a project RAD manages for you**, you have an option beyond sc
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$405 a month of keeping it running.** Deploy Fider, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -108,7 +108,7 @@ Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — Fider does not support MySQL or other engines |
 | Object storage | Cloud Storage | A dedicated `storage` bucket provisioned automatically |
 | File storage | PostgreSQL (attachments) | Fider stores attachments in PostgreSQL; the optional NFS mount is off by default and unused |
-| Secrets | Secret Manager | Auto-generated `JWT_SECRET`; database password |
+| Secrets | Secret Manager | Auto-generated `JWT_SECRET`; the administrator's first sign-in link; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -120,10 +120,11 @@ Google Cloud services:
   all authentication and session tokens (including emailed magic sign-in links) and
   **must never be rotated after first boot** — doing so invalidates all active
   sessions and pending sign-in links.
-- **Fider is a single Go binary with no background worker.** All state lives in
-  PostgreSQL; there is no queue process. A minimum of 1 replica is kept (GKE does not
-  support scale-to-zero).
-- **No Redis.** Fider uses a PostgreSQL-backed queue and cache (empty `VALKEY_URL`),
+- **Fider is a single Go binary; its queue runs in the same process.** Posts, votes and
+  comments live in PostgreSQL. The queue for mails and webhooks and small timed clean-up
+  jobs run inside the pod, which is always running: a minimum of 1 replica is kept (GKE
+  does not support scale-to-zero).
+- **No Redis.** Fider does not need Redis (empty `VALKEY_URL`),
   so `enable_redis` defaults to `false`.
 - **NFS is off by default** (`enable_nfs = false`). Fider stores attachments in
   PostgreSQL and this module never switches it to filesystem mode, so an NFS share
@@ -134,9 +135,15 @@ Google Cloud services:
   must both be 3000 or the pod never becomes Ready even though the app is healthy.
 - **Schema migrations run on boot.** The custom entrypoint runs `./fider migrate`
   before starting the server.
-- **Email is disabled for the demo.** Placeholder SMTP values let the app boot;
-  sign-up / invite links are printed to the pod log until real SMTP is wired via
-  `environment_variables`.
+- **The administrator is created for you.** The job `fider-first-admin` creates the
+  site and its administrator (`admin_email`) before the site is public. The public
+  sign-up page is closed, so the first visitor cannot take the site over. The
+  administrator's first sign-in link is in Secret Manager (output
+  `admin_sign_in_link_secret`).
+- **Email is disabled for the demo, and Fider needs it.** Placeholder SMTP values let
+  the app boot, but no mail is sent. Fider has no passwords: every sign-in after the
+  administrator's first one uses a link sent by mail. Configure real SMTP via
+  `environment_variables` before you rely on the site.
 
 ---
 
@@ -178,8 +185,8 @@ runs its own migrations on boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -211,7 +218,7 @@ by `Services_GCP`) must be `RUNNING` before the app deploys, and NFS-backed pods
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc,pv -n "$NAMESPACE"
   ```
 
@@ -219,10 +226,12 @@ Fider does **not** use Redis — do not expect a Memorystore or Redis endpoint.
 
 ### E. Secret Manager
 
-One cryptographic secret is generated automatically and stored in Secret Manager:
-`JWT_SECRET` (signs authentication and session tokens). It is delivered into the pod
-via the Secret Store CSI integration. The database password is managed separately by
-the foundation.
+Two secrets are generated automatically and stored in Secret Manager: `JWT_SECRET`
+(signs authentication and session tokens), delivered into the pod via the Secret Store
+CSI integration, and the administrator's first sign-in link (output
+`admin_sign_in_link_secret`; see
+[Fider Application Behaviour](#3-fider-application-behaviour)). The database password is
+managed separately by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -244,7 +253,7 @@ be enabled, and a static IP can be reserved so the address survives redeploys. S
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -253,8 +262,7 @@ See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
 ### G. Cloud Logging & Monitoring
 
 Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
-Monitoring. Optional uptime checks and alert policies are available. When email is
-disabled, sign-up / invite links appear in the pod logs.
+Monitoring. Optional uptime checks and alert policies are available.
 
 - **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
 - **CLI:**
@@ -279,13 +287,55 @@ disabled, sign-up / invite links appear in the pod logs.
 - **`JWT_SECRET` is immutable after first boot.** It is generated once and written to
   Secret Manager. Changing it invalidates all active user sessions and any pending
   emailed sign-in links. Only rotate during a planned maintenance window.
-- **First-run setup.** There are no default credentials. Browse to the LoadBalancer
-  external IP / URL to create the site and its admin owner:
+- **The administrator is created before the site is public.** There are no default
+  credentials and no first-run sign-up. The job `fider-first-admin` runs during the
+  deployment. On a new site it creates the site, named after `application_display_name`, and the
+  administrator with the address in `admin_email`. The public sign-up page (`/signup`)
+  is closed: it leads to the home page. A site that already has users is not changed.
+  A site from an older version of this module on which somebody started the sign-up
+  but never finished it (the site has a name but no user) is repaired: the unfinished
+  sign-up is deleted and the administrator is created. Fider refuses to start while
+  the site has no user, so a site is never served without an owner.
+- **First sign-in.** Fider has no passwords: it signs people in with a link sent by
+  mail. The administrator's first link is stored in Secret Manager; the output
+  `admin_sign_in_link_secret` names the secret. Read it:
+  ```bash
+  gcloud secrets versions access latest --secret=<admin_sign_in_link_secret> --project "$PROJECT"
+  ```
+  The secret holds a path, `/signin/verify?k=…`. Open the site's address followed by
+  that path.
+  The site's address is the LoadBalancer external IP / URL:
   ```bash
   kubectl get svc -n "$NAMESPACE" -o wide
   ```
+  The link works once (Fider accepts it again for five minutes after the first use).
+  Unused, it expires after seven days.
+  To make the same link valid for another seven days, run the job
+  `fider-first-admin` again.
+
+  An unchanged apply does not run a finished Job again. Run a copy of it (`NS` is the
+  namespace, which has the name of the service):
+
+  ```bash
+  kubectl -n "$NS" get job "$NS-fider-first-admin" -o json \
+    | jq 'del(.status, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp,
+             .metadata.managedFields, .metadata.ownerReferences, .metadata.annotations,
+             .spec.selector, .spec.template.metadata.labels)
+          | .metadata.name += "-again"
+          | .metadata.labels |= with_entries(select(.key | test("controller-uid|job-name") | not))' \
+    | kubectl -n "$NS" create -f -
+  kubectl -n "$NS" wait --for=condition=complete "job/$NS-fider-first-admin-again" --timeout=240s
+  kubectl -n "$NS" delete job "$NS-fider-first-admin-again"
+  ```
+
+  The copy makes the same link valid for another seven days and changes nothing else; an
+  administrator who is signed in stays signed in.
+- **Every later sign-in needs a working mail server.** Fider sends each sign-in link
+  by mail, and the default mail settings are placeholders. Configure SMTP (next item)
+  before you rely on the site. Until then the administrator's only way in is the link
+  from the job.
 - **Email is off by default.** Placeholder SMTP values let Fider boot with
-  `EMAIL_NOEMAIL = true`; sign-up and invite links are printed to the pod log. To send
+  `EMAIL_NOEMAIL = true`; no mail is sent. To send
   real mail, set the Fider SMTP variables via `environment_variables` and remove
   `EMAIL_NOEMAIL`.
 - **Health path.** Startup and liveness probes target `/_health` — an unauthenticated
@@ -313,7 +363,8 @@ specific to or notable for Fider are listed; every other input is inherited from
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `fider` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Fider image tag (`getfider/fider:<tag>`), mapped to the `FIDER_VERSION` build ARG. `latest` is pinned to `stable` (no `:latest` tag exists); pin to a SHA tag in production. |
+| `application_version` | `latest` | Fider release to run, as an exact tag of its image. `latest` means the tested release `v0.42.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
+| `admin_email` | `admin@example.com` | Email address of the site's administrator. Fider has no passwords: people sign in with a link sent by mail. On a site that has no user the module creates this administrator and one first sign-in link (Secret Manager, output `admin_sign_in_link_secret`: add its value to the site's address; it works once, within seven days). Every later sign-in needs a mail server. (e.g., `you@example.com`) |
 
 ### Group 4 — Runtime & Scaling
 
@@ -406,6 +457,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_sign_in_link_secret` | Secret Manager secret with the administrator's first sign-in link: add its value to the site's address. It works once, within seven days of the job `fider-first-admin`. |
 
 ---
 
@@ -424,11 +476,12 @@ and explore the running resources.
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup source fails the import job. |
 | `container_port` | `3000` | High | GKE does not auto-inject `PORT`; a mismatched port makes probes hit a dead port and the pod never becomes Ready. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity on GKE. |
-| `application_version` | pin a SHA tag; `latest` → `stable` | High | `getfider/fider` has no `:latest` tag; the module pins `latest` to `stable`, but pin explicitly for reproducible upgrades. |
+| `application_version` | `latest` (`v0.42.0`) or an exact tag | High | Fider release to run, as an exact tag of its image. `latest` means the tested release `v0.42.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. |
 | `enable_nfs` | `false` (default) | Medium | Fider does not use the mount. If enabled, the shared NFS VM must be `RUNNING` before deploy, and NFS-backed pods use `Recreate`, so a rollout briefly takes the pod down. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
-| SMTP (`EMAIL_SMTP_*`) | Configure for real mail | Medium | Left as placeholders, sign-up / invite links only appear in the logs — no email is sent. |
+| SMTP (`EMAIL_SMTP_*`) | Configure for real mail | High | Left as placeholders, no email is sent. Fider signs people in with a link sent by mail, so nobody can sign in except the administrator with the first sign-in link. |
+| `admin_email` | Your own address | High | The administrator is created with this address on a site that has no user. With the default `admin@example.com`, sign-in links sent by mail later go to an address you do not read. |
 | `enable_iap` | only when public access not needed | High | IAP blocks all unauthenticated requests, including anonymous browsing of the board. |
 
 ---

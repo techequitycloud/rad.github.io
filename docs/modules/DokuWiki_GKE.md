@@ -87,11 +87,11 @@ business — far better than running it continuously.
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap, and it matters more here than for a database-backed app.** DokuWiki has no
-  separate database to fall back on — the storage bucket holding your pages and media is the
-  only copy. It is **not** protected by Cloud Storage's soft-delete, so it is very likely gone
-  as soon as you delete the project, even though the project itself is recoverable for 30 days.
-  Copy the bucket's contents out before deleting if your wiki holds anything you have not
-  copied elsewhere.
+  separate database to fall back on — the storage bucket holding your pages and media is the only
+  copy. It keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it),
+  so do not count on it once you delete the project, even though the project itself is recoverable
+  for 30 days. Copy the bucket's contents out before deleting if your wiki holds anything you have
+  not copied elsewhere.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -142,7 +142,7 @@ deliberately small set of Google Cloud services:
 | Database | **None** | DokuWiki is a flat-file wiki — `database_type = "NONE"`, no Cloud SQL provisioned |
 | Persistent storage | Persistent Disk (block PVC) | A block PVC mounted at `/storage` holds *all* wiki state |
 | Cache & queue | **None** | No Redis; DokuWiki has no queue/worker model |
-| Secrets | **None** | No runtime secrets — the admin account is created via `/install.php` |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin` |
 | Ingress | Cloud Load Balancing | External LoadBalancer Service by default; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -161,8 +161,10 @@ deliberately small set of Google Cloud services:
 - **Minimum 1 replica is maintained** (GKE does not support scale-to-zero;
   `min_instance_count = 1`). Keep replicas low — a StatefulSet's per-pod PVCs are not
   shared, so multiple replicas do **not** share wiki content.
-- **No runtime secrets.** The administrator account is created interactively on first
-  visit via `/install.php` and stored on the PVC.
+- **The administrator exists before the site is reachable.** A new wiki starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A wiki that was set up earlier
+  keeps its accounts, passwords and settings; for it, that secret is not used.
 - **External LoadBalancer by default** (`service_type = LoadBalancer`) so the wiki is
   reachable at an external IP. Enable IAP or a custom domain as needed.
 
@@ -223,11 +225,12 @@ resizing a bound PVC afterwards depends on the StorageClass's expansion support.
 DokuWiki has no queue or worker model and does not use Redis. `enable_redis` is off by
 default and there is no reason to enable it.
 
-### E. Secret Manager — no application secrets
+### E. Secret Manager — administrator password
 
-DokuWiki injects **no** runtime secrets. The administrator account is created via the
-first-run installer (`/install.php`) and persisted on the PVC, so there is no
-generated key to retrieve. `secret_environment_variables` remains empty by design.
+The generated password of the administrator `admin` is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the wiki has no administrator: a password changed later in
+DokuWiki is not written back, and changing the secret does not change DokuWiki.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -244,7 +247,7 @@ be enabled, and a static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -269,11 +272,12 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **No database, no init job.** There is no schema to create and no `db-init` job.
   `initialization_jobs` is empty. First boot seeds the `/storage` PVC with the default
   wiki (handled by the upstream image entrypoint) if it is empty.
-- **First-run setup via `/install.php`.** On the first visit, open
-  `http://<external-ip>/install.php` to create the administrator account, set the wiki
-  title, and choose the ACL policy. This is written to the PVC. **Remove or block
-  `install.php` afterwards** — anyone reaching it before you finish setup can claim
-  the admin account.
+- **First sign-in.** Sign in as `admin` with the password from the secret named by the
+  output `admin_password_secret`, and change it. `/install.php` is not needed: on a new
+  wiki the entrypoint runs DokuWiki's installer before the site is reachable. Everybody
+  may read, signed-in users may write, and visitors cannot register themselves. If the
+  administrator cannot be created, the container stops and is started again instead of
+  opening the site.
 - **All state is on the PVC.** Deleting the PVC (or the StatefulSet with its PVC)
   destroys the wiki. Back up the disk before teardown if you need to keep content.
 - **StatefulSet, not Deployment.** DokuWiki is stateful; `stateful_pvc_enabled = true`
@@ -359,6 +363,7 @@ locate and explore the running resources.
 | `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach DokuWiki. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 | `storage_buckets` | Created Cloud Storage buckets (empty on GKE — persistence is the block PVC). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -386,7 +391,7 @@ locate and explore the running resources.
 |---|---|---|---|
 | `/storage` block PVC | Never delete after first deploy | Critical | The PVC *is* the wiki — deleting it (or the StatefulSet with its PVC) loses all pages, media, and users. Back up the disk before teardown. |
 | `database_type` | `NONE` | Critical | Any other value fails the plan-time guard; if bypassed it provisions an unused Cloud SQL instance and cost. |
-| `install.php` after setup | Remove / block once admin exists | High | Anyone who reaches `/install.php` before you finish setup can claim the admin account. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the wiki. |
 | `workload_type` | `null` (auto → StatefulSet) | High | Setting `Deployment` alongside `stateful_pvc_enabled = true` fails at plan time; a plain Deployment would lose data on reschedule. |
 | `min_instance_count` / `max_instance_count` | `1` for a shared wiki | High | Each StatefulSet pod gets its own empty PVC — scaling past 1 splits users across separate, unsynchronised wikis. |
 | `stateful_pvc_mount_path` | `/storage` | High | A different path leaves DokuWiki's data dir on the pod's ephemeral rootfs — content is lost on every reschedule. |

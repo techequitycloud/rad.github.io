@@ -32,7 +32,7 @@ platform guides ([CodeServer_GKE](CodeServer_GKE.md),
 | Editor password | Generates a 24-character random password, stores it in **Secret Manager**, and injects it as the `PASSWORD` env var so the code-server login page requires it | Injected automatically when `enable_password = true`; retrieve via Secret Manager (see below) |
 | Container image | Wraps the official `codercom/code-server` image with a thin `Dockerfile` and builds/mirrors it into **Artifact Registry** via Cloud Build (Kaniko) | `container_image` output of the platform deployment |
 | Database engine | Fixes **`database_type = NONE`** — code-server has no SQL database and no init job | §Application behaviour in the platform guides |
-| Persistent workspace | Declares the **Cloud Storage** workspace bucket mounted at `/home/coder` (GCS FUSE on Cloud Run, block PVC on GKE) | `storage_buckets` output |
+| Persistent workspace | Declares the **Cloud Storage** workspace bucket mounted at `/home/coder` (the shared file server on Cloud Run and a block PVC on GKE take its place by default) | `storage_buckets` output |
 | Core settings | Sets `BIND_ADDR = 0.0.0.0:8080` so the platform front-end can route to the editor; single-instance scaling defaults | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting the unauthenticated `/healthz` endpoint | §Observability in the platform guides |
 
@@ -79,7 +79,7 @@ Cloud Build using Kaniko:
 - **`image_source = "custom"`** with `container_build_config.enabled = true`.
 - The Dockerfile reads an **app-specific `CODESERVER_VERSION` build arg**, *not* the
   generic `APP_VERSION` the Foundation injects (which it would force to `latest`).
-  When `application_version = "latest"`, the build pins `CODESERVER_VERSION = 4.99.1`
+  When `application_version = "latest"`, the build pins `CODESERVER_VERSION = 4.151.0`
   (a known-good release); otherwise it uses the requested version tag.
 - `enable_image_mirroring = true` by default mirrors the image into Artifact Registry
   to avoid Docker Hub rate limits.
@@ -109,15 +109,16 @@ workspace volume (§5).
 code-server keeps the user's workspace, editor settings, installed extensions, and
 its generated config under **`/home/coder`**. That directory is the single source of
 persistent state, so this layer declares one **Cloud Storage** bucket (`name_suffix =
-"storage"`) that the Foundation provisions and mounts at `/home/coder`:
+"storage"`) that the Foundation provisions. It holds the workspace only when
+neither the file server nor a block disk does:
 
-- **Cloud Run** mounts the bucket as a **GCS FUSE** volume at `/home/coder`
-  (`enable_gcs_storage_volume = true`).
-- **GKE** uses the same GCS FUSE volume by default, but when
-  `stateful_pvc_enabled = true` the GKE wrapper sets `enable_gcs_storage_volume = false`
-  and mounts a **StatefulSet block PVC** at `/home/coder` instead — avoiding a
-  double-mount conflict. Block PVC gives lower-latency I/O for large workspaces and
-  extension installs.
+- **Cloud Run** mounts the shared file server (NFS) at `/home/coder` by default. With
+  `enable_nfs = false` the wrapper sets `enable_gcs_storage_volume = true` and mounts the
+  bucket there as a **GCS FUSE** volume.
+- **GKE** mounts a **StatefulSet block PVC** at `/home/coder` by default. With
+  `stateful_pvc_enabled = false` it mounts the bucket instead.
+- On the bucket, installing an extension fails, because GCS FUSE cannot rename a directory.
+  Keep the defaults.
 
 The bucket location is left empty so the Foundation resolves it to the deployment
 region (`coalesce(bucket.location, region)`); pinning it would risk a force-replace

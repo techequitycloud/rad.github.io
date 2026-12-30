@@ -73,11 +73,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -140,10 +140,11 @@ deployment wires together a small, focused set of Google Cloud services:
   `0`.** Radicale's storage backend is not designed for concurrent
   multi-instance access, but has no database/index to warm at boot, so
   scale-to-zero is safe and fast.
-- **MKCOL is blocked at the edge on Cloud Run — read §3 before you deploy.**
-  Creating a *new* calendar/address book normally requires the WebDAV
-  `MKCOL` method, which Google's Cloud Run frontend rejects before it ever
-  reaches the container. A default seed job works around this — see below.
+- **A new calendar can be created with `MKCALENDAR`; `MKCOL` with a body is blocked at the edge — read §3.**
+  A calendar client that sends `MKCALENDAR` can create calendars. A new
+  address book, and Radicale's own web page, use `MKCOL` with a body, which
+  Google's Cloud Run frontend rejects before it reaches the container. A
+  default seed job creates one calendar and one address book — see below.
 
 ---
 
@@ -235,10 +236,9 @@ live through extensive debugging across three separate deployment attempts:
   through fine; this is specific to MKCOL.
 - Cloud Run services have **no shell/exec access**, so there is no manual
   operator workaround after the fact either.
-- Without a fix, a fresh `Radicale_CloudRun` deployment would be unable to
-  create *any* calendar — not through a standard client (Apple Calendar,
-  Thunderbird, DAVx5), and not even through Radicale's own web UI, which
-  also issues MKCOL internally.
+- A client that creates a calendar with `MKCOL` and a body cannot do so;
+  Radicale's own web UI is one of them. A client that sends `MKCALENDAR`
+  can (see below).
 
 **The fix:** `Radicale_Common`'s default `seed-default-collections` init job
 writes the collection directory structure directly onto the storage volume —
@@ -248,9 +248,18 @@ runs automatically on every deploy (`execute_on_apply = true`) and seeds a
 live: a `PROPFIND` on the admin's principal correctly lists both collections,
 and a real `VEVENT` can be `PUT` and `GET` successfully.
 
-**If you need additional collections beyond the two seeded defaults**, you
-cannot create them via a standard client on Cloud Run. Either supply a custom
-`initialization_jobs` entry that writes them the same way, or use
+**More calendars: `MKCALENDAR` works (2026-12-26).** Until this date it failed
+too, for another reason: Radicale builds a new collection in a temporary folder
+and renames it, and the bucket mount refused to rename a folder that has files
+(`500`, log: "too many objects to be renamed"). The mount now has the option
+`rename-dir-limit=100000`. Measured on a new site: `MKCALENDAR` with a body
+`201` (a second time `409`), an event `PUT` `201` and `GET` `200`, the calendar
+in `PROPFIND`, `DELETE` of a calendar `200`, no error in the log.
+
+**More address books: still not possible from a client.** `MKCOL` with a body
+is the only standard way to create one, and it still gets `400` from Google's
+frontend (measured the same day). Either supply a custom
+`initialization_jobs` entry that writes them the way the seed job does, or use
 `Radicale_GKE`, whose plain L4 LoadBalancer Service has no MKCOL restriction.
 
 ---
@@ -275,6 +284,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `container_port` | `5232` | Radicale's native default port. |
 | `min_instance_count` / `max_instance_count` | `0` / `1` | Scale-to-zero; `max` is pinned to `1` non-negotiably. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `enable_image_mirroring` | `true` | Mirrors the built image into Artifact Registry (avoids GHCR rate limits). |
 | `container_protocol` | `http1` | Correct — Radicale serves plain HTTP/1.1. |
 
@@ -295,7 +305,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `seed-default-collections` (injected by `Radicale_Common`) | Works around the Cloud Run MKCOL restriction — see §3. Providing a custom list replaces this default entirely. |
+| `initialization_jobs` | `seed-default-collections` (injected by `Radicale_Common`) | Works around the Cloud Run MKCOL restriction — see §3. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 
 ### Group 14 — Observability & Health
 
@@ -314,6 +324,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `initialization_jobs` | Created initialization job names (includes `seed-default-collections`). |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -324,7 +335,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| Creating new collections via a CalDAV/CardDAV client | Rely on the seeded defaults, or use `Radicale_GKE` for arbitrary new collections | **High** | `MKCOL` is rejected at the Cloud Run edge (GFE) before reaching the container — no standard client, and not even Radicale's own web UI, can create a NEW collection on this platform. Only the two collections seeded at deploy time exist unless you supply a custom init job. |
+| Creating new collections via a CalDAV/CardDAV client | Calendars: any client that sends `MKCALENDAR`. Address books: the seeded default, an own `initialization_jobs` entry, or `Radicale_GKE` | **High** | `MKCOL` with a body is rejected at the Cloud Run edge (GFE) before reaching the container, so a new address book cannot be created by a client, and Radicale's own web UI cannot create any collection. `MKCALENDAR` works since 2026-12-26 — see §3. |
 | `max_instance_count` | Leave at `1` | **Critical** | Radicale's storage backend uses OS-level file locking and is not designed for concurrent multi-instance access; raising this risks data corruption. |
 | Admin credential | Retrieve from Secret Manager after first deploy | **Critical** | Unlike apps with a well-known default login, Radicale generates a real secret — there is no way to log in until you retrieve `ADMIN_PASSWORD`. |
 | `stateful_pvc_enabled` (n/a on Cloud Run) | Use `Radicale_GKE` for production | Medium | Cloud Run's GCS FUSE mount has weaker file-locking semantics than Radicale's storage backend expects; acceptable only because concurrency is capped at 1 instance. |

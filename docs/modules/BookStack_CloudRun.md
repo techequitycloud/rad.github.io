@@ -84,11 +84,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -130,7 +131,7 @@ focused set of Google Cloud services:
 | Compute | Cloud Run v2 | PHP (LinuxServer) container, 1 vCPU / 2 GiB by default, serverless autoscaling; scale-to-zero supported |
 | Database | Cloud SQL for MySQL 8.0 | Required — BookStack does not support PostgreSQL or other engines |
 | Object storage | Cloud Storage | A dedicated `data` bucket (`gcs-bookstack<tenant>-data`) provisioned automatically |
-| Persistent files | Filestore / NFS | Uploaded images and attachments persisted at `/var/lib/bookstack` |
+| Persistent files | Filestore / NFS | Uploaded images and attachments persisted at `/config/www` |
 | Cache & sessions | Redis (optional) | Disabled by default; BookStack uses the local cache/session driver |
 | Secrets | Secret Manager | Auto-generated Laravel `APP_KEY`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
@@ -146,7 +147,7 @@ focused set of Google Cloud services:
   as-is.
 - **The container listens on port 80** (`container_port = 80`, `container_protocol = "http1"`).
 - **NFS persistence of uploads is on by default.** `enable_nfs = true` mounts NFS at
-  `/var/lib/bookstack` so uploaded images and attachments survive restarts, redeploys,
+  `/config/www` so uploaded images and attachments survive restarts, redeploys,
   and scale events. Disabling it loses uploaded files.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`, `max_instance_count = 1`).
   Cold starts add a few seconds of latency to the first request after idle; BookStack
@@ -158,8 +159,9 @@ focused set of Google Cloud services:
 - **The image runs `php artisan migrate --force` automatically on start**, so the
   schema is created on first boot after `db-init` provisions the database and user —
   there is no separate migration job.
-- **A default administrator is seeded** by the LinuxServer image: `admin@admin.com`
-  with password `password`. Change it immediately on first login.
+- **First administrator.** The administrator is `admin@admin.com`. Every deployment replaces the publicly known
+  password `password` with a generated one, kept in the secret named by the output
+  `admin_password_secret`. A password you chose yourself is never changed.
 - **Cloud Run connects to Cloud SQL over private-IP TCP.** `enable_cloudsql_volume = false`
   by default, so `DB_HOST` is the instance private IP; MySQL over private-IP TCP needs
   no SSL.
@@ -202,7 +204,8 @@ initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=bookstack --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -235,6 +238,7 @@ Redis IP is used.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the DB wiring in the running revision:
@@ -302,11 +306,10 @@ Monitoring, with optional uptime checks and alert policies.
   and written to Secret Manager. Rotating it makes all encrypted DB values (two-factor
   secrets, some settings) permanently undecryptable. Only rotate during a planned
   maintenance window with a re-encryption plan.
-- **First-run administrator.** The image seeds a default admin account,
-  `admin@admin.com` / `password`. Change the password (and ideally the email)
-  immediately after the first login.
+- **First-run administrator.** Sign in as `admin@admin.com` with the password from the secret
+  named by the output `admin_password_secret`, then change the email address to your own.
 - **Uploaded files live on NFS.** Images, attachments, and other uploads are stored on
-  the filesystem under `/var/lib/bookstack`, which is NFS-backed by default so they
+  the filesystem under `/config/www`, which is NFS-backed by default so they
   survive restarts, redeploys, and scale-to-zero.
 - **Health path.** The liveness probe targets `/status` — BookStack's unauthenticated
   JSON health endpoint that reports app/database/cache/session status. The startup
@@ -347,9 +350,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `bookstack` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `BookStack` | Human-readable name shown in the Console. |
-| `description` | `BookStack wiki on Cloud Run` | Service description. |
+| `description` | `BookStack wiki on Cloud Run`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Service description. |
 | `application_version` | `latest` | `linuxserver/bookstack` image tag; pin (e.g. `version-v24.10`) in production. |
-| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | `512M` / `64M` / `64M` | PHP tuning hints; inert for the LinuxServer image by default. |
+| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | `512M` / `64M` / `64M` | PHP's limits for one page request, one uploaded file and a whole upload request, in this order. On Cloud Run at most 32 MiB per request. |
+
+> **PHP limits are set here.** `php_memory_limit`, `upload_max_filesize` and `post_max_size` are written to
+> `/config/php/php-local.ini` at every start. Limits you wrote into that file by hand are replaced: enter them
+> in these settings instead.
 
 ### Group 4 — Runtime & Scaling
 
@@ -394,7 +401,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the two-factor secrets of the users and other values BookStack stores encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -426,7 +436,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `create_cloud_storage` | `true` | Create the default `data` bucket and any in `storage_buckets`. |
 | `storage_buckets` | `[{ name_suffix="data" }]` | GCS buckets to provision. |
 | `enable_nfs` | `true` | Persist uploaded images/attachments on NFS. |
-| `nfs_mount_path` | `/var/lib/bookstack` | Mount path where BookStack stores uploads. |
+| `nfs_mount_path` | `/config/www` | Mount path where BookStack stores uploads. |
 | `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -435,8 +445,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed — BookStack requires MySQL 8.0. |
-| `db_name` | `bookstack` | MySQL database name (tenant-prefixed). Immutable after first deploy. |
-| `db_user` | `bookstack` | Application database user (tenant-prefixed). Password auto-generated in Secret Manager. |
+| `db_name` | `bookstack` | MySQL database name (tenant-prefixed). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `bookstack` | Application database user (tenant-prefixed). Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | DB password rotation. |
 
@@ -502,6 +512,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin@admin.com. |
 
 ---
 
@@ -515,8 +526,8 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all encrypted DB values (two-factor secrets, some settings) permanently undecryptable. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `database_type` | `MYSQL_8_0` | Critical | BookStack requires MySQL; any other engine breaks startup. |
 | `APP_URL` (via `environment_variables`) | Actual service URL | High | A wrong base URL breaks asset loading, links, and login redirects. |
 | `enable_nfs` | `true` | High | Disabling loses all uploaded images and attachments on redeploy or scale-to-zero. |
@@ -526,7 +537,7 @@ running resources.
 | `enable_iap` | only when readers must authenticate | High | IAP blocks all anonymous access, including public documentation readers. |
 | `max_instance_count` | `1` | Medium | BookStack has no multi-instance coordination; scaling out risks cache/session inconsistency. |
 | `min_instance_count` | `0` (CR) | Medium | Scale-to-zero adds a cold-start delay on the first request after idle. |
-| `admin@admin.com` default password | Change on first login | Medium | Leaving the default `password` lets anyone with the URL log in as admin. |
+| `admin@admin.com` password | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known `password`; deploy again to replace it. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

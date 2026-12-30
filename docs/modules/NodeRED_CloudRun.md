@@ -89,11 +89,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised NodeRED and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised NodeRED and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -163,6 +163,16 @@ Node-RED runs as a Node.js container on Cloud Run v2 (gen2) listening on port
 
 ---
 
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files on the shared disk. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 3 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume `PROJECT` and `REGION` are set. Service and resource names
@@ -196,7 +206,7 @@ file — in its `/data` directory. A Filestore NFS share is mounted at `/data`
 - **Console:** Filestore → Instances for the NFS share.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Inspect the mounted volume from an active instance:
   gcloud run services describe <service-name> --project "$PROJECT" --region "$REGION" \
     --format='value(spec.template.spec.volumes)'
@@ -243,6 +253,7 @@ and to be shared between multiple instances. Redis is disabled by default.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -383,7 +394,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated NFS backup cron (UTC). Leave empty to disable. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore the site's files from an archive of its backup job (`backup_source = "gcs"` only) into a **new** site, before the application starts; a site whose folder on the shared disk already holds files is refused. See [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -396,7 +407,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_*` | off | Not applicable to Node-RED; kept for API compatibility. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -484,6 +495,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -498,7 +510,7 @@ the running resources.
 | `NODE_RED_CREDENTIAL_SECRET` (from `database_password_length`) | auto-generated | Critical | Encrypts all flow credentials. Rotating or changing the key after flows are deployed makes existing credentials permanently unreadable. |
 | `enable_auto_password_rotation` | `false` | Critical | Automatic rotation changes the encryption key; all stored flow credentials become inaccessible. Only enable with a re-encryption procedure in place. |
 | `application_name` | set once | Critical | Immutable after first deploy; renaming recreates all GCP resources and disconnects the NFS share. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the restore job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the restore job. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2; using gen1 causes mount failures and container startup errors. |
 | `max_instance_count` | `1` | High | Node-RED is not designed for active-active scaling. Multiple instances without shared context cause conflicting state. |
 | `min_instance_count` | `1` for webhooks | High | Scale-to-zero causes cold starts of 10–20 seconds; webhooks fired during NFS remount are lost. |

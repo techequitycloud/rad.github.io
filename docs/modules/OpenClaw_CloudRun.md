@@ -89,11 +89,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised OpenClaw and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised OpenClaw and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -134,7 +134,7 @@ a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | Cloud Run v2 (Gen2) | Node.js service, 1 vCPU / 1 GiB by default, CPU always allocated |
+| Compute | Cloud Run v2 (Gen2) | Node.js service, 1 vCPU / 2 GiB by default, CPU always allocated |
 | Workspace storage | Cloud Storage (GCS Fuse) | Per-tenant workspace bucket mounted at `/data` via GCS Fuse |
 | AI credentials | Secret Manager | Anthropic API key and gateway token always stored; Telegram and Slack secrets optional |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Public (`all`) by default; optional external HTTPS LB + custom domain |
@@ -142,8 +142,8 @@ a focused set of Google Cloud services:
 
 **Sensible defaults worth knowing up front:**
 
-- **No database, no Redis.** OpenClaw is a stateful Node.js gateway backed entirely by GCS
-  Fuse at `/data`. Cloud SQL and Redis are never provisioned.
+- **No database, no Redis.** OpenClaw keeps its files in two places: the agent workspace in a
+  bucket at `/data`, its own state on the shared disk. Cloud SQL and Redis are never provisioned.
 - **CPU is always allocated.** `cpu_always_allocated = true` is required. WebSocket
   connections and async agent operations break under CPU throttling. Do not set to `false`.
 - **Gen2 execution environment is required.** GCS Fuse volume mounts are not available in
@@ -151,9 +151,11 @@ a focused set of Google Cloud services:
 - **Custom container image is always built.** The module layers an `entrypoint.sh` onto the
   upstream `ghcr.io/openclaw/openclaw` image.
 - **GCS workspace at `/data` is always mounted.** A dedicated `<prefix>-storage` bucket is
-  always provisioned and mounted. Persistent agent state lives here across container restarts.
-- **`OPENCLAW_STATE_DIR` is on local disk.** npm staging and the XDG config home are
-  redirected to `/tmp/openclaw` to avoid GCS Fuse hard-link limitations during startup.
+  always provisioned and mounted. The agent's workspace files live here.
+- **`OPENCLAW_STATE_DIR` is on the shared disk** (`<nfs_mount_path>/openclaw`). It holds
+  conversations, approved browsers, provider sign-ins and timed jobs. It cannot lie on the
+  bucket: GCS Fuse has no hard links and no atomic rename. With `enable_nfs = false` it lies in
+  the container and is lost at every restart.
 - **`min_instance_count = 0` by default (scale-to-zero).** Set to `1` for latency-sensitive
   agent deployments to avoid 15–20 s cold starts.
 - **`max_instance_count = 1` per tenant.** OpenClaw is stateful; multiple instances for the
@@ -187,14 +189,12 @@ and traffic splitting.
 
 ### B. Cloud Storage — GCS Fuse workspace
 
-All durable agent state is stored in a dedicated Cloud Storage bucket and mounted into the
-service at `/data` by GCS Fuse. The workspace layout is:
+The agent's workspace files are stored in a dedicated Cloud Storage bucket and mounted into the
+service at `/data` by GCS Fuse. OpenClaw's own state is on the shared disk, not here. The workspace layout is:
 
 ```
 <prefix>-storage/
 ├── workspace/              ← agent workspace (/data/workspace)
-│   └── skill-library/      ← shared skills repo (when skills_repo_url is set)
-├── agents/main/agent/      ← agent state directory
 └── ...
 ```
 
@@ -257,14 +257,34 @@ optional uptime checks and alert policies.
 
 ## 3. OpenClaw Application Behaviour
 
-- **No database setup job.** OpenClaw requires no Cloud SQL and no init job. The agent state
-  lives entirely on GCS; the first container startup creates the workspace directories
+### Letting a browser in
+
+The gateway token alone does not open the Control UI. OpenClaw also asks the owner to approve
+each new browser once. After the token is entered, the page shows a command such as
+`openclaw devices approve <id>`. Run it in a shell inside the running container:
+
+```bash
+# Once per service: allow a shell. This starts a new revision (1-2 minutes).
+gcloud beta run services update <service-name> --region "$REGION" --ssh
+# Reload the page and enter the token again, then open the shell and paste the page's command.
+gcloud beta run services ssh <service-name> --region "$REGION" --container <application_name>
+openclaw devices approve <id>
+```
+
+The waiting page connects by itself. The approval is kept on the shared disk, so it survives
+restarts and updates. `openclaw devices list` shows the approved browsers, and
+`openclaw devices remove <id>` takes one away. Older versions of this module switched the
+approval off; OpenClaw 2026.9 ignores that setting.
+
+### Start-up and settings
+
+- **No database setup job.** OpenClaw requires no Cloud SQL and no init job. The first container startup creates the workspace directories
   automatically via `entrypoint.sh`.
 - **Config regenerated on every startup.** `entrypoint.sh` always rewrites `openclaw.json`
   in `$OPENCLAW_STATE_DIR`, ensuring the Terraform-managed environment variables (API keys,
   gateway token, channel settings) win over any stale values previously persisted on GCS.
 - **Skills repository sync (optional).** When `skills_repo_url` is set, `entrypoint.sh`
-  performs a shallow clone or update of the repository into `/data/workspace/skill-library`
+  performs a shallow clone or update of the repository into `$OPENCLAW_STATE_DIR/skill-library`
   on every container startup. The sync is non-fatal — the gateway starts even if the clone
   fails. Check Cloud Logging for `skill-library` entries to verify sync status.
 - **Health path.** Startup and liveness probes both target `GET /health` on port 8080. The
@@ -323,7 +343,7 @@ specific to or notable for OpenClaw are listed; every other input is inherited f
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `1000m` | CPU per instance. |
-| `memory_limit` | `1Gi` | Memory per instance. Sized for light/typical usage (observed ~400Mi peak); raise to `2Gi` for heavier concurrent agent sessions. |
+| `memory_limit` | `2Gi` | Memory per instance. OpenClaw 2026.9 uses about 0.9 GiB without any visitor, and a site with 1 GiB ran out of memory during the test; raise it for heavier concurrent agent sessions. |
 | `min_instance_count` | `0` | `0` enables scale-to-zero (15–20 s cold start). Set ≥ `1` to eliminate cold starts. |
 | `max_instance_count` | `1` | Keep at `1` per tenant to avoid split-state. Increase only with sticky routing. |
 | `container_port` | `8080` | Port the OpenClaw gateway listens on. Must match the `PORT` env var. |
@@ -383,7 +403,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `create_cloud_storage` | `true` | Provision additional buckets defined in `storage_buckets`. The workspace bucket is always created. |
 | `storage_buckets` | `[]` | Additional GCS buckets beyond the auto-provisioned workspace bucket. |
-| `enable_nfs` | `false` | OpenClaw uses GCS Fuse for state. NFS is not required and disabled by default. |
+| `enable_nfs` | `true` | Keeps conversations, approved browsers, provider sign-ins and timed jobs on the shared disk. Without it they are lost at every restart. |
 | `gcs_volumes` | `[]` | Additional GCS Fuse mounts. The `openclaw-data` volume at `/data` is always appended. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -407,7 +427,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `skills_repo_url` | `""` | GitHub URL of a shared skills repository. Cloned into `/data/workspace/skill-library` on every container startup. Leave empty to skip. |
+| `skills_repo_url` | `""` | GitHub URL of a shared skills repository. Cloned into `$OPENCLAW_STATE_DIR/skill-library` on every container startup. Leave empty to skip. |
 | `skills_repo_ref` | `main` | Git ref (branch, tag, or SHA) to check out. |
 | `enable_telegram` | `false` | Provision a Telegram bot token secret and inject `TELEGRAM_BOT_TOKEN`. Requires `telegram_bot_token`. |
 | `telegram_bot_token` | `""` | Telegram bot token from @BotFather. Sensitive. |
@@ -452,7 +472,7 @@ resources.
 |---|---|---|---|
 | `anthropic_api_key` | Set on first deploy | Critical | Without a valid key the agent starts but all AI requests fail with 401 errors. |
 | `gateway_token` consistency | Auto-generated or set once | Critical | Rotating the token in Secret Manager without redeploying the service causes all client requests to be rejected until the service is redeployed. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `execution_environment` | `gen2` | High | Gen1 does not support GCS Fuse; the workspace mount silently fails. |
 | `cpu_always_allocated` | `true` | High | CPU throttling breaks WebSocket connections and async agent operations. |
 | `telegram_bot_token` / `slack_bot_token` | set when integration enabled | High | Empty token causes all API calls to fail; messages are dropped. |

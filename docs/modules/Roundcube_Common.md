@@ -96,11 +96,12 @@ The **schema** is not a job: the vendor entrypoint runs `bin/installto.sh -y` on
 every container start, which creates the schema on first boot and upgrades it
 after a version change, idempotently.
 
-Supplying any `initialization_jobs` list replaces the default `db-init` job
-entirely. Inspect the database directly with:
+Jobs you add run alongside the default `db-init` job; a job named `db-init`
+replaces it. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

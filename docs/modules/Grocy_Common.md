@@ -23,8 +23,8 @@ guide ([Grocy_CloudRun](Grocy_CloudRun.md)) and the foundation guides
 
 | Area | Provided by Grocy_Common | Where it surfaces |
 |---|---|---|
-| Authentication | Ships with the LinuxServer default `admin` / `admin` login (change on first sign-in). No injectable admin credential exists. | Grocy web UI on first access |
-| Service secrets | **None.** `secret_ids` and `secret_values` are both intentionally empty maps. | n/a |
+| Authentication | The user `admin`, with a generated first password that a start step sets before the web server starts. | `admin_password_secret_id` output |
+| Service secrets | One: `ADMIN_PASSWORD`, in `secret_ids` and `secret_values`. | Secret Manager |
 | Container image | Thin-wraps the official `lscr.io/linuxserver/grocy` image so the foundation can mirror it into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | **None** — Grocy uses an internal SQLite database under `/config` (`database_type = "NONE"`), confirmed genuinely SQLite-only against upstream source | §3 |
 | Database bootstrap | **None** — there is no `db-init` job; Grocy manages its own SQLite schema on first boot | n/a |
@@ -36,14 +36,15 @@ guide ([Grocy_CloudRun](Grocy_CloudRun.md)) and the foundation guides
 
 ## 2. Secrets in Secret Manager
 
-Grocy has **no service secret** — the `secret_ids` and `secret_values` outputs are
-both intentionally empty maps. Grocy's admin credentials are entirely file-based
-(`config.php` on the persistent `/config` volume), and the upstream LinuxServer.io
-image ships default `admin` / `admin` credentials that the operator changes via the
-web UI (Users → admin → Edit) on first login. There is no environment variable Grocy
-reads to set or override that password, so there is nothing to provision or inject
-into Secret Manager for it — the same pattern as this catalogue's other
-self-managed-auth SQLite apps (Cloudreve, Prowlarr).
+Grocy has one secret, `ADMIN_PASSWORD`: a generated first password for the user
+`admin`, kept in Secret Manager (output `admin_password_secret_id`, and listed in
+`secret_ids` and `secret_values`). Grocy creates `admin` with a publicly known
+password and has no environment variable to set another one. The start step
+`scripts/secure-admin` reads `ADMIN_PASSWORD` and replaces the publicly known
+password before the web server starts, on every container start. A password
+chosen by the owner is never changed. If the check is unclear, the start stops
+with an error. A backup restored from an older site can bring back the known
+password; the next container start replaces it.
 
 See [App_Common](App_Common.md) for the shared secret and Workload Identity model
 used by applications that *do* have secrets.
@@ -72,8 +73,9 @@ function of the storage backend, not a managed database service (see §5).
 
 ## 4. Container image and entrypoint
 
-Grocy uses a **thin-wrapper Dockerfile** — it does not add a custom entrypoint
-script and runs the upstream image's own entrypoint unchanged:
+Grocy uses a **thin-wrapper Dockerfile** — it keeps the upstream image's own
+entrypoint and adds one start step, `scripts/secure-admin` (§2), between the
+image's preparations and the web server:
 
 ```dockerfile
 ARG GROCY_VERSION=v4.6.0-ls333
@@ -81,13 +83,13 @@ FROM lscr.io/linuxserver/grocy:${GROCY_VERSION}
 ```
 
 - **`image_source = "custom"`** — set purely so the foundation builds/mirrors the
-  image into Artifact Registry; there is no application code layered on top.
+  image into Artifact Registry; the only thing layered on top is that start step.
 - **App-specific build ARG** — the Dockerfile reads `GROCY_VERSION`, **not** the
   generic `APP_VERSION` that the foundation injects (and would force to `latest`).
   When `application_version = "latest"` the Common layer pins the build to
   `v4.6.0-ls333`; otherwise it passes the requested version straight through.
-- **No entrypoint translation** — Grocy needs no database wiring or URL rewriting at
-  boot, so the upstream image's default startup is used as-is.
+- **No entrypoint translation** — Grocy needs no database wiring at boot, so the
+  upstream image's entrypoint is used as-is.
 
 ---
 

@@ -77,11 +77,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Unleash and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Unleash and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -189,7 +189,8 @@ database and user, and Unleash applies its own schema migrations on startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -263,8 +264,9 @@ Monitoring, with optional uptime checks and alert policies.
 - **Bootstrap admin API token.** `INIT_ADMIN_API_TOKENS` seeds an all-access (`*:*`)
   admin API token at first boot so CI, the Unleash CLI, and SDK back ends can call the
   Admin API without a UI login. Retrieve it from Secret Manager (§2C).
-- **Default UI credentials.** The admin UI ships a well-known first-run account —
-  `admin` / `unleash4all`. Change the password immediately after the first login.
+- **First administrator.** The deployment replaces the publicly known
+  password `unleash4all` of the user `admin` with a generated one, kept in the secret named by
+  the output `admin_password_secret`. A password you chose yourself is never changed.
 - **Health path.** Startup and liveness probes target `/health` — a public,
   unauthenticated endpoint that returns 200 only when the server is initialised and
   connected to PostgreSQL. The Admin API under `/api/admin/*` requires a token, so it
@@ -305,7 +307,7 @@ specific to or notable for Unleash are listed; every other input is inherited fr
 | `application_name` | `unleash` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Unleash` | Human-readable name shown in the Console. |
 | `application_description` | `Unleash Analytics on Cloud Run` | Service description. |
-| `application_version` | `5.7.0` | `unleashorg/unleash-server` image tag; `latest` is remapped to a pinned tag at build time. |
+| `application_version` | `7.6.5` | `unleashorg/unleash-server` image tag; `latest` is remapped to a pinned tag at build time. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -317,7 +319,7 @@ specific to or notable for Unleash are listed; every other input is inherited fr
 | `memory_limit` | `512Mi` | Memory per instance; raise to `1Gi` for heavy admin/reporting use. |
 | `min_instance_count` | `0` | `0` enables scale-to-zero; set `1` for tight SDK polling. |
 | `max_instance_count` | `3` | Unleash scales horizontally — all state is in PostgreSQL. |
-| `cpu_always_allocated` | `false` | Request-based billing; Unleash does no background work needing an always-on CPU. |
+| `cpu_always_allocated` | `false` | Request-based billing. Unleash sends messages to integrations and writes usage figures by a timer. With the default, messages wait until the next request, and the figures of the last seconds before the site falls asleep can be lost. For work on time, set `true` with `min_instance_count = 1`. |
 | `container_port` | `4242` | Unleash listens on port 4242. |
 | `execution_environment` | `gen2` | Gen2 recommended. |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -394,7 +396,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `application_database_user` | `unleash` | Application database user. Password auto-generated in Secret Manager. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
-| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Optional PostgreSQL extensions. |
+| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Optional PostgreSQL extensions. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -450,6 +452,7 @@ running resources.
 | `container_image` | Deployed image. |
 | `cicd_enabled` / `github_repository_url` | CI/CD status and connected repo. |
 | `deployment_id` / `project_id` | Naming and project identifiers. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -470,7 +473,7 @@ running resources.
 | `enable_iap` | only when no SDK traffic | High | IAP blocks all unauthenticated requests, including token-authenticated SDK/CI calls to the Unleash API. |
 | `ingress_settings` | `all` | High | `internal` blocks external SDK clients and CI from reaching the Unleash API. |
 | `INIT_ADMIN_API_TOKENS` (auto) | Retrieve from Secret Manager | Medium | The seeded token grants all-access admin API rights — treat it as a secret and rotate if exposed. |
-| Default UI login `admin` / `unleash4all` | Change on first login | High | Leaving the default password exposes full admin control of every flag. |
+| Password of `admin` | Generated (`admin_password_secret`) | High | A backup restored from an older site can bring back the publicly known `unleash4all`; restart Unleash to replace it. |
 | `min_instance_count` | `0` (default) or `1` | Medium | Scale-to-zero adds a few seconds of cold-start latency to the first request after idle. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 

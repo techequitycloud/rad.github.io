@@ -84,12 +84,12 @@ need — far better than running AnythingLLM continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything AnythingLLM writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything AnythingLLM writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -204,8 +204,8 @@ time.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -257,7 +257,7 @@ single-pod-only persistence at `/app/server/storage`.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
 
@@ -288,7 +288,7 @@ so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -314,9 +314,23 @@ Monitoring. An uptime check targeting `/api/ping` is enabled by default.
 - **First-deploy database setup.** An initialization Job (`db-init`) uses the
   `postgres:15-alpine` image to create the AnythingLLM database and user before the
   workload starts. It is idempotent and safe to re-run.
-- **Prisma migrations on start.** The entrypoint script constructs the `DATABASE_URL`
-  connection string from the platform-injected `DB_*` environment variables and runs
-  Prisma migrations, so version upgrades apply schema changes automatically.
+- **Migrations on start.** The entrypoint builds the `DATABASE_URL` from the platform's `DB_*`
+  variables and applies the migrations that AnythingLLM ships with that release. A site made by an
+  earlier version of this module is adopted once: missing tables and columns are added in one
+  transaction, and on any problem nothing is changed and the start stops with a message. Back up
+  first: there is no way back to an older release, and AnythingLLM 1.21 drops the old
+  `welcome_messages` table.
+- **Updating a site made by an earlier version of this module:** those versions lost the settings
+  made in the web page at every restart. After the update, choose the AI provider once more under
+  *Settings*; until then chat and search answer with an error. From then on the settings stay.
+- **Vector store.** LanceDB on the shared disk is the default. To keep vectors in PostgreSQL instead, set
+  `VECTOR_DB = "pgvector"` in `environment_variables`; documents already embedded must then be
+  embedded again. A choice made in the web page is kept as well.
+- **Settings made in the web page** (AI provider, keys, models) are kept in `.env` in the storage
+  folder on the shared disk. The same variable set on the deployment always wins, so a sign-in
+  password changed in the web page goes back to the Secret Manager value at the next restart.
+  That file is in the backup, with the keys of the AI providers in it as plain text: limit who can
+  read the backups bucket and every copy of a backup.
 - **AI model loading.** AnythingLLM loads embedding models into memory on first boot. The
   startup probe uses a 60-second initial delay and 30 failure periods (×10 seconds = 5
   minutes total) to accommodate this.
@@ -367,7 +381,7 @@ specific to or notable for AnythingLLM are listed; every other input is inherite
 | `application_name` | `anythingllm` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `AnythingLLM` | Friendly name shown in the Console. |
 | `application_description` | `AnythingLLM Private AI Workspace on GKE` | Workload description annotation. |
-| `application_version` | `latest` | Image version tag; pin to a release tag for production. |
+| `application_version` | `1.21.0` | AnythingLLM version, 1.21.0 or later. `latest` installs the release this module was tested with. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -396,7 +410,7 @@ specific to or notable for AnythingLLM are listed; every other input is inherite
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Session affinity mode. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Node/pod tags for VPC firewall rules. |
+| `network_tags` | `['nfsserver']` | Node/pod tags for VPC firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet Configuration
 
@@ -491,6 +505,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on two keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `SIG_KEY` and `SIG_SALT`: the token of the Telegram bot. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SIG_KEY = "...", SIG_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -513,7 +530,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of AnythingLLM. **Recommended for production.** |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -564,6 +584,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the site (there is no user name). |
 
 ---
 
@@ -590,7 +611,7 @@ and explore the running resources.
 | `enable_iap` / `enable_cloud_armor` | enable for production | High | Without IAP, access is controlled only by the application login screen. |
 | `enable_redis` | `false` (or set `redis_host`) | Medium | If `enable_redis = true` and `redis_host` is not resolvable, the container fails to start. |
 | `enable_nfs` | `true` (default) | Medium | Enabled by default so the LanceDB vector index survives pod restarts; disabling it also strands multi-replica pods on isolated ephemeral storage, breaking cross-pod document access. |
-| `application_version` | pin to a release tag | Medium | `latest` risks schema-breaking upgrades in production. |
+| `application_version` | a release from 1.21.0 | High | A new release changes the database when it starts; without a backup there is no way back. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

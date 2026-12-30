@@ -88,14 +88,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** LimeSurvey's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised LimeSurvey and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** LimeSurvey's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised LimeSurvey and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -157,13 +156,13 @@ together a focused set of Google Cloud services:
   application layer (`database_type = MYSQL_8_0`). InnoDB is forced because Cloud SQL
   disables MyISAM — the image's MyISAM default would otherwise fail table creation on
   first boot.
-- **The schema is created on first container start**, not by a migration job. The
-  `db-init` job only provisions an empty database + user; the upstream LimeSurvey
-  console installer then builds the schema when the app boots. Allow generous startup
-  time on the first deploy.
+- **Two jobs prepare the site.** `db-init` creates an empty database and user;
+  `limesurvey-setup` checks the encryption key and creates or updates the tables.
+- **Read this before updating a site made with an earlier version:** the running container may
+  hold the only key to your encrypted data. See [encryption key](LimeSurvey_Common.md#3-encryption-key).
 - **`ADMIN_PASSWORD` is generated automatically** and stored in Secret Manager. The
   container refuses to start without it. The first super-admin is seeded as `admin` /
-  `admin@techequity.cloud`.
+  `admin@example.com`.
 - **Cloud SQL is reached over TCP by default** (`enable_cloudsql_volume = false`) —
   LimeSurvey dials the Cloud SQL private IP over private networking; MySQL over
   private-IP TCP needs no SSL.
@@ -176,6 +175,9 @@ together a focused set of Google Cloud services:
   by the container entrypoint, so survey links and assets resolve on the real host.
 - **Public ingress is the default** (`ingress_settings = "all"`) so respondents can
   reach public surveys. Enabling IAP will block anonymous respondents.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -215,7 +217,8 @@ the schema is then built by LimeSurvey's own installer on container start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -232,7 +235,7 @@ NFS mounts require the gen2 execution environment.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for the shared-NFS discovery model.
@@ -260,6 +263,7 @@ cache and is not required for LimeSurvey to run. When `redis_host` is left empty
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Inspect env injected into the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -316,19 +320,17 @@ Monitoring, with optional uptime checks and alert policies.
   `mysql:8.0-debian`. It connects over the Cloud SQL socket (if mounted) or the
   private-IP TCP fallback and idempotently creates the application database and user,
   grants privileges, and verifies the app user can connect. The job is safe to re-run.
-- **Schema created on container start.** There is no separate migration job. Once
-  `db-init` has provisioned an empty database, the upstream `martialblog/limesurvey`
-  entrypoint runs LimeSurvey's console installer / `updatedb` on boot to build (or
-  upgrade) the schema. If the container reports healthy but every page 500s with
-  "table settings_global not found", the installer silently failed — almost always a
-  storage-engine problem (see InnoDB note below) or a DB the installer could not
-  reach.
+- **Tables.** The `limesurvey-setup` job creates or updates them before the new version
+  serves. If that fails, the update stops and the running version stays in place; the job's log
+  says why.
+- **Encryption key.** Kept in Secret Manager, the same for every container. See
+  [encryption key](LimeSurvey_Common.md#3-encryption-key).
 - **InnoDB is forced.** `DB_MYSQL_ENGINE = InnoDB` and `DBENGINE = InnoDB` are set
   because Cloud SQL disables MyISAM. Do not override these back to MyISAM — table
   creation will fail.
 - **`ADMIN_PASSWORD` is required.** The container exits 1 without it. It is
   auto-generated and stored in Secret Manager, and seeds the initial super-admin
-  (`admin` / `admin@techequity.cloud`) on first boot. Retrieve it before first login:
+  (`admin` / `admin@example.com`) on first boot. Retrieve it before first login:
   ```bash
   gcloud secrets versions access latest \
     --secret="$(gcloud secrets list --project "$PROJECT" \
@@ -367,7 +369,8 @@ specific to or notable for LimeSurvey are listed; every other input is inherited
 |---|---|---|
 | `application_name` | `limesurvey` | Base name for the service, registry repo, and secrets. Do not change after first deploy. |
 | `display_name` | `LimeSurvey` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Maps to the `martialblog/limesurvey` base tag; `latest` resolves to the pinned `6-apache`. Pin (e.g. `6-apache`) in production. |
+| `accept_unreadable_encrypted_data` | `false` | Only for an update that stopped because the old encryption key is lost. See [encryption key](LimeSurvey_Common.md#3-encryption-key). |
+| `application_version` | `latest` | LimeSurvey release to run, as an exact tag of its image. `latest` means the tested release `6.17.18-261222-apache`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The tag is one of the martialblog/limesurvey image. A moving tag such as `6-apache` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -404,8 +407,8 @@ specific to or notable for LimeSurvey are listed; every other input is inherited
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed to MySQL 8.0. Other engines are unsupported. |
-| `db_name` | `limesurvey` | Database name (injected as `DB_NAME`). Immutable after first deploy. |
-| `db_user` | `limesurvey` | Application DB user (injected as `DB_USERNAME`). Password auto-generated in Secret Manager. |
+| `db_name` | `limesurvey` | Database name (injected as `DB_NAME`). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `limesurvey` | Application DB user (injected as `DB_USERNAME`). Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 21 — Redis Cache
 
@@ -446,6 +449,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -460,9 +464,10 @@ running resources.
 |---|---|---|---|
 | `DB_MYSQL_ENGINE` / `DBENGINE` (auto `InnoDB`) | Never set to MyISAM | Critical | Cloud SQL disables MyISAM; the installer's `CREATE TABLE … ENGINE=MyISAM` fails and every page 500s ("table settings_global not found"). |
 | `database_type` | `MYSQL_8_0` | Critical | LimeSurvey requires MySQL; changing to Postgres/None breaks startup. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all survey data. |
-| `ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager | Critical | The container exits 1 without it; changing it re-seeds the super-admin on next boot. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup URI fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager | Critical | The container exits 1 without it; after the installation, change the password in LimeSurvey itself. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `enable_nfs` | `true` | High | Without NFS, uploaded assets under `/var/www/html/upload` are lost when the instance recycles. |
 | `max_instance_count` | `1` | High | Multiple instances without confirmed shared NFS + session handling cause inconsistent upload state. |
 | `execution_environment` | `gen2` | High | NFS/GCS mounts require gen2; `gen1` fails the plan-time validation. |
@@ -471,7 +476,9 @@ running resources.
 | `memory_limit` | `2Gi` | High | Below 512Mi risks OOM during large survey rendering or CSV import. |
 | `enable_cloudsql_volume` | `false` (TCP) | Medium | LimeSurvey/MySQL uses private-IP TCP; forcing the socket without a mounted volume can stall the DB connection. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency on the first request after idle. |
-| `application_version` | pin (e.g. `6-apache`) | Medium | `latest` resolves to the pinned `6-apache`; an unpinned major bump can require a schema upgrade. |
+| `application_version` | `latest` (`6.17.18-261222-apache`) or an exact tag | Medium | LimeSurvey release to run, as an exact tag of its image. `latest` means the tested release `6.17.18-261222-apache`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The tag is one of the martialblog/limesurvey image. A moving tag such as `6-apache` follows every new release without a test and is not recommended. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LIMESURVEY_ENCRYPTION_KEY`: the encrypted participant and response data of LimeSurvey (the secret holds encryptionnonce and encryptionsecretboxkey). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LIMESURVEY_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 

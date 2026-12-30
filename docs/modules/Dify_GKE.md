@@ -19,6 +19,12 @@ application — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP
 Authorization, VPC Service Controls, backups, and the deployment lifecycle — refer to the
 [App_GKE foundation guide](App_GKE.md) rather than repeating them here.
 
+> **Code and Template steps in workflows do not work.** Dify runs them in a separate sandbox service, and this
+> module does not install it. A workflow with such a step fails at that step with "Failed to execute code, which
+> is likely a network issue, please check if the sandbox service is running". This was measured on the Cloud Run
+> variant (Dify 1.19.0, 25 December 2026); the GKE variant leaves out the same service and was not tested. All
+> other step types, knowledge bases and chat apps are not affected.
+
 ---
 
 ## What Dify costs on RAD, and how that compares
@@ -67,7 +73,7 @@ If Dify runs in **a project RAD manages for you**, you have a second option that
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$438 a month of keeping it running.** Deploy Dify, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Dify and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Dify and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -89,7 +95,7 @@ Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, 
 
 ## 1. Overview
 
-Dify runs as a Python/Flask API container (with an embedded Celery worker under supervisord) plus
+Dify runs as a Python/Flask API container (with an embedded Celery worker and Celery beat scheduler under supervisord) plus
 a separate Next.js web frontend. The deployment wires together a focused set of Google Cloud
 services:
 
@@ -120,6 +126,19 @@ services:
   never be changed after first deployment.
 - **Database migrations run on every pod start** (via `MIGRATION_ENABLED=true`), so version
   upgrades apply schema changes automatically.
+- **The administrator is created for you.** On a new site the `dify-prepare` job creates the account from `admin_email` with a generated
+  password before the site is public. Read the password from the secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Dify afterwards if you like; the module never resets it.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your accounts and passwords stay. Before this version anybody could claim a new site, so look under **Settings → Members** for
+  accounts you do not know.
+- **The setup page is closed.** If the database is ever empty, Dify asks for the generated password before anybody can set it up
+  again. Restore the database from a backup instead.
 
 ---
 
@@ -134,7 +153,7 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 
 Dify runs two Autopilot Deployments: the API+worker pod (Flask/gunicorn + Celery via supervisord)
 and the web frontend (Next.js). Horizontal Pod Autoscaling sizes each Deployment between the
-minimum and maximum replica counts.
+minimum and maximum replica counts (both 1 by default).
 
 - **Console:** Kubernetes Engine → Workloads → select the Dify API or web workload to see
   pods, events, and resource usage. Kubernetes Engine → Services & Ingress shows the external IP.
@@ -161,7 +180,8 @@ installed automatically so the same instance serves as the vector store.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are
@@ -179,7 +199,7 @@ needed.
 - **Console:** Filestore → Instances for the NFS share; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<dify-storage-bucket>/
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
@@ -203,6 +223,7 @@ For production, point `redis_host` at a dedicated Memorystore for Redis instance
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -233,7 +254,7 @@ address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -262,11 +283,23 @@ Optional uptime checks and alert policies are available.
 - **Migrations on start.** Each pod runs Dify's Flask-Migrate database migrations on startup
   (`MIGRATION_ENABLED=true`), so upgrading the application version applies schema changes
   automatically. No separate migration job is needed.
-- **API + worker in one pod.** The custom container wraps `langgenius/dify-api` with supervisord.
-  Both the gunicorn API server and the Celery worker run inside the same pod — they share CPU and
-  memory allocation. Size accordingly: 2 vCPU and 4 GiB is the recommended minimum.
+- **API, worker and scheduler in one pod.** The custom container wraps `langgenius/dify-api` with supervisord.
+  The gunicorn API server, the Celery worker and Celery beat run inside the same pod — they share CPU and
+  memory allocation. Size accordingly: 2 vCPU and 4 GiB is the recommended minimum. Beat is the
+  scheduler of Dify's periodic tasks (schedule triggers of workflows, clean-up, dataset
+  maintenance). Every pod runs one, so `max_instance_count` defaults to 1: with more pods each
+  periodic task runs once per pod.
 - **Web frontend.** A `langgenius/dify-web` Deployment is deployed automatically and wired to
-  the API service URL. Access Dify through the web service external IP or the `web_url` output.
+  the API service URL. Open the `service_url` output.
+- **The site moves to https.** The Gateway serves the pages and the API on one https address. A new site starts on plain http and
+  moves with the first update after its certificate is ready; then the old address only redirects. An older site needs two updates for it. The
+  `https_status` output says why a site is, or is not yet, on https. Do not sign in while the site is on http. Changing the domain of a site on https interrupts it during the update, and puts it on http until the new certificate is ready and one more update has run. Until the move the http address serves
+  the pages and the API together, without encryption.
+- **Without the Gateway** (`enable_custom_domain = false`) the site stays on plain http: passwords cross the internet
+  unencrypted, so keep it to tests. The pages and the API share one address there too, because a browser keeps no sign-in for
+  an API on another one. A site from before this needs two updates until people can sign in.
+- **With `enable_cloud_deploy = true`** the Gateway leads to the backend only and the pages keep their own http address, so a
+  sign-in with a browser is not expected to work. This is read in the code, not tested.
 - **LLM provider API keys.** Provider keys (OpenAI, Anthropic, etc.) are configured per-workspace
   via the Dify web console and stored in the application database. Use
   `secret_environment_variables` only for environment-level configuration that cannot be set in
@@ -307,6 +340,7 @@ with its standard behaviour and defaults.
 | `display_name` | `Dify - LLM Application Platform` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Workload description annotation. |
 | `application_version` | `0.15.0` | Dify image version tag; applies to both API and web containers. Pin to a specific version in production. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -316,7 +350,7 @@ with its standard behaviour and defaults.
 | `cpu_limit` | `2000m` | CPU per pod; 2 vCPU minimum — gunicorn and Celery share this allocation. |
 | `memory_limit` | `4Gi` | Memory per pod; 4 GiB recommended for LLM workflow caching and document processing. |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 so the Celery worker maintains its Redis broker connection. |
-| `max_instance_count` | `3` | Maximum replicas (autoscaler ceiling). |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: every pod runs Dify's scheduler of periodic tasks (beat), so with more than one each periodic task runs once per pod. |
 | `container_port` | `5001` | Dify API server listens on port 5001. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for Unix socket connections. Required for database connectivity. |
 | `enable_vertical_pod_autoscaling` | `false` | VPA tunes resource requests automatically; enabling it disables HPA. |
@@ -337,7 +371,7 @@ with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing — recommended for Dify's session state. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | GKE cluster name. Leave empty to auto-discover. |
 | `namespace_name` | `""` | Kubernetes namespace. Auto-generated when empty. |
 | `termination_grace_period_seconds` | `60` | Seconds Kubernetes waits after SIGTERM before force-killing. |
@@ -364,7 +398,7 @@ with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Provide a non-empty list to replace it entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Scheduled Kubernetes CronJobs. |
 | `additional_services` | `[]` | Additional Kubernetes Deployments alongside Dify (web frontend is wired automatically). |
 
@@ -382,7 +416,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_nfs` | `true` | Shared Filestore volume; also provides the default Redis host when no external Redis is set. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -397,8 +431,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `dify_db` | PostgreSQL database name. **Immutable after first deploy.** |
-| `db_user` | `dify_user` | Application user. **Immutable after first deploy.** |
+| `db_name` | `dify_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `dify_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -408,7 +442,15 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY`: in newer Dify releases the OAuth clients set up for the whole system (the release installed by default stores nothing under it). It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
+> **The backup and Dify's plugins.** The backup also holds the plugin daemon's database (`<database>_plugin`), so a
+> restored site knows which plugins are installed. The plugins themselves lie in the storage bucket: copy the folder
+> `files/` of the old backups bucket too, not only the archive, or the plugins are listed and do not run. Backups made
+> before this hold no plugin database: install the plugins again after restoring one.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -420,7 +462,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
+| `enable_custom_domain` | `true` | The Gateway with a managed certificate, for your own domain or a free nip.io name. With `false` the site stays on plain http. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. **Do not set `false` for Dify** — see the Critical pitfall in [§6](#6-configuration-pitfalls--sensible-defaults): the web frontend's API calls resolve to an unreachable internal hostname without it. |
 
@@ -428,9 +470,12 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Require Google sign-in in front of Dify. Requires `enable_custom_domain = true`. |
+| `enable_iap` | `false` | Ask for a Google sign-in in front of the pages and the API. Needs `enable_custom_domain = true` and an OAuth client; the plan refuses it without the Gateway. The old http address only redirects. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Redis Cache
 
@@ -458,6 +503,7 @@ locate and explore the running resources.
 
 | Output | Description |
 |---|---|
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `service_name` | Kubernetes Service name (Dify API). |
 | `namespace` | Namespace the workload runs in. |
 | `service_cluster_ip` | In-cluster ClusterIP of the API service. |
@@ -495,8 +541,8 @@ locate and explore the running resources.
 | `enable_redis` | `true` (required) | Critical | All Celery tasks (workflow execution, document indexing, async LLM calls) fail silently without Redis. |
 | `enable_cloudsql_volume` | `true` (required) | Critical | The Auth Proxy sidecar is the only path to PostgreSQL; disabling it breaks all database connectivity. |
 | `SECRET_KEY` (auto-generated) | immutable once set | Critical | All pods must share the same key; rotating it logs out all users and invalidates active sessions. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the database and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` + `enable_nfs` | both `true` if no external Redis | Critical | Without NFS, there is no Redis host when `redis_host` is empty — Celery fails to start. |
 | `secret_environment_variables` for LLM keys | always use secret refs | Critical | Plain env vars expose API keys in pod specs visible via `kubectl describe pod`. |
 | `enable_redis` + `redis_host` | correct host | High | Incorrect `redis_host` produces a malformed Celery broker URL; all async tasks queue indefinitely. |
@@ -506,7 +552,7 @@ locate and explore the running resources.
 | `timeout_seconds` | `300` (raise for workflows) | High | Multi-step workflows and RAG indexing can exceed 300 s; increase to `3600` for complex deployments. |
 | `WEB_API_CORS_ALLOW_ORIGINS` | restrict in production | High | Default `"*"` allows cross-origin requests from any domain. |
 | `application_version` | pin to a specific version | Medium | Unpinned versions risk unexpected schema migrations that break the application on redeploy. |
-| `enable_iap` / `enable_cloud_armor` | enable for production | Medium | The Dify console is publicly reachable without these controls. |
+| `enable_iap` / `enable_cloud_armor` | enable for production | Medium | Without them anyone with the address sees the sign-in page. Both cover the pages and the API. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

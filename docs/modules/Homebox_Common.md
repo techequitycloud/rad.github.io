@@ -24,7 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 | Area | Provided by Homebox_Common | Where it surfaces |
 |---|---|---|
-| Container image | References the official `ghcr.io/sysadminsmedia/homebox` image directly — no custom build | `container_image` output of the platform deployment |
+| Container image | References the official `ghcr.io/sysadminsmedia/homebox` image through a small Dockerfile that adds the start script | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15**; sets `HBOX_DATABASE_DRIVER=postgres` explicitly | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares a `data` GCS bucket (item photos/attachments) and mounts it at `/data` via `gcs_volumes` | `storage_buckets` output |
@@ -33,22 +33,14 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ---
 
-## 2. No default admin credential — open self-registration
+## 2. The first account
 
-`Homebox_Common` generates **no admin-credential secret**. Unlike some apps
-in this catalogue that hardcode a well-known credential, Homebox uses open
-self-registration: **the first person to submit the "Register" form on a
-fresh instance becomes the initial admin user.** There is nothing for this
-module to generate or inject to seed an account.
-
-This is a meaningful, positive contrast — there is no default-credential
-security risk on a fresh Homebox deployment. The practical risk instead is
-timing: on a publicly reachable instance, whoever registers *first* becomes
-the admin. Operators should **complete registration immediately after first
-deploy**, then set `HBOX_OPTIONS_ALLOW_REGISTRATION=false` (via the
-Application Module's `environment_variables`) to close public signups. See
-the platform guides' *Configuration Pitfalls* section for this called out as
-a risk item.
+**The first account is created before the site is public.** On a site without any account, the start
+script creates the account `admin_email` (default `admin@example.com`) with the generated password
+from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never changed;
+if they cannot be read, the web server does not start. Registration is closed on a new site; an
+existing site keeps its setting. The input `registration` decides: `auto`, `open` or `closed`.
+People can still join with an invitation link.
 
 The database password and the `HBOX_AUTH_API_KEY_PEPPER` secret are
 generated and managed by the foundation and this module respectively — see
@@ -77,7 +69,8 @@ Homebox's Ent ORM then applies its own internal migrations automatically on
 every startup — no separate migration job runs at the platform layer.
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -109,7 +102,7 @@ string.
 ## 5. Container image
 
 `Homebox_Common` sets `container_image = "ghcr.io/sysadminsmedia/homebox"` and
-`image_source = "prebuilt"` directly — no Dockerfile, no Cloud Build step.
+and `image_source = "custom"`: Cloud Build adds the start script.
 Homebox publishes a genuine `latest` tag (unlike several apps in this catalogue
 that require remapping `"latest"` to a pinned fallback), so `application_version`
 passes straight through as the image tag.

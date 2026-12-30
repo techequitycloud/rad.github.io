@@ -95,13 +95,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Mealie and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Mealie and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -148,7 +147,7 @@ together a small, focused set of Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Mealie reads discrete `POSTGRES_*` env vars, not a constructed DSN |
 | Object storage | Cloud Storage | A `data` bucket is created for recipe images and auto-mounted at `/app/data` |
 | Cache & queue | none | Mealie has no Redis or queue dependency |
-| Secrets | Secret Manager | Database password only — Mealie has no env-configurable admin credential |
+| Secrets | Secret Manager | Database password and first administrator password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -157,12 +156,12 @@ together a small, focused set of Google Cloud services:
   `database_type = "POSTGRES_15"` and sets `DB_ENGINE=postgres` explicitly.
 - **No custom container build.** The official prebuilt image
   (`ghcr.io/mealie-recipes/mealie`) is used directly.
-- **Default admin account, not first-registration — and it is NOT
-  configurable.** Mealie's initial credential can no longer be set via
-  environment variables as of v3.x (see the
-  [Common guide](Mealie_Common.md)). Every deployment boots the same
-  well-known account: `changeme@example.com` / `MyPassword`. Log in immediately
-  after first deploy and complete the forced password reset.
+- **Default admin account, not first-registration.** Mealie does not let the
+  first visitor register as administrator. It creates `changeme@example.com`
+  with a publicly known password and has no environment variable to set
+  another one. The `secure-admin` setup job replaces that password with a
+  generated one before the site is created or updated. It is in the Secret
+  Manager secret named by the `admin_password_secret` output.
 - **`workload_type = "Deployment"`, not `StatefulSet`.** Mealie keeps no local
   state beyond what's already in Cloud SQL — no PVC, no NFS mount required.
 - **Recipe images are persisted by default.** `Mealie_Common` declares a
@@ -193,7 +192,8 @@ Pods reach the database privately through the **cloud-sql-proxy** sidecar over
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage
@@ -234,11 +234,11 @@ Pods reach the database privately through the **cloud-sql-proxy** sidecar over
   database.
 - **Schema migrations on start.** Mealie applies its own internal migrations
   automatically on every pod start.
-- **Fixed default admin credential — not configurable.** Mealie creates
-  `changeme@example.com` / `MyPassword` on first database initialisation. This is
-  a hardcoded upstream default (no env var overrides it as of v3.x), not a
-  generated secret — a password reset is forced on first login, and operators
-  must complete it immediately after deploy.
+- **First administrator password.** The user is `changeme@example.com`. Read
+  the generated password with
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Only the publicly known password is ever replaced; a password you choose is
+  never changed. If the check is unclear, the deployment stops with an error.
 - **Health path.** Startup and liveness probes target `/api/app/about`.
 - **Inspect job execution:**
   ```bash
@@ -303,6 +303,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `database_instance_name` / `database_name` / `database_user` / `database_host` / `database_port` | Cloud SQL connection details. |
 | `storage_buckets` | The `data` bucket for recipe images. |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
+| `admin_password_secret` | Secret Manager secret holding the first password of changeme@example.com. |
 
 ---
 
@@ -315,7 +316,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile in this module. |
-| Default admin credential (`changeme@example.com` / `MyPassword`) | Log in and change it immediately after first deploy | **Critical** | This is a fixed, publicly documented upstream default — not a generated secret — as soon as the DB initialises, anyone who knows Mealie's default credential can log in until you complete the forced first-login password reset. |
+| First administrator password (`changeme@example.com`) | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known password; the next deployment replaces it. |
 | `gcs_volumes` for recipe images | Leave empty (use the module's own `/app/data` mount) | Medium | `Mealie_Common` already mounts the `data` bucket at `/app/data`. Supplying a non-empty `gcs_volumes` list replaces that mount entirely — if the replacement does not also cover `/app/data`, uploaded recipe images fall back to the pod's ephemeral filesystem and do not survive a restart. |
 | `db_*_env_var_name` variables | Leave at their Mealie-specific defaults | Critical | Changing/clearing these breaks Mealie's Postgres connection — it reads `POSTGRES_*`, not `DB_*`. |
 

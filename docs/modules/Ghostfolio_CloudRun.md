@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Ghostfolio and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Ghostfolio and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -141,14 +142,18 @@ wires together a focused set of Google Cloud services:
   stored in Secret Manager. Both are boot-blocking — Ghostfolio has no sane default
   for either. Rotating `ACCESS_TOKEN_SALT` after first boot invalidates every
   previously issued Security Token (see §3).
-- **No seeded admin account.** Ghostfolio has no email/password login form and no
-  first-run setup wizard to fill in — the first visitor to the deployed URL clicks
-  "Get Started" and the app mints a random anonymous Security Token as the account
-  owner.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator with the generated password from the Secret Manager secret
+  ending in `-admin-password`. Accounts that exist are never changed; if they cannot be read, the
+  web server does not start. Registration is closed on a new site; an existing site keeps its
+  setting. The input `registration` decides: `auto`, `open` or `closed`. The administrator can also
+  open the registration in the admin page; with `auto` the module leaves that choice alone.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Ghostfolio's API is pure request/response with
-  no in-process background scheduler of its own, so request-based billing applies
-  cleanly.
+  `cpu_always_allocated = false`). Ghostfolio runs timed jobs and a queue
+  inside the container (market data every hour, daily and weekly jobs). With the
+  defaults they pause between requests, so prices can be out of date until somebody
+  opens the site. For work on time, set `cpu_always_allocated = true` and
+  `min_instance_count = 1`; that costs an always-running container.
 - **No bulk file/media storage is provisioned.** Ghostfolio has no equivalent of
   user-uploaded attachments; `storage_buckets` is always empty.
 - **`DATABASE_URL` is composed at runtime, never via a Unix socket.** Ghostfolio's
@@ -163,6 +168,15 @@ wires together a focused set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume `PROJECT` and `REGION` are set. Service and resource names are
@@ -170,8 +184,11 @@ reported in the deployment [Outputs](#5-outputs).
 
 ### A. Cloud Run — the Ghostfolio service
 
-Ghostfolio runs as a Cloud Run v2 service that autoscales by request load between
-the minimum and maximum instance counts. Each deployment creates an immutable
+Ghostfolio runs as a Cloud Run v2 service that scales by request load between
+the minimum and maximum instance counts. The maximum is one by default: every container
+runs Ghostfolio's data-gathering schedule, so with more than one the same market data is
+fetched once per container. It can be raised with `max_instance_count` if you accept that.
+Each deployment creates an immutable
 revision; traffic can be split across revisions for safe rollouts.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs, and
@@ -198,7 +215,8 @@ own container entrypoint runs Prisma migrations on every subsequent boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -215,6 +233,7 @@ endpoint (requires `enable_nfs = true` or a discovered `Services_GCP` NFS server
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the running revision's Redis env vars:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -280,10 +299,6 @@ Monitoring, with optional uptime checks and alert policies.
   hashes the anonymous Security Token — rotating it invalidates every previously
   issued token (users must re-register). `JWT_SECRET_KEY` signs session JWTs —
   rotating it logs everyone out.
-- **No first-run form to fill in.** The first visitor to the deployed URL sees a
-  "Get Started" button; clicking it mints a random Security Token that becomes the
-  account owner's login credential. There is no email/password to set or admin
-  account to bootstrap.
 - **Health path.** Startup and liveness probes target `GET /api/v1/health`, which
   checks BOTH the database AND Redis connections and returns `503` until both are
   healthy — this doubles as a genuine readiness gate, not just a liveness ping.
@@ -315,9 +330,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `cpu_limit` | `1000m` | 1 vCPU is sufficient for typical usage. |
 | `memory_limit` | `1Gi` | 1 GiB is sufficient for typical usage. |
-| `min_instance_count` | `0` | Scale-to-zero — Ghostfolio's API is pure request/response. |
+| `min_instance_count` | `0` | Scale-to-zero. Timed jobs (market data) wait while no container runs; set `1`, with `cpu_always_allocated = true`, to run them on time. |
+| `max_instance_count` | `1` | Cost ceiling. Default 1: every container runs Ghostfolio's data-gathering schedule, so with more than one the same market data is fetched once per container. |
 | `container_port` | `3333` | Ghostfolio's `DEFAULT_PORT` (`libs/common/src/lib/config.ts`). |
-| `cpu_always_allocated` | `false` | Request-based billing — no in-process background scheduler to throttle. |
+| `cpu_always_allocated` | `false` | Request-based billing. Ghostfolio's timed jobs and queue pause between requests, so prices can be out of date; set `true`, with `min_instance_count = 1`, to run them on time. |
 | `enable_cloudsql_volume` | `true` | Mounts a Cloud SQL Auth Proxy sidecar, but Ghostfolio's cloud entrypoint never connects through the socket path directly — see §1. |
 | `container_image_source` | `custom` | Cloud Build wraps the prebuilt `ghostfolio/ghostfolio` image with a thin cloud entrypoint. |
 
@@ -325,6 +341,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
 | `environment_variables` | `{}` | Extra non-secret settings. `DATABASE_URL`, `PORT`, and `REDIS_PASSWORD` (aliased from `REDIS_AUTH`) are composed by the cloud entrypoint — do not set them here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name (e.g. a custom market-data provider API key). |
 
@@ -332,8 +349,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `ghostfolio` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `ghostfolio` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `ghostfolio` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `ghostfolio` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -378,6 +395,7 @@ running resources.
 | `initialization_jobs` | Names of the setup jobs. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated security token the administrator signs in with (there is no user name). |
 
 ---
 
@@ -395,12 +413,15 @@ running resources.
 |---|---|---|---|
 | `ACCESS_TOKEN_SALT` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every previously issued Security Token — every user must re-register. |
 | `JWT_SECRET_KEY` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active sessions, forcing immediate re-login. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | `true`, always forwarded unconditionally | Critical | Ghostfolio's health endpoint checks Redis directly — without it the app never reports healthy, regardless of `redis_host`. |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but no host resolves (NFS off, no explicit host), `REDIS_HOST` is empty and the app fails its own health check. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `application_version` | Pin for production | Medium | `latest` is genuinely valid here (unlike most modules), but still floats to whatever Docker Hub currently tags as latest — pin for reproducible deploys. |
-| `min_instance_count` | `0` is fine for most deployments | Low | Scale-to-zero adds a brief cold-start delay on the first request after idle; set `1` only if that latency matters. |
+| `min_instance_count` | `0` is fine for most deployments | Low | Scale-to-zero adds a brief cold-start delay on the first request after idle, and the market-data jobs wait until then. Set `1` if that latency matters; add `cpu_always_allocated = true` if prices must be refreshed on time. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ACCESS_TOKEN_SALT`: the security token of every user, kept as a hash made with this salt: with another salt nobody can sign in. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ACCESS_TOKEN_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 

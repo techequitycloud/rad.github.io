@@ -103,11 +103,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised UrBackup and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised UrBackup and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -151,9 +151,9 @@ Claim (not Cloud SQL — UrBackup has no external database):
 |---|---|---|
 | Compute | GKE Autopilot | One pod runs the UrBackup server, 1 vCPU / 1Gi by default |
 | Database | None (embedded SQLite) | The server bootstraps its own database on first boot |
-| Persistent storage | GKE Persistent Volume (block, HDD `standard` StorageClass) | Holds BOTH the server database and all client backup data — see §3 |
+| Persistent storage | GKE Persistent Volume (block, HDD `rad-hdd-rwo` StorageClass) | Holds BOTH the server database and all client backup data — see §3 |
 | Client access | A dedicated multi-port `LoadBalancer` Service, provisioned directly by this module | Covers 55413/55414/55415 tcp + 35622-35623 udp — beyond what App_GKE's own Service resource can express |
-| Secrets | None | The admin account is created via UrBackup's own first-run web UI setup wizard |
+| Secrets | Secret Manager | The first administrator password |
 | Ingress (web UI only) | Cloud Load Balancing (optional, via Gateway) | The Foundation-managed Service defaults to `ClusterIP` — see §6 |
 
 **Sensible defaults worth knowing up front:**
@@ -166,7 +166,7 @@ Claim (not Cloud SQL — UrBackup has no external database):
   the ONE PVC this module's StatefulSet supports — verified locally: the
   patched entrypoint boots to a working server. `stateful_pvc_enabled = true`
   by default.
-- **Storage class is HDD (`standard`), not SSD.** Backup data is written
+- **Storage class is HDD (`rad-hdd-rwo`), not SSD.** Backup data is written
   sequentially and read rarely; HDD draws from the much larger
   `DISKS_TOTAL_GB` quota instead of the tight `SSD_TOTAL_GB` quota.
 - **`stateful_pvc_size` needs real capacity planning.** The 200Gi default is a
@@ -176,8 +176,9 @@ Claim (not Cloud SQL — UrBackup has no external database):
   in on their own unattended schedule at arbitrary times; a scaled-to-zero
   server would silently miss check-ins. `max_instance_count` is hard-capped
   at 1 — embedded SQLite + hardlink dedup do not support concurrent instances.
-- **No admin bootstrap secret.** The first browser visit to the web UI
-  presents UrBackup's own setup wizard to create the admin account.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin`.
 - **A dedicated multi-port Service is the real external entry point**, not the
   Foundation's own Service (which defaults to `ClusterIP`) — see §6.
 
@@ -213,7 +214,7 @@ kubectl get pvc -n "$NAMESPACE"
 kubectl describe pvc -n "$NAMESPACE" <pvc-name>
 ```
 
-Confirm the PVC's StorageClass is HDD (`standard`) and its capacity matches
+Confirm the PVC's StorageClass is HDD (`rad-hdd-rwo`) and its capacity matches
 what you configured in `stateful_pvc_size`. It is mounted at `/var/urbackup`
 and holds BOTH the server database (directly) and all client backup data
 (redirected into a `backups/` subdirectory by a build-time patch to the base
@@ -231,6 +232,12 @@ Service resource) exposes all five ports real UrBackup clients need: `55413`
 (FastCGI backend), `55414` (web UI), `55415` (internet-mode client transfer,
 TCP), and `35622`-`35623` (LAN discovery, UDP). Configure client agents to dial
 its external IP (`urbackup_client_external_ip` output).
+
+**Before you download clients from the server, enter that IP** under **Settings › Internet ›
+Server URL clients connect to** (`urbackup://<IP>`). Without it, the ready-made client does not
+know where the server is and never connects. On Linux, a restore started from the server's page
+also needs `RESTORE=server-confirms` in the client's `/etc/default/urbackupclient`; the makers
+ship it as `disabled`.
 
 ### D. Networking & ingress (web UI only)
 
@@ -266,13 +273,25 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
   available, this module's Dockerfile `sed`-patches the base image's own
   entrypoint so it writes its backup-data destination
   (`/var/urbackup/backupfolder`) as a subdirectory of `/var/urbackup` instead
-  of the separate `/backups` path — verified locally (see the note at the
-  top of this guide): the patched entrypoint boots to a working server.
+  of the separate `/backups` path. The image also names that folder in
+  `/etc/urbackup/backupfolder`, because UrBackup stores the folder in its database at its
+  very first start and never reads it again.
+- **Sites first deployed between 2026-12-25 and 2026-12-27 lost their backups at every
+  restart.** They had stored `/backups`, which is inside the container. Update such a site: at
+  its next start the backup folder moves to the disk, and the log says so. Backups made before
+  that are gone although the page lists them, so **start a full backup of every machine**. To
+  check any site, open **Settings › Server › Backup storage path**: it must be
+  `/var/urbackup/backups`.
+- **Tested with a real client (2026-12-27):** a Linux client connected over the internet and
+  backed up a folder; after the pod was replaced, the files downloaded from the server had their
+  original checksums.
 - **No database migration or init job.** UrBackup bootstraps its own SQLite
   database on first boot; there is no Terraform-managed schema step.
-- **No env-injected admin credential.** The web UI (port 55414) presents
-  UrBackup's own setup wizard on first visit to create the admin account
-  (confirmed live in local testing).
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
 - **Health probes are TCP, not HTTP.** Local testing confirmed the web UI's
   `/` path DOES return a genuine, unauthenticated `HTTP 200` — but since that
   confirmation came from a local Docker test rather than a live GKE
@@ -343,7 +362,7 @@ group-by-group input reference.
 | `stateful_pvc_enabled` | `true` | Required in practice — see §1/§3. |
 | `stateful_pvc_size` | `200Gi` | **Capacity-plan for your real client fleet + retention.** |
 | `stateful_pvc_mount_path` | `/var/urbackup` | Must stay `/var/urbackup` — the server's own database directory; the custom image's build-time patch depends on this exact path to redirect backup data too. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Backup data doesn't need SSD IOPS. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Backup data doesn't need SSD IOPS. |
 | `stateful_fs_group` | `0` (unset) | The container's own root-run entrypoint already handles ownership. |
 
 ### Group 10 — Observability & Health
@@ -368,8 +387,27 @@ group-by-group input reference.
 
 ### Group 16-17 — Database, Backup & Maintenance
 
-Not applicable — UrBackup has no SQL database. All database-related variables
-are inert mirrors kept for Foundation-variable-mirroring convention.
+The database variables are not applicable — UrBackup has no SQL database; they are inert mirrors
+kept for Foundation-variable-mirroring convention.
+
+The backup variables do apply. With no SQL database the foundation creates the CronJob
+`<service>-files-export` on `backup_schedule` (default `0 2 * * *`). Each run archives a snapshot of
+the `/var/urbackup` disk into the backups bucket — your clients' backups included, so every archive
+is as large as what is on the disk; set `backup_schedule = ""` to have no scheduled backup.
+`backup_retention_days` is how long that job keeps its archives (it removes older ones after a new
+one is complete and always keeps the newest three), and `enable_backup_import` restores an archive
+into a new site. See [App_GKE](App_GKE.md), Group 17. *Read from the foundation's code; not run on
+UrBackup.*
+
+**Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not used: it belongs to the
+older in-tree disk driver, and a disk made with it cannot take a snapshot, so the files backup
+cannot work. `rad-hdd-rwo` is a class the foundation makes: still a hard disk (`pd-standard`), one
+per cluster, shared by all sites, and it stays when a site is removed. A site made before this
+change keeps its `standard` disk: the class of a disk cannot be changed, and the module ignores a
+change of this setting on an existing site. Its backup job fails within about half a minute with a
+message that names the cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new
+site, with the data moved by the application's own export and import. (Proven on Radicale; not run
+on UrBackup.)
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -403,6 +441,7 @@ applicable — UrBackup uses no cache) & Cloud Armor, VPC Service Controls. See
 | `urbackup_client_service_name` | Name of the dedicated multi-port Service real clients connect to. |
 | `urbackup_client_external_ip` | External IP of the dedicated multi-port Service — configure clients to dial this. |
 | `urbackup_client_ports` | The fixed port map (55413/55414/55415 tcp, 35622-35623 udp). |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 | `storage_buckets` | The optional escape-hatch GCS bucket (unmounted by default). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -427,7 +466,7 @@ applicable — UrBackup uses no cache) & Cloud Armor, VPC Service Controls. See
 |---|---|---|---|
 | `stateful_pvc_size` | Capacity-plan for your real client fleet + retention policy | **Critical** | Undersizing means client backups start failing with "disk full" once the PVC fills — this is a large-data application, not a small-config one; the 200Gi default is a small-pilot starting point only. |
 | `stateful_pvc_mount_path` | Leave at `/var/urbackup` | **Critical** | The custom image's build-time entrypoint patch redirects backup data to a subdirectory of this exact path; changing it without also changing the Dockerfile breaks the database/backup-data layout entirely. |
-| `stateful_pvc_storage_class` | Leave at `standard` (HDD) unless you have a specific high-IOPS need | **Medium** | SSD (`standard-rwo`/`premium-rwo`) draws from the tight `SSD_TOTAL_GB` quota (as little as 500GB on some constrained projects) — a large backup-capacity PVC on SSD can exhaust that quota fast for no real performance benefit (backup writes are sequential, not IOPS-bound). |
+| `stateful_pvc_storage_class` | Leave at `rad-hdd-rwo` (HDD) unless you have a specific high-IOPS need; do not set `standard` | **Medium** | SSD (`standard-rwo`/`premium-rwo`) draws from the tight `SSD_TOTAL_GB` quota (as little as 500GB on some constrained projects) — a large backup-capacity PVC on SSD can exhaust that quota fast for no real performance benefit (backup writes are sequential, not IOPS-bound). |
 | Client connectivity | Point client agents at `urbackup_client_external_ip`, never `service_url`/`service_external_ip` | **High** | Those latter outputs track the internal-only Foundation Service (web UI port only); clients pointed there cannot complete the actual backup-data-transfer protocol. |
 | `min_instance_count` | Leave at `1` | **High** | Scaling to zero means the server may not be running when a client's unattended, arbitrarily-scheduled backup attempt arrives — silently missed backups, not a visible error. |
 | `max_instance_count` | Leave at `1` | **Critical** | The embedded SQLite database and hardlink-based deduplication have no multi-instance coordination; concurrent servers would corrupt or race each other's state. |

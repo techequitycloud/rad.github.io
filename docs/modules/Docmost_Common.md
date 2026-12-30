@@ -91,13 +91,14 @@ and MySQL or other engines are not supported. On the first deployment a one-shot
    (`POST /quitquitquit`) so the Job can complete.
 
 The job is safe to re-run. Docmost does **not** need a separate migration step — the
-application runs its own schema migrations automatically on every boot (`pnpm start`),
+application runs its own schema migrations automatically on every boot,
 so the `db-init` job only has to provision the empty database and role.
 
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database (`docmost`), and user (`docmost`) names are in the platform
@@ -108,16 +109,17 @@ deployment outputs.
 ## 4. Container image and entrypoint
 
 The custom image (`scripts/Dockerfile`) wraps `docmost/docmost:<version>` with a
-thin shell entrypoint (`scripts/entrypoint.sh`) that runs before Docmost's default
-`pnpm start` command:
+thin start script (`scripts/entrypoint.js`) that runs before Docmost:
 
 - **App-specific build ARG.** The base-image tag is set through a `DOCMOST_VERSION`
   build ARG — a distinct name the foundation does **not** inject — so the generic
   `APP_VERSION = "latest"` injection cannot clobber the intended tag. `Docmost_Common`
-  maps `application_version → DOCMOST_VERSION` (with `"latest"` mapping to itself).
-- **Adds `bash` + `postgresql-client`.** The base image (`node:22-slim`, Debian)
-  ships neither; both are needed to assemble the connection URLs and to `pg_isready`
-  before starting.
+  maps `application_version → DOCMOST_VERSION` (with `"latest"` mapping to the tested release, 0.98.2).
+- **Written in Node.** Since 0.98 the official image has no shell, so the image build has no `RUN`
+  line and the start script is JavaScript.
+- **Creates the first administrator.** On a new site it starts Docmost on `127.0.0.1`, creates
+  `admin@example.com` with the generated password, and only then opens the site. When it cannot tell
+  whether a workspace exists, the container stops.
 - **Assembles `DATABASE_URL`.** The platform injects the individual pieces
   (`DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_IP`, `DB_NAME`, `DB_PORT`) but not a
   ready-made URL. The entrypoint branches on `DB_HOST`:
@@ -136,7 +138,7 @@ thin shell entrypoint (`scripts/entrypoint.sh`) that runs before Docmost's defau
   platform-injected `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`. Docmost builds
   absolute links and its collaboration WebSocket endpoint from `APP_URL`.
 - **Waits for the database**, ensures `/app/data/storage` exists (the NFS mount
-  point), then `exec`s the default `pnpm start`.
+  point), then starts Docmost.
 
 Note: `PORT` is intentionally **not** set here — it is a Cloud Run reserved env name
 that the platform injects to match `container_port = 3000`, and Docmost's entrypoint

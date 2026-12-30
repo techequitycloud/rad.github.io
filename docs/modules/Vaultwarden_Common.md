@@ -45,14 +45,9 @@ passed by the platform module:
 | `POSTGRES_15` (or any non-MySQL value) | `postgres:15-alpine` | `postgres` |
 | `MYSQL_8_0` (or any value starting with `MYSQL`) | `mysql:8.0-debian` | `mysql` |
 
-**This detection covers the bootstrap job only.** The runtime `entrypoint.sh` that
-assembles Vaultwarden's `DATABASE_URL` from the injected `DB_HOST`/`DB_USER`/
-`DB_PASSWORD`/`DB_NAME` has no `DB_ENGINE`/MySQL branch — it unconditionally builds a
-`postgresql://` URL regardless of `database_type`. Setting `database_type =
-"MYSQL_8_0"` bootstraps a MySQL database and user correctly, but the running
-Vaultwarden container then attempts a Postgres-scheme connection against that MySQL
-host and fails to connect. `POSTGRES_15` is the only engine that works end-to-end
-today.
+The start script gets the same answer through `VAULTWARDEN_DB_ENGINE` and builds a
+`postgresql://` or `mysql://` address from the injected `DB_*` values. With MySQL
+on Cloud Run it uses the private IP address (`DB_IP`), not the Cloud SQL socket.
 
 On the first deployment the `db-init` job runs automatically and idempotently:
 
@@ -65,10 +60,12 @@ sidecar cleanly after completing. Inspect the database directly with:
 
 ```bash
 # For PostgreSQL:
-gcloud sql connect <instance-name> --user=vaultwarden --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 
 # For MySQL:
-gcloud sql connect <instance-name> --user=vaultwarden --database-version=MYSQL \
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
   --project "$PROJECT"
 ```
 
@@ -82,7 +79,7 @@ The instance, database, and user names are in the platform deployment outputs.
 `scripts/` directory, using `vaultwarden/server:<version>` as the base. The build
 runs via Cloud Build and the resulting image is stored in Artifact Registry.
 
-The `application_version` variable (default `1.32.7`) is passed as a Docker build arg
+The `application_version` variable (default `1.38.0`) is passed as a Docker build arg
 (`APP_VERSION`) so upgrading Vaultwarden is a one-variable change.
 
 Inspect the deployed image:
@@ -106,7 +103,7 @@ of additional environment variables before passing the full config to the founda
 | `SIGNUPS_ALLOWED` | `signups_allowed` (default `false`) | Registration control |
 | `WEB_VAULT_ENABLED` | `web_vault_enabled` (default `true`) | Web UI toggle |
 | `DATA_FOLDER` | `/data` | Vaultwarden data directory |
-| `DOMAIN` | `domain` variable (only if non-empty) | Public URL for WebAuthn, TOTP, and email links |
+| `DOMAIN` | `domain` variable; if empty, the start script takes the site's own address | Public URL for WebAuthn, TOTP, and email links |
 
 Default environment variables included in `Vaultwarden_Common`'s pass-through:
 

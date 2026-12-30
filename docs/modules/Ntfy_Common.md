@@ -66,7 +66,7 @@ Secret Manager.
 The custom image is a thin wrapper over the official ntfy server image:
 
 ```dockerfile
-ARG NTFY_VERSION=v2.11.0
+ARG NTFY_VERSION=v2.39.0
 FROM binwiederhier/ntfy:${NTFY_VERSION}
 USER root
 COPY ntfy-entrypoint.sh /usr/local/bin/ntfy-entrypoint.sh
@@ -77,10 +77,10 @@ ENTRYPOINT ["/usr/local/bin/ntfy-entrypoint.sh"]
 
 - **App-specific build ARG.** The base tag is driven by `NTFY_VERSION`, **not** the
   generic `APP_VERSION` that the foundation injects. ntfy publishes `v`-prefixed
-  tags (e.g. `v2.11.0`) and has no `latest-<x>` variant, so `application_version =
-  "latest"` maps to a pinned recent release (`v2.11.0`) — a fresh build never
+  tags (e.g. `v2.39.0`) and has no `latest-<x>` variant, so `application_version =
+  "latest"` maps to a pinned recent release (`v2.39.0`) — a fresh build never
   resolves a non-existent tag. This is set in `Ntfy_Common` via
-  `ntfy_image_version = var.application_version == "latest" ? "v2.11.0" : var.application_version`.
+  `ntfy_image_version = var.application_version == "latest" ? "v2.39.0" : var.application_version`.
 - **Built via Cloud Build and mirrored.** `image_source = "custom"` with
   `enable_image_mirroring = true`, so the built image lands in the project's
   Artifact Registry rather than being pulled from Docker Hub at runtime.

@@ -28,36 +28,19 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Object storage | Declares the **Cloud Storage** `grafana-data` bucket | `storage_buckets` output |
 | Core settings | Sets `container_port = 3000`, `cloudsql_volume_mount_path = /cloudsql`, and the entrypoint that translates foundation `DB_*` variables to Grafana `GF_DATABASE_*` variables | Application behaviour in the platform guides |
 | Health checks | Supplies startup, liveness, and readiness probe defaults targeting `/api/health` | §Observability in the platform guides |
-| No auto-generated secrets | Returns `secret_ids = {}` — Grafana's admin password is not auto-generated; it must be injected via `secret_environment_variables` | §Application Behaviour in the platform guides |
+| Admin password | Generates it and keeps it in Secret Manager; `secret_ids` hands it to the site as `GF_SECURITY_ADMIN_PASSWORD` | §Application Behaviour in the platform guides |
 
 ---
 
 ## 2. Admin credential in Secret Manager
 
-Unlike some other application modules, `Grafana_Common` does NOT auto-generate a
-Grafana admin password. Grafana ships with default `admin`/`admin` credentials.
-Before the first deploy, create a Secret Manager secret and inject it:
+The module generates the first password of the user `admin` and keeps it in Secret Manager. Grafana uses it only when
+it first creates the user; later changes are made in Grafana. To read it:
 
 ```bash
-gcloud secrets create grafana-admin-password \
-  --replication-policy="automatic" --project "$PROJECT"
-printf 'yourStrongPassword' | gcloud secrets versions add grafana-admin-password \
-  --data-file=- --project "$PROJECT"
+gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
+gcloud secrets versions access latest --secret=<name from the list> --project "$PROJECT"
 ```
-
-Then configure the deployment with:
-`secret_environment_variables = { GF_SECURITY_ADMIN_PASSWORD = "grafana-admin-password" }`
-
-Retrieve the current admin password at any time:
-
-```bash
-gcloud secrets list --project "$PROJECT" --filter="name~admin"
-gcloud secrets versions access latest --secret=grafana-admin-password --project "$PROJECT"
-```
-
-The database password is generated and managed by the foundation; its secret name
-is reported in the platform deployment outputs (`database_password_secret`). See
-[App_Common](App_Common.md) for the shared secret and Workload Identity model.
 
 ---
 
@@ -78,7 +61,8 @@ socket paths) can connect correctly.
 Inspect the database directly after deployment:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

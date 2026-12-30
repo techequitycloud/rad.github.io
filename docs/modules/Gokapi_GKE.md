@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Gokapi and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Gokapi and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -126,7 +127,7 @@ deployment wires together a small, focused set of Google Cloud services:
 | Database / metadata | **None (internal SQLite)** | No Cloud SQL — Gokapi writes its own SQLite DB under `GOKAPI_CONFIG_DIR`; `database_type` is fixed to `NONE` |
 | File persistence | GKE block PVC (StatefulSet) | The SQLite DB and uploaded files both live under `/data`, on a per-pod Persistent Volume Claim by default |
 | Object storage | Cloud Storage (conditional) | A `storage` bucket is always declared, but only mounted (via GCS FUSE) when the StatefulSet PVC is disabled |
-| Secrets | Secret Manager | Only an **optional** operator API key (`GOKAPI_API_KEY`); no mandatory generated secret |
+| Secrets | Secret Manager | Generated password of the first administrator `admin`, and an **optional** operator API key (`GOKAPI_API_KEY`) |
 | Ingress | Kubernetes Gateway API | `enable_custom_domain = true` by default, so a public Gateway endpoint (and reserved static IP) is provisioned out of the box |
 
 **Sensible defaults worth knowing up front:**
@@ -152,23 +153,21 @@ deployment wires together a small, focused set of Google Cloud services:
 - **Single replica by design.** `min_instance_count = 1`, `max_instance_count = 1`.
   Gokapi's SQLite database is single-writer; there is no distributed/clustered
   mode, so do not scale beyond 1 pod.
-- **No admin password is auto-generated.** Gokapi has no mandatory secret — the
-  administrator account is created interactively through Gokapi's own first-run
-  setup wizard at **`/setup`** (the `setup_url` output). Until it is completed,
-  every other page — `/` included — answers "Server is in maintenance mode,
-  please try again in a few minutes".
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier
+  keeps its accounts, passwords and settings; for it, that secret is not used.
 - **Optional operator API key.** `enable_api_key` (default `false`) generates a
   32-character random token, stores it in Secret Manager, and injects it as
   `GOKAPI_API_KEY` via a native Kubernetes Secret (`explicit_secret_values`) rather
   than the Secret Manager → SecretSync path. This is a convenience token only —
-  Gokapi's own upload/download API keys are normally minted from the admin UI
-  after setup.
+  Gokapi's own upload/download API keys are normally minted from the admin UI.
 - **Redis is force-disabled.** The variant hardcodes `enable_redis = false` to
   the foundation regardless of the `enable_redis` variable's value — Gokapi has no
   use for Redis.
 - **A public endpoint is provisioned out of the box.** Unlike many app modules,
   `enable_custom_domain` defaults to `true` and `reserve_static_ip` defaults to
-  `true`, even though `service_type` defaults to `ClusterIP`. This gives Gokapi a
+  `true`, and the Service behind the Gateway is `ClusterIP`. This gives Gokapi a
   working public Gateway endpoint by default — appropriate for an app whose whole
   purpose is generating shareable download links. See [App_GKE](App_GKE.md) for the
   default `<reserved-ip>.nip.io` hostname mechanic.
@@ -194,7 +193,7 @@ memory the pod actually requests.
   ```bash
   kubectl get pods,svc,statefulset -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the StatefulSet vs
@@ -220,15 +219,19 @@ See [App_GKE](App_GKE.md) for the StatefulSet/PVC mechanics (Group 7) and the SS
 
 ### C. Secret Manager
 
-Gokapi creates **no mandatory secret**. The only secret this module can create is
-the optional `GOKAPI_API_KEY` operator convenience token, gated by `enable_api_key`
+The generated password of the administrator `admin` is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the site has no administrator: a password changed later in
+Gokapi is not written back, and changing the secret does not change Gokapi.
+
+The optional `GOKAPI_API_KEY` operator convenience token is gated by `enable_api_key`
 (default `false`).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~api-key"
-  gcloud secrets versions access latest --secret=<api-key-secret-name> --project "$PROJECT"
+  gcloud secrets list --project "$PROJECT" --filter="name~gokapi"
+  gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
 See [App_GKE](App_GKE.md) for the Secret Store CSI / native-secret injection model
@@ -238,8 +241,8 @@ and rotation.
 
 `enable_custom_domain = true` and `reserve_static_ip = true` are both defaults, so
 a Kubernetes Gateway API resource with a reserved static external IP is
-provisioned automatically, even though the underlying Kubernetes `Service` itself
-defaults to `ClusterIP`.
+provisioned automatically, and the Kubernetes `Service` behind it is
+`ClusterIP`.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
@@ -272,10 +275,12 @@ disabled by default).
   `initialization_jobs` entry — Gokapi manages its own storage and needs no
   database to bootstrap. Only user-supplied jobs (for custom data loading or
   migration) will appear under Kubernetes Jobs.
-- **First-boot setup is entirely interactive.** There is no auto-install flag and
-  no generated admin password. Open **`/setup`** on the service URL (the
-  `setup_url` output) and Gokapi's own wizard creates the administrator account;
-  `/` shows only "Server is in maintenance mode" until then.
+- **Setup is done by the container.** On a new site the entrypoint completes Gokapi's own
+  setup before the site is reachable: local storage, no encryption, one administrator
+  `admin`. Sign in at `/admin` with the password from the secret named by the output
+  `admin_password_secret`, and change it. The setup wizard is not needed. If the container
+  cannot tell whether the site has an administrator, it stops and is started again instead
+  of opening the site.
 - **Where data physically persists.** With the default `stateful_pvc_enabled =
   true`, both `GOKAPI_CONFIG_DIR=/data/config` (the SQLite metadata DB and app
   config) and `GOKAPI_DATA_DIR=/data/data` (uploaded files) sit on the same
@@ -288,8 +293,8 @@ disabled by default).
   do not raise `max_instance_count` above 1.
 - **Health probes hit the public root, no auth required.** Both the startup probe
   and the liveness probe are **HTTP GET `/`** (Gokapi's public root, 200,
-  unauthenticated — before setup it is the maintenance notice, still 200) — startup: `initial_delay=15s, timeout=5s, period=10s,
-  failure_threshold=10`; liveness: `initial_delay=30s, timeout=5s, period=30s,
+  unauthenticated) — startup: `initial_delay=15s, timeout=5s, period=10s,
+  failure_threshold=55`; liveness: `initial_delay=30s, timeout=5s, period=30s,
   failure_threshold=3`.
 - **Container port is fixed at `53842`.** This is Gokapi's native port, wired via
   `GOKAPI_PORT=53842` and the module's `container_port`; it is not configurable
@@ -315,7 +320,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `gokapi` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `f0rc3/gokapi` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`v1.9.6`) at build time via the app-specific `GOKAPI_VERSION` build arg. |
+| `application_version` | `latest` | `f0rc3/gokapi` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`v2.2.4`) at build time via the app-specific `GOKAPI_VERSION` build arg. `latest` builds v2.2.4. A site with data of v1.9.6 is converted at its first start with version 2; the old database and `config.json` stay in `/data/config/before-version-2`. Do not go back to version 1 with the converted data. |
 | `enable_api_key` | `false` | Generates a random API key in Secret Manager and injects it as `GOKAPI_API_KEY`, an operator convenience token only. |
 
 ### Group 4 — Runtime & Scaling
@@ -385,6 +390,7 @@ locate and explore the running resources.
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach Gokapi. |
 | `gokapi_api_key_secret_id` | Secret Manager secret ID for the optional operator API key; empty when `enable_api_key` is `false`. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 | `storage_buckets` | Created Cloud Storage buckets (the `storage` bucket, mounted only if the StatefulSet PVC is disabled). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -414,7 +420,8 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Turning it off falls back to a GCS FUSE mount for the SQLite DB — gcsfuse's write semantics are unsafe for SQLite and risk metadata corruption under real usage. |
 | `stateful_pvc_mount_path` | `/data` (leave default) | Critical | Both `GOKAPI_CONFIG_DIR` and `GOKAPI_DATA_DIR` are computed relative to this path; changing it without matching `environment_variables` overrides orphans the existing SQLite DB and uploads. |
 | `max_instance_count` | `1` | Critical | Gokapi's SQLite database is single-writer with no clustering; running >1 replica risks database corruption and inconsistent uploads. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Fine for typical use; on a quota-constrained project (e.g. tight `SSD_TOTAL_GB`), override to HDD `standard` per [App_GKE](App_GKE.md) if quota is scarce — Gokapi's I/O pattern does not require SSD-level IOPS. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Fine for typical use; on a quota-constrained project (e.g. tight `SSD_TOTAL_GB`), override to HDD `rad-hdd-rwo` per [App_GKE](App_GKE.md) if quota is scarce — Gokapi's I/O pattern does not require SSD-level IOPS. |
 | `create_cloud_storage` | `true` (default) with `stateful_pvc_enabled = true` | Medium | Creates an unused `storage` GCS bucket that is never mounted while the PVC is active — set `create_cloud_storage = false` to avoid the unnecessary bucket, or leave it if you might disable the PVC later. |
 | `enable_api_key` (auto-generated secret) | Leave `false` unless you need a pre-provisioned key | Low | The token is a convenience only; Gokapi's real upload/download API keys are minted from the admin UI regardless of this setting. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |

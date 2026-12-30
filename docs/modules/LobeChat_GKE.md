@@ -96,13 +96,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised LobeChat and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised LobeChat and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -175,9 +174,8 @@ together a deliberately minimal set of Google Cloud services:
   session state, requests need no sticky routing.
 - **Redis is optional and off.** Enable it only to add rate limiting / bot detection
   in front of a public deployment.
-- **`latest` maps to a real image tag.** The build ARG `LOBECHAT_VERSION` passes the
-  version through unchanged, so `application_version = "latest"` resolves to the real
-  `lobehub/lobe-chat:latest`.
+- **`latest` means a fixed version.** The module turns `latest` into the fixed version 1.143.3, the last one of this image
+  (`lobehub/lobe-chat`). The makers continue under another image name, which this module does not use.
 
 ---
 
@@ -238,6 +236,7 @@ explicitly.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the Redis env injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
@@ -268,7 +267,7 @@ be enabled, and a static IP reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -331,7 +330,7 @@ specific to or notable for LobeChat are listed; every other input is inherited f
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `lobechat` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | LobeChat image tag; `latest` maps to the real `lobehub/lobe-chat:latest`. Pin a specific tag in production. |
+| `application_version` | `latest` | LobeChat image tag; `latest` means the fixed version 1.143.3. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -431,7 +430,7 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | leave unset (`null`) | Medium | Enabling a PVC adds pointless per-pod storage — LobeChat persists nothing server-side in the default mode. |
 | `enable_redis` | `false` unless public | Medium | Enabling without a reachable `redis_host` (empty → `127.0.0.1`) leaves rate limiting non-functional. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
-| `application_version` | Pin a tag in prod | Medium | `latest` moves with upstream; a surprise release can change behaviour on the next rollout. |
+| `application_version` | `latest` or a real `lobehub/lobe-chat` tag | Medium | `latest` means the fixed version 1.143.3; a tag that does not exist makes the build fail. |
 
 ---
 

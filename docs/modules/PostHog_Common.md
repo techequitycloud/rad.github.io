@@ -25,11 +25,11 @@ guide ([PostHog_GKE](PostHog_GKE.md)) and the foundation guide ([App_GKE](App_GK
 | Area | Provided by PostHog_Common | Where it surfaces |
 |---|---|---|
 | Container image | Thin custom build `FROM posthog/posthog` adding a cloud entrypoint plus a `docker-boot.sh` override; builds via Cloud Build with the app-specific `POSTHOG_VERSION` build ARG | `container_image` output of the platform deployment |
-| Version resolution | `application_version = "latest"` is used as-is — `posthog/posthog` publishes a genuinely fresh `latest` tag tracking master, unlike several apps in this catalogue that need a rolling-tag substitution | Image tag on the deployed container |
+| Version resolution | `latest` stands for the version tested with this module, not for Docker Hub's newest one: PostHog's database migrations only work with a ClickHouse of the same age. | Image tag on the deployed container |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (`POSTGRES_15`) — holds only Django's own app metadata (users, teams, feature flags, dashboards); no analytics data | §Database in the platform guide |
 | Database bootstrap | Defines the first-deploy `db-init` job that creates the database, user, and grants. No extensions — all analytics storage is in ClickHouse | `initialization_jobs` output |
 | Object storage | Declares a single Cloud Storage bucket, reached via PostHog's **native S3-compatible client** against GCS's S3-interop API — a dedicated service account + HMAC key pair, NOT a GCS FUSE mount | `storage_buckets` output, `storage_sa_email` output |
-| Secrets | Generates `SECRET_KEY` (Django signing key) and an S3-interop HMAC access/secret key pair; passes through an external `CLICKHOUSE_PASSWORD`, or generates one when `generate_clickhouse_password = true` (set by `PostHog_GKE` for its inline ClickHouse) | Secret Manager, via `secret_ids` output |
+| Secrets | Generates `SECRET_KEY` (Django signing key), `ENCRYPTION_SALT_KEYS` (the site's own key for the credentials it stores) and an S3-interop HMAC access/secret key pair; generates the first password of `admin@example.com` (`admin_password_secret_id` output); passes through an external `CLICKHOUSE_PASSWORD`, or generates one when `generate_clickhouse_password = true` (set by `PostHog_GKE` for its inline ClickHouse) | Secret Manager, via `secret_ids` output |
 | Core settings | `CLICKHOUSE_DATABASE`/`USER`/`SECURE`/`VERIFY`, `OBJECT_STORAGE_*`, `IS_BEHIND_PROXY`, `DISABLE_SECURE_SSL_REDIRECT` | Application behaviour in the platform guide |
 | Health checks | Supplies the default startup/liveness probes targeting `/_readyz` and `/_livez` | §Observability in the platform guide |
 | Explicitly NOT provided here | ClickHouse/Kafka endpoint resolution and the bundled Redpanda/ClickHouse `additional_services` — these need GKE-local Service DNS names only known at the `PostHog_GKE` variant | See `PostHog_GKE`'s own wiring |
@@ -77,7 +77,8 @@ No PostgreSQL extensions are installed — unlike many apps in this catalogue, P
 needs none. The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -173,8 +174,9 @@ Both are unauthenticated — probes run unauthenticated, so an auth-gated endpoi
 | Output | Type | Description |
 |---|---|---|
 | `config` | `object` | Full application configuration (image + build config, port, database contract, env vars, `db-init` job, probes). |
-| `secret_ids` | `map(string)` | `SECRET_KEY`, `OBJECT_STORAGE_ACCESS_KEY_ID`, `OBJECT_STORAGE_SECRET_ACCESS_KEY`, and `CLICKHOUSE_PASSWORD` (when an external secret is set or one is generated). |
+| `secret_ids` | `map(string)` | `SECRET_KEY`, `ENCRYPTION_SALT_KEYS` (unless the owner sets it), `OBJECT_STORAGE_ACCESS_KEY_ID`, `OBJECT_STORAGE_SECRET_ACCESS_KEY`, and `CLICKHOUSE_PASSWORD` (when an external secret is set or one is generated). |
 | `secret_values` | `map(string)` | `{}` (sensitive). |
+| `admin_password_secret_id` | `string` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `storage_buckets` | `list(object)` | A single bucket (`name_suffix = "storage"`). |
 | `resolved_version` | `string` | Image tag actually deployed — equals `application_version` unchanged. |
 | `path` | `string` | Absolute path to this module directory. |

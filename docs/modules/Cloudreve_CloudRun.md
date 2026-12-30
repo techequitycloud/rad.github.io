@@ -68,7 +68,7 @@ If Cloudreve runs in **a project RAD manages for you**, you have a second option
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$69 a month of keeping it running.** Deploy Cloudreve, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cloudreve and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cloudreve and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -140,6 +140,15 @@ API. The deployment wires together a focused set of Google Cloud services:
   that port into the container. Leave it at the default.
 - **Public ingress is on by default** (`ingress_settings = "all"`) so the web
   UI is reachable directly at the Cloud Run URL.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -362,9 +371,9 @@ Cloudreve are listed; every other input is inherited from
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no Cloud SQL database, the job `SERVICE-files-export` archives the `/cloudreve` folder on the shared disk (with a checked copy of the SQLite file) and copies the bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy (`backup_uri` is forwarded to the foundation's `backup_file` input). |
+| `enable_backup_import` / `backup_source` / `backup_format` | restore options | Restore the files archive into a new site on deploy, from the backups bucket only — see [App_CloudRun](App_CloudRun.md). |
 | `additional_containers` / `additional_services` | `[]` | Declared for Foundation mirroring only; Cloudreve does not use sidecar containers or supplementary services. |
 
 ### Group 8 — CI/CD & Binary Authorization
@@ -380,7 +389,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Not applicable — Cloudreve has no SQL database. |
-| `nfs_instance_name` / `nfs_instance_base_name` / `nfs_volume_name` | auto-discover / `app-nfs` / `nfs-data-volume` | Select which NFS instance backs `/cloudreve` (`enable_nfs` is on by default and must stay on for Cloudreve on Cloud Run). |
+| `nfs_instance_name` / `nfs_instance_base_name` / `nfs_volume_name` | auto-discover / `app-nfs` / `nfs-data-volume` | Select which NFS instance backs `/cloudreve` (`enable_nfs` is on by default and must stay on for Cloudreve on Cloud Run). Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Load Balancer, CDN & Image Retention
 
@@ -417,7 +426,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `initialization_jobs` | `[]` | No default job is injected — Cloudreve needs no database setup. Only supply jobs for custom data loading or maintenance tasks. |
 | `cron_jobs` | `[]` | No platform-scheduled recurring tasks by default. |
-| `backup_file` | `backup.sql` | Declared for Foundation mirroring only; the real restore filename comes from `backup_uri` (group 7) via `backup_source`/`backup_format`. |
+| `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket; with `backup_source = "gdrive"` the file ID on Google Drive. Read only when `enable_backup_import = true`. |
 
 ### Group 14 — Observability & Health
 
@@ -477,6 +486,11 @@ outputs** — Cloudreve has no Cloud SQL instance to describe.
 ---
 
 ## 6. Configuration Pitfalls & Sensible Defaults
+
+**The address in share links.** Cloudreve starts with `http://localhost` as its own address. At each start the module replaces that
+first value with the site's real address (`CLOUDRUN_SERVICE_URL`), so share links open for the people who get them. An address
+you save yourself under **Site URL** on the admin page is never changed. With an own domain, set it there. To use another address
+from the start, set `CLOUDREVE_SITE_URL` in `environment_variables`.
 
 > Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
 > **Medium** (cost or partial degradation) — **Low** (minor).

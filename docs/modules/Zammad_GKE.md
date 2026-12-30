@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Zammad and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Zammad and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -120,12 +120,12 @@ a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | GKE Autopilot | Rails pods, 2 vCPU / 4 GiB by default, horizontally autoscaled |
+| Compute | GKE Autopilot | Rails pod, 2 vCPU / 4 GiB by default, one pod by default |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Zammad does not support MySQL |
 | Attachment storage | Filestore (NFS) | Ticket attachments at `/opt/zammad/storage`, shared across all replicas |
 | Object storage | Cloud Storage | A dedicated `zammad-attachments` bucket, always provisioned |
 | Cache & job queue | Redis | Enabled by default; required for ActionCable WebSocket pub/sub and Sidekiq |
-| Secrets | Secret Manager | Database password managed automatically |
+| Secrets | Secret Manager | Database password and first administrator password managed automatically |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -140,14 +140,18 @@ a focused set of Google Cloud services:
   `POSTGRESQL_*` convention.
 - **Database migrations run on every pod start** (idempotent via `zammad-init`). The
   startup probe allows ample time for first-boot migration.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin@example.com`.
 - **Session affinity is `ClientIP`, but ActionCable WebSocket real-time push does not
   actually work.** `additional_services` is empty by default for this module, so the
   `zammad-websocket` process (port 6042) is never exposed via a Kubernetes Service —
   the browser's WebSocket handshake cannot reach it, the same gap documented for Cloud
   Run in `Zammad_Common/scripts/entrypoint.sh`. Session affinity only pins ordinary
   HTTP requests to one pod; the UI falls back to polling for live ticket updates.
-- **PodDisruptionBudget is enabled by default.** At least one Zammad pod stays up
-  during node maintenance.
+- **PodDisruptionBudget is enabled by default, but only created above one pod.** With the
+  default `max_instance_count = 1` the module creates no PodDisruptionBudget, so the single
+  Zammad pod is restarted during node maintenance.
 
 ---
 
@@ -162,7 +166,9 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 
 Zammad pods are scheduled on Autopilot, which bills for the CPU/memory the pods
 actually request. Horizontal Pod Autoscaling sizes the deployment between the
-minimum and maximum replica counts.
+minimum and maximum replica counts. Both are one by default: every pod runs
+Zammad's scheduler, and Zammad expects exactly one. The maximum can be raised with
+`max_instance_count`; mail fetching and timed jobs then run once per pod.
 
 - **Console:** Kubernetes Engine → Workloads → select the Zammad workload to see
   pods, events, and resource usage. Kubernetes Engine → Services & Ingress shows the
@@ -190,8 +196,8 @@ subsequent pod start, `zammad-init` applies any pending schema migrations.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -210,7 +216,7 @@ automatically; the workload service account is granted access.
   the attachments bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<attachments-bucket>/    # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
@@ -234,6 +240,7 @@ used as the Redis endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   redis-cli -h <redis-host> client list    # active Sidekiq/ActionCable connections
@@ -241,9 +248,9 @@ used as the Redis endpoint.
 
 ### E. Secret Manager
 
-The database password is stored as a Secret Manager secret and injected into pods at
-runtime; plaintext never appears in configuration. Zammad manages its own internal
-signing keys at startup — no application-level secret is auto-generated.
+The database password and the first administrator password are stored as Secret Manager
+secrets and injected into pods at runtime; plaintext never appears in configuration.
+Zammad manages its own internal signing keys at startup.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -264,7 +271,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -309,6 +316,14 @@ Monitoring. Optional uptime checks and alert policies are available.
   returns HTTP 200 only when Zammad is fully initialised (`path` can be overridden,
   e.g. to `/api/v1/ping`). The startup probe allows a generous tolerance (60-second
   initial delay, up to 30 retries) to accommodate first-boot schema migration.
+- **Address of the site.** Zammad writes its own address into its mails. The container stores the address of the site at
+  its start, as long as nobody has typed in another one at **Admin → Branding / System → Base**. With a domain name of your
+  own, type it in there; it is then kept.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
 - **Email integration.** Zammad sends email notifications for ticket events and
   password resets. Configure SMTP after first login at **Admin → Channels → Email**.
   SMTP credentials can be injected as secret environment variables.
@@ -350,7 +365,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `zammad` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Zammad Helpdesk` | Friendly name shown in the Console. |
 | `application_description` | `Zammad Open-source Helpdesk on GKE Autopilot` | Workload description annotation. |
-| `application_version` | `6.4.1` | Zammad image version tag; increment to roll out a new build. |
+| `application_version` | `7.3.1` | Zammad image version tag; increment to roll out a new build. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -362,7 +377,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `container_resources` | `{ cpu_limit: "2000m", memory_limit: "4Gi" }` | CPU/memory limits and optional requests. Validated at plan time. |
 | `container_port` | `3000` | Zammad railsserver port. Must match `ZAMMAD_RAILSSERVER_PORT`. |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 so agents avoid long cold starts. |
-| `max_instance_count` | `5` | Maximum replicas (autoscaler ceiling). |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: every container runs Zammad's scheduler, and Zammad expects exactly one; with more, mail fetching and timed jobs run once per container. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar. Do not disable. |
 | `enable_vertical_pod_autoscaling` | `false` | Let Autopilot tune resource requests automatically. |
 | `enable_image_mirroring` | `true` | Mirrors the Zammad Docker Hub image into Artifact Registry before deploy. |
@@ -383,7 +398,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing required for WebSocket session continuity. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Kubernetes waits this long after SIGTERM before forcibly stopping the container. |
 
 ### Group 7 — StatefulSet
@@ -423,7 +438,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Non-empty list replaces it entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Scheduled CronJobs — Zammad handles its own internal scheduling; add custom maintenance jobs here. |
 | `additional_services` | `[]` | Sidecar or helper GKE services deployed alongside Zammad. |
 
@@ -476,7 +491,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -499,7 +514,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Zammad. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -537,6 +555,7 @@ locate and explore the running resources.
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (including `zammad-attachments`). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -564,7 +583,7 @@ locate and explore the running resources.
 | `container_image_source` | `custom` (default) | Critical | Using `prebuilt` without the custom entrypoint means `DB_*` → `POSTGRESQL_*` mapping does not happen and all database connections fail on startup. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling removes the Auth Proxy socket; all database connections fail. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all helpdesk data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job; enabling on every apply overwrites live data. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job; enabling on every apply overwrites live data. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `enable_redis` | `true` | Critical | Without Redis, ActionCable and Sidekiq fail to initialise; Zammad will not start. |
 | `redis_host` | explicit or NFS IP | Critical | Empty with NFS disabled means no valid Redis endpoint — Zammad fails to start. |
@@ -575,7 +594,7 @@ locate and explore the running resources.
 | `session_affinity` | `ClientIP` | Medium | Affects only ordinary HTTP request routing across replicas; it does NOT enable ActionCable — `additional_services` is empty by default so port 6042 is never exposed via a Kubernetes Service, and real-time WebSocket push does not work regardless of this setting. Do not rely on it for live ticket updates. |
 | `stateful_pvc_enabled = true` with `workload_type = "Deployment"` | avoid | High | This combination fails at plan time. |
 | `startup_probe.initial_delay_seconds` | `60` (or higher) | High | Too short causes restart loops on first boot while schema migration is running. |
-| `max_instance_count` > 1 without Redis | configure Redis first | Medium | Multiple pods without Redis cause race conditions on ticket assignment and real-time state divergence. |
+| `max_instance_count` > 1 | keep `1`; configure Redis first if you raise it | Medium | Every pod runs Zammad's scheduler, so mail fetching and timed jobs run once per pod. Multiple pods without Redis also cause race conditions on ticket assignment and real-time state divergence. |
 | `enable_topology_spread` | enable for multi-replica | Medium | Without spread, all pods may land in one zone; a zone failure takes down the helpdesk. |
 | `enable_iap` / `enable_cloud_armor` | enable for admin-facing | Medium | The Zammad admin UI is otherwise publicly reachable. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

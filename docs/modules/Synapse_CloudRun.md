@@ -66,7 +66,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If your rooms and message history matter to you, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If your rooms and message history matter to you, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -106,17 +106,13 @@ focused set of Google Cloud services:
   collation.
 - **Synapse self-manages its schema.** There is no separate migrate job; Synapse creates
   and upgrades its own schema automatically on every start.
-- **`homeserver.yaml` and the signing key are generated on first boot.** The cloud
-  entrypoint generates the config plus a persistent signing key into the data directory
-  and wires the platform PostgreSQL before starting Synapse.
-- **The signing key must persist.** Regenerating it breaks federation and invalidates
-  all device sessions, so the data directory is backed by persistent NFS storage
-  (`enable_nfs = true` by default).
-- **`server_name` is fixed at `matrix.local`.** It is the domain baked into every user ID
-  (`@user:server_name`) and into federation. `Synapse_CloudRun` does not expose a
-  `server_name` input — the value always comes from `Synapse_Common`'s default, so a
-  production deployment needing a real domain currently requires overriding the Common
-  module directly.
+- **The start script writes `homeserver.yaml` and the signing key once**, to the shared disk `/data`.
+  It never makes a new key for a site with accounts: if the key is missing, or a known site has an
+  empty database, Synapse does not start, nothing is changed and the log says what to restore. To go
+  on with a new key on purpose, set `SYNAPSE_NEW_SIGNING_KEY = "true"` in `environment_variables`.
+- **Set `server_name` before the first deploy.** It is the domain in every user ID
+  (`@user:server_name`) and in federation. The default `matrix.local` works only as a private
+  server. A site with accounts keeps its name; a different value is then ignored, with a note in the log.
 - **Listens on port 8008.** The client + federation HTTP listener is set in the
   generated config; health is served unauthenticated at `/health`.
 - **Kept warm, not scaled to zero.** A homeserver maintains federation, background
@@ -125,9 +121,15 @@ focused set of Google Cloud services:
   federating homeserver (a cold instance misses inbound federation traffic).
 - **Redis is not used.** Synapse runs a single main process backed entirely by
   PostgreSQL.
-- **Admin users are created out-of-band.** Open self-service registration is off by
-  default; create users with `register_new_matrix_user` and the registration shared
-  secret in Secret Manager.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin` with the generated password from the Secret Manager secret ending in
+  `-superuser-password`. Nobody can register. Create more users as this administrator, or with
+  `register_new_matrix_user` and the registration shared secret.
+- **One instance only.** Several Synapse main processes on one database damage it, so the module always
+  runs one; `max_instance_count` has no effect.
+- **Visitor addresses.** Sign-in limits use the address that Google recorded, so a visitor cannot forge
+  it to block other people. The Synapse log goes to Cloud Logging.
+
 
 ---
 
@@ -165,7 +167,8 @@ the application user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Verify the mandatory collation:
   #   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = '<db-name>';
   ```
@@ -185,7 +188,7 @@ backed by the NFS (Filestore) volume mounted at the configured mount path.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
@@ -244,27 +247,23 @@ Monitoring, with optional uptime checks and alert policies.
 - **No migrate job — schema self-managed.** Synapse creates and upgrades its schema on
   every start, so upgrading the application version applies schema changes without a
   separate migration step.
-- **Config + signing key generated on first boot.** The cloud entrypoint generates
-  `homeserver.yaml` and a persistent signing key into `/data`, writes a `conf.d` snippet
-  wiring PostgreSQL and the `0.0.0.0:8008` listener, then execs Synapse. The signing key
-  is generated only once — keep `/data` on persistent storage.
-- **`server_name` is fixed at `matrix.local`.** `Synapse_CloudRun` does not expose a
-  `server_name` input (it always uses the `Synapse_Common` default); changing the
-  underlying value after first boot invalidates every user ID, device session, and
-  federation relationship.
-- **Health path.** The default `startup_probe`/`liveness_probe` target `/` (root).
-  Synapse also serves an unauthenticated `/health` endpoint (`OK`) that can be used by
-  overriding those probe paths. Confirm the client API is serving with
-  `GET /_matrix/client/versions`:
+- **The start script writes `homeserver.yaml` and the signing key once**, to the shared disk `/data`.
+  It never makes a new key for a site with accounts: if the key is missing, or a known site has an
+  empty database, Synapse does not start, nothing is changed and the log says what to restore. To go
+  on with a new key on purpose, set `SYNAPSE_NEW_SIGNING_KEY = "true"` in `environment_variables`.
+- **Set `server_name` before the first deploy.** It is the domain in every user ID
+  (`@user:server_name`) and in federation. The default `matrix.local` works only as a private
+  server. A site with accounts keeps its name; a different value is then ignored, with a note in the log.
+- **Health path.** The startup and liveness checks ask for `/health`, which answers `OK` without a
+  login. Confirm the client API is serving with `GET /_matrix/client/versions`:
   ```bash
   curl -s "$(gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)')/_matrix/client/versions"
   ```
-- **The `create-admin` job self-skips here.** `Synapse_Common` also ships a
-  `create-admin` job that registers the initial superuser via
-  `register_new_matrix_user`, but it exits 0 without doing anything when
-  `internal_service_url` is empty — and only `Synapse_GKE` wires that value, so on
-  Cloud Run the admin account is still yours to create.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin` with the generated password from the Secret Manager secret ending in
+  `-superuser-password`. Nobody can register. Create more users as this administrator, or with
+  `register_new_matrix_user` and the registration shared secret.
 - **Create the first admin user** with the Matrix registration tool, using the shared
   secret from Secret Manager:
   ```bash
@@ -306,7 +305,7 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 | `application_name` | `synapse` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Synapse Helpdesk` | Human-readable name shown in the Console. The packaged default is boilerplate carried over from a helpdesk-app template — override it. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Synapse image tag; pin to a specific release (e.g. `v1.119.0`) in production. |
+| `application_version` | `latest` | Synapse image tag; pin to a specific release (e.g. `v1.167.1`) in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -316,7 +315,8 @@ specific to or notable for Synapse are listed; every other input is inherited fr
 | `cpu_limit` | `2000m` | CPU per instance; 2 vCPU recommended. |
 | `memory_limit` | `4Gi` | Memory per instance; **minimum 2 GiB** for reliable operation. |
 | `min_instance_count` | `1` | Keeps the homeserver warm for federation and background tasks. Do **not** set `0` for a federating server. |
-| `max_instance_count` | `5` | Autoscaling upper bound. |
+| `max_instance_count` | `5` | No effect: the module always runs one instance. |
+| `server_name` | `matrix.local` | Domain in every user ID. Set it before the first deploy. |
 | `cpu_always_allocated` | `true` | Always-allocated CPU so background federation/retention keeps running between requests. |
 | `container_port` | `8008` | Synapse's client + federation HTTP listener. |
 | `execution_environment` | `gen2` | Gen2 required for NFS/GCS mounts. |
@@ -388,8 +388,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `synapse` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `synapse` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `synapse` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `synapse` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -397,15 +397,15 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in jobs: `db-init` (C-collation database + role) and `create-admin` (self-skips on Cloud Run — see §3). |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in job: `db-init` (C-collation database + role). |
 | `cron_jobs` | `[]` | Scheduled Cloud Scheduler + Cloud Run Jobs. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` 60s delay | Startup probe. Synapse also serves an unauthenticated `/health` endpoint that can be used by overriding `path`. |
-| `liveness_probe` | HTTP `/` | Liveness probe. |
+| `startup_probe` | HTTP `/health` 60s delay | Startup probe. |
+| `liveness_probe` | HTTP `/health` | Liveness probe. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Metric alert policies. |
 
@@ -453,6 +453,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -465,18 +466,18 @@ resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `server_name` (fixed `matrix.local`) | Not exposed as a `Synapse_CloudRun` input | Critical | Real federation and durable user IDs need a custom domain; this module has no `server_name` variable, so production use currently requires overriding `Synapse_Common` directly. Changing the underlying value after first boot invalidates every user ID, device session, and federation relationship. |
-| Signing key persistence (`enable_nfs`) | `true` | Critical | If the data directory is not persistent, a restart regenerates the signing key, breaking federation and invalidating all device sessions. |
+| `server_name` | Your domain, before the first deploy | Critical | It is in every user ID and cannot be changed on a site with accounts. `matrix.local` cannot federate. |
+| Signing key persistence (`enable_nfs`) | `true` | Critical | Without a persistent `/data`, uploads are lost and Synapse does not start again after a restart. |
 | Database collation (`db-init`) | `C` (automatic) | Critical | Synapse refuses to start against any non-`C` collation; do not bypass the `db-init` job. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `min_instance_count` | `1` | High | Scale-to-zero leaves a federating homeserver cold — it misses inbound federation traffic and background tasks stall. |
 | `cpu_always_allocated` | `true` | High | Request-based billing throttles CPU to ~0 between requests, stalling background retention and federation retries. |
 | `memory_limit` | `4Gi` (≥ 2 GiB) | High | Below 2 GiB Synapse OOMs under real room/federation load. |
 | `ingress_settings` | `all` | High | `internal` blocks Matrix clients and all federation. |
 | `enable_iap` | only for private servers | High | IAP blocks federation and external clients; use only for admin-only deployments. |
 | `container_port` | `8008` | High | Synapse listens on 8008; a mismatched port makes the probe hit a dead port and the revision never becomes Ready. |
-| Probe path | `/` (default) or `/health` | High | Pointing `startup_probe`/`liveness_probe` at an authenticated Matrix API path returns 401/403 and the revision never becomes Ready. |
+| Probe path | `/health` (default) | High | Pointing `startup_probe`/`liveness_probe` at an authenticated Matrix API path returns 401/403 and the revision never becomes Ready. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cdn` | enable for media-heavy servers | Medium | Media downloads are served directly from the instance without CDN offload. |
 

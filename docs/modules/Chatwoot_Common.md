@@ -123,7 +123,8 @@ to serve traffic. Both jobs are safe to re-run. Inspect the database
 directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -163,14 +164,14 @@ bash) runs before the Rails server starts and is responsible for:
 - **Correcting `FRONTEND_URL`** — defaults it to `CLOUDRUN_SERVICE_URL` or
   `GKE_SERVICE_URL` when not already set, so links in emails/notifications
   point at the real, reachable service address.
-- **Starting the Sidekiq worker in the background** — runs `bundle exec
-  sidekiq -C config/sidekiq.yml &` before exec'ing the Rails web server, so
-  web and worker are co-located in the same container/pod (Chatwoot normally
-  runs them as separate containers in docker-compose). A `trap` on
-  `TERM`/`INT` stops Sidekiq alongside the container so a shutdown does not
-  leave an orphaned worker process.
-- **Launching the Rails server** — `exec "$@"` runs the Dockerfile's `CMD` as
-  the final foreground process.
+- **Starting the Sidekiq worker beside the web server** — `start-with-worker.sh`
+  runs `bundle exec sidekiq -C config/sidekiq.yml` and the Dockerfile's `CMD`
+  (the Rails web server) in the same container/pod (Chatwoot normally runs
+  them as separate containers in docker-compose). A worker that ends is
+  started again, with a pause that grows from 5 to 60 seconds, and an
+  `ERROR: the background worker ended` line is logged; the site stays up. A
+  stop signal reaches both processes, and the container ends when the web
+  server ends.
 
 ---
 
@@ -258,6 +259,15 @@ platform guides: **[Chatwoot_GKE](Chatwoot_GKE.md)** and
 **[Chatwoot_CloudRun](Chatwoot_CloudRun.md)**.
 
 <!-- related-guides -->
+
+## The visitor's address
+
+Rails takes the visitor's address from the header `X-Forwarded-For`, whoever sent the request. The image therefore carries a
+small filter, `visitor-address.rb`, that runs before Rails. It believes the header only as far back as every sender is a known
+proxy: Google's load balancers, this site's own load balancer address and, on Cloud Run, the internal address requests come from.
+Behind the application load balancer the app then sees the visitor's real address; behind the plain GKE load balancer it sees a
+cluster machine's address and ignores the header. Set `VISITOR_TRUSTED_PROXIES` (addresses and networks, separated by commas) to
+replace the list, for example when the site stands behind another proxy.
 
 ## Related guides
 

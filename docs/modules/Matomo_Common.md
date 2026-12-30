@@ -15,23 +15,28 @@ For the infrastructure that actually provisions and runs Matomo, see the platfor
 
 | Area | Provided by Matomo_Common | Where it surfaces |
 |---|---|---|
-| Container image | Pins the **official prebuilt** `matomo` image (`image_source = "prebuilt"`, tag from `application_version`, default `5-apache`) — no custom Dockerfile build | `container_image` output of the platform deployment |
+| Container image | Builds on the official `matomo` image (tag from `application_version`, default `6-apache`) and adds the start script | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** as the only supported engine | §Database in the platform guides |
-| Database bootstrap | Defines the `db-init` job (`mysql:8.0-debian`) that creates the database and user and verifies connectivity | `initialization_jobs` output |
+| Database bootstrap | Defines the `db-init` job (database and user) and the `matomo-setup` job (installation and updates) | `initialization_jobs` output |
 | Core environment | Sets `MATOMO_DATABASE_ADAPTER = "mysql"` and `MATOMO_DATABASE_TABLES_PREFIX = "matomo_"` | Env vars of the running container |
 | Object storage | Declares the **Cloud Storage** `matomo-data` bucket | `storage_buckets` output |
-| Secrets | None — `secret_ids` / `secret_values` are intentionally empty; the DB password is Foundation-managed | Secret Manager (Foundation) |
-| Health checks | Forwards the variant's startup/liveness probe configuration (Cloud Run defaults: TCP startup with a 20-failure threshold; HTTP `/` liveness with a 300 s initial delay) | §Observability in the platform guides |
+| Secrets | Password of the first owner, and the key of the encrypted configuration copy | Secret Manager |
+| Health checks | Forwards the variant's startup/liveness probe configuration (defaults: TCP startup with a 40-failure threshold; HTTP `/` liveness with a 300 s initial delay) | §Observability in the platform guides |
 
 ---
 
-## 2. Container image — prebuilt, no custom entrypoint
+## 2. Container image
 
-Unlike custom-build applications, `Matomo_Common` deploys the **official `matomo:<version>` Docker Hub image unchanged** (`container_build_config.enabled = false`). There is no Cloud Build step and no custom entrypoint; the Foundation mirrors the image into Artifact Registry before deployment to avoid Docker Hub rate limits.
+`scripts/Dockerfile` adds four files to the official `matomo:<application_version>` image:
 
-The official image's own entrypoint handles first-boot setup: it copies the Matomo application from `/usr/src/matomo` into the persistent volume mounted at `/var/www/html` when that volume is empty. Everything Matomo writes afterwards — `config.ini.php`, installed plugins, generated assets — lives on that volume.
+| File | What it does |
+|---|---|
+| `rad-entrypoint.sh` | Applies the PHP settings, runs `rad-setup.php`, then starts Apache. With the argument `setup` it only prepares the site; the `matomo-setup` job uses this. |
+| `rad-setup.php` | Decides from the database and the shared disk whether to install, update, restore the configuration or stop. It never deletes a table. |
+| `rad-install.php` | Creates the tables, the first owner and the first website with Matomo's own classes. |
+| `rad-guard.php` | Runs before every web request and answers 503 while `config.ini.php` is missing or incomplete, so the web installer never opens. |
 
-The PHP tuning inputs (`php_memory_limit`, `upload_max_filesize`, `post_max_size`) are declared as Docker **build args** and therefore only take effect when a deployment switches to `container_image_source = "custom"`; with the default prebuilt image they are inert.
+One container works on a site at a time; a MySQL lock makes the others wait.
 
 ```bash
 # Confirm the deployed image
@@ -43,7 +48,7 @@ gcloud run services describe <service-name> --project "$PROJECT" --region "$REGI
 
 ## 3. Database configuration and environment variables
 
-Matomo reads `MATOMO_DATABASE_*` env vars (via its EnvironmentVariables plugin) to pre-fill the web installer's database screen, so a fresh deployment connects without manual configuration:
+The start script writes these settings to `config.ini.php`, and updates the address and password there when they change:
 
 | Env var | Source |
 |---|---|
@@ -73,7 +78,7 @@ When the calling variant passes no `initialization_jobs`, `Matomo_Common` suppli
 4. **Verifies the app user can connect** — failing the job loudly on a credential/grant problem, and warming the server-side `caching_sha2_password` auth cache so Matomo's PHP client uses the fast auth path.
 5. Shuts the Cloud SQL Proxy sidecar down gracefully (`POST /quitquitquit`, SIGKILL fallback) so the job exits cleanly on GKE.
 
-The job creates only the **empty** database — Matomo's web installer performs the schema creation and superuser setup on first browse.
+The job creates only the empty database. The `matomo-setup` job runs next, with the module's own image and the shared disk, and installs or updates Matomo.
 
 ```bash
 gcloud run jobs executions list --project "$PROJECT" --region "$REGION" \
@@ -82,9 +87,14 @@ gcloud run jobs executions list --project "$PROJECT" --region "$REGION" \
 
 ---
 
-## 5. Secrets — intentionally none
+## 5. Secrets
 
-Matomo requires no application-specific secrets (no auth keys or salts like WordPress). The only secret it consumes — the database password — is generated and managed by the Foundation's `app_secrets` module and injected as `MATOMO_DATABASE_PASSWORD`. `Matomo_Common`'s `secret_ids` and `secret_values` outputs are therefore empty maps, kept only for parity with the Foundation wiring contract.
+| Secret | Env var | Use |
+|---|---|---|
+| `…-admin-password` | `MATOMO_ADMIN_PASSWORD` | Password of the first owner. Used only when Matomo is installed into an empty database. |
+| `…-config-key` | `MATOMO_CONFIG_KEY` | Encrypts the copy of `config.ini.php` in the database. Without it, a lost configuration cannot be restored from the copy. |
+
+The database password is managed by the Foundation and injected as `MATOMO_DATABASE_PASSWORD`.
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~matomo"

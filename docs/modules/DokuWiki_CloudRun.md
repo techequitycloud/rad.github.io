@@ -84,11 +84,11 @@ business — far better than running it continuously.
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap, and it matters more here than for a database-backed app.** DokuWiki has no
-  separate database to fall back on — the storage bucket holding your pages and media is the
-  only copy. It is **not** protected by Cloud Storage's soft-delete, so it is very likely gone
-  as soon as you delete the project, even though the project itself is recoverable for 30 days.
-  Copy the bucket's contents out before deleting if your wiki holds anything you have not
-  copied elsewhere.
+  separate database to fall back on — the storage bucket holding your pages and media is the only
+  copy. It keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it),
+  so do not count on it once you delete the project, even though the project itself is recoverable
+  for 30 days. Copy the bucket's contents out before deleting if your wiki holds anything you have
+  not copied elsewhere.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -136,7 +136,7 @@ together a deliberately small set of Google Cloud services:
 | Database | **None** | DokuWiki is a flat-file wiki — `database_type = "NONE"`, no Cloud SQL provisioned |
 | Persistent storage | Cloud Storage (gcsfuse) | A `gcs-dokuwiki<tenant-prefix>-data` bucket mounted at `/storage` holds *all* wiki state |
 | Cache & queue | **None** | No Redis; DokuWiki has no queue/worker model |
-| Secrets | **None** | No runtime secrets — the admin account is created via `/install.php` |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin` |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -159,8 +159,10 @@ together a deliberately small set of Google Cloud services:
 - **Request-based billing by default** (`cpu_always_allocated = false`). DokuWiki is a
   pure request/response wiki with no in-process background work, so CPU is billed only
   while serving a request.
-- **No runtime secrets.** `secret_environment_variables` is empty by design; the
-  administrator account is created interactively on first visit via `/install.php`.
+- **The administrator exists before the site is reachable.** A new wiki starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A wiki that was set up earlier
+  keeps its accounts, passwords and settings; for it, that secret is not used.
 - **Public ingress by default** (`ingress_settings = "all"`) so the wiki is reachable
   at its `run.app` URL. Enable IAP to require Google sign-in in front of it.
 
@@ -219,12 +221,13 @@ The gcsfuse mount options (`implicit-dirs`, 60s stat/type cache TTLs) are set by
 DokuWiki has no queue or worker model and does not use Redis. `enable_redis` is off by
 default and there is no reason to enable it.
 
-### E. Secret Manager — no application secrets
+### E. Secret Manager — administrator password
 
-DokuWiki injects **no** runtime secrets. The administrator account is created via the
-first-run installer (`/install.php`) and persisted in `/storage`, so there is no
-`AP_*`-style generated key to retrieve. `secret_environment_variables` remains empty
-by design. (The foundation may still create infrastructure-level secrets; see
+The generated password of the administrator `admin` is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the wiki has no administrator: a password changed later in
+DokuWiki is not written back, and changing the secret does not change DokuWiki.
+(The foundation may still create infrastructure-level secrets; see
 [App_CloudRun](App_CloudRun.md).)
 
 - **Console:** Security → Secret Manager.
@@ -266,11 +269,12 @@ flow to Cloud Monitoring, with optional uptime checks and alert policies.
 - **No database, no init job.** There is no schema to create and no `db-init` job.
   `initialization_jobs` is empty. First boot simply seeds the `/storage` volume with
   the default wiki (handled by the upstream image entrypoint) if it is empty.
-- **First-run setup via `/install.php`.** On the first visit, open
-  `https://<service-url>/install.php` to create the administrator account, set the
-  wiki title, and choose the ACL policy. This is written into `/storage`. **Remove or
-  block `install.php` afterwards** — anyone reaching it before you complete setup can
-  claim the admin account.
+- **First sign-in.** Sign in as `admin` with the password from the secret named by the
+  output `admin_password_secret`, and change it. `/install.php` is not needed: on a new
+  wiki the entrypoint runs DokuWiki's installer before the site is reachable. Everybody
+  may read, signed-in users may write, and visitors cannot register themselves. If the
+  administrator cannot be created, the container stops and is started again instead of
+  opening the site.
 - **All state is on `/storage`.** Losing or repointing the `gcs-dokuwiki<tenant-prefix>-data` bucket
   loses the wiki. Because the bucket is `force_destroy = true`, a module destroy
   deletes it — back up the bucket before tearing down if you need to keep content.
@@ -354,6 +358,7 @@ running resources.
 |---|---|
 | `service_name` | Cloud Run service name. |
 | `service_url` | Default `run.app` URL of the service. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 | `service_location` | Region the service runs in. |
 | `stage_services` | Stage-specific service URLs (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
@@ -382,10 +387,10 @@ running resources.
 |---|---|---|---|
 | `gcs-dokuwiki<tenant-prefix>-data` bucket | Never delete/repoint after first deploy | Critical | The bucket *is* the wiki — deleting or repointing it loses all pages, media, and users. `force_destroy = true` means a module destroy removes it; back it up first. |
 | `database_type` | `NONE` | Critical | Any other value fails the plan-time guard; if bypassed it provisions an unused Cloud SQL instance and cost. |
-| `install.php` after setup | Remove / block once admin exists | High | Anyone who reaches `/install.php` before you finish setup can claim the admin account. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the wiki. |
 | `execution_environment` | `gen2` | High | `gen1` cannot mount the gcsfuse `/storage` volume — the container has nowhere to persist wiki data. |
 | `max_instance_count` | Keep at `1` (the default) | High | Every instance mounts the same GCS FUSE bucket, which cannot provide the locking DokuWiki's `.lock` files assume — concurrent instances race page writes. Scale with `cpu_limit` / `memory_limit` instead. |
-| `ingress_settings` | `all` (or IAP) | High | Left public with sign-up/ACLs misconfigured, anyone can edit; lock down via ACLs in the wiki and/or IAP. |
+| `ingress_settings` | `all` (or IAP) | High | With the default, everybody can read the wiki; with ACLs misconfigured, anyone can edit. Lock down via ACLs in the wiki and/or IAP. |
 | `memory_limit` | `512Mi` | Medium | Below 256 MiB the PHP/Apache process can OOM under load. |
 | `min_instance_count` | N/A — hardcoded to `0` | Low | `dokuwiki.tf` always forces `min_instance_count = 0`; setting this variable to `1` has no effect. Scale-to-zero adds a few seconds of cold-start latency on the first request after idle. |
 | `application_version` | Pin a dated release | Low | `latest` resolves to a pinned tag at build time, but pinning explicitly makes upgrades deliberate. |

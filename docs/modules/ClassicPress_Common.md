@@ -116,7 +116,8 @@ pattern WordPress itself uses. The job is safe to re-run
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -226,11 +227,9 @@ layer, but built on top of its `config` output):
   cloud-sql-proxy sidecar listens on loopback, so `entrypoint.sh`'s TCP branch runs
   against `127.0.0.1:3306` instead.
 
-`php_memory_limit`, `upload_max_filesize`, and `post_max_size` are declared as
-variables and forwarded into the module call, but `ClassicPress_Common`'s
-`config.environment_variables` sets no corresponding `PHP_*` / upload-limit env var
-for the upstream image to read — they currently have no observed effect on the
-deployed container.
+`php_memory_limit`, `upload_max_filesize` and `post_max_size` reach the container as
+`PHP_MEMORY_LIMIT`, `UPLOAD_MAX_FILESIZE` and `POST_MAX_SIZE`; `entrypoint.sh` writes them into
+PHP's settings at every start.
 
 ---
 
@@ -282,3 +281,9 @@ platform guides: **[ClassicPress_GKE](ClassicPress_GKE.md)** and
 
 - [ClassicPress on Google Cloud Run](ClassicPress_CloudRun.md) — this configuration deployed on Cloud Run.
 - [ClassicPress on GKE Autopilot](ClassicPress_GKE.md) — this configuration deployed on GKE.
+
+## Setup password
+
+`scripts/setup-gate.php` runs before `wp-admin/install.php` and `wp-admin/setup-config.php` and asks for the password in the
+secret `…-setup-password` (variable `RAD_SETUP_PASSWORD`). Without that variable the pages stay closed. They always answer 200,
+because health checks use them. Apache attaches it to the file, so `.htaccess` and `.user.ini` cannot switch it off.

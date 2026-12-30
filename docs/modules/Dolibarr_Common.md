@@ -89,13 +89,13 @@ this layer. On the first deployment a one-shot job (`db-init`) runs using
    `caching_sha2_password` server-side cache), then signals the Cloud SQL Auth Proxy
    sidecar to shut down gracefully.
 
-The job is safe to re-run (`execute_on_apply = true`, `max_retries = 3`). There is
-**no separate migration job**: because `DOLI_INSTALL_AUTO = 1`, the Dolibarr image
-runs its own installer on first container start, creating the schema inside the
-(empty) database that `db-init` provisioned. Inspect the database directly with:
+The job is safe to re-run (`execute_on_apply = true`, `max_retries = 3`). A second job,
+`dolibarr-install`, then installs an empty database or upgrades an older one with
+Dolibarr's own tools, before the site is replaced. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -118,13 +118,13 @@ official PHP/Apache image) plus a wrapper entrypoint
   already non-empty at runtime. The entrypoint uses `${DB_HOST:-${DOLI_DB_HOST}}`
   precedence so the platform's real Cloud SQL host wins — otherwise Dolibarr would
   wait forever for a host named `mysql` and the startup probe would never pass.
-- **Hands off to the base image** — `exec docker-run.sh "$@"` runs the Dolibarr
-  auto-install/upgrade (`DOLI_INSTALL_AUTO = 1`) and then starts Apache
-  (`apache2-foreground`) on port 80.
+- **Hands off to the base image** — `exec docker-run.sh "$@"` writes
+  Dolibarr's settings file and starts Apache (`apache2-foreground`) on port 80. The
+  database is not touched here.
 
 The base tag is controlled by an **app-specific** build ARG `DOLIBARR_VERSION` (not
 the generic `APP_VERSION` the Foundation injects and would otherwise clobber);
-`application_version = "latest"` is mapped to a known-good pinned tag (`23.0.3`) at
+`application_version = "latest"` is mapped to a known-good pinned tag (`24.0.4`) at
 build time.
 
 ---
@@ -135,8 +135,8 @@ build time.
 and comes up correctly on first boot:
 
 - **`DOLI_DB_TYPE = "mysqli"`** — the MySQL driver Dolibarr uses.
-- **`DOLI_INSTALL_AUTO = "1"`** — run the installer automatically on first start,
-  creating the schema in the `db-init`-provisioned database.
+- **`PHP_INI_MEMORY_LIMIT`, `PHP_INI_UPLOAD_MAX_FILESIZE`, `PHP_INI_POST_MAX_SIZE`** —
+  from `php_memory_limit`, `upload_max_filesize` and `post_max_size`.
 - **`DOLI_INIT_DEMO = "0"`** — do not load demo data.
 - **`DOLI_PROD = "1"`** — production mode (verbose errors off).
 - **`DOLI_ADMIN_LOGIN`** — first-run super-admin username (default `admin`); the
@@ -157,12 +157,11 @@ counts forwarded from the variant.
 Dolibarr serves its login page at `/` (HTTP 200, no authentication) — there is no
 dedicated `/health` endpoint, so `/` doubles as the health path.
 
-- **Startup probe** — **TCP** on the container port (80) with a 30-second initial
-  delay and a 20-retry window, so the probe only needs the Apache listener to bind,
-  independent of the first-boot installer's progress.
+- **Startup probe** — **TCP** on the container port (80) every 3
+  seconds for up to 5 minutes, without an initial delay: a delay would be added to every
+  start, also after an idle period on Cloud Run.
 - **Liveness probe** — **HTTP** `GET /` with a 300-second initial delay, restarting
-  the container only if the login page stops responding. The generous initial delay
-  accommodates the auto-install on first boot.
+  the container only if the login page stops responding.
 
 ---
 
@@ -172,7 +171,7 @@ dedicated `/health` endpoint, so `/` doubles as the health path.
   `dolibarr-documents` and provisioned by the foundation, which also grants the
   workload service account access.
 - Dolibarr's uploaded documents, generated PDFs, and runtime data live under
-  `/var/lib/dolibarr`; the platform variants back that path with **NFS (Cloud
+  `/var/www/documents`; the platform variants back that path with **NFS (Cloud
   Filestore)** so the data survives container restarts and is shared across
   instances.
 

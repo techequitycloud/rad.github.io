@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -194,7 +194,8 @@ initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=speedtesttracker --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -211,6 +212,7 @@ deployment. When `enable_redis = true` is set, the shared layer injects
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the DB/schedule wiring in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -287,8 +289,10 @@ Monitoring, with optional uptime checks and alert policies.
   Tracker's unauthenticated JSON health endpoint. The startup probe is a TCP check
   on port 80. Allow a generous first-boot window: the liveness probe has a
   300-second initial delay to accommodate the automatic migrations.
-- **First-run setup.** Speedtest Tracker's web UI walks through account creation on
-  first visit — there is no seeded default admin account to change.
+- **First administrator.** Speedtest Tracker creates one administrator, `admin@example.com`. The
+  deployment replaces its publicly known password `password` with a generated one, kept in the
+  secret named by the output `admin_password_secret`. A password you chose yourself is never
+  changed.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -324,7 +328,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `speedtesttracker` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Speedtest Tracker` | Human-readable name shown in the Console. |
-| `description` | `Speedtest Tracker — automated internet speed test monitoring and history` | Service description. |
+| `description` | `Speedtest Tracker — automated internet speed test monitoring and history`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Service description. |
 | `application_version` | `latest` | `linuxserver/speedtest-tracker` image tag; pin (e.g. `version-v1.6.3`) in production. |
 | `speedtest_schedule` | `0 * * * *` | Cron expression for the automated speed test schedule. |
 | `prune_results_older_than` | `0` | Days after which old results are pruned; `0` disables pruning. |
@@ -373,7 +377,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -414,8 +418,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed — Speedtest Tracker requires MySQL 8.0 in this module. |
-| `db_name` | `speedtesttracker` | MySQL database name (tenant-prefixed). Immutable after first deploy. |
-| `db_user` | `speedtesttracker` | Application database user (tenant-prefixed). Password auto-generated in Secret Manager. |
+| `db_name` | `speedtesttracker` | MySQL database name (tenant-prefixed). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `speedtesttracker` | Application database user (tenant-prefixed). Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | DB password rotation. |
 
@@ -481,6 +485,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin@example.com. |
 
 ---
 
@@ -494,8 +499,8 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes all encrypted DB values permanently undecryptable. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `database_type` | `MYSQL_8_0` | Critical | Speedtest Tracker requires MySQL in this module; any other engine breaks startup. |
 | `cpu_always_allocated` / `min_instance_count` | `true` / `1` | Critical | Flipping either silently stops `SPEEDTEST_SCHEDULE` from ever firing — it will look deployed and healthy but never actually run a scheduled speed test. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 with an active `speedtest_schedule` risks duplicate speed tests firing on the same schedule tick (no cross-instance locking). |

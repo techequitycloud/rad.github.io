@@ -73,7 +73,8 @@ automatically on first startup — no separate schema-init job is needed.
 Inspect the databases directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 # List databases:
 \l
 # Inspect the Temporal schema:
@@ -96,9 +97,8 @@ on first boot:
   filtering. Both share a single PostgreSQL user for simplicity.
 - **Auto-generated names.** When `temporal_database_name` and
   `temporal_visibility_database_name` are left empty in `Temporal_GKE`, names are
-  derived from the deployment resource prefix using the `app<name><tenant><id>`
-  naming convention with hyphens replaced by underscores (required for valid
-  PostgreSQL identifiers). This avoids collisions when multiple Temporal deployments
+  derived from the deployment's `resource_prefix` (`<prefix>` and `<prefix>_visibility`),
+  with hyphens replaced by underscores (required for valid PostgreSQL identifiers). This avoids collisions when multiple Temporal deployments
   share a Cloud SQL instance.
 - **Direct private IP connection.** Temporal connects to Cloud SQL via the private IP
   — no Auth Proxy sidecar. TLS is required by Cloud SQL and is enabled in the server
@@ -125,14 +125,8 @@ Temporal when Elasticsearch is active.
 |---|---|
 | `schema-init.sh` | Uses `temporal-sql-tool` from `ghcr.io/temporalio/admin-tools` to initialise both schemas manually. Retained for use-cases where external schema management is preferred. Not wired into any `initialization_jobs` entry in the default deployment (`Temporal_GKE` sets `initialization_jobs = []`) — `temporalio/auto-setup` handles schema init automatically on first start. |
 
-`Temporal_GKE` (the platform module, not `Temporal_Common`) separately carries its
-own `scripts/temporal-db-init.sh`, which grants `CREATEDB` to the Temporal
-PostgreSQL role and pre-creates both databases as a bootstrapping aid for
-`temporal-sql-tool`. It is likewise **not currently wired into any Job** — with
-`initialization_jobs = []`, both the user and the two databases are instead
-created directly by `Temporal_Common`'s own `google_sql_user`/`google_sql_database`
-resources (§3), which need no `CREATEDB` grant since Terraform provisions them
-through the Cloud SQL Admin API rather than by connecting as the app role.
+`Temporal_GKE` sets `initialization_jobs = []`: the database user and both databases are
+created by `Temporal_Common`'s own `google_sql_user` and `google_sql_database` resources (§3).
 
 ---
 

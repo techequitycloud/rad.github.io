@@ -79,12 +79,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -120,7 +120,7 @@ Google Cloud services:
 | Compute | GKE Autopilot | Two Kubernetes workloads: the main Saleor API (uvicorn, 2 workers + co-located Celery worker/beat) and a separate prebuilt Dashboard; 2 vCPU / 3 GiB by default on the main pod |
 | Database | Cloud SQL for PostgreSQL 15 | Required — fixed by `Saleor_Common` regardless of `database_type` |
 | Object storage | Cloud Storage | A dedicated `media` bucket provisioned automatically |
-| Cache & broker | Redis (optional) | Backs `CACHE_URL`/`CELERY_BROKER_URL` for the co-located Celery worker |
+| Cache & broker | Redis | Backs `CACHE_URL`/`CELERY_BROKER_URL` for the co-located Celery worker |
 | Secrets | Secret Manager | Auto-generated `SECRET_KEY`, `RSA_PRIVATE_KEY`, `DJANGO_SUPERUSER_PASSWORD`; database password |
 | Ingress | Cloud Load Balancing | Module default `LoadBalancer`; **this project's live deployment currently runs `ClusterIP`** due to exhausted IP quota — see Notes below |
 
@@ -148,8 +148,8 @@ Google Cloud services:
   `ClusterIP`** — an operational choice made in `config/deploy.tfvars` because this
   project's external IP quota (`IN_USE_ADDRESSES`) was exhausted at deploy time, not
   a module design decision. Flip back once IP quota is available.
-- **Redis is optional and off by default** (`enable_redis = false`). When enabled
-  with `redis_host` left empty, falls back to the NFS server VM's IP.
+- **Redis is on by default** (`enable_redis = true`): the worker needs its queue. With `redis_host` empty the
+  Redis on the tenant's file server is used.
 - **Health probes target `/health/`**, unauthenticated, confirmed 200 both locally
   and live.
 
@@ -195,7 +195,8 @@ On first deploy, `db-init` creates the application database and role, then
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -208,6 +209,17 @@ A dedicated **Cloud Storage** `media` bucket is provisioned automatically for
 Saleor's uploaded product/media assets. The workload service account is granted
 access. Additional buckets can be declared via `storage_buckets`.
 
+Visitors get uploaded files (product pictures, file uploads) from the site itself, at `<site>/media/...`.
+The bucket stays private: its own address answers 403, and it cannot be listed. Files come as downloads
+with their type fixed, so an uploaded HTML or SVG file cannot run as a page of the site. Digital products
+are not served there; Saleor hands them out through links that expire.
+
+The site is told its own address (`PUBLIC_URL`) at start, and debug mode is off (`DEBUG = False`). With
+debug mode off, Saleor accepts links in mails (password reset, account confirmation) only to hosts named
+in `ALLOWED_CLIENT_HOSTS`; by default these are the site and the dashboard. A shop front on its own
+domain must be added there through `environment_variables`, and on GKE also the dashboard's public
+address.
+
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash
@@ -219,14 +231,19 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### D. Redis (cache & Celery broker)
 
-Redis is **disabled by default**. When `enable_redis = true` is set and `redis_host`
-is left empty, the NFS server VM's IP is used as the Redis endpoint (requires
-`enable_nfs = true`). The cloud entrypoint composes `CACHE_URL` (Redis DB `/0`) and
-`CELERY_BROKER_URL` (Redis DB `/1`) from `REDIS_HOST`/`REDIS_PORT`.
+Redis is **on by default**. Saleor's worker takes its work (mails, webhooks, scheduled work) from a queue
+in Redis; without Redis that work never runs. With `redis_host` empty the site uses the Redis on the
+tenant's file server and gets databases of its own there: the cache in the first, the queue in the next.
+With a Redis of your own (`redis_host` set) it uses databases 0 and 1. `CACHE_URL` or
+`CELERY_BROKER_URL` in `environment_variables` win over both.
+
+A site installed before this default gets its queue at the next update; the worker then starts working.
+Work that was due before is not made up.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the composed URLs from the running pod's env:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'CACHE_URL|CELERY_BROKER_URL'
@@ -374,7 +391,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | **This deployment currently overrides to `ClusterIP` in `deploy.tfvars`** due to exhausted IP quota — see Overview. |
 | `workload_type` | `Deployment` (implied by `null`) | Saleor deploys as a `Deployment`; `StatefulSet` is not used. |
 | `session_affinity` | `ClientIP` | Sticky routing. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Seconds to wait after SIGTERM before SIGKILL — gives the Celery worker time to finish in-flight tasks. |
 
 ### Group 8 — Custom SQL Scripts
@@ -395,7 +412,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Declared but not used by Saleor's own storage path — media is served from the `media` GCS bucket. Also the source of the Redis NFS-IP fallback when `enable_redis = true` and `redis_host = ""`. |
-| `enable_redis` | `false` | Enables Saleor's cache/broker over Redis. |
+| `enable_redis` | `true` | Saleor's cache and the worker's queue. Off: background work (mails, webhooks) never runs. |
 | `redis_host` | `""` | Falls back to the NFS server IP when `enable_nfs = true`. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -460,6 +477,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 The Dashboard workload's own URL is surfaced back into the main API's environment
 as `SALEOR_DASHBOARD_URL` rather than as a top-level Terraform output.

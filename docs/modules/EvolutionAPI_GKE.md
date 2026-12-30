@@ -81,7 +81,7 @@ If Evolution API runs in **a project RAD manages for you**, you have an option b
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$423 a month of keeping it running.** Deploy Evolution API, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -139,6 +139,15 @@ together a focused set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 6, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume you have run
@@ -158,7 +167,7 @@ pods actually request. The workload runs as a single replica by design.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -179,8 +188,8 @@ container boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=evolution --database=evolution --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database (`evolution`), user (`evolution`), and the Secret Manager
@@ -213,6 +222,7 @@ endpoint; the container entrypoint assembles the URI at runtime.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the cache URI is injected into the running pod:
@@ -246,7 +256,7 @@ be enabled, and a static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -288,6 +298,10 @@ available.
   memory and are not shared across replicas. `min_instance_count = 1` keeps one
   running; `max_instance_count = 1` prevents fragmenting live connections. Do not
   scale out. `ClientIP` session affinity keeps each client pinned to the pod.
+- **WhatsApp Web version.** The module leaves `CONFIG_SESSION_PHONE_VERSION` empty, so Evolution API asks for the
+  current WhatsApp Web version at each connection. The image itself names a version of its release day, which
+  WhatsApp no longer accepts: no QR code was made. Set the variable in `environment_variables` only if you need
+  one exact version. The service needs access to the internet for this.
 - **Webhook / QR callback URL.** The entrypoint defaults `SERVER_URL` to the injected
   service URL. After the LoadBalancer external IP is assigned, set `SERVER_URL` (via
   `environment_variables`) to the external URL so QR-code and webhook callbacks use a
@@ -428,7 +442,7 @@ locate and explore the running resources.
 | `AUTHENTICATION_API_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every already-provisioned WhatsApp instance unreachable and returns `401` to all clients holding the old key. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all message history. |
 | `max_instance_count` | `1` | Critical | Scaling out fragments in-memory WhatsApp socket sessions across pods, breaking live connections and duplicating webhook deliveries. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it breaks the DB connection. |
 | `enable_redis` | `true` | High | Disabling drops Evolution API's instance/message cache; the app is configured to expect it (`CACHE_REDIS_ENABLED = true`). |

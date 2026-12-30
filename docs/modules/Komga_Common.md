@@ -23,8 +23,8 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Area | Provided by Komga_Common | Where it surfaces |
 |---|---|---|
-| Authentication | **No generated secrets** — the admin account is created through Komga's first-run setup wizard at `/` | Komga web UI on first access |
-| Container image | The official prebuilt `gotson/komga` image, deployed directly (no build step) | `container_image` output of the platform deployment |
+| Authentication | Generates the password of the first administrator (`admin_email`) and creates that user before a new site is reachable | `admin_password_secret` output |
+| Container image | A thin image built with Cloud Build on top of the official `gotson/komga` | `container_image` output of the platform deployment |
 | Database engine | **None** — Komga uses an embedded SQLite database (`database.sqlite`, WAL mode) under `/config` (`database_type = "NONE"`) | §Database in the platform guides |
 | Database bootstrap | **None** — there is no `db-init` job; Komga manages its own storage and schema (Flyway migrations run automatically on boot) | n/a |
 | Object storage | Declares the **Cloud Storage** `storage` bucket that backs `/config` on Cloud Run (and on GKE when the block PVC is disabled) | `storage_buckets` output |
@@ -35,21 +35,22 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 ## 2. Secrets in Secret Manager
 
-Komga has **no injectable service secret**. Unlike database-backed applications, it
-does not require an operator-supplied encryption key, admin token, or JWT signing
-secret to be created ahead of time — the administrator account is created
-interactively through the **first-run setup wizard** the first time you open the
-web UI at `/`, and there is no API/CLI path to seed this non-interactively.
+The one generated secret is the password of the first administrator. The wrappers' variable
+`admin_email` (default `admin@example.com`) sets that user's sign-in email. On a new site, the
+image's entrypoint starts Komga on localhost only, creates the administrator, and then opens the
+site. Komga needs no operator-supplied encryption key, admin token, or JWT signing secret.
 
-As a result both of the Common layer's secret outputs are empty:
+The secret is read only while the site has no user: an existing site keeps its accounts, and a
+password changed in Komga is not written back. With `container_image_source = "prebuilt"` the
+official image runs unchanged and does not use the secret.
 
-- `secret_ids` — `{}` (forwarded to the foundation as `module_secret_env_vars`)
-- `secret_values` — `{}` (forwarded as the explicit secret-value map)
+The password is forwarded as `RAD_ADMIN_PASSWORD` through two outputs:
 
-They are kept as outputs purely so the CloudRun/GKE wrappers can wire them uniformly
-alongside apps that *do* have generated secrets. There is nothing to retrieve from
-Secret Manager for a stock Komga deployment; any secrets you add manually via the
-platform's `secret_environment_variables` input are the only entries you will find:
+- `secret_ids` (forwarded to the foundation as `module_secret_env_vars`)
+- `secret_values` (forwarded as the explicit secret-value map)
+
+Secrets you add yourself via the platform's `secret_environment_variables` input are listed
+next to it:
 
 ```bash
 # List secrets for this deployment (names include the resource prefix):
@@ -87,19 +88,15 @@ If you need custom data-loading or migration tasks, you can supply your own
 
 ## 4. Container image
 
-Komga ships a **genuinely prebuilt, multi-arch image** (`gotson/komga`) — confirmed
-via local `docker pull` + `docker inspect` (Entrypoint: `java -jar application.jar
---spring.config.additional-location=file:/config/`). No custom Dockerfile or Cloud
-Build step is used:
+Komga ships a multi-arch image (`gotson/komga`). This module builds a thin image on top of it:
 
-- **`image_source = "prebuilt"`** — the foundation deploys `gotson/komga:<version>`
-  directly.
-- **`enable_image_mirroring = true`** by default still mirrors the image into
-  Artifact Registry via a digest-aware copy (`mirror-image.sh`), avoiding Docker Hub
-  rate limits — this is a copy, not a rebuild.
-- **`application_version`** is passed straight through as the image tag (e.g.
-  `"latest"`, `"1.25.0"`) — no app-specific build ARG is needed, unlike modules
-  that wrap an image via a thin custom-build Dockerfile.
+- **`image_source = "custom"`** — Cloud Build runs `scripts/Dockerfile`
+  (`FROM gotson/komga:<version>`), which only adds the entrypoint that creates the
+  administrator before a new site is reachable.
+- **`container_image_source = "prebuilt"`** in the wrapper deploys the official image
+  unchanged. A new site then has no administrator until the first visitor creates one.
+- **`application_version`** is passed as the build argument `KOMGA_VERSION` and used as the
+  image tag (e.g. `"latest"`, `"1.25.0"`).
 
 ---
 
@@ -119,8 +116,7 @@ boot and write its state to the persistent volume:
   Eclipse Temurin JVM via local container testing (`Picked up
   JAVA_TOOL_OPTIONS`).
 - **No telemetry, queue, or execution-mode settings** — there is nothing further
-  to configure at boot; the rest of setup (admin account, libraries) happens
-  through the web UI's first-run wizard.
+  to configure at boot; the administrator adds the libraries in the web UI.
 
 Platform-specific mounting of `/config`:
 
@@ -152,7 +148,7 @@ testing. **Do not** use `/api/v1/actuator/health` — the versioned API prefix i
 auth-gated and returns `401 Unauthorized` even when the app is healthy.
 
 - **Startup probe** — `initial_delay = 15s`, `timeout = 5s`, `period = 10s`,
-  `failure_threshold = 10`.
+  `failure_threshold = 55`.
 - **Liveness probe** — `initial_delay = 30s`, `timeout = 5s`, `period = 30s`,
   `failure_threshold = 3`.
 

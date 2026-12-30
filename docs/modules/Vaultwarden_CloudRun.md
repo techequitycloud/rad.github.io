@@ -78,11 +78,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Vaultwarden and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Vaultwarden and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -124,7 +124,7 @@ together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | Cloud Run v2 | Rust binary service, 1 vCPU / 512 Mi by default, request-based autoscaling |
+| Compute | Cloud Run v2 | Rust binary service, 1 vCPU / 512 Mi by default, one instance by default (`max_instance_count = 1`) |
 | Database | Cloud SQL for PostgreSQL 15 (default) or MySQL 8.0 | Configurable engine; the init job adjusts automatically |
 | Object storage | Cloud Storage | A dedicated `vaultwarden-attachments` bucket |
 | Secrets | Secret Manager | Database password; Vaultwarden manages its own admin token internally |
@@ -136,8 +136,8 @@ together a focused set of Google Cloud services:
   anonymous account creation. Enable only during initial admin setup, then disable.
 - **No admin token is auto-generated.** The `/admin` panel is disabled unless you
   provide `ADMIN_TOKEN` in `environment_variables`. This is the secure default.
-- **`domain` must be set for WebAuthn and TOTP.** Without the full public URL, 2FA
-  QR codes link to `localhost` and organisation invitation emails contain broken links.
+- **The site's own address is used unless you set `domain`.** Passkeys, TOTP QR codes and the links
+  in invitations depend on it. Set `domain` when people reach the site under another name.
 - **Health probes target `/alive`**, Vaultwarden's dedicated lightweight health
   endpoint. Vaultwarden starts in seconds; the startup probe uses a 30 s initial delay.
 - **`cpu_limit` must be at least `1000m`.** Cloud Run gen2 with always-allocated CPU
@@ -157,7 +157,9 @@ reported in the deployment [Outputs](#5-outputs).
 ### A. Cloud Run — the Vaultwarden service
 
 Vaultwarden runs as a Cloud Run v2 service that autoscales by request load between the
-minimum and maximum instance counts. Each deployment creates an immutable revision;
+minimum and maximum instance counts. Both default to 1, so one instance runs: every
+container runs Vaultwarden's job scheduler, and with more than one timed jobs such as
+reminder mails run once per container. Raise `max_instance_count` only if you accept that. Each deployment creates an immutable revision;
 traffic can be split across revisions for safe rollouts.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs, and
@@ -185,7 +187,8 @@ database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -270,6 +273,10 @@ Monitoring, with optional uptime checks (targeting `/alive`) and alert policies.
   recovery codes, and emergency-access emails. Configure `SMTP_HOST`, `SMTP_PORT`,
   `SMTP_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD` (via `secret_environment_variables`)
   as a complete set — partial SMTP configuration causes silent delivery failures.
+  Without `SMTP_HOST` Vaultwarden runs without mail, and `SMTP_FROM` is ignored.
+- **Inviting people without a mail server.** Sign-ups can stay closed. Invite the person's address in
+  your organisation (**Admin Console → Members**) and tell them yourself: they open the site, choose
+  **Create account** with that address, and you then confirm them in the member list.
 
 ---
 
@@ -301,8 +308,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `vaultwarden` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Vaultwarden Password Manager` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `1.32.7` | Vaultwarden image version tag. |
-| `domain` | `""` | **Full public URL** (e.g. `https://vault.example.com`). Required for WebAuthn, TOTP QR codes, org invites, and attachment links. |
+| `application_version` | `1.38.0` | Vaultwarden image version tag. |
+| `domain` | `""` | **Full public URL** (e.g. `https://vault.example.com`). Used for WebAuthn, TOTP QR codes, invitations and attachment links. Empty: the site's own address. |
 | `signups_allowed` | `false` | Allow new user self-registration. Enable only during initial setup; disable immediately after creating admin accounts. |
 | `web_vault_enabled` | `true` | Serve the Vaultwarden web UI. Disable for API-only access via native clients. |
 
@@ -315,7 +322,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `1000m` | CPU per instance. Minimum `1000m` enforced by validation (Cloud Run gen2 requirement). |
 | `memory_limit` | `512Mi` | Memory per instance. Vaultwarden is very lightweight at rest. |
 | `min_instance_count` | `1` | Minimum instances. Keep ≥ 1 to avoid cold-start vault unavailability. |
-| `max_instance_count` | `3` | Maximum instances (cost ceiling). |
+| `max_instance_count` | `1` | Maximum instances (cost ceiling). Default 1: every container runs Vaultwarden's job scheduler; more than one runs timed jobs such as reminder mails once per container. |
 | `container_port` | `80` | Vaultwarden's Rocket HTTP port. Must match `ROCKET_PORT`. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for Unix socket connections. Required. |
 | `execution_environment` | `gen2` | Gen2 is required for Unix socket support. Do not change. |
@@ -348,7 +355,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `30` | Retention; 30-day default reflects vault recovery importance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -388,9 +395,9 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | `POSTGRES_15` (default) or `MYSQL_8_0`. The init job image is selected automatically. |
-| `db_name` | `vaultwarden` | Database name. Immutable after first deploy. |
-| `db_user` | `vaultwarden` | Application user. Immutable after first deploy. |
+| `database_type` | `POSTGRES_15` | `POSTGRES_15` (default) or `MYSQL_8_0`. The init job image is selected automatically. With MySQL, Vaultwarden connects to the private IP address of the database, not through the socket. |
+| `db_name` | `vaultwarden` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `vaultwarden` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names under which connection details are injected. |
@@ -467,9 +474,9 @@ running resources.
 |---|---|---|---|
 | `signups_allowed` | `false` | Critical | Any internet user can self-register on the vault while `true`. Disable immediately after creating admin accounts. |
 | `enable_cloudsql_volume` | `true` | Critical | Vaultwarden connects to Cloud SQL via Unix socket; disabling causes all database connections to fail at startup. |
-| `db_name` / `db_user` | set once | Critical | Changing after first deploy causes Vaultwarden to connect to an empty database; all credentials appear lost. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `domain` | full `https://` URL | High | Without it, TOTP QR codes link to `localhost`, org invite emails contain broken links, and attachment URLs are invalid. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `domain` | your own address, or empty | High | Empty means the site's own address. A name that does not lead to the site breaks passkeys, invitation links and attachment links. |
 | `database_type` | set once | High | Changing after first deploy causes Vaultwarden to see an empty database; all credentials appear lost. |
 | `cpu_limit` | `1000m` or more | High | Cloud Run gen2 with always-allocated CPU rejects values below `1000m` at deploy time. |
 | `container_port` | `80` | High | Must match `ROCKET_PORT`; a mismatch means Cloud Run health checks fail and all requests time out. |

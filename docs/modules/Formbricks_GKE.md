@@ -70,11 +70,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Formbricks and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Formbricks and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -127,7 +128,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | VPC Service Controls | Identical to `App_GKE`; see [Group 4d: VPC Service Controls](#group-4d-vpc-service-controls). |
 | Initialization Jobs | `db-init` PostgreSQL job supplied automatically by `Formbricks Common`; see [Group 8: Jobs & Scheduled Tasks](#group-8-jobs--scheduled-tasks). |
 | Storage — NFS | `enable_nfs` defaults to `true`; see [Group 9: Storage & Filesystem — NFS](#group-9-storage--filesystem--nfs). |
-| Storage — GCS | `uploads` GCS bucket provisioned automatically; see [Group 10: Storage & Filesystem — GCS](#group-10-storage--filesystem--gcs). |
+| Storage — GCS | `uploads` GCS bucket with `enable_s3_storage = true`; see [Group 10: Storage & Filesystem — GCS](#group-10-storage--filesystem--gcs). |
 | Database Configuration | PostgreSQL 15 required; see [Group 11: Database Configuration](#group-11-database-configuration). |
 | Backup Schedule & Retention | Identical to `App_GKE`. |
 | Observability & Health Checks | `/api/v2/health` endpoint; see [Group 13: Observability & Health](#group-13-observability--health). |
@@ -143,7 +144,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Topology Spread Constraints | Identical to `App_GKE`. |
 | Auto Password Rotation | See [Group 11: Database Configuration](#group-11-database-configuration). |
 | Redis Cache | `enable_redis` defaults to `true`; see [Group 12: Redis Cache](#group-12-redis-cache). |
-| Backup Import | Exposes `backup_uri` and `backup_file`. |
+| Backup Import | `backup_file` names the file in the backups bucket. |
 | StatefulSet Configuration | See [Group 15: Stateful Workloads](#group-15-stateful-workloads). |
 
 ---
@@ -154,7 +155,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 
 1. **PostgreSQL 15 is required.** Formbricks is built on Prisma ORM targeting PostgreSQL. The `database_type` default is `"POSTGRES_15"`.
 2. **Application secrets are auto-generated.** `Formbricks Common` creates `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, `HUB_API_KEY`, `CUBEJS_API_SECRET`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` in Secret Manager on first deployment. These are injected into the pod as secret environment variables via the Secrets Store CSI Driver.
-3. **An `uploads` GCS bucket is provisioned automatically.** `Formbricks Common` provides an `uploads` bucket that Formbricks uses via GCS's S3-compatible XML API. HMAC credentials in Secret Manager authenticate the connection. You do not need to define it in `storage_buckets`.
+3. **File uploads are off by default.** File uploads (pictures, logos, answers with a file) are off by default. Set `enable_s3_storage = true` to switch them on: the module then creates an `uploads` bucket and an access key (HMAC) for it. Some organisations forbid such keys (`iam.disableServiceAccountKeyCreation`); the deployment then fails. While it is off, Formbricks shows "File storage not set up".
 4. **A `db-init` job runs on first deployment.** `Formbricks Common` supplies a default `db-init` Kubernetes Job that initialises the PostgreSQL schema and creates the application user. Prisma migrations then run automatically when the Formbricks container starts.
 5. **Resource defaults are sized for Formbricks.** The default `cpu_limit` (2 vCPU) and `memory_limit` (2 Gi) reflect Formbricks's Next.js runtime and Prisma connection pool requirements.
 6. **Redis caching is enabled by default.** Formbricks uses Redis for API response caching and rate limiting. Mandatory for safe horizontal scaling.
@@ -176,9 +177,9 @@ Platform/UI metadata read by the RAD platform for the catalogue listing, depende
 | `module_services` | `["GKE Autopilot", "Cloud SQL (PostgreSQL 15)", ...]` | GCP services shown in the platform UI. |
 | `credit_cost` | `110` | Platform credits consumed per deployment. |
 | `require_credit_purchases` | `false` | When `true`, the module fee can be paid only from purchased credits (subscription or top-up), not from free awarded or event credits. |
-| `enable_purge` | `true` | Permit full resource deletion on destroy. |
+| `enable_purge` | `true` | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
 | `public_access` | `true` | List this module in the public catalogue. |
-| `require_services_gcp_module` | `true` | Fail at plan time if no `Services_GCP`-managed VPC is detected. Set `false` for standalone deployment with inline prerequisites. |
+| `require_services_gcp_module` | `true` | Has no effect in this module: it is not passed on. The plan always fails if no `Services_GCP`-managed VPC is found in the project. |
 | `shared_users` | `[]` | Users granted access regardless of `public_access`. |
 | `technical_support_users` | `[]` | Users the platform routes support requests to. |
 | `resource_creator_identity` | `"rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com"` | Service account Terraform uses to create resources. |
@@ -206,6 +207,12 @@ Identical to `App_GKE`.
 
 ## Group 2: Application Identity
 
+**The first account is created before the site is public.** On a site without any account, the start
+script creates `admin_email` (default `admin@example.com`), with
+the generated password from the Secret Manager secret ending in `-admin-password`. Change it after the
+first sign-in. At the first sign-in Formbricks asks this person to name the organisation; a new site has none, and surveys and API keys need one. After that, Formbricks accepts only invited people. If the accounts cannot be read,
+nothing is changed and the site does not start.
+
 **Formbricks-specific defaults:**
 
 | Variable | Formbricks GKE Default | App GKE Default | Notes |
@@ -213,7 +220,7 @@ Identical to `App_GKE`.
 | `application_name` | `"formbricks"` | `"gkeapp"` | Used as the base name for all GCP and Kubernetes resources. **Do not change after deployment.** |
 | `application_display_name` | `"Formbricks Surveys"` | `"App GKE Application"` | Shown in dashboards and the platform UI. Can be changed freely. |
 | `application_description` | `"Formbricks Surveys on GKE Autopilot"` | `"App GKE Custom Application"` | Descriptive label. Not forwarded to `App_GKE` — the `description` variable controls this. |
-| `application_version` | `"latest"` | `"1.0.0"` | The Formbricks release tag to build and deploy. Set to a specific version for production (e.g., `"v2.3.0"`). |
+| `application_version` | `"5.4.11"` | `"5.4.11"` | The Formbricks release to build and deploy. 6.0 and later are not supported yet, because they need an extra service (SpiceDB). |
 | `description` | `"Formbricks - Open Source Survey and Experience Management"` | — | Passed to `Formbricks Common` as the db-init job description. |
 | `webapp_url` | `""` | — | Public URL of the Formbricks instance. Leave empty on first deploy; update after the external IP is known. |
 
@@ -232,7 +239,7 @@ Identical to `App_GKE`.
 | `max_instance_count` | `3` | `3` | HPA maxReplicas. Increase for higher-traffic survey campaigns. |
 | `container_image_source` | `"custom"` | `"custom"` | `Formbricks Common` supplies a Dockerfile-based build. Set to `"prebuilt"` to deploy the upstream `ghcr.io/formbricks/formbricks` image directly. |
 | `enable_cloudsql_volume` | `true` | `true` | The Cloud SQL Auth Proxy sidecar provides the PostgreSQL endpoint in GKE (Cloud Run uses the native Cloud SQL volume — a Unix socket under `/cloudsql`). |
-| `enable_image_mirroring` | `true` | varies | Mirrors the Formbricks image from `ghcr.io` to Artifact Registry to avoid rate limits and ensure pull reliability. |
+| `enable_image_mirroring` | `true` | varies | Mirrors the Formbricks image from `ghcr.io` to Artifact Registry to avoid rate limits and ensure pull reliability. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 | `session_affinity` | `"ClientIP"` | varies | Required for consistent authentication state across Formbricks admin sessions. See note below. |
 
 **`session_affinity` note:** Formbricks's Next.js server handles session state in-process (with Redis as external backing store). Without `ClientIP` session affinity, admin panel requests can route to different pods that have not yet synchronised their in-memory session cache, causing intermittent authentication failures. Keep `"ClientIP"` for all Formbricks GKE deployments.
@@ -277,12 +284,12 @@ The following networking variables are available in `Formbricks GKE`:
 | `iap_authorized_groups` | `[]` | Google Groups granted IAP access. |
 | `iap_oauth_client_id` | `""` | OAuth client ID for IAP. Required when `enable_iap = true`. |
 | `iap_oauth_client_secret` | `""` | OAuth client secret for IAP. Required when `enable_iap = true`. |
-| `iap_support_email` | `""` | Support email shown on the Google OAuth consent screen. |
+| `iap_support_email` | `""` | Support email shown on the Google OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
 | `enable_custom_domain` | `true` | Configures Kubernetes Gateway API for custom domain routing with managed SSL certificates. |
 | `application_domains` | `[]` | Custom domain names (e.g., `["surveys.example.com"]`). When `enable_custom_domain = true` and this is empty, a nip.io domain is used for testing. |
 | `reserve_static_ip` | `true` | Reserves a Global Static IP for the load balancer. Recommended for production. |
 | `static_ip_name` | `""` | Name for the reserved IP. Auto-generated if blank. |
-| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `enable_cloud_armor` | `false` | Enables a Cloud Armor WAF security policy. |
 | `admin_ip_ranges` | `[]` | Admin CIDR ranges permitted through Cloud Armor. |
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Name of the Cloud Armor security policy to attach. |
@@ -391,10 +398,13 @@ The remaining secrets variables (`secret_rotation_period`, `secret_propagation_d
 | Variable | Default | Description |
 |---|---|---|
 | `enable_backup_import` | `false` | When `true`, runs a one-time import job during deployment. |
-| `backup_source` | `"gcs"` | `"gcs"` imports from a Cloud Storage URI; `"gdrive"` imports from a Google Drive file ID. |
-| `backup_uri` | `""` | Full GCS URI (e.g., `"gs://my-bucket/formbricks.sql"`) or Google Drive file ID. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 | `backup_file` | `"backup.sql"` | Filename of a backup already placed in the module-managed backups bucket. |
 | `backup_format` | `"sql"` | Format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_KEY`: the two-factor secrets of the users and the credentials of the integrations saved in Formbricks. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -420,7 +430,7 @@ When `initialization_jobs` is left as the default empty list, `Formbricks Common
 
 Prisma migrations then run automatically when the Formbricks container starts — the `db-init` job only ensures the database and user exist beforehand.
 
-Override `initialization_jobs` with a non-empty list to replace this default with custom jobs. Each custom job must specify at least one of `command`, `args`, or `script_path`.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. Each custom job must specify at least one of `command`, `args`, or `script_path`.
 
 `additional_services` (default `[]`) deploys extra companion GKE services alongside Formbricks — not used by the default configuration, available for advanced customization.
 
@@ -434,21 +444,21 @@ Override `initialization_jobs` with a non-empty list to replace this default wit
 
 | Variable | Default | Notes |
 |---|---|---|
-| `enable_nfs` | `true` | NFS storage is enabled by default. Formbricks stores shared file uploads, cached assets, and session data on the NFS volume so all pod replicas access the same filesystem. |
+| `enable_nfs` | `true` | NFS storage is enabled by default. Formbricks keeps no files on it; uploads go to the `uploads` bucket. |
 | `nfs_mount_path` | `"/mnt/nfs"` | The path where the NFS volume is mounted inside the Formbricks container. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM. Leave empty to auto-discover. |
-| `nfs_instance_base_name` | `"app-nfs"` | Base name for an inline NFS GCE VM when none exists. |
+| `nfs_instance_base_name` | `"app-nfs"` | Base name for an inline NFS GCE VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `nfs_volume_name` | `"nfs-data-volume"` | Kubernetes volume name for the NFS mount. Declared for convention parity; not forwarded, so setting it has no effect here. |
 
 ---
 
 ## Group 10: Storage & Filesystem — GCS
 
-`Formbricks Common` automatically provisions an `uploads` GCS bucket in addition to any buckets defined in `storage_buckets`. This bucket is used by Formbricks for S3-compatible file storage — survey response attachments, uploaded images, and custom assets are stored here via GCS's XML API with HMAC credentials.
+File uploads (pictures, logos, answers with a file) are off by default. Set `enable_s3_storage = true` to switch them on: the module then creates an `uploads` bucket and an access key (HMAC) for it. Some organisations forbid such keys (`iam.disableServiceAccountKeyCreation`); the deployment then fails. While it is off, Formbricks shows "File storage not set up".
 
 | Bucket | `name_suffix` | Purpose |
 |---|---|---|
-| Auto-provisioned | `uploads` | Formbricks file uploads via S3-compatible GCS XML API |
+| With `enable_s3_storage = true` | `uploads` | Formbricks file uploads via S3-compatible GCS XML API |
 
 The `create_cloud_storage`, `storage_buckets`, `gcs_volumes`, `manage_storage_kms_iam`, `enable_artifact_registry_cmek`, `max_images_to_retain` (default `7`), `delete_untagged_images` (default `true`), and `image_retention_days` (default `30`) variables behave identically to `App_GKE` — the last three govern Artifact Registry image cleanup for the inline-created repository.
 
@@ -461,12 +471,12 @@ The `create_cloud_storage`, `storage_buckets`, `gcs_volumes`, `manage_storage_km
 | Variable | Formbricks GKE Default | App GKE Default | Notes |
 |---|---|---|---|
 | `database_type` | `"POSTGRES_15"` | `"POSTGRES"` | Formbricks requires PostgreSQL. Do not change to MySQL or SQL Server — Prisma ORM in this module targets PostgreSQL. |
-| `db_name` | `"formbricks"` | — | Shorthand for the Formbricks database name. **Do not change after first deployment.** |
-| `db_user` | `"formbricks"` | — | Shorthand for the Formbricks database user. **Do not change after first deployment.** |
+| `db_name` | `"formbricks"` | — | Shorthand for the Formbricks database name.ment.** Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"formbricks"` | — | Shorthand for the Formbricks database user.ment.** Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_database_name` | `"formbricksdb"` | `"gkeappdb"` | The `App_GKE` level variable for the database name. This is effectively overridden by `db_name` in `Formbricks Common` — use `db_name` for Formbricks. |
 | `application_database_user` | `"formbricksuser"` | `"gkeappuser"` | The `App_GKE` level variable for the database user. Use `db_user` for Formbricks. |
 | `enable_postgres_extensions` | `true` | `false` | PostgreSQL extensions are enabled by default for Formbricks. |
-| `postgres_extensions` | `["vector", "uuid-ossp"]` | `[]` | `vector` (pgvector) is required by Formbricks's Prisma schema (embeddings/AI features) — without it, `prisma db push` fails with a permission error since the app DB user can't `CREATE EXTENSION`. `uuid-ossp` supports UUID generation. |
+| `postgres_extensions` | `["vector", "uuid-ossp"]` | `[]` | `vector` (pgvector) is required by Formbricks's Prisma schema (embeddings/AI features) — the setup job adds it as well, because the app's own user can't `CREATE EXTENSION`. `uuid-ossp` supports UUID generation. |
 | `enable_mysql_plugins` | `false` | `false` | N/A — Formbricks requires PostgreSQL. Forwarded to `App_GKE` but has no effect while `database_type` stays `POSTGRES_15`. |
 | `mysql_plugins` | `[]` | `[]` | N/A — Formbricks requires PostgreSQL. |
 
@@ -612,6 +622,7 @@ When `stateful_pvc_enabled = true`, the module automatically uses a `StatefulSet
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
 | `kubernetes_ready` | `true` when the GKE cluster endpoint is reachable and all Kubernetes resources are deployed. `false` on the first apply of a new inline cluster — re-run apply to complete the deployment. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -648,7 +659,7 @@ After deployment, use the GCP Console to observe and operate the Formbricks GKE 
 - The **Operations** tab logs the `db-init` job's database and user creation.
 
 **Cloud Storage:**
-- Navigate to **Cloud Storage → Buckets** and find the `uploads` bucket.
+- With `enable_s3_storage = true`: navigate to **Cloud Storage → Buckets** and find the `uploads` bucket.
 - Survey file attachments uploaded by respondents are stored as objects here.
 - The **Permissions** tab confirms the HMAC service account has `roles/storage.objectAdmin`.
 
@@ -660,7 +671,7 @@ After deployment, use the GCP Console to observe and operate the Formbricks GKE 
 
 ## Exploring with gcloud
 
-The following commands are useful for day-to-day operations. Replace `PROJECT_ID`, `REGION`, `CLUSTER_NAME`, and `NAMESPACE` with your values.
+The following commands are useful for day-to-day operations. Replace `PROJECT_ID`, `REGION`, `CLUSTER_NAME`, `NAMESPACE`, `SERVICE_NAME` and `RESOURCE_PREFIX` with your values (see [App_GKE](App_GKE.md#finding-your-sites-names)).
 
 **Get cluster credentials and set the namespace context:**
 ```bash
@@ -689,7 +700,7 @@ kubectl logs -n NAMESPACE -l app=formbricks --follow --tail=100
 **Check the HPA status and scaling history:**
 ```bash
 kubectl get hpa -n NAMESPACE
-kubectl describe hpa formbricks -n NAMESPACE
+kubectl describe hpa SERVICE_NAME -n NAMESPACE
 ```
 
 **Confirm all Formbricks secrets are mounted in the pod:**
@@ -708,7 +719,7 @@ gcloud secrets list \
 **View the latest version of a secret (metadata only):**
 ```bash
 gcloud secrets versions describe latest \
-  --secret=formbricks-nextauth-secret \
+  --secret=secret-RESOURCE_PREFIX-formbricks-nextauth-secret \
   --project=PROJECT_ID
 ```
 
@@ -726,7 +737,7 @@ gcloud sql databases list \
 **Check the GKE Ingress / Gateway external IP:**
 ```bash
 kubectl get gateway -n NAMESPACE
-kubectl get svc -n NAMESPACE formbricks
+kubectl get svc -n NAMESPACE SERVICE_NAME
 ```
 
 **Check the Formbricks uploads GCS bucket:**
@@ -752,12 +763,15 @@ gcloud redis instances list \
   --format="table(name,host,port,state,memorySizeGb,authEnabled)"
 ```
 
-**Manually trigger the db-init job:**
+**Run the db-init job again:**
+
+The job is a finished `Job`, not a CronJob, so make a copy of it under a new name (needs `jq`):
 ```bash
-kubectl create job formbricks-db-init-manual \
-  --from=cronjob/formbricks-db-init \
-  -n NAMESPACE
-kubectl logs -n NAMESPACE job/formbricks-db-init-manual --follow
+kubectl get job SERVICE_NAME-db-init -n NAMESPACE -o json \
+  | jq 'del(.metadata.uid,.metadata.resourceVersion,.metadata.creationTimestamp,.metadata.annotations,.metadata.labels,.spec.selector,.spec.template.metadata.labels,.status) | .metadata.name="db-init-manual"' \
+  | kubectl create -f -
+kubectl logs -n NAMESPACE job/db-init-manual -c db-init --follow
+kubectl delete job db-init-manual -n NAMESPACE   # afterwards
 ```
 
 **View Cloud Build image build history:**
@@ -778,12 +792,12 @@ gcloud builds list \
 |---|---|---|---|
 | `project_id` | _(required)_ | **Critical** | No default — deployment fails immediately. |
 | `webapp_url` | Set after first deploy | **High** | NextAuth.js generates OAuth redirect URIs and email links referencing the value of `webapp_url`. If left empty after first deploy, authentication fails for any OAuth provider and email links resolve to localhost. Retrieve the external IP from `kubectl get svc`, set `webapp_url`, and redeploy. |
-| `db_name` | `"formbricks"` | **Critical** | Immutable after first deployment — changing this recreates the database, destroying all survey definitions, responses, and team data. |
-| `db_user` | `"formbricks"` | **Critical** | Immutable after first deployment — changing this recreates the database user and breaks all existing credential references. |
+| `db_name` | `"formbricks"` | **Critical** | ment — changing this recreates the database, destroying all survey definitions, responses, and team data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"formbricks"` | **Critical** | ment — changing this recreates the database user and breaks all existing credential references. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `"POSTGRES_15"` | **Critical** | Formbricks's Prisma schema targets PostgreSQL. Setting to `MYSQL_8_0` or `NONE` causes Formbricks to fail at startup with a Prisma client error. |
 | `enable_redis` | `true` | **High** | Redis is on by default. When `redis_host = ""` the module falls back to the NFS server IP. If `enable_nfs = false` and `redis_host` is also empty, Formbricks fails at startup. With `max_instance_count > 1`, Redis is mandatory — without it, each pod maintains an isolated cache, causing inconsistent rate limiting and response behaviour. |
 | `session_affinity` | `"ClientIP"` | **High** | Without session affinity, Formbricks admin panel requests route to different pods. In-memory session caches diverge, causing intermittent authentication failures and unexpected logouts. Keep `"ClientIP"` for all multi-replica Formbricks deployments. |
-| `enable_nfs` | `true` | **High** | Without NFS, uploaded survey assets are stored on the ephemeral pod filesystem. All uploads are lost on pod restart or rolling update. Multiple replicas serve inconsistent file content. |
+| `enable_nfs` | `true` | Low | Formbricks keeps its files in the `uploads` bucket (`enable_s3_storage = true`), not on the shared disk. |
 | `memory_limit` | `"2Gi"` | **High** | The GKE `container_resources` base default is only `"512Mi"`. Formbricks's Next.js runtime requires at least 1 Gi; the Prisma connection pool and response caching under active survey traffic require 2 Gi. Under-provisioning causes Node.js OOM crashes. |
 | `smtp_host` | `""` | **High** | Without SMTP, Formbricks cannot send user invitations, survey response notifications, or magic-link sign-in emails. Configure a valid SMTP provider before inviting team members. |
 | `min_instance_count` | `0` | **Medium** | Scale-to-zero causes cold starts of 15–20 seconds. Survey respondents visiting immediately after an idle period experience this delay. Set to `1` for production surveys with SLA requirements. |

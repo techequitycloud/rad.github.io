@@ -22,6 +22,15 @@ Authorization, VPC Service Controls, backups, and the deployment lifecycle —
 refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than
 repeating them here.
 
+> **With the default settings, Chatwoot fetches mail and runs its background jobs only while somebody uses the
+> site.** Cloud Run gives the container CPU only while it answers a request, and stops it when nobody visits.
+> Chatwoot's Sidekiq worker (fetching mail, automation rules, notifications, campaigns) runs inside the web
+> container and stands still in between. To keep them running, set both `min_instance_count = 1` and
+> `cpu_always_allocated = true`. Then one instance runs and is billed all the time: about $116 a month for 2
+> CPUs and 4 GiB (list price, calculated, not taken from a bill). This follows from how Cloud Run bills and
+> from where the worker runs in this module; it was measured on Zammad on 25 December 2026 (a job due every 30
+> seconds had not run for 11 minutes), not on this app.
+
 ---
 
 ## What Chatwoot costs on RAD, and how that compares
@@ -94,11 +103,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -237,7 +247,8 @@ schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -270,15 +281,15 @@ from `REDIS_HOST`/`REDIS_PORT`/`REDIS_AUTH` at startup — this is
 self-healing regardless of whether `redis_host` was set explicitly or left
 blank.
 
-> **Sidekiq needs Redis 6.2 or newer, and the NFS-hosted Redis is 6.0.** The shared Redis on the
-> NFS VM runs 6.0.16, and Sidekiq 7 refuses to start against it. The web UI still serves (the
-> entrypoint backgrounds Sidekiq), so the deployment looks healthy while no background job runs.
-> Point `redis_host` at a Redis 6.2+ instance — for example Memorystore, via `create_redis = true`
-> in Services_GCP, which provisions Redis 7.2.
+> **Background jobs need Redis 6.2 or newer.** The shared Redis on the NFS VM is version 7.0 once
+> `Services_GCP` has been updated. A tenant whose `Services_GCP` has not been updated still runs
+> 6.0.16: Sidekiq 7 refuses to start against it, the web UI keeps serving, and no background job
+> runs. Update `Services_GCP` first, or point `redis_host` at another Redis 6.2+ instance.
 
 - **Console:** Memorystore → Redis (if using a dedicated instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -376,9 +387,10 @@ flow to Cloud Monitoring, with optional uptime checks and alert policies.
   `ENABLE_ACCOUNT_SIGNUP = "false"` alongside `RAILS_ENV=production`,
   `RAILS_LOG_TO_STDOUT=true`, and `RAILS_MAX_THREADS=5` (sized above Cloud
   Run's default concurrency to avoid "could not obtain a connection from the
-  pool"). Chatwoot's own onboarding UI creates the first admin account
-  interactively on first visit — there is no auto-generated admin credential
-  secret for this module.
+  pool"). For sign-in, the first super administrator is
+  created during deployment, with `admin_email` and a generated password (Secret Manager, output
+  `admin_password_secret`), and the public setup page `/installation/onboarding` is closed. A site
+  that already has a super administrator keeps its users and passwords.
 - **Health path.** Startup and liveness probes are **HTTP** `GET /` — the
   login/onboarding page returns 200 with no auth. The default `startup_probe`
   allows an initial 60-second delay plus up to 30 retries at a 15-second
@@ -427,7 +439,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `chatwoot` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Chatwoot Helpdesk` | Human-readable name shown in the Console. |
 | `description` | `Chatwoot - Open-source helpdesk and customer support platform` | Service description. |
-| `application_version` | `v4.15.1` | `chatwoot/chatwoot` image tag used as the custom-build base. Increment to trigger a rebuild. |
+| `application_version` | `v4.21.0` | `chatwoot/chatwoot` image tag used as the custom-build base. Increment to trigger a rebuild. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no super administrator. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -471,6 +484,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: the addresses of images in help centre articles are signed with it, so those images are not shown under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -502,7 +518,7 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | `create_cloud_storage` | `true` | Create GCS buckets defined in `storage_buckets`. |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Additional GCS buckets beyond the Common module's auto-provisioned `storage`-suffixed bucket. |
 | `enable_nfs` | `true` | NFS is on by default so attachments persist and are shared across revisions. |
-| `nfs_mount_path` | `/opt/chatwoot/storage` | Where Chatwoot stores uploaded attachments. |
+| `nfs_mount_path` | `/opt/chatwoot/storage` | Where the shared disk is mounted. Files are stored on the shared disk; `entrypoint.sh` links Chatwoot's own folder `/app/storage` to this path. |
 | `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -511,8 +527,8 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Overridden to a fixed value by the Common module's `config` output regardless of what is set here; Chatwoot requires Postgres 15+ with pgvector. |
-| `db_name` | `chatwoot` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `chatwoot` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `chatwoot` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `chatwoot` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Inert Foundation-mirror declarations (satisfy convention mirroring only) — Chatwoot's `chatwoot.tf` wires `db_name`/`db_user` instead, so these are never forwarded to `main.tf`. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
@@ -586,6 +602,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 
@@ -605,7 +622,7 @@ the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` (fixed by Common) | Critical | Chatwoot's schema and pgvector-backed search require Postgres 15+; any other engine breaks `chatwoot-prepare`. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY_BASE` (auto-generated) | Never change | Critical | Rotating it invalidates every signed session/cookie and makes ActiveRecord-encrypted columns permanently unreadable; Sidekiq will also fail to decrypt in-flight jobs. |
 | `enable_redis` | `true` (forwarded unconditionally) | Critical | Sidekiq (background jobs, channel delivery) and ActionCable (real-time UI) both require Redis; disabling it silently breaks message delivery even though the web UI loads. |
 | `container_image_source` | `custom` | High | Chatwoot is a Docker Hub prebuilt image wrapped in a custom entrypoint (env mapping + Sidekiq launch); switching to `prebuilt` skips that wrapper and the container won't map `DB_*`/`REDIS_*` correctly. |

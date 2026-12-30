@@ -92,13 +92,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised MaybeFinance and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised MaybeFinance and want
+  to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -185,8 +184,8 @@ focused set of Google Cloud services:
   pod.
 - **`container_image_source = "custom"`.** Cloud Build builds a thin wrapper
   image `FROM ghcr.io/maybe-finance/maybe:<version>`. `application_version`
-  defaults to `"stable"`; a `"latest"` request is mapped to the pinned
-  `stable` channel via the app-specific `MAYBE_VERSION` build ARG (the
+  defaults to `"0.6.0"`; a `"latest"` request is mapped to the exact
+  release `0.6.0` via the app-specific `MAYBE_VERSION` build ARG (the
   Foundation's generic `APP_VERSION` build arg is intentionally not used).
 
 ---
@@ -234,7 +233,8 @@ create Postgres extensions without superuser access), and pre-creates the
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -250,17 +250,16 @@ notifications) and ActionCable (real-time UI updates); when `redis_host` is
 left blank, the injected `REDIS_HOST` resolves to the shared NFS server's IP
 (the NFS VM co-hosts Redis in this repo's platform convention).
 
-> **Sidekiq needs Redis 6.2 or newer, and the NFS-hosted Redis is 6.0.** The shared Redis on the
-> NFS VM runs 6.0.16, and Sidekiq 7 refuses to start against it. The web UI still serves (the
-> entrypoint backgrounds Sidekiq), so the deployment looks healthy while no background job runs.
-> Point `redis_host` at a Redis 6.2+ instance — for example Memorystore, via `create_redis = true`
-> in Services_GCP, which provisions Redis 7.2.
+> **Background jobs need Redis 6.2 or newer.** The shared Redis on the NFS VM is version 7.0 once
+> `Services_GCP` has been updated. A tenant whose `Services_GCP` has not been updated still runs
+> 6.0.16: Sidekiq 7 refuses to start against it, the web UI keeps serving, and no background job
+> runs. Update `Services_GCP` first, or point `redis_host` at another Redis 6.2+ instance.
 
 - **Console:** Filestore → Instances; Compute Engine → VM instances (the NFS
   VM, if it also runs Redis).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'REDIS_URL|REDIS_HOST'
   ```
@@ -313,7 +312,7 @@ the NFS/Redis discovery path.
   addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -349,11 +348,11 @@ alert policies are available.
   (`image = null` in its job spec, so it reuses the built Maybe image and
   toolchain), depends on `db-init` completing first, and retries up to 3
   times (`max_retries = 3`, `timeout_seconds = 1200`, `memory_limit = 2Gi`).
-- **First-run admin registration, not an auto-created secret.**
-  `SELF_HOSTED = "true"` enables Maybe's self-host UI, which lets the first
-  visitor register the initial admin account through the web UI — unlike
-  some other modules in this repo, there is no auto-generated admin password
-  secret to retrieve. {/* TODO: verify whether a first-run invite/registration lock exists after the first admin is created */}
+- **The administrator is created before the site is public.** On a new site a job creates the
+  administrator `admin_email` with a generated password (Secret Manager, output
+  `admin_password_secret`) and turns on "require invite code", so nobody can register without an
+  invitation. The site does not start while it has no users. A site that already has users is not
+  changed: look at its user list, and at the invite setting under **Settings → Self hosting**.
 - **`SECRET_KEY_BASE` is immutable in practice.** It is generated once by
   `MaybeFinance_Common` and shared by the web and Sidekiq processes.
   Rotating it after first boot invalidates existing sessions and makes
@@ -397,7 +396,7 @@ behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `maybefinance` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `stable` | `ghcr.io/maybe-finance/maybe` image tag used as the custom-build base; `latest` is mapped to the pinned `stable` release channel via `MAYBE_VERSION`. |
+| `application_version` | `0.6.0` | Maybe release to run, as an exact tag of its image. `latest` means the tested release `0.6.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -454,9 +453,11 @@ behaviour and defaults.
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisions a Kubernetes Ingress for custom domain routing. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Required tag for NFS/Redis-host discovery. |
+| `network_tags` | `["nfsserver"]` | Required tag for NFS/Redis-host discovery. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: the encrypted columns of the database of Maybe (Rails derives their key from it). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -490,6 +491,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator |
 
 ---
 

@@ -85,7 +85,8 @@ idempotently:
 The job is safe to re-run (`max_retries = 3`). Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=speedtesttracker --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -156,8 +157,10 @@ the application comes up correctly on first boot:
 - **Redis (optional)** — when Redis is enabled via the platform deployment settings,
   `REDIS_HOST` and `REDIS_PORT` are injected; otherwise Speedtest Tracker uses its
   local file/sync cache driver, which is fine for a single-instance deployment.
-- **First-run setup** — Speedtest Tracker's web UI walks through account creation on
-  first visit; there is no seeded default admin account.
+- **First administrator** — Speedtest Tracker creates one administrator, `admin@example.com`. The
+  deployment replaces its publicly known password `password` with a generated one, kept in the
+  secret named by the output `admin_password_secret`. A password you chose yourself is never
+  changed.
 
 ---
 

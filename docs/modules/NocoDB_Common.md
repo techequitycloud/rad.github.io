@@ -24,16 +24,29 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by NocoDB_Common | Where it surfaces |
 |---|---|---|
 | JWT credential | Generates `NC_AUTH_JWT_SECRET` and stores it in **Secret Manager** | Injected at runtime; retrieve via Secret Manager |
+| First administrator password | Generates the first password of `admin@example.com` and stores it in **Secret Manager** | `admin_password_secret_id` output |
 | Container image | Pins the official `nocodb/nocodb` image and the custom Dockerfile | `container_image` output of the platform deployment |
 | Database engine | Defaults to **Cloud SQL for PostgreSQL 15**; `NocoDB_Common` itself hardcodes `POSTGRES_15` | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy `db-init` job that creates the database and user | `initialization_jobs` output |
-| Object storage | Declares a **Cloud Storage** bucket (not wired to NocoDB's attachment storage) | `storage_buckets` output |
+| Object storage | Declares the **Cloud Storage** `uploads` bucket and mounts it at `/usr/app/data`, where NocoDB keeps attachments | `storage_buckets` output, `config.gcs_volumes` |
 | Core settings | NC_DB_* env var mapping, container port 8080, `GCS_BUCKET_NAME` injection (not consumed by the entrypoint) | Application behaviour in the platform guides |
 | Health checks | Default startup/liveness probe pointing at `/api/v1/health` | §Observability in the platform guides |
 
 ---
 
-## 2. JWT credential in Secret Manager
+## 2. Secrets in Secret Manager
+
+**First administrator password.** On a new NocoDB the first account becomes the
+super admin. `NocoDB_Common` generates a password and passes it to the container as
+`FIRST_ADMIN_PASSWORD`. At every start, `scripts/nocodb-entrypoint.sh` counts the
+users: only while there is none, it hands NocoDB the address `admin@example.com` and
+this password, and NocoDB creates the account before it answers visitors. Existing
+accounts are never changed. If the users cannot be read, the container stops with an
+error. If you set `NC_ADMIN_EMAIL` yourself, NocoDB's own behaviour applies instead.
+The output `admin_password_secret_id` names the secret; the platform guides return it
+as `admin_password_secret`.
+
+**JWT credential.**
 
 The NocoDB JWT secret (`NC_AUTH_JWT_SECRET`) is generated automatically and stored
 as a Secret Manager secret — it is never set in plain text. Retrieve it after
@@ -74,7 +87,8 @@ The job is safe to re-run. NocoDB then runs its own schema migrations on startup
 no external migration step is needed. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -121,25 +135,39 @@ parse the connection URL.
 
 ---
 
-## 6. Object storage — provisioned, not wired to attachments
+## 6. Object storage — attachments are kept in the uploads bucket
 
-A **Cloud Storage** bucket (`storage_buckets`, default `name_suffix = "data"`) is
+A **Cloud Storage** bucket (`storage_buckets` output, `name_suffix = "uploads"`) is
 declared here and provisioned by the foundation, which also grants the workload
-service account access. Both `NocoDB_CloudRun` and `NocoDB_GKE` compute a
-`GCS_BUCKET_NAME` value and inject it into the container, but this does **not**
-give NocoDB working GCS-backed attachment storage:
+service account access. Its name is `gcs-<application_name><prefix>-uploads`.
+`config.gcs_volumes` mounts it at `/usr/app/data` with GCS Fuse, on Cloud Run and
+on GKE. NocoDB writes uploaded files under that path, so attachments are kept in
+the bucket and are still there after a restart.
 
+- **What was tested.** On a GKE deployment on 25 December 2026, an attached file
+  was still there, identical, after a restart and a second apply. That files are
+  lost without the mount is NocoDB's documented default; we did not test it.
+- **Existing deployments: download attachments before updating.** Files uploaded
+  before this mount existed are inside the container. The update replaces the
+  container and they are lost. Nothing copies them into the bucket.
+- **An owner's `gcs_volumes` are added to this mount.** One extra volume does not
+  remove it.
+- **The mount is left out only when something else sits at `/usr/app/data`:** an
+  owner's `gcs_volumes` entry with that `mount_path`, the
+  shared disk (`enable_nfs` with `nfs_mount_path` at that path), or on GKE a
+  persistent disk (`stateful_pvc_enabled` with `stateful_pvc_mount_path` at that
+  path). Attachments are then on that mount instead. This rule was checked in a
+  plan, not on a running site.
+- **Links to attachments are temporary.** NocoDB signs them, so a saved link stops
+  working. Open the record again to get a new one.
+- **More than one instance.** All instances mount the same bucket, so they see the
+  same files. This was not tested.
 - `NocoDB_Common/scripts/nocodb-entrypoint.sh` never reads `GCS_BUCKET_NAME` (or
-  any other S3/GCS variable) — NocoDB has no attachment-storage backend configured
-  by this module and falls back to local/ephemeral container disk.
-- Independently, the `GCS_BUCKET_NAME` string each variant computes in its
-  `nocodb.tf` does not match the name of any bucket the foundation actually
-  creates, so even a future entrypoint fix would need the bucket-name computation
-  corrected first.
+  any other S3/GCS variable). Both variants inject it with the name of the
+  `uploads` bucket, but NocoDB reaches the bucket through the mount, not through
+  the Cloud Storage API.
 
-To persist attachments in GCS, configure NocoDB's own S3-compatible storage
-settings manually (via its admin UI or `environment_variables`) pointed at a bucket
-the service account can access. List the provisioned bucket with:
+List the provisioned bucket with:
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~uploads"

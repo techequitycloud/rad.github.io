@@ -76,11 +76,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised WriteFreely and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised WriteFreely and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -123,7 +123,7 @@ together a focused set of Google Cloud services:
 | Compute | GKE Autopilot | Go pods, 1 vCPU / 2 GiB by default, horizontally autoscaled |
 | Database | Cloud SQL for MySQL 8.0 | Required — reached through the **Cloud SQL Auth Proxy** sidecar on `127.0.0.1` |
 | Object storage | Cloud Storage | A dedicated `writefreely-uploads` data bucket provisioned automatically |
-| Secrets | Secret Manager | Three auto-generated AES-256 key secrets; database password |
+| Secrets | Secret Manager | Three auto-generated AES-256 key secrets; the administrator's generated password; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -155,8 +155,10 @@ together a focused set of Google Cloud services:
 - **NFS and Redis are off by default** (`enable_nfs = false`, `enable_redis = false`).
   WriteFreely needs no shared filesystem: content lives in MySQL and its encryption
   keys are seeded from Secret Manager on every boot.
-- **No admin account is created automatically.** Registration is closed; create the
-  first account as a post-deploy step (see §3).
+- **The administrator is created automatically.** A job creates the administrator
+  `admin_username` with a generated password in Secret Manager (output
+  `admin_password_secret`) before the site is public. Registration is closed, and the
+  module refuses the web sign-up form while it is closed (see §3).
 - **WriteFreely is Go — Redis and PHP settings are inert.** Turning `enable_redis` on only
   injects a `REDIS_HOST` WriteFreely ignores, and the `php_*` variables come from the
   module scaffold and are not consumed by WriteFreely.
@@ -202,8 +204,8 @@ entrypoint then runs `writefreely db init` to build the tables.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the password
@@ -231,8 +233,9 @@ Three cryptographic secrets are generated automatically and stored in Secret Man
 the AES-256 keys WriteFreely uses to sign session cookies (`cookies-auth`), encrypt
 cookie payloads (`cookies-enc`), and encrypt stored email addresses (`email-key`).
 They are delivered to the pod via the Secret Store CSI driver and injected as
-`WF_KEY_COOKIES_AUTH`, `WF_KEY_COOKIES_ENC`, and `WF_KEY_EMAIL`. The database password
-is managed separately by the foundation.
+`WF_KEY_COOKIES_AUTH`, `WF_KEY_COOKIES_ENC`, and `WF_KEY_EMAIL`. A fourth secret holds
+the administrator's generated password (output `admin_password_secret`). The database
+password is managed separately by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -265,7 +268,7 @@ be enabled, and a static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -302,15 +305,26 @@ keys …`, `… starting server …`), which is useful when diagnosing first boo
   and written to Secret Manager. Changing any of them logs out every user (cookie
   signatures no longer validate) and makes previously encrypted email addresses
   undecryptable. Only rotate during a planned maintenance window.
-- **Create the first account after deploy.** Registration is closed by default
-  (`open_registration = false`) and no admin is seeded. To create the first account,
-  either temporarily set `WF_OPEN_REGISTRATION = "true"` via `environment_variables`,
-  register through the UI, then set it back to `"false"`; or exec WriteFreely's
-  `--create-admin` inside a running pod:
+- **The administrator is created for you.** The job `writefreely-first-admin` runs during
+  the deployment, before the site is public. It creates the administrator with the user
+  name in `admin_username` (default `siteadmin`) and a generated password stored in
+  Secret Manager; the output `admin_password_secret` names the secret. WriteFreely
+  reserves the names `admin` and `administrator`, so the module refuses them. A site
+  that has an administrator is not changed. On a site installed before this change the first
+  account is the administrator, whoever made it: if it is not yours, somebody else registered on
+  the open site; do not keep that site, install a new one and move your posts. Read the password
+  and sign in at `/login`:
   ```bash
-  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
-    /usr/local/bin/writefreely --create-admin <user>:<password>
+  gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
   ```
+  You can change the administrator's password in WriteFreely afterwards; the secret
+  then no longer matches.
+- **Registration is closed by default, and the module enforces it.** The module
+  renders `open_registration = false`. WriteFreely itself (all releases up to 0.16.0)
+  still accepts the web sign-up form when registration is closed. The module's image
+  therefore puts nginx in front of WriteFreely, and nginx refuses `POST /auth/signup`
+  with `403` while registration is closed. To open registration, set
+  `WF_OPEN_REGISTRATION = "true"` via `environment_variables`.
 - **Public URL correctness.** The entrypoint falls back to the foundation-injected
   `GKE_SERVICE_URL` for the public host. After the LoadBalancer IP is assigned, set
   `WF_PUBLIC_URL` (via `environment_variables`) to the external URL or custom domain so
@@ -337,6 +351,7 @@ specific to or notable for WriteFreely are listed; every other input is inherite
 |---|---|---|
 | `application_name` | `writefreely` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | `writeas/writefreely` image tag; `latest` resolves the base image to the pinned `0.12.0` build ARG. Pin a release in production. |
+| `admin_username` | `siteadmin` | User name of the site's administrator. On a site that has no administrator the module creates this one with a generated password (Secret Manager, output `admin_password_secret`). Lower-case letters, digits and hyphens, at least 3 characters; WriteFreely reserves some names, among them `admin` and `administrator`. (e.g., `siteadmin`) |
 
 ### Group 4 — Runtime & Scaling
 
@@ -428,6 +443,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the administrator. |
 
 ---
 
@@ -450,6 +466,7 @@ and explore the running resources.
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `enable_cloudsql_volume` | `true` | Critical | On GKE the Auth Proxy sidecar is required; disabling it removes the `127.0.0.1:3306` listener and breaks MySQL connectivity. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `container_image_source` | `custom` | High | Setting `prebuilt` without an image that embeds the config-gen entrypoint yields a pod that cannot render `config.ini` and fails to start. |
 | `WF_PUBLIC_URL` | External LoadBalancer URL / domain | High | An incorrect public host breaks generated links, federation, and redirects. |
 | `reserve_static_ip` | `true` | High | With `false`, `GKE_SERVICE_URL` can fall back to an unreachable internal `*.svc.cluster.local` host at apply time (an ephemeral LB IP race), which the entrypoint bakes into `config.ini` as the public host — confirmed on WriteFreely. |
@@ -457,9 +474,12 @@ and explore the running resources.
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, sessions may bounce between pods; stable cookie keys make this tolerable but affinity is preferred. |
 | `application_version` | Pin a release | Medium | `latest` can shift the base image across redeploys; pinning keeps builds reproducible. |
-| `WF_OPEN_REGISTRATION` | `false` after first admin | Medium | Leaving registration open lets anyone with the URL create an account. |
+| `WF_OPEN_REGISTRATION` | Unset (`false`) unless you want public sign-up | Medium | With registration open, anyone with the URL can create an account and publish. |
+| `admin_username` | Not `admin` or `administrator` | Medium | WriteFreely reserves these names; the module refuses them at plan time. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `WF_KEY_EMAIL`: the e-mail addresses of the WriteFreely users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { WF_KEY_EMAIL = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 

@@ -63,8 +63,8 @@ On first deployment three one-shot jobs run:
 
 1. **`nfs-init`** — mounts the NFS share and creates the `sites/` directory
    structure. If `BACKUP_FILEID` is set (by providing `backup_uri` in the platform
-   module), it downloads and extracts the backup from GCS or Google Drive, then patches
-   `sqlconf.php` with current database credentials.
+   module), it downloads and extracts the backup from GCS or Google Drive.
+   It restores only into a folder without a site, and never deletes or replaces files.
 
 2. **`db-init`** — connects to Cloud SQL through the Auth Proxy and idempotently
    creates the OpenEMR database and user, then grants the user full privileges.
@@ -72,15 +72,36 @@ On first deployment three one-shot jobs run:
 3. **`openemr-install`** — runs after the first two on both platforms. It launches
    the OpenEMR container in `K8S=admin` mode, which executes `auto_configure.php` to
    install the database schema and create the admin account, then writes `$config=1`
-   to `sqlconf.php` on NFS and exits. The main service container waits for
+   to `sqlconf.php` on NFS and exits. For a site that is already installed, the job
+   upgrades the database when the image holds a newer OpenEMR. The main service container waits for
    `$config=1` before starting Apache, so it skips the installer on every subsequent
    start.
 
 All jobs are idempotent and safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
+
+### When OpenEMR is installed, and when it stops
+
+OpenEMR's installer drops every table. `auto_configure.php` therefore starts it only on a site
+that is certainly new:
+
+| Database | Shared `sites` folder | At start |
+|---|---|---|
+| Empty | Empty | Installs OpenEMR |
+| Full | `sqlconf.php` says it is installed | Starts normally |
+| Full | Empty, or `sqlconf.php` missing or not configured | Stops with a message, changes nothing |
+| Empty | Holds files such as patient documents | Stops with a message, changes nothing |
+| Not reachable for 5 minutes | `sqlconf.php` missing or not configured | Stops; the next start tries again |
+
+An installation that was interrupted is started again only while there is no patient and no
+second user. If several containers start together, one installs and the others wait.
+
+The message starts with `[setup] STOPPED`. To recover, put back the `sites` folder and the
+database that belong together, from the same backup.
 
 ---
 
@@ -122,8 +143,8 @@ the same port.
 
 The default probes are tuned for OpenEMR's multi-minute first-boot installation:
 
-- **Startup probe — TCP.** A TCP port-open check on port 80 with a 12-failure
-  threshold at 10-second intervals allows up to 120 seconds for the container to start.
+- **Startup probe — TCP.** A TCP port-open check on port 80 with a 24-failure
+  threshold at 10-second intervals allows up to 240 seconds for the container to start.
   TCP is used because the application may be in the installation phase when Apache has
   not yet accepted HTTP connections.
 
@@ -144,17 +165,18 @@ applications behind TLS-terminating load balancers).
 ## 6. Container image
 
 `OpenEMR_Common` builds a custom image from its `Dockerfile` rather than using a
-pre-built image. The image is based on **Alpine 3.20** and includes:
+pre-built image. OpenEMR 8 uses **Alpine 3.23**
+and PHP 8.4; OpenEMR 7.0.4 uses Alpine 3.20 and PHP 8.3. The image includes:
 
-- Apache 2 with PHP 8.3 FPM and all OpenEMR-required extensions (`pdo_mysql`,
+- Apache 2 with PHP FPM and all OpenEMR-required extensions (`pdo_mysql`,
   `mysqli`, `redis`, `gd`, `soap`, `ldap`, `opcache`, `apcu`, and others)
-- The OpenEMR source code cloned from the `rel-704` branch, with Composer dependencies
+- The OpenEMR source code of the chosen release, with Composer dependencies
   installed and the frontend assets built with npm
 - The `openemr.sh` startup orchestration script, which handles variable mapping,
-  version-aware upgrades, the temporary health probe server, schema installation, and
+  the files in `sites/default`, the temporary health probe server, schema installation, and
   Apache/PHP-FPM startup
-- Upgrade scripts (`fsupgrade-1.sh` through `fsupgrade-7.sh`) covering upgrade paths
-  from OpenEMR 5.0.1 through the current version
+- `rad-site.php`, which writes the current database credentials to `sqlconf.php`, compares the
+  version of the database with the code, and runs OpenEMR's own database upgrade
 - Recovery utilities: `/root/unlock_admin.sh` (reactivates a locked admin account)
   and `/root/devtoolsLibrary.source` (backup, restore, and multi-site utilities)
 

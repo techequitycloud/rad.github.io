@@ -191,6 +191,15 @@ gcloud filestore instances describe INSTANCE_NAME \
 
 The lower-cost alternative to managed Filestore and Memorystore. Provisions a single Compute Engine VM running both an NFS server (port 2049) and Redis (port 6379), deployed as a **regional** Managed Instance Group of size 1 with auto-healing on TCP health-check failure, an SSD persistent data disk (a per-instance stateful disk, preserved across recreation), and daily disk snapshots with 7-day retention. Recommended for development and cost-sensitive deployments.
 
+**Redis on this VM** is version 7.0. Every app deployment uses its own block of ten numbered databases, so sites do not share sessions, queued jobs or cache. The blocks prevent accidents; they are not access control, because every site of the tenant uses the same password, and a tenant from before December 2026 may have none (next paragraph): then Redis accepts any client on the private network. For data that must be protected from other workloads in the VPC, use Memorystore with AUTH.
+
+**A password for this Redis.** A new tenant starts with one. A tenant that existed before keeps what it has: updating `Services_GCP` never turns the password on by itself, so sites that were not updated yet keep working. `Services_GCP` makes the secret `redis-on-nfs-auth-<tenant prefix>` with a random password and gives the tenant's Cloud Run, GKE and file-server accounts the right to read it. Sites that are installed or updated after that find the secret and send the user name `default` with the password; a Redis without a password accepts this too. To turn it on for an existing tenant, first update all its sites, then set `redis_password_required = "true"`. The plan stops while a site was not given the password yet, or could not be checked; `redis_password_ignore_sites = true` goes on anyway, and those sites lose Redis until they are updated. The change replaces this VM once, so files and Redis are away for some minutes. Do not install an app version from before December 2026 in a tenant whose Redis asks for the password: it does not send one, and an app that needs Redis does not start then. The value is in the state of `Services_GCP`, as the database root passwords are, and in no application's state. The output `redis_on_nfs_auth_secret` gives the secret's name, never the value.
+
+> **Updating an existing deployment replaces this VM once.** Files stay on the data disk. The contents of Redis are lost this once: earlier versions never managed to save them, so users sign in again and jobs still waiting in a queue are gone. Let queues finish first. Apps that use the shared Redis are unavailable for a few minutes, so plan a maintenance window. Then update each app, so that it moves to its own databases. **Do this straight away for tenants with two or more Chatwoot or MaybeFinance sites:** their background workers could not start on Redis 6.0 and do start now, so until each site is updated they take jobs from one shared queue and run them on the wrong site. From then on Redis data survives a restart or replacement of this VM, except for changes since the last save (every 1 to 15 minutes, and at a normal shutdown). Do not go back to an older module version afterwards: Redis 6.0 cannot read data saved by 7.0.
+>
+> **Sites that ran before this version:** at every boot, the old server gave all shared files to `nobody` (mode 775). Apps that
+> could not write afterwards need a repair.
+
 The MIG is distributed across **every zone in the region** with `distribution_policy_target_shape = "ANY"`, so GCE places the single instance wherever capacity exists. This replaced an earlier single-zone pin that got stuck indefinitely on `ZONE_RESOURCE_POOL_EXHAUSTED` — a **capacity** failure, not a quota one, which is why CPU/instance quota can look completely clear while the VM still never launches.
 
 | Variable | Default | Description |
@@ -198,6 +207,19 @@ The MIG is distributed across **every zone in the region** with `distribution_po
 | `nfs_excluded_zones` | `[]` | Zones to exclude from the MIG's distribution policy. Needed for the residual failure mode where even `target_shape = "ANY"` commits the instance to a stocked-out zone and retries there forever; excluding that zone rebuilds the MIG with a policy that cannot pick it. **Changing this list force-replaces the MIG** (`distribution_policy_zones` is immutable) — the data disk survives via the daily snapshot, and a fresh deployment has nothing to lose. Only worth setting when a *subset* of zones is stocked out; if every zone is exhausted, exclusions cannot help and the MIG will self-heal once capacity returns. |
 
 > The self-managed VM and the managed Filestore/Memorystore services are independent. Running both creates redundant infrastructure and risks split-brain file storage — use one or the other.
+
+> **The daily snapshots of the file server's disk outlive it.** While the disk exists, each snapshot is kept for 7 days.
+> When you remove this module, the disk goes but its last snapshots stay until you delete them by hand (Google's
+> documented behaviour of this setting). That lets you get files back after a removal made by mistake. It also means
+> that your files are still in the project, and that the storage is billed. The log of the removal says how many are
+> left, how large they are together, and gives the one command that deletes them. It names each snapshot, and
+> Google asks before it deletes:
+>
+> ```bash
+> gcloud compute snapshots delete --project=PROJECT_ID SNAPSHOT_NAME SNAPSHOT_NAME ...
+> ```
+>
+> You can also delete them under Compute Engine → Snapshots; their names begin with the name of the file server.
 
 **Console:** Compute Engine → VM instances (VM `Running`); Instance groups (MIG `1/1` healthy); Disks (data disk capacity); Snapshots (daily snapshots).
 
@@ -305,18 +327,63 @@ These accounts are tenant-scoped and shared. A GKE-enabled deployment also manag
 
 | Secret | Who grants `secretAccessor`, to whom |
 |---|---|
-| Cloud SQL root password (`secret-<instance>-root-password`) | This module, to its tenant's `cloudrun-sa` and (with GKE) `gke-sa`. `App CloudRun` / `App GKE` additionally ensure the grant create-only, never revoking it, for an account this module does not manage. |
+| Cloud SQL root password (`secret-<instance>-root-password`) | This module, to its tenant's `jobs-sa` only: the account of the setup, backup, restore and cleanup jobs. The accounts of the sites (`cloudrun-sa`, `gke-sa`) cannot read it. `App CloudRun` / `App GKE` additionally ensure the grant create-only, never revoking it. |
 | An application's DB password, its own secrets, `secret_environment_variables` | The application module, per secret (`App_Common/modules/app_iam`). |
 | Secrets referenced only by an initialization or cron job, an `additional_services` sibling, an `additional_containers` sidecar, or a Cloud Deploy stage's DB password | The application module, per secret (`App CloudRun` / `App GKE` `iam.tf`). |
 | The GitHub token (CI/CD) | The application module, to the Cloud Build accounts and the Cloud Build service agent, on that secret alone. |
 
 The root-password grant belongs here, not to an application, because every application on the instance shares one binding: when an application owned it, destroying that one application revoked the root password from all of its siblings' database jobs. The deploying identity keeps `roles/secretmanager.admin` (set by `Project GCP`), which it needs to create secrets and set their IAM policies.
 
+### Upgrading: jobs have an account of their own
+
+The jobs that create, back up, restore and clean up a database need the root password of the database server; a site does not. The jobs of a tenant therefore run as `jobs-sa-<tenant>`, on Cloud Run and on GKE, and only that account may read the root password. Two more rights leave the sites' accounts, because each of them led back to it: `roles/run.admin` on `cloudrun-sa` (a site could start a job with settings of its own) and `roles/container.developer` on `gke-sa` (a site could read every Secret of the cluster).
+
+**Update in this order:**
+
+1. **Every application of the tenant.** Each creates `jobs-sa-<tenant>` if it is missing, moves its jobs to it and goes on working with the old `Services GCP`.
+2. **`Services GCP`.** It takes over the account and removes the three rights from the sites' accounts. A job of an application that was not updated yet still runs as the site's account: its backups and other database jobs fail from now on, until the application is updated.
+
+Google needs a few minutes to withdraw the old rights: 45 seconds after step 2 a site could still read the root password, five minutes after it no longer could (seen live 29 December 2026). Wait before you check.
+
+An existing application's setup jobs run once more in step 1, under the new account. They find everything in place and change no data.
+
+Do not update an application with an **older** version after step 2: on Cloud Run it would give `roles/run.admin` back, on GKE `roles/container.developer`.
+
+**What nobody removes by itself.** An application only ever adds rights. `Services GCP` takes back the ones it gave itself, so some old ones can remain:
+
+- The two project-level roles, when the tenant has no `Services GCP` (an application made its own network and database). `roles/container.developer` on `gke-sa` also remains with it, when `create_google_kubernetes_engine` is off and an application made its own cluster.
+- The right to read the root password, on an account that `Services GCP` never gave it to: always without `Services GCP`, and with it when `create_google_kubernetes_engine` is off and an application made its own cluster.
+
+So **always check** after all applications of the tenant are updated, and remove what is left. `INSTANCE` is the name of the database server; repeat the second part for each one:
+
+```bash
+for GRANT in "roles/run.admin cloudrun-sa" "roles/container.developer gke-sa"; do
+  gcloud projects remove-iam-policy-binding "$PROJECT_ID" --condition=None --role="${GRANT% *}" \
+    --member="serviceAccount:${GRANT#* }-${PREFIX}@${PROJECT_ID}.iam.gserviceaccount.com"
+done
+
+for ACCOUNT in cloudrun-sa gke-sa; do
+  gcloud secrets remove-iam-policy-binding "secret-${INSTANCE}-root-password" --project="$PROJECT_ID" \
+    --role="roles/secretmanager.secretAccessor" \
+    --member="serviceAccount:${ACCOUNT}-${PREFIX}@${PROJECT_ID}.iam.gserviceaccount.com"
+done
+gcloud secrets get-iam-policy "secret-${INSTANCE}-root-password" --project="$PROJECT_ID"
+```
+
+"Policy binding not found" means that the right was already gone. The last command must list `jobs-sa-<tenant>` and neither `cloudrun-sa-<tenant>` nor `gke-sa-<tenant>`; an account of a single application (`dedicated_service_account_id`) may be there, see below.
+
+Without `Services GCP` the old rights already begin to go in step 1: when the application that made the database server is updated, its site account loses the root password at once. The database jobs of the tenant's other applications on that account fail until they are updated too, so update them all in one go.
+
+**What this does not separate:**
+
+- The sites of one tenant still share one account for each platform. A site can read the secrets of the tenant's other sites, and every bucket of the project, their database backups included.
+- An application with an account of its own (`dedicated_service_account_id`) uses it for its site and its jobs, so its site can still read the root password.
+
 ### Upgrading: Secret Manager access is per secret
 
-Projects deployed before this change hold project-level `roles/secretmanager.secretAccessor` on `cloudrun-sa-<tenant>`, `gke-sa-<tenant>`, `cloudbuild-sa-<tenant>` and `PROJECT_NUMBER@cloudbuild.gserviceaccount.com`, and `roles/secretmanager.secretVersionManager` on `cloudrun-sa-<tenant>`. **Applying the new module versions does not remove them**: `Services GCP` forgets those bindings rather than destroying them (so its apply cannot pull access from applications not yet updated), and the application modules' grants are create-only `gcloud add-iam-policy-binding` calls that never revoke. Remove them once, by hand, in this order:
+Projects deployed before this change hold project-level `roles/secretmanager.secretAccessor` on `cloudrun-sa-<tenant>`, `gke-sa-<tenant>`, `cloudbuild-sa-<tenant>` and `PROJECT_NUMBER@cloudbuild.gserviceaccount.com`, and `roles/secretmanager.secretVersionManager` on `cloudrun-sa-<tenant>`. **Applying the new module versions does not remove them**: `Services GCP` forgets those bindings rather than destroying them (so its apply cannot pull access from applications not yet updated), and the application modules' grants are create-only `gcloud add-iam-policy-binding` calls that never revoke. Remove them once, by hand, in the order below. If the applications also still have to move to `jobs-sa` (the section above), update them first and `Services GCP` second, as described there, then continue with step 3 here:
 
-1. **Apply `Services GCP`.** It adds the root-password grants for `cloudrun-sa` / `gke-sa` and forgets the project-level ones (the plan shows `forget`, never `destroy`, for those bindings).
+1. **Apply `Services GCP`.** It adds the root-password grant for `jobs-sa` and forgets the project-level ones (the plan shows `forget`, never `destroy`, for those bindings).
 2. **Apply every application module in the tenant** (`App CloudRun` / `App GKE` wrappers). Each adds its per-secret grants: job, sidecar, sibling-service and stage secrets that were previously reachable only through the project-level role.
 3. **Verify** that every secret each workload references is granted per secret (below), and that the applications and a fresh run of their jobs are healthy.
 4. **Revoke** the project-level grants (below). Repeat steps 1–4 per tenant when a project hosts several; revoke from the default Cloud Build account only after the **last** tenant in the project has been updated, because it is shared by all of them.
@@ -557,8 +624,8 @@ Variables are organised into groups that correspond to the sections shown in the
 | `project_id` | *(required)* | GCP project ID into which all module resources are deployed. Changing it after initial deployment recreates all resources in the new project. |
 | `tenant_id` | `"demo"` | Short identifier (**lowercase letters and numbers only, no hyphens** — enforced at plan time) used as the prefix of every resource name. Never change after initial deployment — it would rename, and therefore recreate, every resource. |
 | `availability_regions` | `["us-central1"]` | Regions for regional resources (subnets, Cloud SQL, Redis). The first region is the primary; a second region enables cross-region read replicas. 1–2 regions are supported, and you must supply at least one `subnet_cidr_range` per region (enforced at plan time). |
-| `create_postgres` | `false` | Provision a Cloud SQL PostgreSQL instance in the primary region. The general-purpose choice for relational workloads — but **off by default**, so a deployment that needs Postgres must ask for it. Application modules that require it declare `create_postgres = true` in their own `requires_services` map, which the platform reads when auto-provisioning this module. |
-| `create_mysql` | `false` | Provision a Cloud SQL MySQL instance. Enable for MySQL-native applications (WordPress, Moodle, OpenEMR); leave off otherwise to avoid an unused instance. |
+| `create_postgres` | `false` | Provision a Cloud SQL PostgreSQL instance in the primary region. The general-purpose choice for relational workloads — but **off by default**, so a deployment that needs Postgres must ask for it. Application modules that require it declare `create_postgres = true` in their own `requires_services` map, which the platform reads when auto-provisioning this module. Once this module's network exists, an application needing PostgreSQL never builds its own: with none here its plan fails with "This application needs a PostgreSQL database, but none exists in this project. Update Services_GCP with create_postgres = true, then deploy again." |
+| `create_mysql` | `false` | Provision a Cloud SQL MySQL instance. Enable for MySQL-native applications (WordPress, Moodle, OpenEMR); leave off otherwise to avoid an unused instance. An application needing MySQL with none here fails its plan with "This application needs a MySQL database, but none exists in this project. Update Services_GCP with create_mysql = true, then deploy again." |
 | `enable_alloydb` | `false` | **Not supported — leave off.** `alloydb.googleapis.com` was dropped from the module's enabled-API set on an explicit cost decision (PR #2673), so `enable_alloydb = true` fails at apply with a service-not-enabled error unless an operator supplies the API through `additional_apis` (and RAD-managed folders deny it at the folder allowlist). Use `create_postgres` instead. |
 | `create_firestore` | `false` | Create a Firestore Native database in Enterprise edition. A serverless document store — pay-per-use, scales to zero, so low-risk to enable speculatively. |
 | `create_google_kubernetes_engine` | `false` | Provision GKE cluster(s). Must be `true` before deploying any GKE application module; unnecessary (and a needless control-plane cost) for Cloud Run-only deployments. |
@@ -574,7 +641,7 @@ Variables are organised into groups that correspond to the sections shown in the
 
 | Variable | Default | Description |
 |---|---|---|
-| `subnet_cidr_range` | `["10.0.0.0/24"]` | CIDR ranges for the VPC subnets, one per availability region. Must be valid RFC 1918 ranges and must not overlap with each other or with GKE pod/service CIDRs. Between 1 and 2 ranges supported. |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` | CIDR ranges for the VPC subnets, one per availability region. Cloud Run reserves 16 addresses per revision and releases them slowly, usually 20–30 minutes after deletion and sometimes more than an hour, so a `/24` holds only about 14 revisions and a `/22` about 60. A network made with the old default `/24` keeps it while this is left at the default. **Enlarging a range works in place and cannot be undone; making it smaller or moving it replaces the subnet**, which also replaces the file server's address. Must be valid RFC 1918 ranges and must not overlap with each other or with GKE pod/service CIDRs. Between 1 and 2 ranges supported. |
 
 ### Group 4 — Database & Storage Services
 
@@ -586,10 +653,14 @@ Variables are organised into groups that correspond to the sections shown in the
 |---|---|---|
 | `postgres_database_version` | `"POSTGRES_17"` | PostgreSQL engine version (`POSTGRES_17` / `POSTGRES_16` / `POSTGRES_15` / `POSTGRES_14`). Downgrading is not supported. |
 | `postgres_database_availability_type` | `"ZONAL"` | `ZONAL` (single-zone, dev/test) or `REGIONAL` (HA with automatic failover, recommended for production). |
-| `postgres_tier` | `"db-custom-1-3840"` | Machine type (vCPUs / memory) for the PostgreSQL instance. **Capped at 2 vCPU in a RAD-managed project** (`gcp-rad-*`): a `lifecycle.precondition` in `pgsql.tf` admits only `db-f1-micro`, `db-g1-small`, `db-custom-1-*` and `db-custom-2-*`, and fails the plan otherwise. A bring-your-own project is untouched — you pick the size and pay for it. |
+| `postgres_tier` | `"db-g1-small"` (shared core, 1.7 GB; size up for heavier apps) | Machine type (vCPUs / memory) for the PostgreSQL instance. **Capped at 2 vCPU in a RAD-managed project** (`gcp-rad-*`): a `lifecycle.precondition` in `pgsql.tf` admits only `db-f1-micro`, `db-g1-small`, `db-custom-1-*` and `db-custom-2-*`, and fails the plan otherwise. A bring-your-own project is untouched — you pick the size and pay for it. |
 | `postgres_database_flags` | `[{ name = "max_connections", value = "200" }]` | PostgreSQL server parameters. Some flag changes require an instance restart. |
 | `create_postgres_read_replica` | `false` | Provision read replicas for the PostgreSQL instance. |
 | `postgres_read_replica_count` | `1` | Number of PostgreSQL read replicas (cross-region when a second region is configured). Whole number 0-10; in a RAD-managed project at most 1 (sandbox, lab) or 2 (development, production). |
+| `postgres_deletion_protection` | `true` | Protects the PostgreSQL instance and its databases from deletion: Terraform's `deletion_protection` (a destroy of this module, and any plan that would replace the instance, is refused) **and** Cloud SQL's own `settings.deletion_protection_enabled` (a delete from the console or gcloud is refused too). On by default. **To remove a tenant: set it to `false`, apply, then destroy.** Do that first: a destroy with the protection on keeps the server, but it deletes the cluster, the root password secret and the encryption keys before it is refused. If a destroy was already refused, run an ordinary apply before you go on using the tenant: by then the destroy has removed the server's `root` user and its password secret, and the apply makes them again. An existing deployment gets the protection at its next update; the instance is updated in place and not restarted, and any read replicas are replaced (as with any change to the primary). |
+| `mysql_deletion_protection` | `true` | Protects the MySQL instance and its databases from deletion: Terraform's `deletion_protection` (a destroy of this module, and any plan that would replace the instance, is refused) **and** Cloud SQL's own `settings.deletion_protection_enabled` (a delete from the console or gcloud is refused too). On by default. **To remove a tenant: set it to `false`, apply, then destroy.** Do that first: a destroy with the protection on keeps the server, but it deletes the cluster, the root password secret and the encryption keys before it is refused. If a destroy was already refused, run an ordinary apply before you go on using the tenant: by then the destroy has removed the server's `root` user and its password secret, and the apply makes them again. An existing deployment gets the protection at its next update; the instance is updated in place and not restarted, and any read replicas are replaced (as with any change to the primary). |
+| `postgres_disk_autoresize_limit` | `0` | Ceiling in GB for the PostgreSQL disk's auto-growth. `0` keeps the platform's limit (a RAD-managed project's tier limit; none in a bring-your-own project). A value of 10 or more caps it; in a RAD-managed project the lower of the cap and the tier limit applies, so it never loosens the guardrail. Applied at creation, like the guardrail (`ignore_changes`); patch an existing instance with `gcloud sql instances patch <name> --storage-auto-increase-limit=N`. |
+| `postgres_backup_start_time` | `"04:00"` | Start of the daily automated backup window, `HH:MM` UTC (7 backups kept, 7 days of point-in-time recovery). The default is the time that was hard-coded before. |
 | `enable_cloudsql_iam_auth` | `false` | Enable Cloud SQL IAM database authentication on all instances, eliminating password rotation. |
 
 **Cloud SQL — MySQL**
@@ -634,7 +705,7 @@ Variables are organised into groups that correspond to the sections shown in the
 
 | Variable | Default | Description |
 |---|---|---|
-| `create_network_filesystem` | `true` | Provision a Compute Engine VM as a combined NFS server and Redis cache. The lower-cost alternative to managed Filestore and Memorystore; no SLA and a single point of failure — suitable for dev/test, not production. |
+| `create_network_filesystem` | `true` | Provision a Compute Engine VM as a combined NFS server and Redis cache. The lower-cost alternative to managed Filestore and Memorystore; no SLA and a single point of failure — suitable for dev/test, not production. **Applications depend on it:** once this module's network exists, an application never builds its own NFS. One that needs a network file system (`enable_nfs`) and finds neither this VM nor a Filestore (`create_filestore_nfs`) fails its plan with "This application needs a network file system, but none exists in this project. Update Services_GCP with create_network_filesystem = true, then deploy again."; one that needs Redis with a blank `redis_host` needs this VM specifically (a Filestore runs no Redis, and applications do not discover Memorystore). Turning it off under deployed applications makes their next update fail the same way. |
 | `network_filesystem_machine` | `"e2-small"` | Compute Engine machine type for the NFS/Redis VM. Under-sized for high-throughput NFS or large Redis datasets — step up to `e2-medium`/`n2-standard-2` for heavier use. |
 | `network_filesystem_capacity` | `10` | Size in GB of the persistent disk for NFS data. Can be increased but **not** decreased — provision generously, as a full disk causes application `ENOSPC` write failures. |
 
@@ -644,7 +715,7 @@ Variables are organised into groups that correspond to the sections shown in the
 
 | Variable | Default | Description |
 |---|---|---|
-| `create_redis` | `false` | Provision a Cloud Memorystore Redis instance. Enable only when `create_network_filesystem = false` to avoid redundant infrastructure. |
+| `create_redis` | `false` | Provision a Cloud Memorystore Redis instance. Enable only when `create_network_filesystem = false` to avoid redundant infrastructure. Applications do **not** discover it: point each one at it with `redis_host`, or its plan fails when this module's NFS VM is also absent. |
 | `redis_tier` | `"BASIC"` | `BASIC` (single-node, no replication — cache-only) or `STANDARD_HA` (cross-zone failover, ~2× cost — required for durable state). |
 | `redis_memory_size_gb` | `1` | Memory capacity in GB (1–300). Size to working-set + headroom; an undersized instance evicts hot keys. |
 | `redis_version` | `"REDIS_7_2"` | Redis engine version (`REDIS_7_2` / `REDIS_7_0` / `REDIS_6_X`). |
@@ -658,7 +729,7 @@ Variables are organised into groups that correspond to the sections shown in the
 
 | Variable | Default | Description |
 |---|---|---|
-| `create_filestore_nfs` | `false` | Provision a Cloud Filestore NFS instance. Enable only when `create_network_filesystem = false`. |
+| `create_filestore_nfs` | `false` | Provision a Cloud Filestore NFS instance. Enable only when `create_network_filesystem = false`. Applications discover it and count it as their network file system (it is preferred over the NFS VM when both exist). It runs no Redis. |
 | `filestore_tier` | `"BASIC_HDD"` | `BASIC_HDD` (min 1024 GB), `BASIC_SSD` (min 2560 GB), or `ENTERPRISE` (min 1024 GB, regional HA). **Cannot be changed after provisioning.** |
 | `filestore_capacity_gb` | `1024` | Capacity in GB. Per-tier minimum enforced at plan time. Can be increased but **not** decreased after provisioning. |
 
@@ -861,10 +932,10 @@ Because `Services GCP` is the platform layer that every application module depen
 | `vpc_sc_dry_run` | `true` — never skip dry-run on first enable | **Critical** | `false` without a prior dry-run audit causes immediate, wide-blast-radius API blocking with no automatic rollback — the access level must be corrected manually. |
 | `admin_ip_ranges` | Office/VPN CIDR + CI/CD runner IPs | **Critical** (partly 🛡 plan-time) | Empty while *enforcing* (`enable_vpc_sc = true`, `vpc_sc_dry_run = false`) is rejected at plan time. In dry-run it is allowed, but an incomplete allow-list still surfaces as `POLICY_VIOLATION` in audit logs — the reason dry-run exists. |
 | `enable_binary_authorization` | `false`; enable only after attestation pipeline is in place | **Critical** | `REQUIRE_ATTESTATION` without a functioning attestation pipeline blocks every image deployment across the project. **Reverting `binauthz_evaluation_mode` does not undo it** — the policy update is additive and escalate-only, so a downgrade is ignored (the apply still succeeds, logging a WARNING). Recovery is out-of-band: `gcloud container binauthz policy import <file>`. |
-| `subnet_cidr_range` | `["10.0.0.0/24"]` — must not overlap GKE pod/service CIDRs | **High** | Overlap with `gke_pod_base_cidr` or `gke_service_base_cidr` fails GKE cluster creation with a CIDR conflict, blocking all GKE application modules. |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` — must not overlap GKE pod/service CIDRs | **High** | Overlap with `gke_pod_base_cidr` or `gke_service_base_cidr` fails GKE cluster creation with a CIDR conflict, blocking all GKE application modules. |
 | `gke_pod_base_cidr` | `"10.64.0.0/10"` — large enough for pod density | **High** | Too small for the expected pod count: GKE cannot schedule new pods once the pod CIDR is exhausted (`no available IP addresses`). |
 | `postgres_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | `"ZONAL"` in production has no hot standby — a zone outage causes complete database unavailability for all dependent application modules. |
-| `postgres_tier` / `mysql_tier` | `"db-custom-1-3840"` | **High** (partly 🛡 plan-time) | Under-provisioned: CPU throttling causes slow queries, connection queue buildup, and application timeouts. Upgrade when sustained CPU exceeds 70% — but in a RAD-managed project (`gcp-rad-*`) the upgrade is bounded at **2 vCPU** by a plan-time precondition, so anything larger fails the plan with a named error rather than provisioning. This replaced the `custom.radSqlTierCeiling` org policy on 2026-08-19, which probing showed denied nothing. Sizing beyond that cap means deploying into your own project. |
+| `postgres_tier` / `mysql_tier` | `"db-g1-small"` / `"db-custom-1-3840"` | **High** (partly 🛡 plan-time) | Under-provisioned: CPU throttling causes slow queries, connection queue buildup, and application timeouts. Upgrade when sustained CPU exceeds 70% — but in a RAD-managed project (`gcp-rad-*`) the upgrade is bounded at **2 vCPU** by a plan-time precondition, so anything larger fails the plan with a named error rather than provisioning. This replaced the `custom.radSqlTierCeiling` org policy on 2026-08-19, which probing showed denied nothing. Sizing beyond that cap means deploying into your own project. |
 | `postgres_database_flags` | `max_connections = "200"` | **High** | Too low for the number of replicas: connection-pool exhaustion (`FATAL: sorry, too many clients already`) across all modules. |
 | `mysql_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | Same single-zone failure risk as PostgreSQL for MySQL-backed apps (WordPress, Moodle, OpenEMR). |
 | `network_filesystem_capacity` | `10` GB | **High** | Too small: the NFS disk fills and applications fail to write (`ENOSPC`). Capacity can only be increased — provision generously. |
@@ -878,6 +949,33 @@ Because `Services GCP` is the platform layer that every application module depen
 | `enable_gke_backup` | `false` — requires `create_google_kubernetes_engine = true` | **Medium** 🛡 plan-time | Enabling without a GKE cluster (along with the other GKE add-ons: Service Mesh, Config Sync, Policy Controller) is now rejected at plan time. Enable GKE first. |
 | `enable_audit_logging` | `false` | **Medium** | `true` significantly increases Cloud Logging ingestion volume and cost. Enable deliberately for compliance environments. |
 | `configure_email_notification` | `false` | **Low** | `true` with an empty `notification_alert_emails` list creates a notification channel with no recipients — alerts are silently dropped. |
+
+### After one of two tenants in the same project was removed
+
+**Who needs this.** A project held two tenants of this module, or a tenant and an application with a network of its own, and one of
+them was removed **without having been updated since December 2026**. Both use the same accounts of Google itself, and that removal took the
+roles of these accounts away from the one that stays. Its sites keep running, but the tenant can no longer be updated or removed.
+After an update the roles stay in the project when the tenant or the application is removed.
+
+**How to recognise it.** The deployment stops with:
+
+```text
+Error 403: Required 'compute.networks.get' permission for 'projects/PROJECT_NUMBER/global/networks/vpc-network-...'
+  with google_service_networking_connection.psconnect
+```
+
+**What to do.** Give one role back, wait a minute, then update the remaining tenant. That update puts the other roles back:
+
+```bash
+export PROJECT_ID="your-project-id"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:service-${PROJECT_NUMBER}@service-networking.iam.gserviceaccount.com" \
+  --role="roles/servicenetworking.serviceAgent" --condition=None
+```
+
+**If you are about to remove one of two tenants,** update that tenant first, then remove it. Without that update its removal still
+takes the roles away, because the deployment's own list still names them.
 
 <!-- related-guides -->
 

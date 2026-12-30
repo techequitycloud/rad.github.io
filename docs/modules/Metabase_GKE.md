@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -117,7 +117,7 @@ focused set of Google Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | JVM pods, 2 vCPU / 4 GiB by default, horizontally autoscaled |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Metabase stores all application state (questions, dashboards, users) in PostgreSQL |
-| Secrets | Secret Manager | Auto-generated database password; no admin password is managed here (Metabase handles its own) |
+| Secrets | Secret Manager | Auto-generated database password and first administrator password |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a zero-config `<ip>.nip.io` HTTPS hostname by default (`enable_custom_domain = true`); set `application_domains` for a real custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -135,6 +135,9 @@ focused set of Google Cloud services:
   automatically** — do not override them.
 - **No GCS storage bucket is created by default.** Metabase stores everything in
   PostgreSQL. Add a bucket via `storage_buckets` only if needed.
+- **Generated administrator password.** The `create-admin` setup job creates the account
+  before the site is created or updated. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin@example.com`.
 
 ---
 
@@ -180,8 +183,8 @@ an initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -216,7 +219,7 @@ reserved by default so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -255,9 +258,11 @@ policies are available.
   HTTP 200 only when the JVM is fully initialised and connected to PostgreSQL.
   The startup probe uses a 60-second initial delay with 18 retries (period 10s),
   giving ~240 seconds total tolerance. Do not reduce these values.
-- **Admin setup.** On first boot Metabase presents a setup wizard in the browser.
-  After setup, the admin credentials are managed inside Metabase itself — no
-  `SECRET_KEY` or admin password is managed by this module.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `create-admin` setup job creates the account before the site is created or updated. A
+  site that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
 - **Data sources.** Metabase is a BI tool that queries external databases. After
   deployment, configure data sources in Metabase Admin → Databases. Common
   GCP-native sources include BigQuery, Cloud SQL PostgreSQL/MySQL, and Google
@@ -296,7 +301,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `metabase` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Metabase Analytics` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
-| `application_version` | `v0.51.3` | Metabase image version tag; increment to roll out a new version. **Never downgrade** — migrations are irreversible. |
+| `application_version` | `v0.66.3` | Metabase image version tag; increment to roll out a new version. **Never downgrade** — migrations are irreversible. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -359,7 +364,7 @@ StatefulSet mechanics if needed.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job (PostgreSQL database + user creation). |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` (PostgreSQL database + user creation) and `create-admin` (first administrator) jobs. |
 | `cron_jobs` | `[]` | Scheduled Kubernetes CronJobs for any recurring tasks. |
 
 ### Group 12 — CI/CD & GitHub Integration
@@ -391,8 +396,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `application_database_user` | `metabase` | Generic App_GKE database-user input. **Inert for this module** — see `db_user` below. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
-| `db_name` | `metabase` | **Authoritative** database name, forwarded to `Metabase_Common`. Immutable after first deploy — renaming recreates the database and destroys data. |
-| `db_user` | `metabase` | **Authoritative** application user, forwarded to `Metabase_Common`. Immutable after first deploy. |
+| `db_name` | `metabase` | **Authoritative** database name, forwarded to `Metabase_Common`. — renaming recreates the database and destroys data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `metabase` | **Authoritative** application user, forwarded to `Metabase_Common`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 17 — Backup & Maintenance
 
@@ -400,7 +405,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -415,7 +420,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `true` | Provisions the Gateway HTTPS ingress; derives a zero-config `<ip>.nip.io` hostname when `application_domains` is empty. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. |
+| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -424,7 +429,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Metabase. Strongly recommended — Metabase's own login is otherwise publicly reachable. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -462,6 +470,7 @@ locate and explore the running resources.
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (empty by default). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -488,8 +497,8 @@ locate and explore the running resources.
 | `database_type` | `POSTGRES_15` | Critical | Metabase requires PostgreSQL; any other engine breaks startup. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling breaks all database connections (Auth Proxy sidecar required). |
 | `container_resources.memory_limit` | `4Gi` | Critical | Under 2 GiB the JVM crashes with OutOfMemoryError on startup. |
-| `db_name` / `db_user` | set once | Critical | The **actual** DB name/user controls (forwarded to `Metabase_Common`); immutable after first deploy — renaming recreates the DB/user and destroys all application data. `application_database_name`/`application_database_user` are the generic App_GKE inputs but are shadowed/inert for this module (App_GKE derives the real name from the module's `db_name` config), so changing them has no effect. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `application_version` | increment carefully | Critical | Metabase migrations are one-way; downgrading corrupts the schema. Always test upgrades in staging. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `startup_probe_config.failure_threshold` | `18` (≥ 18) | High | Reducing causes premature pod kills before the JVM completes startup. |

@@ -74,11 +74,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -157,7 +157,13 @@ small, focused set of Google Cloud services:
   PostgreSQL.
 - **Request-based billing by default.** `cpu_always_allocated = false`,
   `min_instance_count = 0` — Planka's real-time updates ride Socket.io
-  in-process on the request-serving process, so it needs no background CPU.
+  in-process on the request-serving process. Webhooks, notices to other services and
+  mails about notices are sent after the answer, from memory. While somebody has a board
+  open they normally go out at once; otherwise they are usually late, by up to about a
+  minute (measured with another app, Rallly). They can be lost only if the container is stopped before it has
+  finished. If you need them at once, set `cpu_always_allocated = true`. The site still sleeps when
+  idle, but you then pay for the whole time the container is up (at the default size about
+  US$0.16 an hour, list price in us-central1, December 2026).
 - **No Redis.** Planka has no cache or queue dependency;
   `enable_redis` defaults to `false`.
 - **No NFS.** `enable_nfs` defaults to `false` — Planka needs no POSIX
@@ -198,7 +204,8 @@ seed on every boot via the official image's `start.sh`.
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage
@@ -286,7 +293,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `planka` | Base name for resources. |
-| `application_version` | `latest` | Used as the `PLANKA_VERSION` build ARG for the thin custom image. |
+| `application_version` | `latest` | Planka release to run, as an exact tag of its image. `latest` means the tested release `2.3.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -294,7 +301,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `container_image_source` | `custom` | Planka needs the cloud-entrypoint wrapper — keep `custom`. |
 | `container_port` | `1337` | Planka's native default port — a single port serves the API and frontend. |
-| `cpu_always_allocated` | `false` | Request-based billing. |
+| `cpu_always_allocated` | `false` | Request-based billing. Webhooks and notices are sent after the answer, usually up to about a minute late; set `true` if you need them at once. |
 | `min_instance_count` / `max_instance_count` | `0` / `5` | Scale-to-zero default. |
 | `memory_limit` | `4Gi` | Planka requires at least 2Gi for reliable operation. |
 
@@ -337,6 +344,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `storage_buckets` | The `storage` bucket for attachments. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -347,7 +355,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `container_image_source` | `custom` (default) | High | `"prebuilt"` deploys the official image directly, skipping the cloud entrypoint — Planka boots with no `DATABASE_URL` and cannot reach the database. |
 | `DEFAULT_ADMIN_PASSWORD` (generated secret) | Log in and change it immediately after first deploy | **Critical** | Unlike apps with a forced password-reset prompt, Planka does not force a reset — anyone who obtains the seeded password (e.g. via Secret Manager access) can log in as admin indefinitely until it's changed. |
 | `DATABASE_URL` / SSL config | Never hand-edit — controlled by the cloud entrypoint via `PGSSLMODE`/`KNEX_REJECT_UNAUTHORIZED_SSL_CERTIFICATE` env vars, NOT a `?sslmode=` query param | **Critical** | Planka has two independent DB connection paths with different SSL mechanisms, confirmed by tracing the actual dependency chain (not just Planka's `.env.sample`): (1) the migration CLI (`server/db/knexfile.js`) reads `KNEX_REJECT_UNAUTHORIZED_SSL_CERTIFICATE`; (2) the running server's Sails ORM (`sails-postgresql` → `machinepack-postgresql`) parses `DATABASE_URL` with Node's legacy `url.parse()`, which silently **drops every query parameter** including `?sslmode=` — so a URL-embedded sslmode does nothing for the runtime path. With no explicit `ssl` config, raw `pg` falls back to the `PGSSLMODE` *environment variable*, where `require` means "encrypt AND verify" (not "encrypt only" like classic libpq) — only `PGSSLMODE=no-verify` skips certificate verification. Cloud SQL's self-signed cert isn't in Node's CA bundle, so anything but `no-verify` fails at boot with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` and the Sails `orm` hook never loads (confirmed live: two earlier attempts using `?sslmode=no-verify` in the URL and `PGSSLMODE=require` both failed this way before the correct `PGSSLMODE=no-verify` env var was identified). |

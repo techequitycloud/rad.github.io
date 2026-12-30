@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Grocy and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Grocy and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -127,7 +127,7 @@ Google Cloud services:
 | Database | None | Grocy uses an embedded SQLite database — no Cloud SQL instance is created |
 | Persistent state | Cloud Filestore (NFS) | `/config` (SQLite database, config, uploads, backups) is mounted over NFS, **not** GCS FUSE — see §4 |
 | Object storage | Cloud Storage | A `storage` bucket is provisioned but unused by default (see §4) |
-| Secrets | Secret Manager | None generated for Grocy — no injectable admin credential exists |
+| Secrets | Secret Manager | The first administrator password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -150,12 +150,23 @@ Google Cloud services:
 - **Single instance only.** `min_instance_count = 1`, `max_instance_count = 1`.
   Grocy's SQLite database is single-writer with no clustering support — running
   multiple replicas against the same volume is unsafe.
-- **No injectable admin credential.** The upstream image ships default `admin` /
-  `admin` credentials, changed via the web UI on first login. No Secret Manager
-  secret is created for Grocy.
+- **Generated administrator password.** The upstream image creates the user
+  `admin` with a publicly known password and has no environment variable to set
+  another one. A start step replaces it with a generated password before the web
+  server starts. It is in the Secret Manager secret named by the
+  `admin_password_secret` output.
 - **Health probes hit `/`, not `/health`.** Grocy has no dedicated health endpoint;
   the login page (`200`, unauthenticated) is used for both startup and liveness
   probes.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -250,10 +261,12 @@ with optional uptime checks and alert policies.
   Grocy's entire state (database, config, uploads, backups) lives in files on
   `/config`, the correctness of the NFS mount *is* the correctness of the
   deployment. Confirm the mount is healthy before trusting any data written to it.
-- **No admin credential is generated or injectable.** The upstream image ships
-  default `admin` / `admin` credentials. Log in with those on first access and
-  change the password immediately via Users → admin → Edit in the Grocy UI — there
-  is no environment variable or Secret Manager value that sets this for you.
+- **First administrator password.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The check runs on every container start. Only the publicly known password is
+  ever replaced; a password you choose is never changed. If the check is
+  unclear, the start stops with an error. Grocy itself has no environment
+  variable for the password; the `ADMIN_PASSWORD` secret is read by this step.
 - **Health path.** Both the startup and liveness probes issue HTTP `GET /`, which
   returns Grocy's login page (`200`) with no authentication required. This is not a
   dedicated health endpoint — Grocy has none — but it reliably indicates the
@@ -407,6 +420,7 @@ behaviour.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -424,7 +438,7 @@ behaviour.
 | `max_instance_count` | `1` | Critical | Grocy's SQLite database is single-writer with no clustering support. Any value above `1` risks concurrent writers corrupting the database. |
 | `container_image_source` | `custom` (the module default) | High | A stray `"prebuilt"` override silently bypasses the custom Dockerfile build (already hit once during this module's build, and documented for UptimeKuma) — Cloud Run then points at an unbuilt Artifact Registry path. |
 | `database_type` | `NONE` | Medium | Grocy ignores this entirely (no code path reads it), but setting anything else provisions an unused, billed Cloud SQL instance. |
-| Admin password | Change on first login | High | The upstream image's default `admin` / `admin` credentials are publicly documented; leaving them unchanged on a public `ingress_settings = "all"` deployment is a real exposure. |
+| Admin password | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known password; the next container start replaces it. |
 | `min_instance_count` | `1` | Low | Setting `0` saves cost but reintroduces cold starts on Grocy's nginx + php-fpm stack. |
 
 ---

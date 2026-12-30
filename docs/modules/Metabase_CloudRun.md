@@ -75,12 +75,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -118,7 +118,7 @@ wires together a focused set of Google Cloud services:
 |---|---|---|
 | Compute | Cloud Run v2 | JVM service, 2 vCPU / 4 GiB by default, request-based autoscaling |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Metabase stores all application state (questions, dashboards, users) in PostgreSQL |
-| Secrets | Secret Manager | Auto-generated database password; Metabase manages its own internal keys |
+| Secrets | Secret Manager | Auto-generated database password and first administrator password; Metabase manages its own internal keys |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -142,6 +142,9 @@ wires together a focused set of Google Cloud services:
   automatically** — do not override them.
 - **No GCS storage bucket is created by default.** Metabase stores everything in
   PostgreSQL.
+- **Generated administrator password.** The `create-admin` setup job creates the account
+  before the site is created or updated. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin@example.com`.
 
 ---
 
@@ -183,7 +186,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -248,9 +252,11 @@ policies.
   when the JVM is fully initialised). The startup probe allows a 120-second
   initial delay plus 15 × 10s retries (~270 seconds total). Do not reduce these
   values.
-- **Admin setup.** On first boot Metabase presents a setup wizard in the browser.
-  Admin credentials are managed inside Metabase itself — no admin secret is
-  created by this module.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `create-admin` setup job creates the account before the site is created or updated. A
+  site that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
 - **Data sources.** After deployment, configure data sources in Metabase Admin →
   Databases. Common GCP-native sources include BigQuery, Cloud SQL
   PostgreSQL/MySQL, and Google Sheets.
@@ -288,7 +294,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `metabase` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Metabase Analytics` | Friendly name shown in the Console. |
 | `description` | `Metabase — open-source business intelligence and analytics platform` | Service description. |
-| `application_version` | `v0.51.3` | Metabase image version tag. **Never downgrade** — migrations are irreversible. |
+| `application_version` | `v0.66.3` | Metabase image version tag. **Never downgrade** — migrations are irreversible. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -330,7 +336,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -344,7 +350,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. See [App_CloudRun](App_CloudRun.md). |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | NFS storage — not required for Metabase. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | NFS storage — not required for Metabase. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
 
@@ -370,8 +376,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — do not change. Metabase requires PostgreSQL. |
-| `db_name` | `metabase` | Database name. Immutable after first deploy. |
-| `db_user` | `metabase` | Application user. Immutable after first deploy. |
+| `db_name` | `metabase` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `metabase` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -379,7 +385,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job (PostgreSQL database + user creation). |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` (PostgreSQL database + user creation) and `create-admin` (first administrator) jobs. |
 | `cron_jobs` | `[]` | Recurring jobs triggered by Cloud Scheduler. |
 
 ### Group 14 — Observability & Health
@@ -423,12 +429,13 @@ running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets (empty by default). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs. |
+| `initialization_jobs` | Names of the setup jobs (includes `db-init` and `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
@@ -448,8 +455,8 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | Metabase requires PostgreSQL; any other engine breaks startup. |
 | `enable_cloudsql_volume` | `true` | Critical | Disabling breaks all database connections (Auth Proxy sidecar required). |
 | `memory_limit` | `4Gi` | Critical | Under 2 GiB the JVM crashes with OutOfMemoryError on startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all application data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `application_version` | increment carefully | Critical | Metabase migrations are one-way; downgrading corrupts the schema. |
 | `startup_probe.failure_threshold` | `15` (≥ 15) | High | Reducing causes premature container kills before the JVM completes startup. |
 | `min_instance_count` | `1` for production | High | `0` causes 60–120s cold starts; startup probe failures on first request. |

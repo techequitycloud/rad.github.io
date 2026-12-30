@@ -115,14 +115,14 @@ gcloud storage buckets list --project "$PROJECT"
 The custom image is a thin wrapper over the official upstream image:
 
 ```dockerfile
-ARG PHOTOPRISM_VERSION=240915
+ARG PHOTOPRISM_VERSION=261223
 FROM photoprism/photoprism:${PHOTOPRISM_VERSION}
 ```
 
 - **App-specific build ARG.** The Dockerfile reads `PHOTOPRISM_VERSION`, **not** the
   generic `APP_VERSION` the foundation injects (and would force to `latest`).
   `photoprism/photoprism` uses rolling, date-based tags, so when the caller leaves
-  `application_version = "latest"` the module pins a sane recent tag (`240915`);
+  `application_version = "latest"` the module pins a sane recent tag (`261223`);
   otherwise it passes the requested version straight through.
 - **Built and mirrored.** `image_source = "custom"` with `enable_image_mirroring = true`,
   so the wrapper is built with Cloud Build (Kaniko) and mirrored into Artifact Registry

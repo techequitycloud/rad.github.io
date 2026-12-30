@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -188,7 +188,8 @@ Laravel migrations.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -219,6 +220,7 @@ enabled uses the NFS server VM's IP as the Redis endpoint (the NFS VM co-hosts R
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the injected Redis env in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -279,14 +281,24 @@ Monitoring, with optional uptime checks and alert policies.
   runs `php artisan migrate --force` on every container start — there is no separate
   migration job. The schema is created on first boot (after `db-init`) and upgraded
   automatically when you bump `application_version`.
+- **Monica's scheduler runs as a scheduled job.** The official image starts Apache only, so the
+  module creates the job `monica-scheduler` (a Cloud Run job triggered by Cloud Scheduler), which runs
+  `php artisan schedule:run` on the schedule in `scheduler_schedule` (default `0 * * * *`). It
+  sends the reminder and stay-in-touch mails and runs Monica's daily clean-up. Set
+  `scheduler_schedule = ""` to switch it off.
 - **`APP_KEY` is immutable after first boot.** It is generated once and written to
   Secret Manager. Changing it permanently corrupts all encrypted database fields and
   invalidates every session — only rotate during a planned maintenance window with a
   full data re-encryption plan.
-- **First-run setup in the UI.** Monica has **no default credentials**. Open the
-  service URL: an unauthenticated visitor is redirected to the registration/setup
-  page. The first account you create becomes the administrator. Register with
-  `admin@techequity.cloud` for RAD deployments.
+- **Owner account.** The setup job creates it before the site is up; there is nothing to register. Sign in
+  with the address in the output `owner_email` and the password from the secret in `owner_password_secret`
+  (`gcloud secrets versions access latest --secret=<name>`), and change the password in Monica's settings.
+- **Demo accounts on sites installed before 27 December 2026.** Those sites also got two demo accounts
+  whose passwords are public. The next update gives each of them a random password, unless somebody has
+  changed it already. The accounts stay in the database; nobody can sign in with them.
+  If somebody had saved contacts with a demo account, the owner does not see them: whoever manages the
+  Google Cloud project can set a new password for that account in Monica's database, sign in with it and
+  copy the contacts over.
 - **File uploads need persistence.** Uploaded photos/documents live under Laravel's
   `storage/`. NFS is enabled by default so they survive cold starts and revisions;
   the `monica-uploads` GCS bucket is also provisioned. Disabling NFS risks losing
@@ -330,6 +342,15 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `container_port` | `80` | Monica's Apache image listens on port 80. |
 | `enable_cloudsql_volume` | `false` | Cloud Run connects to MySQL over private-IP TCP; the Auth Proxy socket is off. |
 
+### Group 7 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the two-factor secrets of the users and the passwords of address book subscriptions. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ### Group 10 — Storage & Filesystem
 
 | Variable | Default | Description |
@@ -344,8 +365,15 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed to MySQL 8.0. |
-| `db_name` | `monica` | Database base name (tenant-prefixed at deploy). Immutable after first deploy. |
-| `db_user` | `monica` | Application database user base name. Password auto-generated in Secret Manager. |
+| `db_name` | `monica` | Database base name (tenant-prefixed at deploy). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `monica` | Application database user base name. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+
+### Group 13 — Jobs & Scheduled Tasks
+
+| Variable | Default | Description |
+|---|---|---|
+| `scheduler_schedule` | `0 * * * *` | How often Monica's scheduler (`php artisan schedule:run`) runs: reminder and stay-in-touch mails, daily clean-up. Empty switches it off. |
+| `cron_jobs` | `[]` | Your own scheduled jobs, added after Monica's scheduler. |
 
 ### Group 14 — Observability & Health
 
@@ -406,7 +434,7 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently corrupts every encrypted database field and invalidates all sessions. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `MYSQL_8_0` | Critical | Monica is a MySQL app; a non-MySQL engine breaks the driver and migrations. |
 | `enable_nfs` | `true` | High | Disabling loses uploaded contact photos/documents on the next cold start or revision. |
 | `container_image_source` | `prebuilt` | High | Setting `custom` points the service at an unbuilt Artifact Registry image (`Image not found`). |

@@ -26,14 +26,14 @@ guide ([Immich_GKE](Immich_GKE.md)) and the foundation guides
 | Area | Provided by Immich_Common | Where it surfaces |
 |---|---|---|
 | Container image | Thin custom build `FROM ghcr.io/immich-app/immich-server` adding a cloud entrypoint; built via Cloud Build | `container_image` output of the platform deployment |
-| Version resolution | `application_version = "latest"` resolves to Immich's rolling **`release`** tag; exposed as `resolved_version` so the machine-learning image stays in lock-step | Image tags on both containers |
+| Version resolution | `application_version = "latest"` resolves to the tested release **`v4.0.1`**; exposed as `resolved_version` so the machine-learning image stays in lock-step | Image tags on both containers |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** (Immich requires PostgreSQL >= 14, < 20) and enables the `vector` extension on the instance | §Database in the platform guide |
 | Database bootstrap | Defines the first-deploy `db-init` job — database, user, grants, `pgvector` + `earthdistance` extensions | `initialization_jobs` output |
 | Vector search | Sets `DB_VECTOR_EXTENSION = "pgvector"` — Immich's documented fallback (Cloud SQL has no VectorChord) | Smart-search behaviour |
 | Media library | Sets `IMMICH_MEDIA_LOCATION` (default `/usr/src/app/upload`); the GKE variant mounts the shared NFS volume exactly there | §Storage in the platform guide |
 | Core settings | `IMMICH_PORT = 2283`, `IMMICH_ENV = production`, telemetry off | Application behaviour |
 | Health checks | Default startup/liveness probes targeting `GET /api/server/ping` (unauthenticated) | §Observability in the platform guide |
-| Secrets | **None** (`secret_ids = {}`) — JWT signing keys live in the database; `DB_PASSWORD` is foundation-injected under the exact name Immich reads | No app-level Secret Manager entries |
+| Secrets | The first administrator's password, generated and stored in **Secret Manager**. Immich's JWT signing keys live in the database; `DB_PASSWORD` is foundation-injected under the exact name Immich reads | `admin_password_secret` output |
 | Object storage | **None** (`storage_buckets = []`) — the media library is NFS, not GCS | No module-managed buckets |
 
 ---
@@ -43,7 +43,7 @@ guide ([Immich_GKE](Immich_GKE.md)) and the foundation guides
 The custom image is deliberately thin — one layer over the official image:
 
 ```dockerfile
-ARG IMMICH_VERSION=release
+ARG IMMICH_VERSION=v4.0.1
 FROM ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
 ```
 
@@ -55,7 +55,7 @@ Two version facts are load-bearing:
 
 - **Immich publishes no `latest` tag** — only `release` (rolling stable) and
   pinned `vX.Y.Z` tags. `Immich_Common` resolves `application_version = "latest"`
-  to `release` at plan time.
+  to the tested release `v4.0.1` at plan time.
 - **The build ARG is app-specific (`IMMICH_VERSION`) on purpose.** The foundation
   injects `APP_VERSION` into every custom build's `build_args` and wins the merge;
   had the Dockerfile used `APP_VERSION`, a `latest` deployment would try to pull
@@ -97,6 +97,12 @@ v3 moved the app to `/usr/src/app/server` (start script at
 `/usr/src/app/server/bin/start.sh`) while older images keep
 `/usr/src/app/start.sh` — the entrypoint probes both candidates and adjusts the
 working directory before `exec`.
+
+**Administrator first.** Before the final `exec`, the entrypoint starts Immich on
+`127.0.0.1:3999` and asks whether there is an administrator. On a new site it creates
+`admin_email` with the generated password, then stops this private instance and starts
+Immich normally. Without a clear answer the container stops and starts again; it does not
+open the site. The check runs at every start.
 
 ---
 
@@ -181,7 +187,7 @@ the unused `IMMICH_ML_URL_FOUNDATION_UNUSED` env var).
 Default startup and liveness probes target HTTP `GET /api/server/ping` — Immich's
 **unauthenticated** liveness endpoint (returns `{"res":"pong"}`). Probes run
 unauthenticated (kubelet), so an auth-gated health page would 401/403 and wedge
-the rollout. The startup probe allows 30 failures at a 10-second period after a
+the rollout. The startup probe allows 55 failures at a 10-second period after a
 30-second initial delay (roughly 5 minutes) — enough for first-boot schema
 migrations; the liveness probe checks every 30 seconds with a 3-failure threshold.
 
@@ -192,10 +198,10 @@ migrations; the liveness probe checks every 30 seconds with a 3-failure threshol
 | Output | Type | Description |
 |---|---|---|
 | `config` | `object` | Full application configuration consumed by the foundation (image + build config, port, database contract, env vars, `db-init` job, probes). |
-| `secret_ids` | `map(string)` | `{}` — no app-level secret env vars. |
-| `secret_values` | `map(string)` | `{}` (sensitive). |
+| `secret_ids` | `map(string)` | `RAD_ADMIN_PASSWORD` — the secret with the first administrator's password. |
+| `secret_values` | `map(string)` | The generated password (sensitive). |
 | `storage_buckets` | `list(object)` | `[]` — the media library is NFS-backed. |
-| `resolved_version` | `string` | Image tag actually deployed (`latest` → `release`); keeps the machine-learning container in lock-step with the server. |
+| `resolved_version` | `string` | Image tag actually deployed (`latest` → `v4.0.1`); keeps the machine-learning container in lock-step with the server. |
 | `path` | `string` | Absolute path to the module directory; resolves `scripts_dir`. |
 | `resource_prefix` | `string` | Resource naming prefix (forwarded from input). |
 | `service_name` | `string` | `<application_name><resource_prefix>`. |

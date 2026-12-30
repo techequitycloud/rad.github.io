@@ -35,7 +35,7 @@ For the infrastructure that actually provisions and runs Woodpecker, see the
 | Area | Provided by Woodpecker_Common | Where it surfaces |
 |---|---|---|
 | Container image | Custom build: the official server image plus the agent binary grafted on, plus a static `busybox:musl` shell, plus a cloud entrypoint; built via Cloud Build with the app-specific `WOODPECKER_VERSION` build ARG | `container_image` output of the platform deployment |
-| Version resolution | `application_version = "latest"` resolves internally to a pinned `v3.16.0` — Woodpecker publishes no `latest` tag upstream | Image tag actually deployed |
+| Version resolution | `application_version = "latest"` resolves internally to a pinned `v3.21.0` — Woodpecker publishes no `latest` tag upstream | Image tag actually deployed |
 | Datastore | Fixes `database_type = "POSTGRES_15"` | §3 in the platform guide |
 | Database bootstrap | The first-deploy `db-init` job — role, database, grants. No separate migrate job: Woodpecker auto-migrates its own schema on server boot | `initialization_jobs` output |
 | Co-located agent | The agent binary runs as a background process inside the same container/pod as the server | §Application Behaviour in the platform guide |
@@ -77,7 +77,7 @@ builds ONE custom image instead by grafting the agent binary onto the server
 image:
 
 ```
-ARG WOODPECKER_VERSION=v3.16.0
+ARG WOODPECKER_VERSION=v3.21.0
 FROM woodpeckerci/woodpecker-agent:${WOODPECKER_VERSION} AS agent
 FROM busybox:musl AS busybox
 FROM woodpeckerci/woodpecker-server:${WOODPECKER_VERSION}
@@ -123,7 +123,7 @@ Dockerfile's `WOODPECKER_VERSION` build ARG is deliberately **not** the
 generic `APP_VERSION` the Foundation injects into every custom build's
 `build_args` (which wins the merge and would force the tag to a nonexistent
 `latest`) — `Woodpecker_Common/main.tf`'s `local.resolved_version` maps
-`application_version = "latest"` to a pinned `v3.16.0` before it reaches the
+`application_version = "latest"` to a pinned `v3.21.0` before it reaches the
 build.
 
 `entrypoint.sh` starts the agent as a background process, then `exec`s the

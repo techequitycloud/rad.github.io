@@ -31,10 +31,10 @@ Layer 1: App_Common (networking, database, storage, secrets, IAM)
 
 **Key characteristics**:
 - Uses **PostgreSQL 15** — Mattermost requires PostgreSQL 13 or later and does not support MySQL.
-- Creates **no GCP resources** — no secrets, no IAM bindings. Mattermost generates its own internal signing keys, session secrets, and encryption keys at first startup and persists them in the PostgreSQL database.
+- Creates **one GCP resource of its own**: a Secret Manager secret with the generated first password of the user `admin` (output `admin_password_secret_id`). Mattermost generates its internal signing keys, session secrets, and encryption keys itself at first startup and persists them in the PostgreSQL database.
 - Exposes a **dedicated health endpoint** at `/api/v4/system/ping` — used by both startup and liveness probes for precise health signalling. This is distinct from most other modules that probe the application root path (`/`).
 - **The base image defaults to `mattermost/mattermost-team-edition`** — `Mattermost_Common` itself has no `edition` variable. Edition selection is implemented by the wrapper modules (`Mattermost_CloudRun`, `Mattermost_GKE`): when `edition = "enterprise"` they override the Dockerfile's `MM_IMAGE` build argument to `mattermost/mattermost-enterprise-edition`, which is what the custom build actually uses.
-- **Redis-aware configuration**: when `enable_redis = true`, injects `MM_CACHEBACKEND=redis`, `MM_REDIS_ADDRESS`, and `MM_REDIS_PASSWORD` environment variables automatically.
+- **Redis settings without effect**: when `enable_redis = true`, `MM_CACHEBACKEND`, `MM_REDIS_ADDRESS` and `MM_REDIS_PASSWORD` are injected, but Mattermost reads none of them.
 
 ---
 
@@ -61,12 +61,15 @@ The application configuration object passed to the platform module via `applicat
 | `container_resources` | CPU: `2000m`, Memory: `2Gi` (default; higher values recommended for active teams) |
 | `environment_variables` | Core Mattermost environment variables (see §4) merged with `var.environment_variables` |
 | `secret_environment_variables` | `var.secret_environment_variables` — secret env vars passed to the container; managed externally by default |
-| `initialization_jobs` | Default `db-init` job or custom override — see §5 |
+| `initialization_jobs` | Default `db-init` and `create-admin` jobs plus any custom jobs — see §5 |
 | `startup_probe` | HTTP `GET /api/v4/system/ping`, 30s initial delay, 10s timeout, 10s period, 30 failure threshold |
 | `liveness_probe` | HTTP `GET /api/v4/system/ping`, 30s initial delay, 5s timeout, 30s period, 3 failure threshold |
 
 ### `secret_ids`
-An empty map (`{}`). Mattermost Common does not auto-generate application secrets. Mattermost generates its own internal keys at first startup and stores them in PostgreSQL. The wrapper modules' `module_secret_env_vars` is set to this empty map.
+An empty map (`{}`). The running service needs no application secret: Mattermost generates its own internal keys at first startup and stores them in PostgreSQL. The first administrator password goes only to the `create-admin` job (§5). The wrapper modules' `module_secret_env_vars` is set to this empty map.
+
+### `admin_password_secret_id`
+Name of the Secret Manager secret that holds the first password of the user `admin`. The wrapper modules return it as `admin_password_secret`.
 
 ### `storage_buckets`
 A single-element list declaring one `data` bucket (`name_suffix = "data"`, `STANDARD` class, `force_destroy = true`, versioning off, `public_access_prevention = "enforced"`). The wrapper modules forward this output verbatim as `module_storage_buckets`, so the bucket is actually provisioned — despite this, the module's primary file-storage path is `gcs_volumes` (mounted at `/mattermost/data`), not this bucket.
@@ -90,7 +93,7 @@ The absolute path to the module directory, used by wrapper modules to locate the
 | `cpu_limit` | `string` | `"2000m"` | CPU limit for the Mattermost container. |
 | `memory_limit` | `string` | `"2Gi"` | Memory limit for the Mattermost container. |
 | `environment_variables` | `map(string)` | `{}` | Extra environment variables merged into the core Mattermost configuration. |
-| `initialization_jobs` | `list(object)` | `[]` | Custom init jobs. Empty list triggers the default `db-init` job. |
+| `initialization_jobs` | `list(object)` | `[]` | Custom init jobs. They run alongside the default `db-init` and `create-admin` jobs. |
 | `startup_probe` | `object` | see §6 | Startup health probe configuration. |
 | `liveness_probe` | `object` | see §6 | Liveness health probe configuration. |
 | `enable_image_mirroring` | `bool` | `true` | Mirror the container image to Artifact Registry before deployment. |
@@ -112,7 +115,7 @@ The absolute path to the module directory, used by wrapper modules to locate the
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `enable_redis` | `bool` | `false` | Enable Redis for Mattermost caching and session storage. When `true`, injects Redis-specific environment variables automatically. |
+| `enable_redis` | `bool` | `false` | Has no effect. Mattermost accepts a Redis cache only with a licence that includes clustering and does not start without one, so the module does not switch it on. Sign-in sessions are kept in the database, not in Redis. |
 | `redis_host` | `string` | `""` | Redis hostname or IP address. Required when `enable_redis = true`. |
 | `redis_port` | `string` | `"6379"` | Redis server TCP port. |
 | `redis_auth` | `string` | `""` | Redis AUTH password. Marked `sensitive` in Terraform, but injected as a **plain** `MM_REDIS_PASSWORD` environment variable (not a Secret Manager reference) when non-empty — `secret_environment_variables` is always `{}` from this module. |
@@ -131,6 +134,12 @@ Mattermost Common injects a set of core environment variables into every deploym
 | `MM_METRICSSETTINGS_LISTENADDRESS` | `:8067` | Prometheus-format metrics endpoint. Integrate with Cloud Monitoring via remote write. |
 | `MM_SERVICESETTINGS_SITEURL` | `var.site_url` (when non-empty); otherwise the entrypoint derives it at boot from the platform-injected service URL (`CLOUDRUN_SERVICE_URL`, else `GKE_SERVICE_URL`) | The public URL for link generation in emails, permalinks, invitations and OAuth callbacks. |
 | `MM_SERVICESETTINGS_TRUSTEDPROXYIPHEADER` | `X-Forwarded-For` | Tells Mattermost to trust the `X-Forwarded-For` header from Cloud Run's and the load balancer's proxy layer for correct client IP extraction. |
+
+### Settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MM_CONFIG` | the database connection, set by the entrypoint | Keeps the settings in the database, so changes made in the System Console and the generated encryption key survive a restart. A setting that is also given as an `MM_*` variable always follows the variable and cannot be changed in the System Console. |
 
 ### File Storage
 
@@ -156,17 +165,17 @@ Mattermost Common injects a set of core environment variables into every deploym
 
 | Variable | Value / Source | Purpose |
 |---|---|---|
-| `MM_CACHEBACKEND` | `redis` | Switches Mattermost's cache backend from in-process memory to the external Redis instance. |
-| `MM_REDIS_ADDRESS` | `<redis_host>:<redis_port>` | Connection string for the Redis server. |
-| `MM_REDIS_PASSWORD` | `var.redis_auth` (when non-empty) | Redis AUTH password, injected as a secret env var when set. |
+| `MM_CACHEBACKEND` | `redis` | Not read by Mattermost. |
+| `MM_REDIS_ADDRESS` | `<redis_host>:<redis_port>` | Not read by Mattermost. |
+| `MM_REDIS_PASSWORD` | `var.redis_auth` (when non-empty) | Not read by Mattermost. |
 
 When `enable_redis = false`, `MM_CACHEBACKEND` is set to `memory` and no Redis connection variables are injected.
 
 ---
 
-## 5. Initialization Job
+## 5. Initialization Jobs
 
-One `db-init` job runs by default (when `initialization_jobs = []`):
+Two jobs run by default: `db-init`, then `create-admin`. The `db-init` job:
 
 | Field | Value |
 |---|---|
@@ -186,7 +195,9 @@ One `db-init` job runs by default (when `initialization_jobs = []`):
 
 Mattermost then runs its own schema migrations on startup — the `db-init` job only creates the empty database and user; it does not initialise the Mattermost schema. This is by design: Mattermost's built-in migration system handles schema setup and version upgrades automatically.
 
-Override `initialization_jobs` with a non-empty list to replace this default job entirely.
+The `create-admin` job (`scripts/create-admin.sh`, `2Gi`, timeout 1800s, 1 retry) runs in Mattermost's own image after `db-init`, before the site is created or updated. If the database already has users, it changes nothing. If not, it starts Mattermost on an address only the job can reach and creates the system administrator `admin` (e-mail `admin@example.com`) with the password from Secret Manager. Any unclear answer fails the job, and with it the deployment.
+
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one.
 
 ---
 

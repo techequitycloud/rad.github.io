@@ -82,11 +82,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Vikunja and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Vikunja and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -186,8 +186,8 @@ actually request.
 - **CLI:**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe deploy -n "$NAMESPACE"
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
+  kubectl describe statefulset -n "$NAMESPACE"
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload
@@ -206,7 +206,8 @@ database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are all surfaced in the
@@ -269,7 +270,7 @@ is reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -301,9 +302,12 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **`VIKUNJA_SERVICE_JWTSECRET` is immutable after first boot.** It is generated once
   and written to Secret Manager. Changing it invalidates all active user sessions.
   Only rotate during a planned maintenance window.
-- **First registered account becomes the owner.** Vikunja ships no pre-seeded admin.
-  Open the external URL and register — the first account owns the instance. Then set
-  `VIKUNJA_SERVICE_ENABLEREGISTRATION = "false"` in `environment_variables`.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. To add people, set `registration = "open"` until they have registered, then `closed`.
 - **Health path.** Startup and liveness probes target `/health` — a public,
   unauthenticated endpoint that returns 200 once the server binds its port.
 
@@ -378,19 +382,25 @@ Also in this group, following standard App_GKE behaviour: `enable_vertical_pod_a
 | `enable_iap` | `false` | Require Google identity auth before reaching Vikunja. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Identities granted access through IAP. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | OAuth 2.0 credentials. Required together when `enable_iap = true`. |
-| `iap_support_email` | `""` | Support email on the IAP consent screen. |
+| `iap_support_email` | `""` | Support email on the IAP consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 6 — GKE Cluster, Networking & Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 | `environment_variables` | `{}` | Extra `VIKUNJA_*` settings. Do not set `VIKUNJA_DATABASE_*` or `VIKUNJA_SERVICE_JWTSECRET` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `gke_cluster_name` | `""` | Target cluster; leave empty to auto-discover the `Services_GCP` cluster. |
 | `namespace_name` | `""` | Kubernetes namespace; leave empty to auto-generate. |
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `session_affinity` | `None` | Sticky routing (`ClientIP`) or `None`. |
-| `network_tags` | `[]` | Node/pod network tags for firewall rule targeting. |
+| `network_tags` | `[]` | Node/pod network tags for firewall rule targeting. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
 `gke_cluster_selection_mode` and `prereq_gke_subnet_cidr` are declared for
@@ -406,14 +416,18 @@ pin the inline VPC subnet CIDR on an existing deployment).
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated Cloud SQL backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the backup CronJob `<service>-files-export`: the database, then the `/data` disk. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 
 `stateful_pvc_enabled`, `stateful_pvc_size`, `stateful_pvc_mount_path`,
 `stateful_pvc_storage_class`, `stateful_headless_service`,
 `stateful_pod_management_policy`, `stateful_update_strategy`, `stateful_fs_group` —
 StatefulSet PVC templates. On by default for Vikunja: the PVC (`/data`, `fs_group 1000`)
-holds file attachments. Keep `stateful_pvc_enabled = true`.
+holds file attachments. Keep `stateful_pvc_enabled = true`: without the disk, and without
+NFS, Vikunja runs but every attachment is lost when the pod is replaced. If you switch the
+disk off on a running site, the attachments already on it are no longer found; set
+`registration = "closed"` in the same update, because the note that this module closed the
+registration lies on that disk too.
 
 ### Group 8 — Resource Quota
 
@@ -466,7 +480,7 @@ referenced**.
 | `enable_nfs` | `false` | Not needed — attachments are on the block PVC. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_volume_name` | `nfs-data-volume` | Volume name for the mount. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to reuse, or the base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to reuse, or the base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -511,7 +525,23 @@ and are **not referenced/forwarded** by this module.
 ### Group 17 — Backup Import / Restore
 
 `enable_backup_import`, `backup_source`, `backup_file`, `backup_format` — restore
-the application database from a backup file on deploy.
+a backup (the database and the `/data` disk) into a new site.
+
+**The backup holds the database and the `/data` disk.** One CronJob,
+`<service>-files-export`, runs on `backup_schedule`. It backs up the database first, then
+takes a snapshot of the disk and archives it. Each run leaves a pair of archives with the
+same name: `backups/backup-TIME.tar.gz` (the database) and
+`disk-backups/backup-TIME.tar.gz` (the disk: task attachments). The CronJob
+`<service>-db-export` stays, suspended; a job made from it by hand backs up the database
+only. To back up now: `kubectl create job NAME --from=cronjob/<service>-files-export -n
+NAMESPACE`. Old archives are removed as a pair: the job removes its own archives older
+than `backup_retention_days` after a new one is complete and keeps the newest three, and a
+disk archive goes when its database archive has gone. A restore is into a new site and
+needs both archives in its backups bucket: the pod's first step `files-import` restores
+the disk from the archive of the same name. If that archive is missing the pod does not
+start and the step says so; an empty object `disk-backups/backup-TIME.none` lets it go on
+without the disk on purpose. See [App_GKE](App_GKE.md), Group 17. *Proven live on
+Vaultwarden, which uses the same foundation code; not run on Vikunja.*
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -569,6 +599,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -583,12 +614,12 @@ locate and explore the running resources.
 |---|---|---|---|
 | `VIKUNJA_SERVICE_JWTSECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login for everyone. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup source/file fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup source/file fails the import job; without the disk archive of the same name the pod does not start. Restore into a new site. |
 | `stateful_pvc_enabled` | `true` | High | Without the PVC, file attachments live on the pod's ephemeral disk and are lost on every pod restart. |
 | `container_image_source` | `custom` | High | `prebuilt` deploys the raw `scratch` image with no shell/entrypoint mapping — the container cannot map `DB_*` and fails. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it is blocked by a plan-time validation guard. |
 | `min_instance_count` | `1` | Medium | The variable's own validation allows `0`–`1000` and there is no plan-time guard rejecting `0` — App_GKE's Deployment logic silently coerces `min_instance_count=0` to a `min_replicas` of `1` at apply time (`local.min_instance_count > 0 ? local.min_instance_count : 1`), so the deployed replica count silently diverges from what was configured rather than failing with an error. |
-| `VIKUNJA_SERVICE_ENABLEREGISTRATION` (env var) | `"false"` after first admin | High | Leaving registration open allows anyone with the URL to create an account. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict the pod during maintenance with no availability guard. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

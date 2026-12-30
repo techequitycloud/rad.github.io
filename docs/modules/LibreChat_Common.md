@@ -26,7 +26,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Cryptographic secrets | Generates `CREDS_KEY`, `CREDS_IV`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `MONGO_URI` and stores them in **Secret Manager** | Retrieve via Secret Manager (see below) |
 | Container image | Pins the official LibreChat image (`ghcr.io/danny-avila/librechat`) and mirrors it to Artifact Registry | `container_image` output of the platform deployment |
 | Database connectivity | Manages the MongoDB URI — three modes: explicit URI (used by default, via each caller's own `mongo:7` sidecar/helper), manual Firestore config, or Firestore ENTERPRISE auto-provisioning (opt-in) | `MONGO_URI` secret; §Database below |
-| Object storage | Declares a **Cloud Storage** bucket (suffix `uploads`) for user file uploads | `storage_buckets` output |
+| Object storage | Declares a **Cloud Storage** bucket (suffix `uploads`) ; LibreChat does not use it, uploaded files are on the shared disk | `storage_buckets` output |
 | Port binding | Sets `container_port = 3080` — LibreChat's Express server port | Service/revision configuration |
 | Core settings | Sets the baseline LibreChat environment (`HOST`, `NODE_ENV`, `APP_TITLE`, `TRUST_PROXY`, `ALLOW_REGISTRATION`, `DOMAIN_CLIENT`, `DOMAIN_SERVER`) | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup and liveness probe configuration, targeting LibreChat's root path (`/`) with a generous startup delay | Observability in the platform guides |
@@ -138,10 +138,10 @@ on first boot:
 |---|---|---|
 | `HOST` | `0.0.0.0` | Bind on all interfaces inside the container |
 | `NODE_ENV` | `production` | Enables production optimisations in Express.js |
-| `TRUST_PROXY` | `1` | Allows Express to read `X-Forwarded-For` and set Secure cookies through Cloud Run / GKE ingress |
+| `TRUST_PROXY` | `1` | How many addresses Google adds to `X-Forwarded-For`. `LibreChat_CloudRun` sets `2` behind the load balancer, otherwise `1`; `LibreChat_GKE` sets `2` with a Gateway, otherwise `0`. LibreChat counts wrong passwords per visitor address |
 | `APP_TITLE` | `var.app_title` | Title in the LibreChat UI header and browser tab |
 | `DOMAIN_CLIENT` / `DOMAIN_SERVER` | service URL | Required for OAuth redirect URIs and email verification links |
-| `ALLOW_REGISTRATION` | `var.allow_registration` | Controls self-registration |
+| `ALLOW_REGISTRATION` | `var.allow_registration` | The start script sets it from `registration`; `false` always closes |
 | `ALLOW_SOCIAL_LOGIN` | `var.allow_social_login` | Controls social OAuth login |
 | `ALLOW_SOCIAL_REGISTRATION` | derived | Defaults to `allow_social_login` when not explicitly set |
 
@@ -169,9 +169,8 @@ redirects on the root path, so a plain HTTP probe works for both platforms.
 
 ## 7. Object storage
 
-A dedicated **Cloud Storage** bucket (suffix `uploads`) is declared here and provisioned by
-the foundation, which also grants the workload service account access. The bucket stores user
-file uploads (images, documents) shared in chat conversations. List it with:
+A **Cloud Storage** bucket (suffix `uploads`) is declared here and created by the foundation. LibreChat
+does not use it: uploaded files are on the shared disk, in the folder `librechat-files`. List the bucket with:
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~uploads"

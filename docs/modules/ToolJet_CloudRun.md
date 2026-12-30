@@ -77,11 +77,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised ToolJet and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised ToolJet and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -151,12 +151,24 @@ port 80. The deployment wires together a focused set of Google Cloud services:
   (`enable_nfs = true` provisions that VM).
 - **Always-on, min=1.** ToolJet runs an in-process background worker, so
   `cpu_always_allocated = true` and `min_instance_count = 1` keep one instance warm.
-- **Sign-up is disabled by default.** `DISABLE_SIGNUPS = "true"` ships on; first run
-  is a **setup wizard** that creates the initial admin user and workspace.
+- **The administrator is created for you; sign-up is closed.** On a new site the `tooljet-prepare`
+  job creates the administrator from `admin_email` with a generated password, and a first workspace,
+  before the site is public. Read the password from the secret named in the `admin_password_secret`
+  output (`gcloud secrets versions access latest --secret="<admin_password_secret>"`), sign in and
+  change it. `DISABLE_SIGNUPS = "true"` ships on. A site that already has users is not changed.
 - **Public ingress by default.** `ingress_settings = "all"` so the builder UI and
   any app webhooks are reachable; enabling IAP restricts access to Google identities.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -196,8 +208,10 @@ app-owned `postgrest` schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=tooljet --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<service_name>_tjdb --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -214,6 +228,7 @@ notifications, and the multiplayer editor). When `redis_host` is left empty and
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the injected host in the running revision:
@@ -297,10 +312,9 @@ Monitoring, with optional uptime checks and alert policies.
   after first boot.** Changing `LOCKBOX_MASTER_KEY` permanently corrupts all stored
   datasource credentials; changing `SECRET_KEY_BASE` invalidates all sessions. Only
   touch them in a planned maintenance window.
-- **First run is a setup wizard.** With `DISABLE_SIGNUPS = "true"`, open the service
-  URL and complete the wizard: it creates the first admin user and workspace, then
-  lands you in the app builder. There is no pre-seeded admin credential in Secret
-  Manager.
+- **First sign-in.** Open the service URL and sign in with `admin_email` and the password from the
+  `admin_password_secret` output. There is no setup wizard to complete; invite other people from the
+  workspace settings.
 - **The ToolJet Database feature.** Apps can query a built-in no-code database
   (`<service_name>_tjdb`) exposed through a **PostgREST** sidecar container (`postgrest/postgrest`) in the same Cloud Run instance. It reconfigures a
   `postgrest` schema on every start as the app user — which is why `db-init` resets
@@ -313,6 +327,25 @@ Monitoring, with optional uptime checks and alert policies.
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
+
+**ToolJet Database answers with error 409, "The schema must be one of the following: public".** Seen after an update to releases
+before 13.3 that did not restart ToolJet, as soon as somebody made a new table. The tables and their rows are still there.
+Restart ToolJet once: deploy a new revision, for example with `gcloud run services update SERVICE --update-labels=restarted=1`. Newer releases keep the settings.
+
+**ToolJet Database answers "Insufficient privilege" in a restored site.** Seen when the backup was restored into a new site beside the
+old one, on the same database server, with releases up to 13.3. All tables and rows are there; only the rights on them are missing.
+Update the new site to a newer release: ToolJet gives them again when it starts. The old site is not changed.
+
+**A site and its restored copy on one database server share a database role.** ToolJet derives the name of the role from the workspace, so
+each of the two sites can read and change the other's tables in ToolJet Database. Keep both only as long as the same people own them.
+Removing the old site does not take the new one's access away.
+The setup job gives a site the role of another site's workspace only while `enable_backup_import` is `true`. Set it back to `false` after
+the restore. This separates sites, not people: whoever may deploy on the same database server can also restore there. Where different
+customers share a server, use PostgreSQL 16 or newer (the default is 17): in older versions a user that may create roles can also join them.
+
+**Before a change of the ToolJet version**, try it on a copy of the site: ToolJet writes its function `postgrest.pre_config` again at each
+start, and PostgreSQL refuses that if the new version gives it another return type or other argument names. ToolJet then does not start;
+its log names the function.
 
 ---
 
@@ -343,9 +376,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `tooljet` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `ToolJet` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | `tooljet/tooljet-ce` image tag; pin to a specific release in production. |
-| `db_name` | `tooljet` | Metadata database name. Immutable after first deploy. |
-| `db_user` | `tooljet` | Application database user (shared by both databases). |
+| `application_version` | `latest` | ToolJet build to run. The module was built for the image that tooljet/tooljet-ce calls `latest` (a build of February 2025); no numbered tag names that build. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
+| `db_name` | `tooljet` | Metadata database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `tooljet` | Application database user (shared by both databases). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -391,6 +424,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+> **The backup and ToolJet Database.** The backup also holds ToolJet Database, the tables people build in ToolJet
+> (a second database of the site). Each workspace opens its tables with a database role of its own, which no backup
+> can hold: a restored site makes the missing roles when it starts. Backups made before this do not hold these tables.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `LOCKBOX_MASTER_KEY`: the credentials of the data sources saved in ToolJet. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { LOCKBOX_MASTER_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -496,6 +536,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 
@@ -511,7 +552,7 @@ running resources.
 | `LOCKBOX_MASTER_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently corrupts every stored datasource credential — they cannot be decrypted and must all be re-entered. |
 | `SECRET_KEY_BASE` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active sessions, forcing immediate re-login for everyone. |
 | `PGRST_JWT_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it breaks the ToolJet Database query layer until every instance restarts and PostgREST is reconfigured. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | App role `CREATEROLE` (set by `db-init`) | Leave as provisioned | High | Without it, ToolJet workspace creation fails `permission denied to create role`. |
 | Schema migrations (entrypoint) | Leave as provisioned | High | Skipping `db:migrate:prod` leaves the metadata DB empty — the app boots and answers the `/` health probe but every DB-backed action fails. |

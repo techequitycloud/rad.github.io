@@ -20,7 +20,7 @@ For the infrastructure that actually provisions and runs Gitea, see the platform
 | Database engine | Fixes **PostgreSQL** (`GITEA__database__DB_TYPE = "postgres"`) | §Database in the platform guide |
 | Database bootstrap | Defines the `db-init` job (`postgres:15-alpine`) that idempotently creates the tenant-prefixed role and database | `initialization_jobs` output |
 | Application secrets | Generates `SECRET_KEY` and `INTERNAL_TOKEN` in Secret Manager; reuses the foundation DB password as `GITEA__database__PASSWD` | `secret_ids` output |
-| Core env defaults | `INSTALL_LOCK=true`, `DISABLE_REGISTRATION=false`, server domain/root-URL/port, `APP_DATA_PATH` on NFS | Runtime env of the service |
+| Core env defaults | `INSTALL_LOCK=true`, registration from `registration`, server domain/root-URL/port, `APP_DATA_PATH` on NFS | Runtime env of the service |
 | Health checks | Default startup (`/api/healthz`, 30 s delay) and liveness (`/api/healthz`, 15 s delay) probes | §Observability in the platform guide |
 
 ---
@@ -82,8 +82,8 @@ gcloud run jobs executions list --job=<service-name>-db-init --project "$PROJECT
 - `GITEA__database__DB_TYPE = "postgres"` — the only engine this layer supports.
 - `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` — from `public_domain` / `public_url` (drive clone URLs; set to the real host in production).
 - `GITEA__server__HTTP_PORT = 3000`, `GITEA__server__PROTOCOL = "http"` — TLS terminates at the platform edge.
-- `GITEA__security__INSTALL_LOCK = "true"` — the first-run web installer is skipped; configuration is fully env-driven. The first registered user becomes admin.
-- `GITEA__service__DISABLE_REGISTRATION = "false"` — self-service sign-up on by default; flip to `true` after creating the admin account on private forges.
+- `GITEA__security__INSTALL_LOCK = "true"` — the first-run web installer is skipped; configuration is fully env-driven.
+- `scripts/first-admin.sh` creates the first administrator on a site without any account, before the web server starts, and closes the registration of a new site. The input `registration` (`auto`, `open`, `closed`) decides for existing sites.
 - `GITEA__server__APP_DATA_PATH = <nfs_mount_path>` — repositories, LFS objects, and attachments persist on the shared NFS volume.
 
 User-supplied `environment_variables` merge over these defaults, so any `GITEA__<section>__<KEY>` can be overridden per deployment.

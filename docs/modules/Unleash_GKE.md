@@ -82,11 +82,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Unleash and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Unleash and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -195,7 +195,8 @@ database and user, and Unleash applies its own schema migrations on startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -226,7 +227,7 @@ reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -265,8 +266,9 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **Bootstrap admin API token.** `INIT_ADMIN_API_TOKENS` seeds an all-access (`*:*`)
   admin API token at first boot so CI, the Unleash CLI, and SDK back ends can call the
   Admin API without a UI login.
-- **Default UI credentials.** The admin UI ships a well-known first-run account —
-  `admin` / `unleash4all`. Change the password immediately after the first login.
+- **First administrator.** The deployment replaces the publicly known
+  password `unleash4all` of the user `admin` with a generated one, kept in the secret named by
+  the output `admin_password_secret`. A password you chose yourself is never changed.
 - **Webhook / SDK reachability.** The default `service_type = LoadBalancer` exposes an
   external IP for SDK clients and CI. Set a custom domain via `application_domains` and
   reserve a static IP so the address survives redeploys.
@@ -303,7 +305,7 @@ specific to or notable for Unleash are listed; every other input is inherited fr
 |---|---|---|
 | `application_name` | `unleash` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Unleash` | Human-readable name shown in the Console. |
-| `application_version` | `5.7.0` | `unleashorg/unleash-server` image tag; `latest` is remapped to a pinned tag at build time. |
+| `application_version` | `7.6.5` | `unleashorg/unleash-server` image tag; `latest` is remapped to a pinned tag at build time. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 
 ### Group 4 — Runtime & Scaling
@@ -335,7 +337,7 @@ specific to or notable for Unleash are listed; every other input is inherited fr
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `session_affinity` | `None` | Stateless — any pod serves any request; no stickiness needed. |
 | `namespace_name` | `""` | Leave empty to auto-generate. |
-| `network_tags` | `[]` | Node/pod network tags for firewall rules. |
+| `network_tags` | `[]` | Node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -435,6 +437,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ### Group 21 — Cloud Armor
 
 | Variable | Default | Description |
@@ -473,6 +478,7 @@ locate and explore the running resources.
 | `cicd_enabled` / `github_repository_url` | CI/CD status and connected repo. |
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `deployment_id` / `project_id` | Naming and project identifiers. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -494,7 +500,7 @@ locate and explore the running resources.
 | `session_affinity` | `None` | Low | Unleash is stateless; stickiness is unnecessary and adds no value. |
 | `enable_iap` | only when no SDK traffic | High | IAP blocks all unauthenticated requests, including token-authenticated SDK/CI calls to the Unleash API. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
-| Default UI login `admin` / `unleash4all` | Change on first login | High | Leaving the default password exposes full admin control of every flag. |
+| Password of `admin` | Generated (`admin_password_secret`) | High | A backup restored from an older site can bring back the publicly known `unleash4all`; restart Unleash to replace it. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 

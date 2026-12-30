@@ -79,11 +79,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Ghostfolio and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Ghostfolio and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -125,7 +126,7 @@ together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | GKE Autopilot | NestJS API + Angular frontend, 1 vCPU / 1 GiB by default, horizontally autoscaled |
+| Compute | GKE Autopilot | NestJS API + Angular frontend, 1 vCPU / 1 GiB by default, one pod by default |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Ghostfolio's Prisma ORM does not support MySQL |
 | Cache & queue | Redis (**required**, not optional) | Market-data caching, sessions, and Bull queue/job management |
 | Secrets | Secret Manager | Auto-generated `ACCESS_TOKEN_SALT` and `JWT_SECRET_KEY`; database password |
@@ -140,9 +141,12 @@ together a focused set of Google Cloud services:
 - **`ACCESS_TOKEN_SALT` and `JWT_SECRET_KEY` are generated automatically** and
   stored in Secret Manager. Both are boot-blocking. Rotating `ACCESS_TOKEN_SALT`
   after first boot invalidates every previously issued anonymous Security Token.
-- **No seeded admin account.** The first visitor to the deployed URL clicks
-  "Get Started" and the app mints a random Security Token as the account owner —
-  there is no email/password form or first-run wizard to complete.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator with the generated password from the Secret Manager secret
+  ending in `-admin-password`. Accounts that exist are never changed; if they cannot be read, the
+  web server does not start. Registration is closed on a new site; an existing site keeps its
+  setting. The input `registration` decides: `auto`, `open` or `closed`. The administrator can also
+  open the registration in the admin page; with `auto` the module leaves that choice alone.
 - **`service_type = "LoadBalancer"` by default.** Ghostfolio is a browser-facing
   web UI, so unlike internal-only apps (databases, admin tools) it needs a
   publicly reachable Service.
@@ -154,6 +158,15 @@ together a focused set of Google Cloud services:
   `enable_cloudsql_volume = true` (the default).
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -190,7 +203,8 @@ deploy an initialization Job creates the application database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Redis (required)
@@ -226,7 +240,7 @@ with a custom domain and managed certificate can be layered on via
 - **CLI:**
   ```bash
   kubectl get svc -n "$NAMESPACE"
-  kubectl get ingress -n "$NAMESPACE"
+  kubectl get gateway -n "$NAMESPACE"
   ```
 
 ### F. Cloud Logging & Monitoring
@@ -253,8 +267,6 @@ metrics flow to Cloud Monitoring.
 - **`ACCESS_TOKEN_SALT` and `JWT_SECRET_KEY` are immutable after first boot.**
   Rotating `ACCESS_TOKEN_SALT` invalidates every previously issued Security Token.
   Rotating `JWT_SECRET_KEY` logs everyone out.
-- **No first-run form to fill in.** The first visitor mints their own Security
-  Token via "Get Started" — no admin bootstrap step is required.
 - **Health path.** Startup and liveness probes target `GET /api/v1/health`, which
   checks BOTH the database AND Redis connections and returns `503` until both are
   healthy.
@@ -278,6 +290,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `ghostfolio` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | Docker Hub's `ghostfolio/ghostfolio` publishes a real `latest` tag — pin for reproducible builds. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -285,6 +298,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `container_resources` | `{ cpu_limit="1000m", memory_limit="1Gi" }` | 1 vCPU / 1 GiB is sufficient for typical usage. |
 | `container_port` | `3333` | Ghostfolio's `DEFAULT_PORT`. |
+| `max_instance_count` | `1` | Maximum pod replicas. Default 1: every container runs Ghostfolio's data-gathering schedule, so with more than one the same market data is fetched once per container. |
 | `enable_cloudsql_volume` | `true` | Runs the cloud-sql-proxy sidecar; `DB_IP` resolves to `127.0.0.1` and the cloud entrypoint uses `sslmode=disable`. |
 | `container_image_source` | `custom` | Cloud Build wraps the prebuilt `ghostfolio/ghostfolio` image with a thin cloud entrypoint. |
 
@@ -344,6 +358,7 @@ running resources.
 | `initialization_jobs` | Names of the setup jobs. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated security token the administrator signs in with (there is no user name). |
 
 ---
 
@@ -360,7 +375,10 @@ running resources.
 | `enable_redis` | `true`, always forwarded unconditionally | Critical | Without it, Ghostfolio's health endpoint never reports healthy. |
 | `service_type` | `LoadBalancer` | High | Switching to `ClusterIP` without a separate ingress path makes the app unreachable from outside the cluster. |
 | `enable_cloudsql_volume` | `true` | High | Disabling it removes the proxy sidecar, so `DB_IP` falls back to the raw private IP and the cloud entrypoint's `sslmode` branching no longer matches a loopback connection. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ACCESS_TOKEN_SALT`: the security token of every user, kept as a hash made with this salt: with another salt nobody can sign in. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ACCESS_TOKEN_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 

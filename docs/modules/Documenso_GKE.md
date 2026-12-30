@@ -95,13 +95,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -214,10 +214,9 @@ live in Postgres, not on the mounted NFS share).
   shows the external IP/hostname.
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector="app.kubernetes.io/name=documenso" 2>/dev/null \
-    || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -237,7 +236,8 @@ startup.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~documenso"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -260,7 +260,7 @@ configuration.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~documenso"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -336,10 +336,13 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   `DB_NAME`/`DB_PORT`, branching on whether `DB_HOST` is a Unix socket path, a
   `127.0.0.1` Auth Proxy loopback, or a direct IP (in which case
   `sslmode=require` is forced). `NEXT_PRIVATE_DIRECT_DATABASE_URL` mirrors it.
-- **No bootstrap admin account.** This module does not create a Documenso
-  admin/owner user. The first person to complete sign-up through the app's
-  own web UI becomes the account owner — standard upstream Documenso
-  behaviour, not something this module provisions.
+- **Sign-up is closed; the module makes the administrator.** The job
+  `documenso-first-admin` runs before the site is reachable. On a site that has no
+  account it lets Documenso create the administrator with the address in
+  `admin_email`; the password is in the secret named by the output
+  `admin_password_secret`. A site that has an account is left alone. Visitors
+  cannot create an account unless you set `registration_open = true`. Signing a
+  document that was sent to you needs no account.
 - **Signing certificate is a required post-deploy step for real signing.**
   With no certificate supplied, the entrypoint self-generates a throwaway
   self-signed `.p12` at `/opt/documenso/cert.p12` so the app boots and
@@ -398,6 +401,8 @@ from the Foundation, is in the [module README](https://github.com/techequityclou
 | `application_version` | `latest` | Sets the `DOCUMENSO_VERSION` build arg for the custom-build `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}` base image. |
 | `description` | `"Documenso - The Open Source DocuSign Alternative"` | Populates the GKE workload description field. |
 | `application_description` | `"Documenso on GKE Autopilot"` | **Not referenced** — `description` (above) takes precedence and controls the workload description instead. |
+| `admin_email` | `admin@example.com` | Email address of the administrator the module creates on a site without an account. |
+| `registration_open` | `false` | Whether visitors can create an account themselves. A value for `NEXT_PUBLIC_DISABLE_SIGNUP` that you write in `environment_variables` yourself wins over this setting. |
 | `webapp_url` | `""` | Public URL of the instance. Set after first deploy (or a custom domain is registered) so NextAuth callbacks and email links are stable. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only, without deploying the workload. |
 
@@ -413,7 +418,7 @@ from the Foundation, is in the [module README](https://github.com/techequityclou
 | `container_protocol` | `http1` | HTTP/1.1; `h2c` is available if a future upstream needs gRPC/HTTP2. |
 | `timeout_seconds` | `300` | Maximum request duration. |
 | `enable_cloudsql_volume` | `true` | Auth Proxy sidecar — required for DB connectivity on GKE. |
-| `enable_image_mirroring` | `true` | Mirrors the built image into Artifact Registry. |
+| `enable_image_mirroring` | `true` | Mirrors the built image into Artifact Registry. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 | `container_image_source` / `container_image` / `container_resources` / `container_build_config` | — | **Not referenced.** `Documenso_Common` always performs the custom build and sets its own resource limits from `cpu_limit`/`memory_limit`; these Foundation-mirrored variables have no effect on this module. |
 
 ### Group 5 — Environment Variables & Secrets
@@ -435,7 +440,7 @@ from the Foundation, is in the [module README](https://github.com/techequityclou
 | `service_type` | `LoadBalancer` | External IP/Gateway for the Documenso UI. |
 | `workload_type` | `Deployment` | Documenso does not use a StatefulSet/PVC. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client reaches the same pod. |
-| `network_tags` | `["nfsserver"]` | Required for NFS connectivity when `enable_nfs = true` (the default). |
+| `network_tags` | `["nfsserver"]` | Required for NFS connectivity when `enable_nfs = true` (the default). Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` / `namespace_name` | `""` | Leave empty for auto-discovery / auto-generated namespace name. |
 | `gke_cluster_selection_mode` / `enable_multi_cluster_service` / `prereq_gke_subnet_cidr` / `extra_service_ports` | — | **Not referenced** by this module — Foundation-mirrored variables with no effect here. |
 
@@ -486,7 +491,7 @@ other modules).
 |---|---|---|
 | `enable_nfs` | `true` | Provisions Filestore. Not used for document storage by default — see [Overview](#1-overview). Mainly relevant as the fallback Redis host if `enable_redis` is later enabled. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container (unused by the app's default configuration). |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to reuse, or the base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Existing NFS VM to reuse, or the base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `nfs_volume_name` | `nfs-data-volume` | **Not forwarded** by this module — has no effect. |
 
 ### Group 14 — Cloud Storage
@@ -504,15 +509,15 @@ other modules).
 |---|---|---|
 | `enable_redis` | `false` | Documenso uses a PostgreSQL-backed local jobs provider and does not require Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Only relevant if you switch Documenso to the `bullmq` jobs provider. |
-| `cubejs_api_url` / `hub_api_url` | `http://localhost:4000` / `http://localhost:8080` | **Inert leftovers** from this module's Formbricks-derived variable template — forwarded to `Documenso_Common` but never read by any environment variable, Dockerfile, or entrypoint logic. No effect on deployment. |
+| `cubejs_api_url` / `hub_api_url` | `http://localhost:4000` / `http://localhost:8080` | **Inert leftovers** from this module's Formbricks-derived variable template — forwarded to `Documenso_Common` but never read by any environment variable, Dockerfile, or entrypoint logic. No effect on deployment. Not shown in the form: this setting has no effect; it belongs to another app. |
 
 ### Group 16 — Database Backend
 
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | **Not enforced at plan time** — changing this away from Postgres breaks Documenso's Prisma schema at runtime rather than failing the plan. |
-| `db_name` | `documenso` | The database actually created and injected as `DB_NAME`. |
-| `db_user` | `documenso` | The role actually created and injected as `DB_USER`; password auto-generated in Secret Manager. |
+| `db_name` | `documenso` | The database actually created and injected as `DB_NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `documenso` | The role actually created and injected as `DB_USER`; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Auto-generated password length. |
 | `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Documenso's Prisma schema requires no custom extension. |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Not applicable — Documenso requires PostgreSQL. |
@@ -532,8 +537,11 @@ password, port, user) are likewise declared but not forwarded.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. `backup_uri` is the value actually forwarded to the Foundation. |
-| `backup_file` | `backup.sql` | **Not referenced** — `backup_uri` (above) is what's actually used; setting `backup_file` has no effect. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket. Read only when `enable_backup_import = true`. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `NEXT_PRIVATE_ENCRYPTION_KEY`: the two-factor secrets of the users and other values Documenso stores encrypted; `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY`: values Documenso stores encrypted under its second key. They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { NEXT_PRIVATE_ENCRYPTION_KEY = "...", NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -556,6 +564,9 @@ password, port, user) are likewise declared but not forwarded.
 `enable_iap`, `iap_authorized_users`/`iap_authorized_groups`,
 `iap_oauth_client_id`/`iap_oauth_client_secret` (sensitive), `iap_support_email`
 — standard App_GKE IAP gating in front of the Gateway. See [App_GKE](App_GKE.md).
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -598,6 +609,7 @@ to locate and explore the running resources.
 | `service_cluster_ip` | In-cluster ClusterIP. |
 | `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
+| `admin_password_secret` | Secret holding the administrator's first password. |
 | `service_url` | URL to reach Documenso. |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
@@ -633,7 +645,7 @@ to locate and explore the running resources.
 | `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (auto-generated) | Never change directly | Critical | These encrypt Documenso data; rotate only via the secondary-key slot, never by regenerating the primary in place. |
 | `webapp_url` | Set once the URL/domain is known | High | Left unset, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` track whatever `GKE_SERVICE_URL` resolves to at each boot; an explicit value keeps auth callbacks and email links stable across redeploys. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for the entrypoint's default DB connectivity path on GKE. |
-| `db_name` / `db_user` | Set once | High | Renaming after first deploy points the app at a different (empty) role/database — `application_database_name`/`application_database_user` are inert decoys; changing those has no effect. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `enable_nfs` | `true` (default) or `false` if Redis stays disabled | Medium | Filestore is billed whether or not the app writes to it; with `enable_redis = false` (the default) the NFS mount is unused overhead. |
 | `smtp_host` | Set for production | Medium | Left empty, no `NEXT_PRIVATE_SMTP_*` variables are injected — no invitation or signing-notification emails are sent. |

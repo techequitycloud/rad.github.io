@@ -95,11 +95,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised NocoDB and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised NocoDB and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -116,7 +116,9 @@ need it.**
   when nothing else in the project uses them, so deleting NocoDB while something else shares the
   project saves only this app's own compute part.
 - **Keep your data first.** Nightly backups go to a bucket inside the deployment and are deleted
-  with it, so copy the latest backup out before deleting if you want to keep it.
+  with it, so copy the latest backup out before deleting if you want to keep it. Attachments are
+  in the `uploads` bucket, which is also deleted with the deployment and is not in the nightly
+  backup; copy them out too.
 
 ### Lab sessions and Managed Environments
 
@@ -142,9 +144,9 @@ a focused set of Google Cloud services:
 |---|---|---|
 | Compute | Cloud Run v2 | Node.js service, 1 vCPU / 1 GiB by default, request-based autoscaling |
 | Database | Cloud SQL for PostgreSQL 15 | `database_type` has no effect on Cloud Run — Postgres 15 is always provisioned |
-| Object storage | Cloud Storage | Provisioned, but not wired to NocoDB's attachment storage (see below) |
+| Object storage | Cloud Storage | The `uploads` bucket is mounted at `/usr/app/data` and holds attachments (see below) |
 | Cache (optional) | Redis | Disabled by default; required when running multiple instances |
-| Secrets | Secret Manager | Auto-generated JWT secret (`NC_AUTH_JWT_SECRET`) and database password |
+| Secrets | Secret Manager | Auto-generated JWT secret (`NC_AUTH_JWT_SECRET`), first administrator password, and database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -157,9 +159,9 @@ a focused set of Google Cloud services:
   Auth Proxy sidecar is **disabled** by default (`enable_cloudsql_volume = false`)
   because NocoDB's internal URL constructor rejects Unix socket paths. The private
   IP is used directly.
-- **NFS is disabled by default.** NocoDB has no shared-filesystem dependency, but
-  it also has no working Cloud Storage attachment backend out of the box (see
-  §2C) — attachments use local/ephemeral container disk unless configured manually.
+- **NFS is disabled by default.** NocoDB has no shared-filesystem dependency.
+  Attachments are kept in the `uploads` bucket, which the module mounts at
+  `/usr/app/data` (see §2C).
 - **Redis is disabled by default.** A single instance runs without Redis; enable it
   before scaling beyond one instance.
 - **`cpu_always_allocated = false` by default.** Request-based billing; NocoDB's
@@ -169,6 +171,9 @@ a focused set of Google Cloud services:
 - **The JWT secret is generated automatically** and stored in Secret Manager. Do not
   rotate it after the first deploy — all existing sessions and API tokens would be
   immediately invalidated.
+- **Generated administrator password.** NocoDB creates the account at its start, before the
+  site is public. The `admin_password_secret` output names the Secret Manager secret that
+  holds the password of `admin@example.com`.
 - **NocoDB handles its own database migrations on first start.** No external init job
   is required.
 - **Health probes target `/api/v1/health`**, the dedicated health endpoint NocoDB
@@ -212,25 +217,53 @@ own schema migrations on startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
 [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the
 connection model, backups, and password rotation.
 
-### C. Cloud Storage — provisioned, not wired to attachments
+### C. Cloud Storage — attachments are kept in the uploads bucket
 
-The `storage_buckets` variable provisions a GCS bucket (default `name_suffix =
-"data"`) and a `GCS_BUCKET_NAME` value is injected into the service as an env var.
-However, `NocoDB_Common`'s entrypoint script never reads `GCS_BUCKET_NAME` (or any
-other S3/GCS variable), and the injected value does not match the name of any
-bucket the foundation actually creates. NocoDB therefore does **not** automatically
-store attachments in Cloud Storage — uploaded files are written to local/ephemeral
-container disk and are lost on restart or cold start. To persist attachments in
-GCS, configure NocoDB's own S3-compatible storage settings manually (via its admin
-UI or `environment_variables`) pointed at a bucket the Cloud Run service account
-can access.
+`NocoDB_Common` declares a bucket named `gcs-<application_name><prefix>-uploads`
+(`<prefix>` is the tenant ID followed by an 8-character hash) and mounts it at
+`/usr/app/data` with GCS Fuse. NocoDB writes uploaded files under that path, so
+attachments are kept in the bucket and are still there after a restart, a cold
+start or a new revision.
+The `storage_buckets` variable provisions a second bucket (default `name_suffix =
+"data"`); NocoDB does not use it.
+
+- **What was tested.** On a GKE deployment on 25 December 2026, an attached file
+  was still there, identical, after a restart and a second apply. Cloud Run uses
+  the same mount but was not tested. That files are lost without the mount is
+  NocoDB's documented default; we did not test it.
+- **Existing deployments: download your attachments before you update.** Files
+  uploaded before this change are inside the container. The update replaces the
+  container and they are lost. Nothing copies them into the bucket. Download them
+  from NocoDB first and attach them again afterwards.
+- **Your own `gcs_volumes` are added to this mount.** One extra volume does not
+  remove it.
+- **The mount is left out only when something else sits at `/usr/app/data`:** one
+  of your `gcs_volumes` entries with that `mount_path`, or
+  the shared disk (`enable_nfs` with `nfs_mount_path = "/usr/app/data"`).
+  Attachments are then on that mount instead. Nothing copies files already in the
+  bucket. This rule was checked in a plan, not on a running site.
+- **With `create_cloud_storage = false`** the module creates no bucket but still
+  mounts `gcs-<application_name><prefix>-uploads`. Create a bucket with that name
+  first, or the site does not start (from the code, not tested).
+- **The mount needs `execution_environment = "gen2"`,** which is the default (from
+  the code, not tested).
+- **Links to attachments are temporary.** NocoDB signs them, so a saved link stops
+  working. Open the record again to get a new one.
+- **More than one instance.** All instances mount the same bucket, so they see the
+  same files. This was not tested.
+- **`GCS_BUCKET_NAME` is not used.** It is injected with the name of the `uploads`
+  bucket, but the entrypoint script never reads it. NocoDB reaches the bucket
+  through the mount, not through the Cloud Storage API.
+
+To look at the buckets:
 
 - **Console:** Cloud Storage → Buckets → select the provisioned bucket.
 - **CLI:**
@@ -251,14 +284,16 @@ supplied when it is enabled.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
 ### E. Secret Manager
 
-The NocoDB JWT secret (`NC_AUTH_JWT_SECRET`) and the database password are stored in
-Secret Manager and injected into the service at runtime.
+The NocoDB JWT secret (`NC_AUTH_JWT_SECRET`), the first administrator password, and
+the database password are stored in Secret Manager and injected into the service at
+runtime.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -306,10 +341,16 @@ Monitoring, with optional uptime checks against `/api/v1/health` and alert polic
 - **JWT secret.** `NC_AUTH_JWT_SECRET` is generated automatically and stored in
   Secret Manager. Do not rotate it after the first deploy; all existing sessions and
   API tokens are immediately invalidated if the secret changes.
-- **GCS uploads are not automatic.** A `GCS_BUCKET_NAME` env var is injected, but
-  the entrypoint script never reads it and the value does not match any bucket the
-  foundation creates. Attachments use local/ephemeral container disk unless the
-  operator manually configures NocoDB's own S3-compatible storage settings.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  NocoDB creates the account at its start, before the site is public. A site that already
+  has users is not changed: on an existing site, check the user list for accounts you do not
+  know.
+  Visitors can still create ordinary accounts.
+- **Attachments are kept in the `uploads` bucket.** The module mounts it at
+  `/usr/app/data`. Files uploaded before this mount existed are inside the
+  container and are lost when an update replaces it — download them first (see §2C).
+  The injected `GCS_BUCKET_NAME` env var is not read by the entrypoint script.
 - **NC_DB_* environment variables.** The custom Dockerfile in `NocoDB_Common` maps
   the standard `DB_*` connection variables (injected by the foundation) to the
   `NC_DB_*` names NocoDB expects. When `container_image_source = "prebuilt"` the
@@ -426,11 +467,11 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Provision the GCS buckets defined in `storage_buckets`. Not wired to NocoDB attachments — see §2C. |
-| `storage_buckets` | `[{ name_suffix = "data" }]` | GCS buckets to provision. |
+| `create_cloud_storage` | `true` | Provision the GCS buckets defined in `storage_buckets`, and the `uploads` bucket that holds attachments — see §2C. |
+| `storage_buckets` | `[{ name_suffix = "data" }]` | GCS buckets to provision, in addition to the `uploads` bucket. |
 | `enable_nfs` | `false` | NFS is not required for NocoDB. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path if NFS is enabled. |
-| `gcs_volumes` | `[]` | GCS Fuse mounts. |
+| `gcs_volumes` | `[]` | Extra GCS Fuse mounts, added to the default `uploads` mount at `/usr/app/data`. An entry with that `mount_path` takes its place. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
 ### Group 12 — Database Backend
@@ -499,6 +540,7 @@ running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (private IP) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |

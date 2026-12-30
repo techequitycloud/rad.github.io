@@ -79,11 +79,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wiki.js and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wiki.js and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -147,6 +147,21 @@ of Google Cloud services:
 - **Asset storage path matters.** `HA_STORAGE_PATH=/wiki-storage` tells Wiki.js where
   to write uploads. The NFS or GCS Fuse volume must be mounted at the same path.
 
+- **The administrator is created for you.** On a new site the `wiki-prepare` job creates it from `admin_email` with a
+  generated password before the site is public. Read the password from the secret named in the `admin_password_secret`
+  output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Change it in Wiki.js afterwards if you like; the module never resets it.
+- **Updating a site you already use.** Nothing changes and there is nothing to prepare: the job leaves a site that is set up
+  alone, and your administrator and password stay. The new secret is not used there. Before this version anybody could open
+  the setup page of a new site, so look under **Administration → Users** for accounts you do not know.
+- **The setup page never opens to the public.** Completing it deletes all users, so Wiki.js does not start when its settings
+  are missing. The reason is in the log. Restore the database from a backup, then deploy again.
+
 ---
 
 ## 2. Google Cloud Services & How to Explore Them
@@ -190,8 +205,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -209,7 +224,7 @@ via the GCS Fuse CSI driver.
   the storage bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/       # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -226,6 +241,7 @@ replicas. Set `enable_redis = true` and supply `redis_host` to activate.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -254,7 +270,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -332,6 +348,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_display_name` | `Wiki.js` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
 | `application_version` | `2.5.311` | Wiki.js image version tag; increment to roll out a new version. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -362,7 +379,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing for in-memory session context. |
 | `workload_type` | `null` | Auto-resolves to Deployment; set `StatefulSet` for per-pod storage. |
-| `network_tags` | `["nfsserver"]` | Required for NFS connectivity — do not remove. |
+| `network_tags` | `["nfsserver"]` | Required for NFS connectivity — do not remove. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet Configuration
 
@@ -477,7 +494,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Wiki.js. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -510,6 +530,7 @@ locate and explore the running resources.
 | `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services (Cloud Deploy). |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach Wiki.js. |
+| `admin_password_secret` | Secret with the generated password of the first administrator. |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |
@@ -552,7 +573,7 @@ locate and explore the running resources.
 | `min_instance_count` | `1` | High | Scale-to-zero causes 15–30 s cold starts and in-flight DB reconnection. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, multi-replica deployments lose in-memory session context. |
 | `application_version` | `2.5.311` | High | Wiki.js 2.x and 3.x have incompatible schemas. Test upgrades in staging. |
-| `network_tags` | `["nfsserver"]` | High | Removing the tag breaks the NFS firewall rule — mount fails. |
+| `network_tags` | `["nfsserver"]` | High | Removing the tag breaks the NFS firewall rule — mount fails. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `enable_iap` / `enable_cloud_armor` | enable for internal wikis | Medium | The Wiki.js login page is otherwise publicly reachable. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |

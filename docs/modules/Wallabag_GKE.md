@@ -84,11 +84,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wallabag and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wallabag and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -199,7 +199,8 @@ the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -246,7 +247,7 @@ with a reserved static IP and a Kubernetes Ingress for custom domains.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -287,11 +288,10 @@ Monitoring, with optional uptime checks and alert policies.
   EXTERNAL_IP=$(kubectl get svc -n "$NAMESPACE" -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 302
   ```
-- **First-run administrator account.** `wallabag:install --env=prod -n` creates
-  Wallabag's own default administrator account using Wallabag's documented
-  installation defaults (username and password both `wallabag`) — there is no
-  Secret Manager secret holding a generated admin password. **Change this
-  password immediately after first login.** New accounts cannot self-register
+- **First-run administrator account.** The job `wallabag-install` creates the administrator
+  `wallabag` and replaces upstream's public password `wallabag` with a generated one, kept in
+  Secret Manager (output `admin_password_secret`). A password you chose yourself is never
+  replaced. New accounts cannot self-register
   (`SYMFONY__ENV__FOSUSER_REGISTRATION = "false"`) — create additional users
   from the admin UI or with `kubectl exec ... -- bin/console fos:user:create`.
 - **Inspect job execution:**
@@ -331,6 +331,11 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `container_port` | `80` | Wallabag's nginx listens on port 80. |
 | `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Per-pod resource limits. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar on `127.0.0.1`. Keep `true` on GKE. |
+
+> **Sites installed before 28 December 2026: check this limit before you update.** Until then
+> `upload_max_filesize` and `post_max_size` had no effect, and Wallabag accepted import files up to 100M. The old
+> default of `64M` may be saved in your deployment, and it becomes real with the update. If you use larger
+> files, set both to `100M` first.
 
 ### Group 6 — GKE Backend & Cluster
 
@@ -373,7 +378,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `enable_custom_domain` | `true` | Kubernetes Ingress with `application_domains`. |
 | `reserve_static_ip` | `true` | A stable IP that survives redeploys. |
-| `network_tags` | `["nfsserver"]` | Firewall targeting; required for NFS connectivity when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Firewall targeting; required for NFS connectivity when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 15 — Redis
 
@@ -388,6 +393,14 @@ IAP, Group 21 Cloud Armor, Group 22 VPC-SC) behaves exactly as documented in
 [App_GKE](App_GKE.md).
 
 ---
+
+### Group 17 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_SECRET`: the user names and passwords saved for sites that Wallabag signs in to. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ## 5. Outputs
 
@@ -411,6 +424,7 @@ running resources.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `admin_password_secret` | Secret Manager secret holding the password for the Wallabag admin user 'wallabag'. |
 
 ---
 
@@ -425,8 +439,8 @@ running resources.
 |---|---|---|---|
 | DB driver env var (`SYMFONY__ENV__DATABASE_DRIVER`, hardcoded in `entrypoint.sh`) | must be set explicitly (`pdo_mysql` here) | **Critical** | Wallabag's shipped `parameters.yml` defaults `database_driver` to `pdo_sqlite`. Setting only `SYMFONY__ENV__DATABASE_HOST`/`_PORT`/`_NAME`/`_USER`/`_PASSWORD` with no explicit driver var still silently installs against a throwaway local SQLite file — the install "succeeds," the pod reports Ready, but all data lives in an ephemeral file wiped on every pod restart or redeploy, and MySQL is never touched. No error is raised. **If this module is ever cloned as a template for another Symfony-based application, verify the DB driver env var is set explicitly** — this class of failure is undetectable from the outside; use `kubectl exec` into the pod and check the boot logs (`"Configuring the SQLite database..."` vs. a MySQL connection line) to confirm. See [App_GKE](App_GKE.md) and [App_CloudRun](App_CloudRun.md) for how the Foundation injects DB env vars generically — the app-specific translation and any missing pieces are always the calling module's responsibility. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all saved articles. |
-| `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Wallabag uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and any signed URLs already issued. |
-| Default administrator credentials (`wallabag` / `wallabag`, seeded by `wallabag:install`) | Change immediately after first login | High | The installer seeds Wallabag's own well-known default credentials — anyone who knows the service URL and the public default can log in until the password is changed. |
+| `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Wallabag uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and any signed URLs already issued, and the sign-ins saved for other sites can no longer be read. |
+| First administrator (`wallabag`) | Read its password from the secret in `admin_password_secret` and change it after the first sign-in | Medium | The generated password stays readable for everyone who may read the project's secrets. Upstream's public password `wallabag` is replaced during the installation and does not work. |
 | `container_image_source` | `custom` | Critical | Switching to `prebuilt` deploys the stock `wallabag/wallabag` image with no wrapper entrypoint — the DB and secret env-var aliasing never runs, so the pod cannot reach MySQL at all. |
 | `enable_cloudsql_volume` | `true` on GKE | Critical | Setting `false` removes the Auth Proxy sidecar the wrapper entrypoint's `DB_HOST = "127.0.0.1"` pin depends on — the pod cannot reach Cloud SQL. |
 | `max_instance_count` | `1` unless verified otherwise | High | Scaling beyond 1 pod without verifying Wallabag's session/cache behaviour risks inconsistent user sessions across pods. |

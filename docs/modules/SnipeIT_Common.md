@@ -78,9 +78,8 @@ gcloud secrets versions access latest --secret=<app-key-secret-name> --project "
 
 Snipe-IT requires **MySQL 8.0**; `SnipeIT_Common` hardcodes
 `database_type = "MYSQL_8_0"` in its `config` output regardless of what the
-Application module or user passes in — no other engine is supported. Unless
-an Application module overrides `initialization_jobs`, two ordered jobs run
-on every apply:
+Application module or user passes in — no other engine is supported. Two
+ordered jobs run on every apply, alongside any you add:
 
 1. **`db-init`** (image `mysql:8.0-debian`, `execute_on_apply = true`,
    `max_retries = 3`, 600 s timeout) — runs `scripts/db-init.sh`, which:
@@ -120,7 +119,8 @@ on every apply:
 Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -131,7 +131,7 @@ outputs.
 ## 4. Container image and entrypoint
 
 `SnipeIT_Common` deploys the **official, unmodified** `snipe/snipe-it:<application_version>`
-image (default tag `v8-latest`) straight from Docker Hub:
+image (default tag `v8.8.7`) straight from Docker Hub:
 
 - `image_source = "prebuilt"` and `container_build_config.enabled = false` —
   there is no Cloud Build step and no Dockerfile owned by this module. The

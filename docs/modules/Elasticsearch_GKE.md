@@ -87,9 +87,10 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the index itself.** Elasticsearch keeps its data on a Persistent Disk, not a
-  database with its own automated backup — nothing here copies that disk out for you. Export a
-  snapshot before deleting if you want your indices back, even for a 30-day pause.
+- **One real gap: the index itself.** Elasticsearch keeps its data on a Persistent Disk. The
+  scheduled backup archives a snapshot of that disk into the backups bucket, but that bucket is
+  inside the project. Copy an archive or an index snapshot out before deleting if you want your
+  indices back, even for a 30-day pause.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -103,7 +104,7 @@ it.**
   for about **3 days or more** in your own project (about US$4.55 a day), or about
   **1 day or more** in a RAD-managed one (135 credits a day).
 - **Delete everything Elasticsearch uses.** Elasticsearch's only running cost is its own GKE pod and its persistent disk — there is no separate Cloud SQL instance despite how a generic cost template might list one (see the note on the running-cost table below) — so deleting it stops nearly all of its own cost right away.
-- **Keep your data first.** Elasticsearch's indexed data lives entirely on its own Persistent Disk volume, which is deleted with the deployment. Export an index snapshot to a Cloud Storage bucket outside the project before deleting if you want to keep it — GKE's PersistentVolumes are not backed up automatically.
+- **Keep your data first.** Elasticsearch's indexed data lives entirely on its own Persistent Disk volume, which is deleted with the deployment, and the scheduled backup's archives are in the deployment's backups bucket, which is deleted with it too. Copy an archive, or export an index snapshot, to a Cloud Storage bucket outside the project before deleting if you want to keep it.
 - **Note your settings.** RAD does not recreate a deleted deployment for you; you enter the
   settings again when you deploy.
 
@@ -161,8 +162,8 @@ all data lives in its PVC.
 - **Termination grace period is 120 seconds** to allow Elasticsearch to flush in-memory
   segment writes to disk cleanly before the pod is forcibly removed.
 - **This module is the required dependency for `RAGFlow_GKE`.** After deployment, the
-  `elasticsearch_endpoint` output (`http://<external-ip>:9200`) is passed to RAGFlow's
-  `elasticsearch_hosts` variable.
+  `elasticsearch_endpoint` output is passed to RAGFlow's `elasticsearch_hosts` variable. RAGFlow on
+  Cloud Run needs the form with an IP address, see [the service endpoint](#c-elasticsearch-service-endpoint).
 
 ---
 
@@ -214,8 +215,11 @@ capacity by default. Plan PVC size with 50–100% headroom above expected data v
 ### C. Elasticsearch service endpoint
 
 The Elasticsearch HTTP API is exposed on port 9200 through a Kubernetes LoadBalancer
-Service. This external IP is the `elasticsearch_endpoint` output and is passed directly
-to RAGFlow and other consumers.
+Service, by default with an address inside your network only. The `elasticsearch_endpoint` output holds
+`http://<address>:9200`. After the first deployment it can still show the name inside the cluster
+(`http://<service>.<namespace>.svc.cluster.local:9200`), because the load balancer gets its address a moment
+later; the next update shows the address. Applications in the same cluster can use either form.
+Applications on Cloud Run need the address.
 
 - **Console:** Kubernetes Engine → Services & Ingress → select the service for the
   external IP and port mapping.
@@ -268,7 +272,7 @@ for Elasticsearch, network-level restrictions — firewall rules and `enable_net
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -420,7 +424,7 @@ specific to or notable for Elasticsearch are listed; every other input is inheri
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources to restrict ingress/egress. |
 | `termination_grace_period_seconds` | `120` | Also shown in Group 4; set once here. |
 | `deployment_timeout` | `1800` | Also shown in Group 4; set once here. |
-| `network_tags` | `["nfsserver"]` | GKE node/pod network tags for firewall rules. |
+| `network_tags` | `["nfsserver"]` | GKE node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet & Persistence
 
@@ -500,17 +504,17 @@ for the mirrored Elasticsearch image:
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Backup cron schedule (UTC). For Elasticsearch, consider native Elasticsearch Snapshots to GCS rather than OS-level backups. |
-| `backup_retention_days` | `7` | Retention in days; raise for production/compliance. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`, which a site with a data disk gets: a snapshot of the disk is archived to the backups bucket (`backups/backup-<time>.tar.gz`), files as they were at that moment. It is not an Elasticsearch snapshot; consider native Elasticsearch Snapshots to GCS as well. See [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (older ones are removed after a new one is complete; the newest three stay); raise for production/compliance. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provision Ingress for custom hostname + managed certificate. Only takes effect once `application_domains` is non-empty. |
+| `enable_custom_domain` | `false` | Provision Ingress for custom hostname + managed certificate. Only takes effect once `application_domains` is non-empty. |
 | `application_domains` | `[]` | Hostnames to serve. |
-| `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | GKE pod network tags for firewall rules. |
+| `reserve_static_ip` | `false` | Stable external IP across redeploys. |
+| `network_tags` | `["nfsserver"]` | GKE pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -523,7 +527,10 @@ for completeness.
 | `enable_iap` | `false` | Require Google sign-in in front of Elasticsearch. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled. |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -551,7 +558,7 @@ locate and explore the running resources.
 
 | Output | Description |
 |---|---|
-| `elasticsearch_endpoint` | Primary output for RAGFlow. `http://<service_external_ip>:9200`. Pass this to `RAGFlow_GKE`'s `elasticsearch_hosts` variable. Returns `null` until the external IP is assigned. |
+| `elasticsearch_endpoint` | Primary output for RAGFlow. `http://<load balancer address>:9200`, or the name inside the cluster while no address is recorded yet (the next update records it). Pass this to `elasticsearch_hosts`; `RAGFlow_CloudRun` needs the form with an address. |
 | `service_name` | Kubernetes Service name. |
 | `namespace` | Namespace the workload runs in. |
 | `service_cluster_ip` | In-cluster ClusterIP. |

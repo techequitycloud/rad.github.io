@@ -100,13 +100,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Passbolt's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Passbolt
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Passbolt's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Passbolt you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -244,7 +244,8 @@ standard `DB_*` values by the Application Module.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 See [App_GKE](App_GKE.md) for the connection model, automated backups, and
@@ -257,8 +258,8 @@ Fuse CSI driver: `storage` at `/etc/passbolt/gpg`, `jwt` at
 `/etc/passbolt/jwt`, both with explicit `uid=33`/`gid=33` mount options (see
 Overview). These hold the vendor-self-generated server GPG keypair and JWT
 keypair, both generated once on first boot and reused on every subsequent
-boot. Losing either bucket invalidates every credential Passbolt has encrypted
-server-side and every issued JWT session.
+boot. Keep a copy of the GPG key: see
+"Back up the server key" below.
 
 - **Console:** Cloud Storage → find the two buckets (names include `storage`
   and `jwt` suffixes).
@@ -267,6 +268,43 @@ server-side and every issued JWT session.
   gsutil ls -p "$PROJECT" | grep passbolt
   gsutil ls gs://<storage-bucket-name>/    # expect serverkey.asc, serverkey_private.asc
   ```
+
+#### Back up the server key
+
+People's browser extensions remember this server by its GPG key. If the key changes, they refuse to
+sign in, and what Passbolt encrypted for the old key cannot be read any more. The database backup does
+not contain this key. Save it once after the first installation, in a safe place: it is a secret.
+
+```bash
+gcloud storage cp "gs://<storage-bucket-name>/serverkey*.asc" .
+```
+
+A second copy is in the key ring on the shared disk (`/var/lib/passbolt/.gnupg`), unless `enable_nfs`
+is `false`. At every start Passbolt checks the two key files:
+
+| What is missing | What happens |
+|---|---|
+| The files, but the key ring still has the key | The files are written again |
+| Only the public file | It is written again from the private key |
+| Both copies, and the site has no users | A new key is made, as on a new site |
+| Both copies, and the site has users | Passbolt does not start; the log says `[server-key] ERROR` |
+| Both copies, and the database does not answer | Passbolt waits 5 minutes, then stops |
+
+**To put the key back**, copy the two saved files into the bucket and restart the app:
+
+```bash
+gcloud storage cp serverkey.asc serverkey_private.asc gs://<storage-bucket-name>/
+```
+
+No saved copy? The bucket keeps earlier versions of deleted files, from the first update that
+includes this check: `gcloud storage ls --all-versions gs://<storage-bucket-name>/`.
+
+**If an older version of this module already replaced your key**, the new key can also be in the key
+ring, and the first key in the ring is used. Rename the folder `.gnupg` on the shared disk before you
+put the old files back.
+
+The sign-in key for the mobile apps (`jwt` bucket) is different: if it is lost, a new one is made.
+People may then have to sign in again, or link their phone again (not tested).
 
 ### D. Secret Manager
 
@@ -399,7 +437,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `passbolt` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Passbolt` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | `passbolt/passbolt` image tag. |
+| `application_version` | `latest` | Passbolt release to run, as an exact tag of its image. `latest` means the tested release `5.19.0-1-ce`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `admin_email` | `admin@example.com` | Email for the admin account registered by `admin-bootstrap`. |
 | `admin_first_name` / `admin_last_name` | `Admin` / `User` | Name fields for the initial admin account. |
 | `enable_gcs_storage_volume` | `true` | Mounts the `storage` (GPG) and `jwt` GCS-Fuse volumes. Keep enabled. |
@@ -430,7 +468,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `true` | Provisions a Filestore volume. **Not used by Passbolt's own persistence model** — the GPG/JWT keypairs live on dedicated GCS-Fuse volumes and everything else is in MySQL. Harmless generic default. |
+| `enable_nfs` | `true` | Provisions a Filestore volume. Holds the server's key ring, the second copy of its GPG key. Keep enabled. |
 
 ### Group 14 — Cloud Storage
 
@@ -451,7 +489,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty for `Passbolt_Common`'s default 2-job chain (`db-init` → `admin-bootstrap`). A non-empty list replaces it entirely. |
+| `initialization_jobs` | `[]` | Leave empty for `Passbolt_Common`'s default 2-job chain (`db-init` → `admin-bootstrap`). Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Passbolt has no platform-scheduled recurring tasks by default. |
 
 ### Group 10 — Observability & Health

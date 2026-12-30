@@ -84,12 +84,12 @@ need — far better than running Activepieces continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything Activepieces writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything Activepieces writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -164,11 +164,19 @@ together a focused set of Google Cloud services:
   Activepieces ships its own scheduler/worker/cron/queue-style trigger components,
   which only run while an instance exists, so on a scaled-to-zero service (`0`)
   scheduled flows silently never fire. The module therefore defaults to
-  `min_instance_count = 1`. Note **this module does not expose
-  `cpu_always_allocated`** — it is not declared in `variables.tf` or forwarded to
-  the foundation. Lower the minimum to `0` only for webhook-only or interactive use.
+  `min_instance_count = 1`. The
+  worker also needs CPU between requests: `cpu_always_allocated = true` is the default. Lower the minimum to `0` only for webhook-only or interactive use.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -206,7 +214,8 @@ user and installs the `pgvector` extension.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -237,6 +246,7 @@ is true, the NFS server VM's IP is used as the Redis endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm queue mode in the running revision:
@@ -313,9 +323,18 @@ Monitoring, with optional uptime checks and alert policies.
     --region "$REGION" --project "$PROJECT" \
     --format='value(status.url)'
   ```
-- **Sign-up is open by default.** `AP_SIGN_UP_ENABLED = "true"` is injected
-  automatically. After creating the initial administrator account, disable sign-up
-  by adding `AP_SIGN_UP_ENABLED = "false"` to `environment_variables`.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin_email` (default `admin@example.com`) with the generated password from
+  the Secret Manager secret ending in `-admin-password`. The
+  community edition has no page for changing a password, so protect access to that secret. After
+  that, Activepieces accepts only people whom the administrator invites. If the accounts cannot be
+  read, nothing is changed and the site does not start.
+- **`AP_SIGN_UP_ENABLED` does nothing** in current Activepieces versions. The first account of a
+  site always becomes the administrator, and later ones always need an invitation.
+- **Web server and worker run in the same container.** The worker runs the flows. Earlier versions
+  of this module did not start it, so flows could not be published or run.
+- **CPU at all times.** `cpu_always_allocated = true` (default) lets the worker run flows between
+  requests. With `false`, flows wait until the next request.
 - **Health path.** Startup and liveness probes target `/api/v1/flags` — the
   Activepieces flags API endpoint that responds only when the server is fully
   initialised and connected to PostgreSQL. Allow at least 7 minutes on first boot
@@ -357,7 +376,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `activepieces` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Activepieces Workflow Automation` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Deployment-tracking tag for the built image. **Does not pin the upstream release**: `Activepieces_Common`'s Dockerfile always builds `FROM activepieces/activepieces:latest` with no version ARG, so changing this value only relabels the pushed Artifact Registry tag. |
+| `application_version` | `latest` | Activepieces release to build, e.g. `0.50.0`. `latest` installs whatever is newest at each build; pin a release in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -367,6 +386,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `2000m` | CPU per instance; 2 vCPU recommended. |
 | `memory_limit` | `2Gi` | Memory per instance; minimum 1 GiB. |
 | `min_instance_count` | `1` | `0` enables scale-to-zero; set `1` to avoid cold starts on webhooks. |
+| `cpu_always_allocated` | `true` | CPU between requests, for the worker. Billed for the whole lifetime of an instance. |
 | `max_instance_count` | `1` | **Only increase when `enable_redis = true`.** |
 | `container_port` | `8080` | Activepieces listens on port 8080. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
@@ -400,7 +420,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `AP_ENCRYPTION_KEY`: the credentials of the connections saved in Activepieces (API keys and tokens of the connected services). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { AP_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -440,8 +463,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `activepieces_db` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `ap_user` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `activepieces_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `ap_user` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -509,6 +532,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -523,8 +547,8 @@ running resources.
 |---|---|---|---|
 | `AP_ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently corrupts all stored connection credentials — they cannot be decrypted. |
 | `AP_JWT_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login for everyone. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `AP_FRONTEND_URL` / `AP_WEBHOOK_URL_PREFIX` | Actual service URL | Critical | Incorrect URL breaks all webhook integrations and OAuth callbacks. |
 | `max_instance_count` | `1` unless Redis enabled | High | Scaling beyond 1 in memory queue mode splits the job queue across instances, causing duplicate executions and lost runs. |
 | `enable_redis` | `true` before scaling | High | Without Redis, each instance maintains its own in-memory queue — inconsistent execution with more than 1 instance. |
@@ -532,9 +556,9 @@ running resources.
 | `memory_limit` | `2Gi` | High | Values below 1 GiB cause OOM kills during concurrent flow executions. |
 | `ingress_settings` | `all` | High | Setting to `internal` blocks all external webhook callbacks. |
 | `enable_iap` | only when webhooks not needed | High | IAP blocks all unauthenticated requests, including external webhook callbacks. |
-| `AP_SIGN_UP_ENABLED` (auto-injected `"true"`) | Disable after first admin | High | Leaving sign-up open allows anyone with the URL to create an account. |
+| `admin_email` | Your address, before the first deploy | Medium | Used only once, on a site without any account. |
 | `min_instance_count` | `1` (the default) | Medium | Scale-to-zero (`0`) adds 5–15 second cold-start delays on incoming webhooks after idle. |
-| `min_instance_count` (with Activepieces scheduled/triggered flows enabled) | `1` (no `cpu_always_allocated` override exists) | High | Activepieces' own scheduler/worker/cron components only run while an instance is warm; at `min_instance_count = 0` scheduled flows silently never fire, and this module does not expose `cpu_always_allocated` to force always-on CPU instead. |
+| `min_instance_count` and `cpu_always_allocated` (with scheduled or triggered flows) | `1` and `true` (defaults) | High | The worker and the scheduler run inside the instance. At `min_instance_count = 0` scheduled flows do not start while no instance runs; with `cpu_always_allocated = false` they wait for the next request. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cloud_armor` | enable for production | Medium | Webhook endpoints and the admin UI are publicly reachable without WAF protection. |
 

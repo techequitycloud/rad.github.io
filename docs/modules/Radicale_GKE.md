@@ -75,11 +75,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -137,8 +137,19 @@ small, focused set of Google Cloud services:
   (auto-resolves `workload_type` to `StatefulSet`) gives Radicale's collections
   filesystem real POSIX file locking and directory renames. On GCS FUSE, creating
   a calendar or address book fails, because gcsfuse cannot rename the temporary
-  directory Radicale builds each collection in. `stateful_pvc_storage_class` defaults to `standard` (HDD) rather
+  directory Radicale builds each collection in. `stateful_pvc_storage_class` defaults to `rad-hdd-rwo` (HDD) rather
   than SSD — collections are small text files with no high-IOPS need.
+- **Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not
+  used: it belongs to the older in-tree disk driver, and a disk made with it
+  cannot take a snapshot, so the files backup cannot work. `rad-hdd-rwo` is a
+  class the foundation makes: still a hard disk (`pd-standard`), one per
+  cluster, shared by all sites, and it stays when a site is removed. A site made
+  before this change keeps its `standard` disk: the class of a disk cannot be
+  changed, and the module ignores a change of this setting on an existing site.
+  Its backup job fails within about half a minute with a message that names the
+  cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new site,
+  with the data moved by the application's own export and import. (Proven live
+  on Radicale.)
 - **No default admin account — a real generated secret.** `Radicale_Common`
   generates and injects a real `ADMIN_PASSWORD` on every deployment (see the
   [Common guide](Radicale_Common.md)).
@@ -164,7 +175,7 @@ and that `PROJECT`, `REGION`, and `NAMESPACE` are set.
 - **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100    # Deployment mode
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100    # Deployment mode
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100  # StatefulSet mode
   ```
 
@@ -195,7 +206,7 @@ and that `PROJECT`, `REGION`, and `NAMESPACE` are set.
 
 - **CLI:**
   ```bash
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100 -f
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100 -f
   ```
 
 ---
@@ -271,7 +282,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | **Keep `true`** — gives Radicale's collections filesystem real POSIX file locking and directory renames; on GCS FUSE, creating a collection fails. Auto-resolves `workload_type` to `StatefulSet`. |
 | `stateful_pvc_mount_path` | `/var/lib/radicale` | Must match the base image's own `VOLUME` declaration. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, not SSD — collections are small text files with no high-IOPS need; avoids the tight `SSD_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard`, not SSD — collections are small text files with no high-IOPS need; avoids the tight `SSD_TOTAL_GB` quota. |
 | `stateful_fs_group` | `3000` | Makes the PVC group-writable; Radicale runs as UID 1000 / GID 2000. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
@@ -290,7 +301,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `seed-default-collections` (injected by `Radicale_Common`) | See §3 for the GKE+PVC caveat. Providing a custom list replaces this default entirely. |
+| `initialization_jobs` | `seed-default-collections` (injected by `Radicale_Common`) | See §3 for the GKE+PVC caveat. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 
 ### Group 10 — Observability & Health
 
@@ -308,6 +319,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `storage_buckets` | The `storage` bucket (unused as a mount when `stateful_pvc_enabled = true`). |
 | `statefulset_name` | Name of the StatefulSet, when `workload_type = "StatefulSet"`. |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -321,7 +333,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `stateful_pvc_enabled` | `true` (default) | High | Without it, `/var/lib/radicale` is GCS FUSE-backed, and creating a calendar or address book fails (gcsfuse cannot rename directories). |
 | Expecting default collections on a PVC-backed deployment | Create the first calendar via a real CalDAV client or `curl -X MKCOL` | Medium | The `seed-default-collections` job cannot mount a StatefulSet's `ReadWriteOnce` PVC, so its writes land in the unused GCS bucket instead — the pre-seeded defaults silently don't appear on the running pod's filesystem. |
 | `max_instance_count` | Leave at `1` | **Critical** | Radicale's storage backend is not designed for concurrent multi-instance access; raising this risks data corruption. |
-| `stateful_pvc_storage_class` | Leave at `standard` (HDD) | Low–Medium | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the far tighter `SSD_TOTAL_GB` quota for no real benefit — Radicale's I/O pattern doesn't need SSD IOPS. |
+| `stateful_pvc_storage_class` | Leave at `rad-hdd-rwo` (HDD); do not set `standard` | Low–Medium | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the far tighter `SSD_TOTAL_GB` quota for no real benefit — Radicale's I/O pattern doesn't need SSD IOPS. |
 | Admin credential | Retrieve from Secret Manager after first deploy | **Critical** | Unlike apps with a well-known default login, Radicale generates a real secret — there is no way to log in until you retrieve `ADMIN_PASSWORD`. |
 
 ---

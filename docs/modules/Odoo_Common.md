@@ -65,6 +65,12 @@ in `Odoo_Common/scripts/`. The build:
 - Installs `wkhtmltopdf` for PDF report generation (invoices, sales orders, purchase orders,
   financial reports).
 - Installs `postgresql-client` for the `db-init` job and health-check scripts.
+- Adds `rad_proxy.py`, which tells Odoo who is visiting. Odoo reads its proxy's headers only
+  when `X-Forwarded-Host` is there, and Google never sends it: all visitors would share one
+  address, and ten wrong passwords from anybody would lock the sign-in for everybody. The
+  visitor's address now comes from Google's front ends only, and `X-Forwarded-Host` is ignored.
+  A proxy of your own in front of the site counts as one visitor. The build stops if an Odoo
+  version no longer has the line that this replaces.
 - Sets up the Odoo process user (UID 101) and the configuration file that reads database
   connection details from environment variables injected at runtime.
 

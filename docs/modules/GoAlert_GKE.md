@@ -79,11 +79,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised GoAlert and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised GoAlert and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -208,7 +209,8 @@ Unix-socket branch used on Cloud Run.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -331,10 +333,13 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `goalert` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `GoAlert` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Image tag. `"latest"` maps to a pinned Dockerfile build arg (`GOALERT_VERSION = v0.34.1`). |
+| `application_version` | `latest` | Image tag. `"latest"` maps to a pinned Dockerfile build arg (`GOALERT_VERSION = v0.35.0`). |
 | `admin_username` | `admin` | Username created by the `admin-bootstrap` init job. |
-| `admin_email` | `admin@techequity.cloud` | Email for the initial admin account. |
+| `admin_email` | `admin@example.com` | Email for the initial admin account. |
 | `public_url` | `""` | Left empty, resolved at boot from the platform-injected `GKE_SERVICE_URL`. Set explicitly only if users reach GoAlert at another address (e.g. a custom domain). |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 4 — Runtime & Scaling
 
@@ -400,6 +405,8 @@ StatefulSet Configuration, VPC Service Controls, Reliability Policies) is
 inherited from `App_GKE` with its standard behaviour — see
 [App_GKE](App_GKE.md) for the full, group-organized list.
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `GOALERT_DATA_ENCRYPTION_KEY`: the keys and sensitive settings GoAlert keeps encrypted in its database (signing keys, credentials of its integrations). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { GOALERT_DATA_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -423,6 +430,7 @@ running resources.
 | `kubernetes_ready` | Whether the cluster endpoint is available and all workload resources are deployed. `false` on the first apply of a new inline cluster — a re-run completes the deployment. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 ---
 

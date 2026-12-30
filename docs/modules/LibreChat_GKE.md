@@ -89,14 +89,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** LibreChat's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised LibreChat and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** LibreChat's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised LibreChat and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -146,7 +145,7 @@ Google Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | Node.js pods, 2 vCPU / 2 GiB by default, horizontally autoscaled |
 | Database | MongoDB (in-namespace `mongo:7` helper service by default) | Cloud SQL is not used; Firestore MongoDB-compatibility is an opt-in alternative |
-| Object storage | Cloud Storage | A dedicated file-uploads bucket, plus optional extra buckets |
+| Uploaded files | Shared disk (NFS) | In the folder `librechat-files`; the `uploads` bucket is created but not used by LibreChat |
 | Secrets | Secret Manager | JWT keys, credential encryption keys, and MongoDB URI auto-generated |
 | Cache & sessions | Redis (optional) | Required for multi-replica deployments to maintain session consistency |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
@@ -246,22 +245,22 @@ gcloud secrets list --project "$PROJECT" --filter="name~mongo-uri"
 gcloud secrets versions access latest --secret=<mongo-uri-secret> --project "$PROJECT"
 ```
 
-### C. Cloud Storage — file uploads
+### C. Uploaded files
 
-`LibreChat_Common` provisions a dedicated **`librechat-uploads`** Cloud Storage bucket for user
-file uploads shared in chat (images, documents). The workload service account is granted access
-automatically.
+Pictures and documents that users upload are kept on the shared disk, in the folder
+`librechat-files` (`enable_nfs = true`, the default). They survive restarts and updates. With
+`enable_nfs = false` they stay inside the container and are lost at its next restart.
 
-- **Console:** Cloud Storage → Buckets → look for the bucket with the `uploads` suffix.
-- **CLI:**
-  ```bash
-  gcloud storage buckets list --project "$PROJECT"
-  gcloud storage ls gs://<uploads-bucket>/
-  # Confirm the GCS Fuse mount is active inside the pod:
-  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i fuse
-  ```
+Files uploaded before this version were kept inside the container only. The first update removes
+them, as every restart did before; the chats stay. To keep the ones that are still there, copy them
+to the shared disk while the old version is running, then update:
 
-See [App_GKE](App_GKE.md) for NFS provisioning, GCS Fuse, and CMEK options.
+```bash
+kubectl -n <service> exec deploy/<service> -- sh -c 'umask 000; T=/mnt/nfs/librechat-files; mkdir -p $T
+  for d in /app/client/public/images /app/uploads; do [ -d $d ] && cp -R $d $T/; done; find $T -user $(id -u) -exec chmod a+rwX {} +'
+```
+
+The module also creates a Cloud Storage bucket with the suffix `uploads`. LibreChat does not use it.
 
 ### D. Secret Manager — auto-generated application secrets
 
@@ -294,6 +293,7 @@ and users lose sessions when requests route to a different pod.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # From inside the cluster:
@@ -309,7 +309,7 @@ survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -354,8 +354,14 @@ checks and alert policies are available.
   responses and WebSocket for real-time updates. Session affinity (`ClientIP`) keeps a user's
   connection on the same pod. Ensure `timeout_seconds` is set high enough (600 s default) to
   avoid truncating long AI responses mid-stream.
-- **User registration.** Self-registration is enabled by default. Set `allow_registration = false`
-  after creating the initial admin account to prevent unauthorized sign-ups on public deployments.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin_email` (default `admin@example.com`) as administrator, with the
+  generated password from the Secret Manager secret ending in `-admin-password`. LibreChat changes a
+  password only through an e-mail, so without SMTP settings protect access to that secret. If the
+  accounts cannot be read, nothing is changed and the site does not start.
+- **Registration is closed on a new site.** An existing site keeps its setting: set
+  `registration = "closed"` there, and check its accounts for strangers, administrators first. To let
+  people register, set `registration = "open"`. `allow_registration = false` always closes it.
 
 ---
 
@@ -391,7 +397,9 @@ to or notable for LibreChat are listed; every other input is inherited from
 | `application_version` | `latest` | LibreChat image version tag — **pin to a specific release in production**. |
 | `mongodb_uri` | `""` | MongoDB connection URI (sensitive). Leave at the default `""` to use the in-namespace `mongo:7` helper service `main.tf` computes automatically — Firestore auto-provisioning is a separate opt-in path (see §2.B), not what leaving this empty triggers on its own. |
 | `app_title` | `LibreChat` | Title shown in the LibreChat UI header and browser tab. |
-| `allow_registration` | `true` | Allow new users to self-register. **Set `false` after initial admin account creation.** |
+| `registration` | `auto` | `auto`: closed on a new site, unchanged on an existing one; `closed`; `open`. |
+| `admin_email` | `admin@example.com` | First administrator. Used only once, on a site without any account. |
+| `allow_registration` | `true` | `false` closes the registration whatever `registration` says. |
 | `allow_social_login` | `false` | Enable OAuth social login providers. Requires OAuth app configuration in `librechat.yaml`. |
 | `allow_social_registration` | `null` | Allow account creation via social login. Defaults to the value of `allow_social_login`. |
 
@@ -400,7 +408,7 @@ to or notable for LibreChat are listed; every other input is inherited from
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `prebuilt` | `prebuilt` (GHCR) or `custom` (Cloud Build). |
+| `container_image_source` | `custom` | `custom` (default) adds the start script that creates the administrator of a new site. With `prebuilt` the first visitor who registers becomes administrator. |
 | `container_image` | `ghcr.io/danny-avila/librechat` | Container image URI. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "2Gi" }` | CPU and memory per pod; 2 vCPU / 2 GiB minimum. |
 | `container_port` | `3080` | LibreChat's native HTTP port. |
@@ -427,7 +435,7 @@ to or notable for LibreChat are listed; every other input is inherited from
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing for WebSocket and SSE continuity. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before forcibly terminating; increase for in-flight AI requests. |
 
 ### Group 7 — StatefulSet
@@ -487,7 +495,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provision additional GCS buckets. |
-| `storage_buckets` | `[{ name_suffix = "data" }]` | Extra buckets beyond the auto-provisioned uploads bucket. |
+| `storage_buckets` | `[{ name_suffix = "data" }]` | Extra buckets. LibreChat does not use them by itself. |
 | `gcs_volumes` | `[]` | GCS buckets to mount via GCS Fuse CSI driver. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(set)_ | Artifact Registry cleanup policy. |
@@ -507,15 +515,69 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `database_type` | `NONE` | **Fixed — do not change.** LibreChat does not use Cloud SQL. |
 | `firestore_mongodb_database` | `LibreChat` | Firestore database ID / MongoDB database name. |
-| `firestore_mongodb_username` | `""` | SCRAM username for Firestore authentication. |
+| `firestore_mongodb_username` | `""` | SCRAM username for Firestore authentication. Not shown in the form: this setting has no effect; the module makes the database user. |
 | `firestore_mongodb_password` | `""` | SCRAM password (sensitive). Auto-generated when not set. |
 
 ### Group 17 — Backup & Maintenance
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated NFS backup cron (UTC). |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`. It runs while LibreChat and the MongoDB run and does not touch or restart either. With the built-in MongoDB the archive (`backups/backup-<time>.tar.gz`) holds a **dump** (`helper_files/mongodb/dump.archive.gz`) and the files LibreChat keeps on the shared disk; the live database files are left out. The buckets are copied to `files/<bucket>/`. See "The built-in MongoDB in a backup" below and [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (older ones are removed after a new one is complete; the newest three stay); raise to 30–90 for production/compliance. |
+
+**The built-in MongoDB in a backup.** The MongoDB is a workload of its own beside LibreChat
+(`SERVICE-mongo`), and its files lie in the site's folder on the shared disk. The backup job
+therefore has a second container, `helper`, with the same MongoDB image as the site. It copies the
+database files from the shared disk, starts a MongoDB of its own on the copy (which repairs the copy
+from its journal, as after a power cut), runs `validate` on every collection and dumps from that
+with `mongodump`. A copy that cannot be opened, or that has a collection that is not valid, is taken
+again; after three tries the backup fails and no archive is stored. What the backup holds is what
+the site had accepted when the job started; what is written while the job runs may or may not be in
+it.
+
+- **What the archive holds:** `helper_files/mongodb/dump.archive.gz` and `contents.txt`, and the
+  files LibreChat itself keeps (`librechat-files/`). Not the live database files.
+- **Size limit: 1 GB of database files** (1024 MB). The copy lies on the node's disk, not in memory
+  as on Cloud Run; the helper asks for 3 Gi of ephemeral storage for it. A new site has about 300 MB
+  of database files, most of it MongoDB's own journal. When the files are larger than the limit the
+  backup fails and says so: at that size use a MongoDB of your own (`mongodb_uri`), which has its
+  own backups.
+- **Restore** is into a new site. Deploy it with `deploy_application = false`; copy
+  `backups/backup-<time>.tar.gz` into its backups bucket; set `deploy_application = true`,
+  `enable_backup_import = true` and `backup_file = "backups/backup-<time>.tar.gz"`; update. A job
+  `SERVICE-files-import` (two containers, `files-import` and `helper`) runs before the MongoDB
+  workload and LibreChat are created; both are created only after it has ended well. It unpacks the
+  files into the empty folder, starts a MongoDB on the folder, loads the dump, compares the number
+  of collections and documents with the backup and stops the server cleanly. Then MongoDB and
+  LibreChat start on it. The job runs once per backup (a note in the backups bucket); a later update
+  does not run it again.
+- **Accounts after a restore are those of the backup.** People sign in with the passwords of the
+  **old** site; the administrator password in the new site's secret does not sign in.
+- **API keys that users saved in LibreChat need the keys of the old site.** They are encrypted with `CREDS_KEY` /
+  `CREDS_IV`, which each site generates for itself and which are not in a backup. A restore into a site with other
+  keys stops before it changes anything and says so; give the new site the old keys at its first deployment
+  (`restore_data_keys`, see "Keys after a restore" below). Restored without them, the saved keys cannot be read and
+  must be entered again.
+- An archive made before this (it holds the live database files and no dump) is still restored, as
+  files. The job says "WARNING: this backup holds nothing for the helper container ... The files
+  were restored as they were read from the disk", and MongoDB repairs them at its start, as after a
+  power cut.
+- With a MongoDB of your own (`mongodb_uri` set) the job has no second container: the backup then
+  holds only LibreChat's files, and the database is yours to back up.
+- Before this change the archive held the live files of the running MongoDB, and a restore by the
+  module was refused ("already holds files"), because MongoDB started with the application and wrote
+  into the folder first.
+
+*Seen live on 26 December 2026.* An existing site updated to this code had all its records
+afterwards (3 of 3 presets, 51 of 51, the uploaded picture). A backup run took 36 seconds: "MongoDB
+files: 303 MB", "dump made from a copy that was opened and checked: 38 collections, 110 documents,
+all valid"; the archive was 77 869 bytes with 13 entries and no live database file; neither pod
+restarted. A restore into a new site: the job took 61 seconds, "Files and folders restored: 7 of 7",
+"In the backup: collections 38, documents 110. Loaded: collections 38, documents 110", "MongoDB dump
+loaded and the server stopped cleanly"; MongoDB started 6 seconds after the job ended and LibreChat
+14 seconds after that. An archive of the old kind restored by the same job: "294 of 294", the old
+password signs in, 3 of 3 presets. Known and unchanged: after a pod is replaced the gateway answers
+503 for about a minute.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -537,7 +599,10 @@ the shared mechanics.
 | `enable_iap` | `false` | Require Google sign-in in front of LibreChat. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -554,6 +619,8 @@ the shared mechanics.
 | `enable_vpc_sc` | `false` | Enforce a VPC-SC perimeter (requires `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | Access level CIDRs / dry-run mode. |
 | `enable_audit_logging` | `false` | Detailed Cloud Audit Logs. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `CREDS_KEY`: the API keys that users saved in LibreChat; `CREDS_IV`: the API keys that users saved in LibreChat (used together with CREDS_KEY). They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { CREDS_KEY = "...", CREDS_IV = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -582,6 +649,7 @@ explore the running resources.
 | `kubernetes_ready` | Whether the cluster and workload are ready. False on first apply of a new inline cluster — re-run apply to complete. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -599,14 +667,14 @@ explore the running resources.
 | `secret_environment_variables` (AI keys) | use secrets | Critical | AI provider keys passed as plain `environment_variables` are visible in `kubectl describe pod` and GCP audit logs. Always use Secret Manager references. |
 | `iap_oauth_client_id` / `_secret` | set when IAP enabled | Critical | Required when `enable_iap = true`. If not provided, the IAP gateway fails to initialise and the service becomes unreachable. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
-| `allow_registration` | `false` after setup | High | Open registration on a LoadBalancer-exposed deployment allows anyone to create an account. Disable after admin creation or restrict with IAP. |
+| `registration` | `closed` on an existing site | High | On an existing site it stays open until you close it: anyone with the URL can create an account. |
 | `enable_redis` | `true` for multi-replica | High | Without Redis, pod restarts and rescheduling drop all active sessions and SSE streams routed to that pod. |
 | `redis_host` | explicit endpoint | High | Required when `enable_redis = true`. If empty, LibreChat fails to connect to Redis on startup. |
 | `timeout_seconds` | `600` | High | SSE streaming for long AI responses can exceed several minutes. Insufficient timeout truncates responses mid-stream. |
 | `min_instance_count` | `1` | High | Scale-to-zero drops all in-flight SSE streams and causes cold-start latency on wakeup. |
 | `JWT_SECRET` (auto-generated) | set once | High | Rotating invalidates all active sessions simultaneously. Plan rotation during a maintenance window. |
 | `enable_nfs` | `true` (the default) with the default MongoDB helper | High | The in-namespace `mongo:7` helper (the default database backend) mounts its data directory (`/data/db`) from the NFS volume — turning `enable_nfs` off with the helper active leaves it with no volume to mount. Also needed for multi-replica deployments so uploaded files are not pod-local. |
-| `backup_schedule` | set for production | High | Without backups, conversation history and user data in MongoDB/Firestore have no GCS-level snapshots. |
+| `backup_schedule` | set for production | High | Without it nothing copies the shared disk or the buckets to the backups bucket. With it, the built-in MongoDB is in the archive as a checked dump (up to 1 GB of database files); a Firestore or a MongoDB of your own (`mongodb_uri`) is not covered. |
 | `application_version` | pinned release | Medium | `latest` can introduce breaking MongoDB schema changes or API incompatibilities on unplanned upgrades. |
 | `enable_iap` / `enable_cloud_armor` | enable for production | Medium | LibreChat is otherwise directly reachable from the public internet with only application-level login protecting it. |
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |

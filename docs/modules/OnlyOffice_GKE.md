@@ -27,7 +27,7 @@ rather than repeating them here.
 
 ## What OnlyOffice costs on RAD, and how that compares
 
-**OnlyOffice on RAD's GKE Autopilot module costs about US$150–223 a month, with the module fee charged once in RAD credits.** GKE Autopilot suits OnlyOffice that must stay up, scale across pods or run beside other Kubernetes workloads; for the lowest cost, the [Cloud Run module](OnlyOffice_CloudRun.md) runs the same OnlyOffice for about US$102 a month. If you only need it occasionally — a demo, a seasonal project, something you're evaluating — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
+**OnlyOffice on RAD's GKE Autopilot module costs about US$150–223 a month, with the module fee charged once in RAD credits.** GKE Autopilot suits OnlyOffice that must stay up or run beside other Kubernetes workloads; for the lowest cost, the [Cloud Run module](OnlyOffice_CloudRun.md) runs the same OnlyOffice for about US$102 a month. If you only need it occasionally — a demo, a seasonal project, something you're evaluating — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
 ### What you pay on RAD
 
@@ -96,11 +96,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised OnlyOffice and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised OnlyOffice and want to keep that work,
+  copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,7 +144,7 @@ PostgreSQL (Cloud SQL) and Redis; the bundled RabbitMQ stays internal on localho
 |---|---|---|
 | Compute | GKE Autopilot | StatefulSet pods on port 80, 2 vCPU / 4Gi memory by default |
 | Database | Cloud SQL for PostgreSQL 15 | Required — only `POSTGRES_13`/`14`/`15` (or `NONE`) pass a plan-time guard |
-| Cache / editing state | External Redis | Mandatory — the bundled RabbitMQ stays internal, but session/editing state must be shared via an **external** Redis; defaults to the co-located NFS-VM Redis when `redis_host` is blank |
+| Editing state | The container's own memory | The community edition does not use Redis; run one container |
 | Block storage | GKE Persistent Disk (`standard-rwo`) | 20Gi PVC per pod at `/var/www/onlyoffice/Data` — the Document Server's cache/index data, which gcsfuse would corrupt |
 | File persistence | Cloud Filestore (NFS) | Attachment/document storage shared across pods at `/opt/onlyoffice/storage` |
 | Object storage | Cloud Storage | Declared (`storage` suffix) but **not created by default** (`create_cloud_storage = false`) — persistence lives on the block PVC |
@@ -156,9 +156,34 @@ PostgreSQL (Cloud SQL) and Redis; the bundled RabbitMQ stays internal on localho
 - **PostgreSQL 15 is required.** `database_type` defaults to `POSTGRES_15`; a
   plan-time guard rejects anything other than `POSTGRES_13`/`14`/`15`/`NONE` — MySQL
   is not supported.
-- **Redis is mandatory, not optional.** A plan-time precondition fails the deployment
-  if `enable_redis = false`. With `redis_host` left blank, `enable_nfs` must stay
-  `true` so the NFS server IP can serve as the default Redis host.
+- **From 8.3 to 9.3: read this before you update.** `latest` was 8.3.3 before and is 9.3.1 now, so the next update of an
+  existing site moves it. **Ask everybody to close their documents first**, and wait until the application that embeds the
+  editor shows the last changes. A change of version makes the editor's tables anew, and work that nobody has saved yet is
+  lost. Finished documents are not here; they are in the application that embeds the editor. Keys, addresses and the
+  settings of that application stay as they are.
+  - **The way back:** set `application_version` to `8.3.3`. The same applies: close all documents first.
+  - **Why not a newer version:** 9.4 and later stay out until their licence terms are accepted. So 9.3.1 does not have the
+    security repairs of 9.4 and 10.0, and at most 20 editing windows can be open at the same time (each person in each document counts).
+- **Work that nobody has saved yet survives a new container.** While people edit, their changes are in the site's database.
+  After a crash, reload the page and the changes are there. **They reach the application that embeds the editor only once
+  somebody has opened the document again and closed it:** the server does not finish such documents by itself.
+  - Sites with the module's default disk had this before. Without it (`stateful_pvc_enabled = false`, `workload_type =
+    "Deployment"`, or another `stateful_pvc_mount_path`), every new pod emptied these tables until this version, and the
+    first update to it still does so once: ask everybody to close their documents before it.
+  - A change of the OnlyOffice version empties the tables on every site. Ask the same before such an update.
+- **Fonts and plugins are part of the image.** They are made while the image is built, so the site is ready when it says so and
+  does not restart its server a minute later. The plugins are the newest ones of the day the image was built; the
+  build log names them, and the build stops if one could not be fetched.
+  - **Own fonts:** the module has no setting for them. If you mount a folder with font files at
+    `/usr/share/fonts/truetype/custom`, the list of fonts is made at every start, and the server restarts once after about a
+    minute. `GENERATE_FONTS` and `PLUGINS_ENABLED` set to `true` bring back what the makers' image does.
+- **One pod, on purpose** (`max_instance_count = 1`). The community edition, which this module
+  installs, keeps open documents and the people in them in the memory of one container, and each
+  container signs its own download links. With two containers in use, people got "Download failed"
+  or were put in separate groups. With one, six people edited one document together. The plan warns above 1.
+- **Redis is not used.** Only the paid editions keep their state in Redis. `enable_redis` passes the
+  address on and changes nothing else; you can turn it off. With it on and `redis_host` blank,
+  `enable_nfs` must stay `true`, because the file server gives the address.
 - **Data lives on a block PVC, not gcsfuse.** `stateful_pvc_enabled = true` by
   default provisions a 20Gi `standard-rwo` (SSD) PVC per pod mounted at
   `/var/www/onlyoffice/Data` and auto-selects `workload_type = "StatefulSet"` —
@@ -177,12 +202,19 @@ PostgreSQL (Cloud SQL) and Redis; the bundled RabbitMQ stays internal on localho
 - **`"latest"` is pinned at build time.** The custom build derives its base tag from
   an app-specific `ONLYOFFICE_VERSION` build ARG (not the Foundation-injected
   `APP_VERSION`, which the Dockerfile does not use); `application_version = "latest"`
-  maps to `8.3.3`.
-- **Scaling defaults to `min=1`, `max=5`**, `session_affinity = "ClientIP"`. Each
-  StatefulSet pod has its own independent PVC — editing/session state is shared
-  through Postgres and Redis, not the PVC.
+  maps to `9.3.1`.
+- **Scaling defaults to `min=1`, `max=1`** (see above). `session_affinity = "ClientIP"`.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -204,7 +236,7 @@ actually request. Because `stateful_pvc_enabled = true` by default, the workload
   ```bash
   kubectl get pods,svc,statefulset -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -223,7 +255,8 @@ Server then installs its own schema on first boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -232,12 +265,9 @@ connection model, automated backups, and password rotation.
 
 ### C. External Redis, block storage (PVC) & Cloud Filestore (NFS)
 
-Redis holds session/editing state that must be shared across every OnlyOffice
-replica — the bundled RabbitMQ stays internal, but Redis is externalized and
-**mandatory** (a plan-time guard fails the deployment if `enable_redis = false`).
-With `redis_host` left blank, the Foundation injects the co-located NFS-VM Redis
-IP (`enable_nfs` must stay `true` in that case); set `redis_host` explicitly to
-point at a different Redis instance. Two distinct persistence layers are wired in
+The community edition keeps its editing state in memory and does **not** use Redis. While
+`enable_redis` is on, the container still gets an address: the file server's when `redis_host` is
+blank (`enable_nfs` must then stay `true`), or your own server's. Two distinct persistence layers are wired in
 alongside it: a per-pod **block PVC** (`standard-rwo`, 20Gi by default) mounted at
 `/var/www/onlyoffice/Data` for caches/indexes/fonts (a real block device — gcsfuse
 would corrupt it), and **Cloud Filestore (NFS)** mounted at
@@ -249,7 +279,7 @@ would corrupt it), and **Cloud Filestore (NFS)** mounted at
   ```bash
   kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- env | grep REDIS_SERVER
   kubectl get pvc,sc -n "$NAMESPACE"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_GKE](App_GKE.md) for how `enable_redis`/`redis_host` resolve to the
@@ -296,7 +326,7 @@ once `application_domains` is populated.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -346,10 +376,8 @@ Monitoring. Optional uptime checks and alert policies are available.
   path with a 120s delay / 30s period / 3 failures. `/healthcheck` returns `true`
   only once nginx and the document services are up and the database is reachable,
   and is served unauthenticated.
-- **Scaling constraints.** `min_instance_count = 1`, `max_instance_count = 5` by
-  default; `session_affinity = "ClientIP"`. Each StatefulSet pod has its own
-  independent block PVC — replicas do not share the PVC, so scaling out is safe as
-  long as Postgres and Redis (the shared state) are reachable by every pod.
+- **Scaling constraints.** `min_instance_count = 1`, `max_instance_count = 1` by default. Do not
+  scale out: a second pod does not know the documents open in the first.
 - **Inspect the init job and running config:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -371,7 +399,7 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `onlyoffice` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `onlyoffice/documentserver` image tag; `latest` is pinned to `8.3.3` at build time via the `ONLYOFFICE_VERSION` build ARG. |
+| `application_version` | `latest` | `onlyoffice/documentserver` image tag; `latest` is pinned to `9.3.1` at build time via the `ONLYOFFICE_VERSION` build ARG. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -379,7 +407,7 @@ defaults.
 |---|---|---|
 | `container_port` | `80` | The bundled nginx listens on port 80. |
 | `container_resources` | `{cpu_limit="2000m", memory_limit="4Gi"}` | The bundled stack (Postgres client/Redis client/RabbitMQ/nginx/converters under `supervisord`) needs at least 4Gi. |
-| `min_instance_count` / `max_instance_count` | `1` / `5` | Pod replica bounds. |
+| `min_instance_count` / `max_instance_count` | `1` / `1` | Number of pods. Keep the maximum at 1. |
 | `enable_cloudsql_volume` | `true` | Auth Proxy sidecar (loopback `127.0.0.1:5432`) — required on GKE. |
 
 ### Group 6 — GKE Backend & Cluster
@@ -397,7 +425,24 @@ defaults.
 | `stateful_pvc_enabled` | `true` | Document Server's cache/index data must live on a block PVC — gcsfuse would corrupt it. Auto-selects `workload_type = "StatefulSet"`. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size. |
 | `stateful_pvc_mount_path` | `/var/www/onlyoffice/Data` | The Document Server data directory. |
-| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed by default; override to `standard` (HDD) if the project's `SSD_TOTAL_GB` quota is tight. |
+| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed by default; override to `rad-hdd-rwo` (HDD) if the project's `SSD_TOTAL_GB` quota is tight. Do not set `standard`: a disk of that class cannot take a snapshot: the backup then holds the database and the share, and the run ends failed and says the disk is not in it. |
+
+**The backup holds the database and the `/var/www/onlyoffice/Data` disk.** One CronJob,
+`<service>-files-export`, runs on `backup_schedule`. It backs up the database first, then
+takes a snapshot of the disk and archives it. Each run leaves a pair of archives with the
+same name: `backups/backup-TIME.tar.gz` (the database and the NFS share) and
+`disk-backups/backup-TIME.tar.gz` (the disk: Document Server's cache and index data). The
+CronJob `<service>-db-export` stays, suspended; a job made from it by hand does not back up
+the disk. To back up now: `kubectl create job NAME
+--from=cronjob/<service>-files-export -n NAMESPACE`. Old archives are removed as a pair:
+the job removes its own archives older than `backup_retention_days` after a new one is
+complete and keeps the newest three, and a disk archive goes when its database archive has
+gone. A restore is into a new site and needs both archives in its backups bucket: the
+pod's first step `files-import` restores the disk from the archive of the same name. If
+that archive is missing the pod does not start and the step says so; an empty object
+`disk-backups/backup-TIME.none` lets it go on without the disk on purpose. See
+[App_GKE](App_GKE.md), Group 17. *Proven live on Vaultwarden, which uses the same
+foundation code; not run on OnlyOffice.*
 
 ### Group 10 — Observability & Health
 
@@ -442,7 +487,7 @@ defaults.
 | `enable_custom_domain` | `true` | Provisions a Kubernetes Ingress for custom domain routing (enabled by default, unlike most apps). |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
 | `application_domains` | `[]` | Custom hostnames + managed certificate. |
-| `network_tags` | `["nfsserver"]` | Required tag for the default NFS/Redis co-location path. |
+| `network_tags` | `["nfsserver"]` | Required tag for the default NFS/Redis co-location path. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
@@ -486,20 +531,20 @@ locate and explore the running resources.
 > Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
 > **Medium** (cost or partial degradation) — **Low** (minor).
 
-> **Inherited plan-time validation.** This module passes its configuration through the [App_GKE](App_GKE.md) foundation engine, which validates values *and combinations* at plan time — a `StatefulSet` forced alongside a stateless setting, IAP with no authorized identities, `quota_memory_*` given as bare integers, an out-of-range `container_port`/`backup_retention_days`. OnlyOffice additionally layers its own guards (PostgreSQL-only `database_type`, mandatory `enable_redis`, `redis_host`/`enable_nfs` coupling). Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
+> **Inherited plan-time validation.** This module passes its configuration through the [App_GKE](App_GKE.md) foundation engine, which validates values *and combinations* at plan time — a `StatefulSet` forced alongside a stateless setting, IAP with no authorized identities, `quota_memory_*` given as bare integers, an out-of-range `container_port`/`backup_retention_days`. OnlyOffice additionally layers its own guards (PostgreSQL-only `database_type`, `redis_host`/`enable_nfs` coupling). Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` (or 13/14) | Critical | Any other engine is rejected at plan time — MySQL is not supported by Document Server. |
-| `enable_redis` | `true` | Critical | A plan-time guard rejects `false` — without shared Redis, session/editing state cannot be coordinated across pods. |
+| `enable_redis` | any | None | The community edition does not read it. |
 | `redis_host` / `enable_nfs` | Leave `redis_host` blank only with `enable_nfs = true` | Critical | Blank `redis_host` with `enable_nfs = false` fails at plan time — there is no Redis host to resolve. |
 | `JWT_SECRET` (auto-generated) | Never change after integrations exist | Critical | Rotating it breaks every host application (Nextcloud/ownCloud/etc.) embedding the editor until all are updated with the new value. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
 | `stateful_pvc_enabled` | `true` | High | Disabling it (or forcing `workload_type = "Deployment"` alongside it) risks gcsfuse-corrupted cache/index data — or fails at plan time if forced. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) or `standard` (HDD) under tight quota | Medium | SSD draws the tight `SSD_TOTAL_GB` quota; a wide campaign of stateful apps can exhaust it — see [App_GKE](App_GKE.md). |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) or `rad-hdd-rwo` (HDD) under tight quota | Medium | SSD draws the tight `SSD_TOTAL_GB` quota; a wide campaign of stateful apps can exhaust it — see [App_GKE](App_GKE.md). Not `standard`: a disk of that class cannot take a snapshot, so it is in no backup. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:5432` is required for DB connectivity on GKE. |
 | `container_resources.memory_limit` | `4Gi` | High | The bundled Postgres/Redis-client/RabbitMQ/nginx/converter stack under `supervisord` is heavy; undersizing risks OOM during startup. |
-| `max_instance_count` | `5` (tune to load) | Medium | Each pod's converter workload is CPU/memory intensive; scaling too high without headroom risks node pressure under Autopilot. |
+| `max_instance_count` | `1` | Critical | With more, people in the same document can land in different pods: "Download failed", or they do not see each other. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any registered integration callback URL. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

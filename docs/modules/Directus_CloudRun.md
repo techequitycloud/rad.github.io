@@ -82,13 +82,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -180,8 +180,8 @@ Directus stores all application data in a managed Cloud SQL for PostgreSQL 15 in
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are all surfaced in the [Outputs](#5-outputs). For the connection model, automated backups, and password rotation, see [App_CloudRun](App_CloudRun.md).
@@ -193,7 +193,7 @@ Uploaded assets are written to a **Filestore (NFS)** share mounted into every in
 - **Console:** Filestore → Instances for the NFS share; Cloud Storage → Buckets for the uploads bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<uploads-bucket>/          # bucket name is in the Outputs
   ```
@@ -260,6 +260,9 @@ Container stdout/stderr flow to Cloud Logging. Cloud Run metrics and optional up
 
 - **First-deploy database setup.** A `db-init` job runs on every apply (`execute_on_apply = true`). It creates the Directus database user with the generated password, creates the `directus` database, installs the `uuid-ossp` extension, and grants full privileges. The job is idempotent.
 - **Bootstrap on first start.** `BOOTSTRAP = "true"` seeds the initial admin user and Directus system collections on first boot. The admin email defaults to `admin@example.com` — **override this via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` before the first deploy.**
+- **Several sites can share one Redis.** Each site uses its own cache names. The
+  exception is the rate limiter: if you set `RATE_LIMITER_STORE = "redis"`, sites on the
+  same Redis can count each other's requests. Leave it on its default, `memory`.
 - **Migrations on every start.** `AUTO_MIGRATE = "true"` causes Directus to run `database migrate:latest` on each instance start, so upgrading `application_version` applies schema changes automatically.
 - **Health probe.** The startup probe targets `/server/ping` with a 30-second initial delay and a generous failure threshold (`failure_threshold = 10`, `period_seconds = 20`) to accommodate first-boot database setup. The liveness probe also targets `/server/ping`.
 - **TCP database connections by default.** Unlike the GKE variant (which uses a Unix socket via the Auth Proxy sidecar), the Cloud Run variant connects to Cloud SQL over TCP using the Cloud SQL connector (`enable_cloudsql_volume = false` by default). Outbound traffic travels to private IPs only (`vpc_egress_setting = "PRIVATE_RANGES_ONLY"`).
@@ -293,7 +296,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `application_name` | `directus` | Base name for resources. Do not change after first deploy — embedded in Secret Manager secret IDs. |
 | `display_name` | `Directus CMS` | Friendly name shown in the Console. |
-| `application_version` | `11.1.0` | Directus image version tag; increment to roll out a new version. Pin to a specific tag — avoid `latest` in production. |
+| `application_version` | `latest` | `latest` installs the release this module was tested with (`11.17.4`). The older saved value `11.1.0` does the same. You can also enter an exact Directus 10 or 11 release; with Redis on it must be `11.17.0` or newer. Directus 12 is not accepted. It has a [different licence](https://github.com/directus/directus/blob/main/license), and [without a licence key](https://directus.com/docs/releases/breaking-changes/version-12) it turns off single sign-on and custom permission rules. |
 | `description` | `Directus - Open Source Headless CMS and Backend-as-a-Service` | Service description annotation. |
 
 ### Group 4 — Runtime & Scaling
@@ -319,11 +322,14 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `enable_iap` | `false` | Require Google sign-in in front of Directus. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access when IAP is enabled. |
 
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
+
 ### Group 6 — Environment Variables & Secrets
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | _(SMTP defaults)_ | Extra non-secret settings. The default includes SMTP placeholder variables. **Override `ADMIN_EMAIL` here before first deploy.** |
+| `environment_variables` | `{}` | Extra non-secret settings, for example `EMAIL_TRANSPORT`, `EMAIL_FROM` and `EMAIL_SMTP_HOST` for mail. **Override `ADMIN_EMAIL` here before first deploy.** |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 
 ### Group 7 — Backup & Maintenance
@@ -332,7 +338,10 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. Set `enable_backup_import = false` immediately after a successful restore. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Set `enable_backup_import = false` immediately after a successful restore. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET`: the keys of AI providers and the credentials of deployments. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & GitHub Integration
 
@@ -343,7 +352,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see [App_CloudR
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` | run SQL from GCS | See [App_CloudRun](App_CloudRun.md). |
-| `nfs_instance_name` / `nfs_instance_base_name` | references shared Filestore instance | Set when the Filestore instance was not created by the same Services_GCP deployment. |
+| `nfs_instance_name` / `nfs_instance_base_name` | references shared Filestore instance | Set when the Filestore instance was not created by the same Services_GCP deployment. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Cloud Armor, Domains & CDN
 
@@ -438,6 +447,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 

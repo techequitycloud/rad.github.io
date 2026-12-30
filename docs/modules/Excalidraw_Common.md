@@ -41,7 +41,7 @@ guides ([Excalidraw_GKE](Excalidraw_GKE.md),
 | Object storage | **None** — `storage_buckets` and `gcs_volumes` are empty | No GCS bucket is provisioned |
 | Cache / queue | **None** — no Redis, no message queue | — |
 | Database bootstrap | **None** — there are no initialization jobs (`initialization_jobs = []`) | `initialization_jobs` output is empty |
-| Version pinning | Sets an app-specific `EXCALIDRAW_VERSION` build ARG so the Foundation-injected `APP_VERSION` cannot overwrite the tag — but `application_version = "latest"` still resolves to `"latest"` (no pinning; `pinned_excalidraw_version` is itself `"latest"`) | `container_build_config.build_args` |
+| Version pinning | Sets an app-specific `EXCALIDRAW_VERSION` build ARG so the Foundation-injected `APP_VERSION` cannot overwrite the tag. `application_version = "latest"` resolves to the tested build of `latest`, fixed by its digest (`pinned_excalidraw_version`) | `container_build_config.build_args` |
 | Health checks | Supplies default startup / liveness / readiness probes targeting the root path `/` | §Observability in the platform guides |
 
 ---
@@ -52,7 +52,7 @@ The image is a **thin custom build** rather than a straight prebuilt reference. 
 `Dockerfile` is two lines of substance:
 
 ```dockerfile
-ARG EXCALIDRAW_VERSION=latest
+ARG EXCALIDRAW_VERSION=latest@sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9
 FROM excalidraw/excalidraw:${EXCALIDRAW_VERSION}
 EXPOSE 80
 ```
@@ -68,12 +68,12 @@ EXPOSE 80
   Foundation injects `APP_VERSION = application_version` into `build_args` and **wins**
   any merge, so a Common-level `APP_VERSION` would be silently overwritten with
   `latest`. Excalidraw's base tag is therefore derived from an **app-specific**
-  `EXCALIDRAW_VERSION` build ARG that the Foundation does not touch. Unlike some sibling
-  modules, this does **not** pin `latest` to a known-good tag: `main.tf` sets
-  `pinned_excalidraw_version = "latest"`, so `application_version = "latest"` (the
-  campaign default) resolves right back to `"latest"` and the build tracks Docker Hub's
-  rolling `excalidraw/excalidraw:latest` tag. Set an explicit tag (e.g. `v1.11.86`) to
-  actually pin a production release.
+  `EXCALIDRAW_VERSION` build ARG that the Foundation does not touch. Excalidraw
+  publishes no numbered releases of its image, so `main.tf` sets
+  `pinned_excalidraw_version` to the tested build of `latest`, fixed by its digest.
+  `application_version = "latest"` (the default) resolves to that build and does not
+  follow Docker Hub's rolling `excalidraw/excalidraw:latest` tag. The built image
+  keeps the tag `latest`.
 
 Inspect the resolved build args without deploying:
 

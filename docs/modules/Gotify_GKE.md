@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Gotify and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Gotify and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -141,8 +141,25 @@ focused set of Google Cloud services:
 - **A StatefulSet with a block PVC at `/app/data`.** Messages live in PostgreSQL, but
   uploaded application images and plugins are written to `/app/data`, so
   `stateful_pvc_enabled = true` (default) mounts a per-pod PVC there and the workload
-  resolves to a StatefulSet. The PVC uses the `standard` (HDD) storage class — a few
-  small images do not need SSD quota.
+  resolves to a StatefulSet. The PVC uses the `rad-hdd-rwo` (HDD) storage class — a few
+  small images do not need SSD quota. `rad-hdd-rwo` is a class the foundation makes
+  (`pd-standard`); GKE's own class `standard` is not used, because a disk made with it
+  cannot take a snapshot and so is in no backup.
+- **The backup holds the database and the `/app/data` disk.** A site with a SQL database
+  and a disk of its own has one schedule, the CronJob `SERVICE-files-export`: it backs up
+  the database first (`backups/backup-TIME.tar.gz`), then takes a snapshot of the disk and
+  archives it under the same name (`disk-backups/backup-TIME.tar.gz`). The CronJob
+  `SERVICE-db-export` stays, suspended. A restore needs both archives in the new site's
+  backups bucket; an empty object `disk-backups/backup-TIME.none` lets it go on without
+  the disk. See [App_GKE](App_GKE.md), Group 17. The pair was proven on Vaultwarden; the
+  run of a new Gotify site is not reported here.
+- **A site made before the class changed keeps its `standard` disk.** The class of a disk
+  cannot be changed, and the module ignores the setting on an existing site. On such a
+  site the database backup is made and can be restored, the run ends failed and says
+  "THE DISK IS NOT IN IT", and the images and plugins in `/app/data` are in no backup.
+  Seen on a Gotify site with a `standard` disk: database backup job 45 s, the snapshot
+  refused at once, the run "Failed" with that sentence, the database archive in the
+  bucket and readable. The cure for the disk is a new site.
 - **The admin password is generated automatically** and stored in Secret Manager,
   injected as `GOTIFY_DEFAULTUSER_PASS`. The initial admin (`admin`) is created on the
   first database initialisation only.
@@ -173,7 +190,7 @@ delivers to every connected client.
 - **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type are
@@ -192,7 +209,8 @@ then applies its own schema via GORM auto-migration on first startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are all in the
@@ -236,7 +254,7 @@ reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -329,7 +347,7 @@ specific to or notable for Gotify are listed; every other input is inherited fro
 | `workload_type` | `null` → `StatefulSet` | Resolves to a StatefulSet because the PVC is enabled. |
 | `stateful_pvc_enabled` | `true` | Per-pod PVC for the uploaded image/plugin store; without it those files are lost on every restart. |
 | `stateful_pvc_mount_path` | `/app/data` | Where Gotify writes images and plugins. |
-| `stateful_pvc_storage_class` | `standard` | HDD; avoids the regional SSD quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD (`pd-standard`); avoids the regional SSD quota. Do not set `standard`: a disk of that class cannot take a snapshot, so it is in no backup (see the Overview). |
 | `timeout_seconds` | `300` | Maximum request duration; raise for long-lived streams. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for connectivity. |
 | `enable_image_mirroring` | `true` | Mirror `ghcr.io/gotify/server` into Artifact Registry. |
@@ -350,7 +368,7 @@ specific to or notable for Gotify are listed; every other input is inherited fro
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `session_affinity` | `None` | Correct for stateless Gotify — no per-pod session is required. |
 | `namespace_name` | `""` | Auto-generated when empty. |
-| `network_tags` | `[]` | Node/pod network tags for firewall rules. |
+| `network_tags` | `[]` | Node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -446,6 +464,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ### Group 21 — Cloud Armor
 
 | Variable | Default | Description |
@@ -483,6 +504,7 @@ locate and explore the running resources.
 | `container_image` | Deployed image. |
 | `cicd_enabled` / `github_repository_url` | CI/CD status and connected repo. |
 | `kubernetes_ready` | Whether the cluster/workload is ready (re-run apply on a fresh inline cluster). |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -497,7 +519,7 @@ locate and explore the running resources.
 |---|---|---|---|
 | `max_instance_count` | `1` | Critical | Scaling beyond 1 without external fan-out drops messages for clients streaming from other pods (in-process message bus). |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and destroys all messages. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup fails the import job. Without the disk archive of the same name (or the empty `.none` object) the pod does not start. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `container_port` | `80` | High | Gotify listens on 80; a mismatched port fails the startup probe and the pod never becomes Ready. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it is blocked by a plan-time guard when `database_type` is set. |

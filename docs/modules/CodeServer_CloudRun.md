@@ -68,7 +68,7 @@ If CodeServer runs in **a project RAD manages for you**, you have a second optio
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$69 a month of keeping it running.** Deploy CodeServer, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised CodeServer and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised CodeServer and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -126,7 +126,7 @@ services:
   returns `200` once the server is listening; `/health` returns `401` when a password
   is set and would fail the probe.
 - **The image is a thin wrapper over `codercom/code-server`**, built and mirrored into
-  Artifact Registry via Cloud Build; `latest` pins to `4.99.1` at build time.
+  Artifact Registry via Cloud Build; `latest` pins to `4.151.0` at build time.
 
 ---
 
@@ -271,7 +271,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `codeserver` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `code-server` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | code-server image tag; `latest` pins to `4.99.1` at build time. Pin to a specific release in production. |
+| `application_version` | `latest` | code-server image tag; `latest` pins to `4.151.0` at build time. Pin to a specific release in production. |
 | `enable_password` | `true` | Generate a random editor `PASSWORD` and require it at login. **Leave enabled for any publicly reachable deployment.** |
 
 ### Group 4 — Runtime & Scaling
@@ -367,6 +367,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the editor (there is no user name). Empty when enable_password is false. |
 
 ---
 

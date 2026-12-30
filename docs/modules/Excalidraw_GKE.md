@@ -205,7 +205,7 @@ so the address survives redeploys. Cloud CDN is a good fit for the static assets
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -275,7 +275,7 @@ specific to or notable for Excalidraw are listed; every other input is inherited
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `excalidraw` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Excalidraw image tag. Unlike DokuWiki/EspoCRM, `latest` does **not** resolve to a pinned known-good tag — `Excalidraw_Common`'s `pinned_excalidraw_version` local is itself `"latest"`, so the build always tracks Docker Hub's rolling `excalidraw/excalidraw:latest` tag. Set an explicit tag (e.g. `v1.11.86`) to actually pin a production release. |
+| `application_version` | `latest` | Excalidraw build to run. Excalidraw publishes no numbered releases of its image, only the moving tag `latest`. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
 | `homeserver_url` / `homeserver_name` | `""` | Legacy Element carry-over, hidden from the form — ignored by the Excalidraw SPA. |
 
 All other inputs follow standard App_GKE behaviour.
@@ -328,6 +328,9 @@ infrastructure. All other inputs follow standard App_GKE behaviour.
 
 All other inputs follow standard App_GKE behaviour.
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ---
 
 ## 5. Outputs
@@ -377,7 +380,7 @@ interface parity with other modules but resolve to empty values here.
 | `container_image_source` | `custom` | High | Switching to `prebuilt` without a mirrored image fires `build_and_push_application_image` with no Dockerfile / points at an unbuilt path. |
 | `min_instance_count` | N/A — hardcoded to `1` | Low | `excalidraw.tf` always overrides the config to `min_instance_count = 1` regardless of this variable's value (there is no plan-time guard rejecting `0` — App_GKE itself permits `0` for scale-to-zero-capable apps). Setting this variable to `0` has no effect and will not reduce cost; a resident pod keeps the whiteboard reachable at all times. |
 | `service_type` | `LoadBalancer` | Medium | `ClusterIP` makes Excalidraw unreachable from outside the cluster. |
-| `application_version` | pin in production | Medium | `latest` floats — a new upstream tag can change UI/behaviour on the next rebuild. Pin a release. |
+| `application_version` | `latest` (the tested build) or an exact tag | Medium | Excalidraw build to run. Excalidraw publishes no numbered releases of its image, only the moving tag `latest`. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
 | `stateful_pvc_enabled` / `enable_redis` / database inputs | leave default (off) | Low | Enabling them provisions PVCs/Redis/Cloud SQL that Excalidraw never uses — wasted cost, no benefit. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Medium | Bare integers are treated as bytes and block all pod scheduling in the namespace (only relevant if you enable resource quotas). |
 | `homeserver_url` / `homeserver_name` | leave blank | Low | Vestigial Element inputs; setting them has no effect on the Excalidraw SPA. |

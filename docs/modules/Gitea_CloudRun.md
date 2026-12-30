@@ -67,11 +67,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Gitea and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Gitea and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -127,8 +128,17 @@ Gitea runs as a single Go-binary container on Cloud Run v2. The deployment wires
 - **DB user and name are tenant-prefixed.** The foundation creates the role and database as `gitea<tenant><hex>` and injects them as `DB_USER` / `DB_NAME`; the entrypoint maps them into Gitea. Never hardcode `gitea` in database settings.
 - **TCP by default.** `enable_cloudsql_volume = false` — Gitea connects to the Cloud SQL private IP over TCP with `SSL_MODE = require` (the entrypoint switches to `disable` automatically on the Unix-socket or proxy-loopback paths).
 - **All repository data lives on NFS.** `GITEA__server__APP_DATA_PATH` is set to the NFS mount (`/mnt/nfs`), so repositories, LFS, and attachments survive restarts and are shared across instances.
-- **The first-run web installer is skipped.** `GITEA__security__INSTALL_LOCK = "true"` — configuration is fully supplied via environment variables. The **first user to register becomes the administrator**.
-- **Self-registration is enabled by default** (`GITEA__service__DISABLE_REGISTRATION = "false"`). Register your admin account immediately after deploy, then disable registration for private forges.
+- **The first-run web installer is skipped.** All settings come from environment variables.
+- **The first administrator is created before the site is public.** On a site
+  without any account, `scripts/first-admin.sh` creates `admin_username`
+  (default `siteadmin`) with the password from the Secret Manager secret that
+  ends in `-admin-password`. It never changes an account that exists. If the
+  accounts cannot be read, the web server does not start.
+- **Registration is closed on a new site**; an administrator adds accounts. An
+  existing site keeps its setting. The input `registration` decides:
+  `auto`, `open` or `closed`.
+  With `container_image_source = "prebuilt"` the script is missing: the first person
+  to register is administrator.
 - A **`db-init` job runs on every apply** to idempotently create the Gitea PostgreSQL role and database.
 - **Health probes target `/api/healthz`** — Gitea's unauthenticated health endpoint.
 - **Scale-to-zero, request-based billing.** `min_instance_count = 0`, `max_instance_count = 1`, `cpu_always_allocated = false`. Set `cpu_always_allocated = true` only if you rely on scheduled mirror sync, repository health cron, or timed webhook delivery.
@@ -162,7 +172,8 @@ Gitea stores all relational data (users, repositories metadata, issues, pull req
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=postgres --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -174,7 +185,7 @@ Repository data — bare Git repositories, LFS objects, and issue attachments �
 - **Console:** Filestore → Instances (or Compute Engine → VM instances for the self-managed NFS server); Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
@@ -234,7 +245,7 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
 
 - **First-deploy database setup.** A `db-init` Job (`postgres:15-alpine`) waits for the Cloud SQL instance, then idempotently creates the tenant-prefixed application role (with `CREATEDB`), creates the Gitea database owned by that role, and grants privileges. The job runs on every apply (`execute_on_apply = true`, up to 3 retries) and is safe to re-run.
 - **Runtime database wiring.** The platform entrypoint logs a line like `Gitea DB wired: host=… sslmode=… name=… user=…` on every start, then hands off to Gitea's stock entrypoint (which writes all `GITEA__*` env vars into `app.ini` and launches the server under s6). When `DB_HOST` starts with `/` it is treated as the Cloud SQL Auth Proxy socket directory (`SSL_MODE=disable`); a loopback host means a proxy sidecar (`disable`); anything else is the private IP over TCP (`SSL_MODE=require`).
-- **Installer skipped; first registrant is admin.** `INSTALL_LOCK=true` suppresses the web installer. Register the first account immediately after deploy — it receives administrator privileges. For private forges, then set `GITEA__service__DISABLE_REGISTRATION = "true"` via `environment_variables`.
+- **Installer skipped.** `INSTALL_LOCK=true`; the first administrator is created by the start script (section 1).
 - **Clone URLs come from `public_domain` / `public_url`.** These drive `GITEA__server__DOMAIN` and `GITEA__server__ROOT_URL`. The defaults (`localhost` / derived) produce wrong clone URLs and redirects — set them to the service's `run.app` host or your custom domain.
 - **HTTPS clone only.** Cloud Run routes only the HTTP `container_port` (3000). The image's bundled SSH daemon is not reachable, so use HTTPS remotes (with a Gitea access token or password); SSH-based `git clone` is not available on this platform.
 - **Gitea Actions.** The built-in Actions CI/CD server ships with Gitea, but job execution requires separate `act_runner` compute that this module does not provision.
@@ -305,7 +316,10 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | placeholder `EMAIL_SMTP_*` map | Extra env vars merged over the module defaults. Gitea itself is configured via `GITEA__<section>__<KEY>` names (e.g. `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`); the placeholder `EMAIL_SMTP_*` keys are not read by Gitea. |
+| `environment_variables` | `{}` | Extra env vars merged over the module defaults. Gitea itself is configured via `GITEA__<section>__<KEY>` names (e.g. `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`) |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
 | `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN` — drives clone URLs. Set to your real host. |
 | `public_url` | `""` | Sets `GITEA__server__ROOT_URL`; empty derives `http://<public_domain>/`. Set to `https://<host>/` in production. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
@@ -318,7 +332,10 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated database/NFS backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `GITEA__security__SECRET_KEY`: the two-factor secrets, the credentials of mirrors and sign-in sources, and the Actions secrets kept in Gitea. Gitea also writes this key into its settings file (`gitea/conf/app.ini` among its data), and that file is in the backup, because it holds a key and settings that exist nowhere else. **So whoever can read a backup can read what the key protects**: limit who can read the backups bucket and every copy. A restore does not take the key from that file. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { GITEA__security__SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Groups 8–11 — CI/CD, Custom SQL, Domain/CDN/WAF, Storage
 
@@ -336,8 +353,8 @@ Standard App_CloudRun behaviour — see [App_CloudRun](App_CloudRun.md). Gitea-n
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Gitea is wired for PostgreSQL — do not change. |
-| `db_name` | `gitea` | Base database name; the foundation tenant-prefixes it and injects it as `DB_NAME`. |
-| `db_user` | `gitea` | Base application user; tenant-prefixed and injected as `DB_USER`. The password is injected as `GITEA__database__PASSWD`. |
+| `db_name` | `gitea` | Base database name; the foundation tenant-prefixes it and injects it as `DB_NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `gitea` | Base application user; tenant-prefixed and injected as `DB_USER`. The password is injected as `GITEA__database__PASSWD`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Automated DB password rotation. |
 
@@ -399,6 +416,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -410,12 +428,12 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | The module wires `GITEA__database__DB_TYPE=postgres`; another engine breaks startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all forge data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Without the NFS share, repositories/LFS/attachments live on ephemeral disk and vanish on restart or scale-to-zero. |
 | `container_image_source` | `custom` | Critical | The stock image has no platform entrypoint; Gitea tries to dial a host literally named `$(DB_HOST)` and never starts. |
 | `container_port` | `3000` | Critical | Mismatching Gitea's HTTP port fails every probe. |
 | Database settings via env | never hardcode `gitea` | Critical | The real `DB_USER`/`DB_NAME` are tenant-prefixed; hardcoding fails with `password authentication failed`. |
-| `GITEA__service__DISABLE_REGISTRATION` | `true` after first admin | High | Left open, anyone who finds the URL can register on your forge (the very first registrant is admin — claim it immediately). |
+| `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
 | `public_domain` / `public_url` | real host | High | Defaults (`localhost`) produce broken clone URLs and redirects in the UI. |
 | `execution_environment` | `gen2` | High | NFS mounts require gen2. |
 | `enable_cloudsql_volume` | `false` (TCP) | High | If flipped to socket mode, the entrypoint adapts — but mismatched manual `GITEA__database__HOST` overrides break the SSL-mode selection. |

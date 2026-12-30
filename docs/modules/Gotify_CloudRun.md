@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Gotify and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Gotify and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -194,7 +194,8 @@ applies its own schema via GORM auto-migration on first startup.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -409,7 +410,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `application_database_user` | `gotify` | Application role. Password auto-generated in Secret Manager. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
-| `enable_postgres_extensions` / `postgres_extensions` | off | Optional PostgreSQL extensions. |
+| `enable_postgres_extensions` / `postgres_extensions` | off | Optional PostgreSQL extensions. Not shown in the form: this setting has no effect; the app brings its own list of database extensions. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -464,6 +465,7 @@ running resources.
 | `storage_buckets` | Created Cloud Storage buckets (empty for Gotify). |
 | `container_image` | Deployed image. |
 | `cicd_enabled` / `github_repository_url` | CI/CD status and connected repo. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

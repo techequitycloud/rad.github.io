@@ -80,12 +80,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -129,7 +129,7 @@ Google Cloud services:
 
 - **Prebuilt official image, no custom build.** `container_image_source =
   "prebuilt"` deploys `snipe/snipe-it:<application_version>` (default tag
-  `v8-latest`) directly from Docker Hub, mirrored into Artifact Registry when
+  `v8.8.7`) directly from Docker Hub, mirrored into Artifact Registry when
   `enable_image_mirroring = true`. There is no Cloud Build/Dockerfile step.
 - **MySQL 8.0 is mandatory.** `SnipeIT_Common` fixes `database_type =
   "MYSQL_8_0"`; other engines are not supported.
@@ -181,7 +181,7 @@ pods actually request. The workload deploys as a `Deployment` (not
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -202,7 +202,8 @@ runs Laravel's `artisan migrate --force` to create the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -221,7 +222,7 @@ across pods.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~snipeit-uploads"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -254,7 +255,7 @@ certificate.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -297,6 +298,9 @@ Cloud Monitoring. Optional uptime checks and alert policies are available
 - **Session/cache/queue persistence.** `SnipeIT_Common` sets
   `SESSION_DRIVER = "database"`, `CACHE_DRIVER = "file"`, and `QUEUE_DRIVER =
   "database"` so sessions and queued jobs survive pod restarts.
+- **Snipe-IT's own backup** (Admin > Backups, and every Sunday) used to fail here, because its dump tool refused the
+  certificate of Google's database. The module now sets `DB_DUMP_SKIP_SSL`, so the dump travels over the private network
+  the way the site's own database connection does.
 - **`APP_URL` is derived automatically.** `SnipeIT_Common` sets `APP_URL` from
   the predicted GKE service URL when known; override via
   `environment_variables` if you assign a custom domain after deploy.
@@ -327,7 +331,7 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `snipeit` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `v8-latest` | Tag of the official `snipe/snipe-it` image. Use a pinned version in production. |
+| `application_version` | `v8.8.7` | Snipe-IT release to run, as an exact tag of its image. `latest` means the tested release `v8.8.7`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `v8-latest` follows every new release without a test and is not recommended. |
 | `php_memory_limit` | `512M` | PHP `memory_limit`. Accepted but not applied by `SnipeIT_Common` — the prebuilt image keeps its own PHP config. |
 | `upload_max_filesize` / `post_max_size` | `64M` / `64M` | PHP upload / POST size. `upload_max_filesize` must not exceed `post_max_size` (plan-time guard); neither is applied to the prebuilt image. |
 
@@ -377,9 +381,11 @@ defaults.
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisions a Kubernetes Ingress for custom hostnames. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `["nfsserver"]` | Required for NFS connectivity — do not remove unless NFS is disabled. |
+| `network_tags` | `["nfsserver"]` | Required for NFS connectivity — do not remove unless NFS is disabled. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: encrypted custom fields, the directory (LDAP) password and the two-factor secrets of the Snipe-IT accounts. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -413,6 +419,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (user name admin) |
 
 ---
 
@@ -443,7 +450,7 @@ to locate and explore the running resources.
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:3306` is required for DB connectivity on GKE. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-storage/lock behaviour risks split sessions and NFS/DB lock contention. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, requests bounce between pods and disrupt authenticated sessions. |
-| `network_tags` | `["nfsserver"]` | High | Removing the tag while NFS is enabled breaks pod-to-Filestore connectivity. |
+| `network_tags` | `["nfsserver"]` | High | Removing the tag while NFS is enabled breaks pod-to-Filestore connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `memory_limit` | `2Gi` | High | Below 512Mi the PHP/Apache pod OOMs under load. |
 | `upload_max_filesize` / `post_max_size` | `upload_max_filesize ≤ post_max_size` | Medium | The wrong order silently truncates uploads at the PHP layer; plan-time guard blocks it, but only for these two variables. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |

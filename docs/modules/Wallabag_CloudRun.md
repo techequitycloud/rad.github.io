@@ -81,11 +81,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wallabag and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wallabag and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -195,7 +195,8 @@ instance's **private IP via TCP** (not the Auth Proxy socket — Cloud Run's
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -278,13 +279,10 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 302
   ```
-- **First-run administrator account.** `wallabag:install --env=prod -n` creates
-  Wallabag's own default administrator account using Wallabag's documented
-  installation defaults (username and password both `wallabag`) — there is no
-  Secret Manager secret holding a generated admin password. **Change this
-  password immediately after first login** (Settings → your account → change
-  password, or `bin/console fos:user:change-password wallabag` inside the
-  container). New accounts cannot self-register (`SYMFONY__ENV__FOSUSER_REGISTRATION
+- **First-run administrator account.** The job `wallabag-install` creates the administrator
+  `wallabag` and replaces upstream's public password `wallabag` with a generated one, kept in
+  Secret Manager (output `admin_password_secret`). A password you chose yourself is never
+  replaced. New accounts cannot self-register (`SYMFONY__ENV__FOSUSER_REGISTRATION
   = "false"`) — create additional users from the admin UI or with `bin/console
   fos:user:create`.
 - **Inspect job execution:**
@@ -323,7 +321,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `wallabag` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Wallabag` | Human-readable name shown in the Console. |
 | `application_version` | `latest` | Base image tag for `wallabag/wallabag`. `"latest"` maps to a pinned tag (`2.6.14`) at build time via the app-specific `WALLABAG_VERSION` build ARG. |
-| `php_memory_limit`, `upload_max_filesize`, `post_max_size` | `512M` / `64M` / `64M` | Declared for convention parity but **not forwarded** anywhere — setting these has no effect on the deployed container. |
+| `php_memory_limit`, `upload_max_filesize`, `post_max_size` | `512M` / `100M` / `100M` | PHP's limits for one page request, one uploaded file and a whole upload request, in this order. On Cloud Run at most 32 MiB per request. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -365,7 +363,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_SECRET`: the user names and passwords saved for sites that Wallabag signs in to. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -466,6 +467,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the password for the Wallabag admin user 'wallabag'. |
 
 ---
 
@@ -479,10 +481,10 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | DB driver env var (`SYMFONY__ENV__DATABASE_DRIVER`, hardcoded in `entrypoint.sh`) | must be set explicitly (`pdo_mysql` here) | **Critical** | Wallabag's shipped `parameters.yml` defaults `database_driver` to `pdo_sqlite`. Setting only `SYMFONY__ENV__DATABASE_HOST`/`_PORT`/`_NAME`/`_USER`/`_PASSWORD` with no explicit driver var still silently installs against a throwaway local SQLite file — the install "succeeds," the app appears to work, but all data lives in an ephemeral file wiped on every restart or redeploy, and MySQL is never touched. No error is raised. **If this module is ever cloned as a template for another Symfony-based application, verify the DB driver env var is set explicitly** — this class of failure is undetectable from the outside; only comparing the container's boot logs (`"Configuring the SQLite database..."` vs. a MySQL connection line) reveals it. See [App_CloudRun](App_CloudRun.md) and [App_GKE](App_GKE.md) for how the Foundation injects DB env vars generically — the app-specific translation and any missing pieces are always the calling module's responsibility. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all saved articles. |
-| `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Wallabag uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and any signed URLs already issued. |
-| Default administrator credentials (`wallabag` / `wallabag`, seeded by `wallabag:install`) | Change immediately after first login | High | The installer seeds Wallabag's own well-known default credentials — anyone who knows the service URL and the public default can log in until the password is changed. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `APP_SECRET` (auto-generated) | Never hand-edit in Secret Manager after first boot | High | Wallabag uses this as a Symfony security-signing key; changing it invalidates CSRF tokens and any signed URLs already issued, and the sign-ins saved for other sites can no longer be read. |
+| First administrator (`wallabag`) | Read its password from the secret in `admin_password_secret` and change it after the first sign-in | Medium | The generated password stays readable for everyone who may read the project's secrets. Upstream's public password `wallabag` is replaced during the installation and does not work. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `container_image_source` | `custom` | Critical | Switching to `prebuilt` deploys the stock `wallabag/wallabag` image with no wrapper entrypoint — the DB and secret env-var aliasing never runs, so the app cannot reach MySQL at all. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency to the first request after idle. |
 | `enable_nfs` | `false` unless needed for another purpose | Low / cost | Defaults `true` and provisions a Filestore share that Wallabag never uses — a needless recurring cost. |

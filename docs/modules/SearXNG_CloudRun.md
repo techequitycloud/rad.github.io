@@ -73,12 +73,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -218,6 +218,7 @@ on.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -326,7 +327,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `searxng` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `SearXNG Search` | Friendly name shown in the Console. |
 | `description` | `SearXNG — privacy-respecting metasearch engine on Cloud Run` | Service description. |
-| `application_version` | `latest` | SearXNG image tag; pin to a specific version for production. |
+| `application_version` | `latest` | SearXNG release to run, as an exact tag of its image. `latest` means the tested release `2026.12.26-34c191342`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -483,7 +484,7 @@ running resources.
 | `enable_redis` | `true` for public deployments | High | Without Redis, SearXNG has no rate limiting; public instances are vulnerable to scraping that exhausts upstream engine quotas. |
 | `redis_host` | Memorystore IP or explicit value | High | When `enable_redis = true` and `redis_host = ""`, the module defaults to `127.0.0.1` — there is no sidecar Redis in Cloud Run, so rate limiting is silently disabled. |
 | `timeout_seconds` | `60`–`300` | Medium | SearXNG waits for all enabled search engines; slow upstream engines may need up to 30 seconds per request. Too low causes 504 errors before results are aggregated. |
-| `application_version` | pinned (not `latest`) | Medium | Using `latest` makes deployments non-reproducible; a new SearXNG release may change config schema. |
+| `application_version` | `latest` (`2026.12.26-34c191342`) or an exact tag | Medium | SearXNG release to run, as an exact tag of its image. `latest` means the tested release `2026.12.26-34c191342`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 | `enable_cloud_armor` | `true` for public deployments | Medium | Without Cloud Armor, there is no WAF/DDoS protection on the public endpoint. |
 | `enable_iap` | `true` for internal-only | Medium | For internal search deployments, IAP restricts access to authenticated Google accounts. |
 | `ingress_settings` | `all` for public; `internal` for private | Medium | `all` is intentional for a public meta-search engine; combine with Redis rate limiting and Cloud Armor for production. |

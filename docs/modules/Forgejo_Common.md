@@ -110,7 +110,8 @@ owned database is required. The job is safe to re-run.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -123,7 +124,7 @@ The custom image (`scripts/Dockerfile`) wraps
 `codeberg.org/forgejo/forgejo:${FORGEJO_VERSION}` — an app-specific build ARG,
 not the generic `APP_VERSION` the foundation injects into `build_args` (which
 would otherwise win the merge and resolve to `forgejo:latest`); the Common
-module maps `application_version = "latest"` to the pinned tag `11`. The
+module maps `application_version = "latest"` to the exact release `11.0.16`. The
 image runs as `root` (matching the stock Forgejo entrypoint, which itself
 drops privileges to the `git` user under `s6`) and adds
 `/platform-entrypoint.sh` (`scripts/entrypoint.sh`) as the container
@@ -174,8 +175,8 @@ application comes up correctly on first boot:
 - **Security** — `GITEA__security__INSTALL_LOCK = "true"`, which skips
   Forgejo's first-run web installer since the database and config are already
   supplied via environment variables.
-- **Service** — `GITEA__service__DISABLE_REGISTRATION = "false"` — public
-  self-registration is open by default.
+- **Service** — `scripts/first-admin.sh` creates the first administrator on a site
+  without any account and sets `DISABLE_REGISTRATION` from the input `registration`.
 - **Data path** — `GITEA__server__APP_DATA_PATH = var.nfs_mount_path` — points
   Forgejo's repository, Git LFS, and attachment storage at the mounted NFS
   volume (this module's own internal default is `/data`; both platform

@@ -90,8 +90,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Kavita's own nightly export covers its SQLite database (reading progress, collections, reading lists); for a default install this is the only copy of that worth keeping, since your library's source files typically come from elsewhere.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -135,7 +134,7 @@ lives on disk under `/kavita/config`.
 | Database | **None** — internal SQLite | `database_type` is fixed to `NONE` by `Kavita_Common`; no Cloud SQL instance is created |
 | State persistence | Per-pod block PVC (StatefulSet) | `/kavita/config` holds the SQLite database (`kavita.db`) and app settings; **on by default** (`stateful_pvc_enabled = true`) |
 | Object storage | Cloud Storage | A `storage` bucket is provisioned by `Kavita_Common`, but is only mounted at `/kavita/config` when the block PVC is disabled |
-| Secrets | Secret Manager | **None generated** — the first-run setup wizard creates the admin account; `secret_ids`/`secret_values` are empty |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin` |
 | Ingress | Kubernetes Gateway API | `ClusterIP` Service by default, exposed through the Gateway with a reserved static IP; custom domain supported |
 
 **Sensible defaults worth knowing up front:**
@@ -160,10 +159,11 @@ lives on disk under `/kavita/config`.
 - **No first-boot database setup job.** Kavita has no `db-init`/migration job;
   `initialization_jobs` defaults to an empty list and only custom jobs you supply are
   run.
-- **No auto-generated secrets.** Unlike most application modules, Kavita has no
-  admin password or API key created in Secret Manager — the admin account is created
-  through the web UI's first-run setup wizard the first time you open the service.
-- **`session_affinity` is `None` and `service_type` is `ClusterIP`** — external access
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. An existing site keeps its
+  accounts and passwords; for it, that secret is not used.
+- **`session_affinity` is `None` and the Service is `ClusterIP`** — external access
   goes through the Gateway API (`enable_custom_domain = true` by default) rather than
   a directly exposed LoadBalancer Service.
 - **Redis is forced off.** `App_GKE`'s foundation default for `enable_redis` is
@@ -189,10 +189,9 @@ single-replica, single-writer SQLite app, do not scale it horizontally.
   revisions, and events.
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector app.kubernetes.io/name~kavita 2>/dev/null || \
-    kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -217,7 +216,7 @@ GCS FUSE mount — because gcsfuse corrupts SQLite and media index files.
 
 `standard-rwo` is SSD-backed (Balanced PD) and draws the project's `SSD_TOTAL_GB`
 quota — see [App_GKE](App_GKE.md) and the repository's storage-class guidance for
-how to move to HDD (`stateful_pvc_storage_class = "standard"`) if SSD quota is
+how to move to HDD (`stateful_pvc_storage_class = "rad-hdd-rwo"`) if SSD quota is
 tight. Losing this PVC loses the entire Kavita library index, settings, and
 reading progress.
 
@@ -238,9 +237,10 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse CSI driver mounts.
 
 ### D. Secret Manager
 
-Kavita has **no generated secrets** — no admin password, API key, or signing key is
-created by this module. Any custom secrets you configure via
-`secret_environment_variables` still flow through Secret Manager and the Secret
+The generated password of the first administrator (`admin`) is stored in Secret Manager; the
+output `admin_password_secret` names the secret. It is read only while the site has no
+administrator: a password changed in Kavita is not written back, and changing the secret does
+not change Kavita. Any custom secrets you configure via `secret_environment_variables` also flow through Secret Manager and the Secret
 Store CSI driver like any other GKE application module.
 
 - **Console:** Security → Secret Manager.
@@ -253,8 +253,7 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### E. Networking & ingress
 
-By default the workload uses a `ClusterIP` Service (`service_type = "ClusterIP"`)
-exposed externally through the Kubernetes Gateway API (`enable_custom_domain =
+By default the workload uses a `ClusterIP` Service, exposed externally through the Kubernetes Gateway API (`enable_custom_domain =
 true`) with a reserved static IP (`reserve_static_ip = true`).
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
@@ -286,9 +285,10 @@ disabled by default for this module).
 - **No database bootstrap job.** Kavita manages its own SQLite storage entirely at
   runtime; `Kavita_Common` injects no `db-init`/migration job, and
   `initialization_jobs` defaults to `[]`.
-- **First-boot setup wizard.** There is no seeded admin account or generated
-  credential. Open the service URL — the first-run setup wizard walks through
-  creating the initial administrator account and adding your first library.
+- **First sign-in.** Open the service URL and sign in as `admin` with the password from the
+  secret named by the output `admin_password_secret`, change the password in Kavita, and add
+  your first library. If the container cannot tell whether there is an administrator, it stops
+  and starts again instead of opening the site.
 - **Storage layout is controlled by `stateful_pvc_enabled`.** With the default
   `true`, Kavita runs as a `StatefulSet` and `/kavita/config` (config + SQLite
   `kavita.db`) is a block PVC (`stateful_pvc_size = "20Gi"`, storage class
@@ -305,7 +305,7 @@ disabled by default for this module).
   `startup_probe_config`) and the liveness probe (`liveness_probe` /
   `health_check_config`) are **HTTP `GET /api/health`**, unauthenticated. The startup
   probe uses a longer failure budget (`initial_delay_seconds = 15`,
-  `period_seconds = 10`, `failure_threshold = 10`) to tolerate slower first-boot
+  `period_seconds = 10`, `failure_threshold = 55`) to tolerate slower first-boot
   library indexing before the liveness probe (`initial_delay_seconds = 30`,
   `period_seconds = 30`, `failure_threshold = 3`) takes over.
 - **Redis is force-disabled.** `Kavita_GKE`'s `main.tf` sets `enable_redis = false`
@@ -313,7 +313,7 @@ disabled by default for this module).
   `enable_redis = true` default — no `REDIS_HOST`/`REDIS_PORT` are ever injected.
 - **Custom image build.** The container is built from a thin wrapper Dockerfile
   (`FROM jvmilazz0/kavita:${KAVITA_VERSION}`); `application_version = "latest"`
-  resolves to the pinned `KAVITA_VERSION = 0.8.7` build argument (a version bump
+  resolves to the pinned `KAVITA_VERSION = 0.9.2` build argument (a version bump
   requires editing the pinned value in `Kavita_Common`, not just redeploying).
 - **Verify the workload and PVC after deploy:**
   ```bash
@@ -337,7 +337,13 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `kavita` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Kavita` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Kavita image tag; `latest` builds the pinned `KAVITA_VERSION = 0.8.7`. |
+| `application_version` | `latest` | Kavita image tag; `latest` builds the pinned `KAVITA_VERSION = 0.9.2`. |
+
+> **Before the update to 0.9.2.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version 0.8.7 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "0.8.7"` and restore
+> that backup into it. This way back has not been tried.
+> The update of an old site was tested on Cloud Run, not on GKE.
 
 ### Group 4 — Runtime & Scaling
 
@@ -422,6 +428,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (user name `admin`). |
 
 ---
 
@@ -437,13 +444,13 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` (default) | Critical | Disabling it moves Kavita's SQLite database onto a GCS FUSE mount, which risks corrupting the SQLite file/library index under concurrent writes. |
 | `stateful_pvc_mount_path` | `/kavita/config` | Critical | Must match Kavita's fixed data directory; changing it separates the app from its config/SQLite state. |
 | `max_instance_count` | `1` | Critical | Kavita has no clustering or shared-write coordination; more than one replica against the same PVC risks SQLite corruption. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | SSD draws the tight `SSD_TOTAL_GB` quota; on a quota-constrained project, switch to HDD (`standard`) since Kavita's I/O needs don't require SSD IOPS. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | SSD draws the tight `SSD_TOTAL_GB` quota; on a quota-constrained project, switch to HDD (`rad-hdd-rwo`) since Kavita's I/O needs don't require SSD IOPS. |
 | `enable_nfs` | `false` | Low | NFS is unnecessary — persistence is via the block PVC; enabling it adds cost with no benefit for this module's default layout. |
 | `enable_redis` | forced `false` in `main.tf` | Low | Setting this variable has no effect — Kavita never uses Redis regardless of the value passed. |
 | `stateful_fs_group` | `3000` | High | Kavita runs as UID 1000/GID 2000; an incorrect or unset `fsGroup` can leave the PVC unwritable by the container at boot. |
 | `memory_limit` | `1Gi` | Medium | Comfortable for large libraries; too low risks OOM during library scans or full-text indexing. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
-| First-run admin account | Complete the setup wizard promptly after deploy | Medium | Until the wizard runs, the service is reachable but has no admin account and no libraries configured. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Kavita. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and bookmarked OPDS URLs. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention; Kavita has no separate database backup path since its state is entirely on the PVC. |
 

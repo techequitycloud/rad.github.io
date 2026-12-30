@@ -95,13 +95,15 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Payload's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Payload
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Payload's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Payload you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. Uploaded
+  media are in a second bucket inside the project, not in the backup; copy those files out
+  as well. For a default installation with nothing irreplaceable in it, this does not
+  matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -117,6 +119,8 @@ Cloud Run already scales to zero between requests. The option above only applies
   project saves only Payload's own compute part.
 - **Keep data first.** Backups are written to a bucket inside the deployment and are
   deleted with it, so copy the latest backup out before deleting if you want to keep it.
+  The backup covers PostgreSQL only. Uploaded media are in the media bucket, which is also
+  deleted with the deployment, so copy those files out too.
 - **RAD does not recreate a deleted deployment for you**; you enter the settings again
   when you deploy.
 
@@ -151,8 +155,8 @@ wires together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Node.js (Next.js standalone) service, serverless autoscaling; scale-to-zero supported by default |
 | Build | Cloud Build | Builds the bundled Payload starter app from `Payload_Common/scripts/Dockerfile` — no prebuilt image exists to pull |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Payload's Postgres adapter is used; MySQL/MongoDB are not wired |
-| Object storage | None | No bucket is provisioned; media uploads go to local, ephemeral container disk |
-| Secrets | Secret Manager | Auto-generated `PAYLOAD_SECRET`; database password |
+| Object storage | Cloud Storage | One bucket, `gcs-<application_name><prefix>-media`, mounted at `/app/media` with GCS Fuse; uploaded media are kept there |
+| Secrets | Secret Manager | Auto-generated `PAYLOAD_SECRET`; first administrator password; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -163,16 +167,18 @@ wires together a focused set of Google Cloud services:
 - **`container_image_source` is fixed at `"custom"`.** There is nothing to deploy without a Cloud
   Build run — the module always builds `Payload_Common/scripts/` from source.
 - **Health probes target `/admin`, not `/` or an API route.** `/admin` serves Payload's
-  login/first-user-creation form and returns an unauthenticated `200`; Payload's REST/GraphQL
+  login form and returns an unauthenticated `200`; Payload's REST/GraphQL
   routes require auth and are unsuitable probe targets.
-- **No storage bucket is provisioned.** Uploaded media is written to local container disk and
-  does not survive a pod restart or redeploy.
+- **Uploaded media are kept in a bucket.** The module creates `gcs-<application_name><prefix>-media`
+  and mounts it at `/app/media`, where Payload writes uploads, so they survive a restart or
+  redeploy.
 - **`enable_redis` and related Group 21 variables are declared but inert.** They are not forwarded
   to `Payload_Common`, which has no Redis wiring.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`). Cold starts add latency to
   the first request after idle, compounded by Next.js's own cold-start cost.
-- **The first admin user is created manually.** Payload has no non-interactive CLI for this —
-  visiting `/admin` on an empty `users` collection shows a signup form.
+- **Generated administrator password.** The `payload-migrate` setup job creates the account
+  before the site is created or updated. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin@example.com`.
 
 ---
 
@@ -221,7 +227,8 @@ database and role, then `payload-migrate` applies the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See
@@ -229,9 +236,9 @@ The instance name, database, user, and password secret are in the [Outputs](#5-o
 
 ### D. Secret Manager
 
-One cryptographic secret is generated automatically and stored in Secret Manager: `PAYLOAD_SECRET`
-(used to sign Payload's own session/auth tokens). The database password is managed separately by
-the foundation.
+Two secrets are generated automatically and stored in Secret Manager: `PAYLOAD_SECRET`
+(used to sign Payload's own session/auth tokens) and the first administrator password (used only by
+the `payload-migrate` job). The database password is managed separately by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -285,12 +292,26 @@ with optional uptime checks and alert policies.
   returns an unauthenticated `200` once the Node.js server and database connection are ready.
   Allow several minutes on first boot for the `payload-migrate` job to complete before the service
   is expected to serve real content.
-- **First admin account.** Payload has no CLI command to create the first admin user
-  non-interactively. Visit `$SERVICE_URL/admin` — with an empty `users` collection Payload shows a
-  signup form to create the first administrator. This is a manual, one-time operator step.
-- **Media uploads do not persist.** No storage bucket is provisioned; uploaded files are written
-  to local container disk and are lost on the next pod restart, redeploy, or scale-to-zero cold
-  start replacing the container.
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `payload-migrate` setup job creates the account before the site is created or updated.
+  A site that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
+- **Media uploads persist.** Uploaded files are written to `/app/media`, which is the mounted
+  bucket `gcs-<application_name><prefix>-media`. Tested on a real site on 25 December 2026:
+  with the old code the file was gone after a restart; with the new code it was still there,
+  identical, after a restart and after a second apply. Your own `gcs_volumes` are added to this mount. It is left out only when something else
+  is already at `/app/media`: one of your `gcs_volumes` entries (same path),
+  or the shared disk (`enable_nfs` with `nfs_mount_path` at that path). Uploaded files are then
+  on that mount. Checked in a plan, not on a running site. The mount needs `execution_environment = "gen2"`, which is the
+  default (from the code, not tested).
+  Backups cover PostgreSQL only; the media are in the bucket, not in the backup archive.
+- **`create_cloud_storage = false`:** the module creates no bucket but still mounts
+  `gcs-<application_name><prefix>-media`. Create a bucket with that name first, or the site does
+  not start (from the code, not tested).
+- **Existing sites:** files uploaded before this update are inside the container. They are lost
+  when the update replaces the container, and nothing copies them to the bucket. Download them
+  before you update.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -344,7 +365,7 @@ to or notable for Payload are listed; every other input is inherited from
 | Variable | Default | Description |
 |---|---|---|
 | `ingress_settings` | `all` | Public by default. |
-| `enable_iap` | `false` | Require Google sign-in — blocks anonymous visitors from `/admin`'s first-user signup form if enabled before the first admin exists. |
+| `enable_iap` | `false` | Require Google sign-in — keeps anonymous visitors away from `/admin`. |
 
 ### Group 6 — Environment Variables & Secrets
 
@@ -357,8 +378,8 @@ to or notable for Payload are listed; every other input is inherited from
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_gcs_storage` | `false` | Declared in `variables.tf` with a description implying an S3-compatible GCS storage adapter, but **not forwarded** to `Payload_Common` — has no effect. `Payload_Common`'s `storage_buckets` output is always `[]`. |
-| `gcs_volumes` | `[]` | Genuinely forwarded — GCS Fuse volume mounts, if you want to wire persistent storage in yourself. |
+| `enable_gcs_storage` | `false` | Declared in `variables.tf` but **not forwarded** to `Payload_Common` — has no effect. The media bucket is created and mounted whether this is `true` or `false`. |
+| `gcs_volumes` | `[]` | GCS Fuse volume mounts. Your entries are added to the default mount of the media bucket at `/app/media`. An entry at `/app/media` takes its place. |
 
 ### Group 12 — Database Backend
 
@@ -371,13 +392,13 @@ to or notable for Payload are listed; every other input is inherited from
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `payload-migrate` chain. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `payload-migrate` chain. Jobs you add run alongside it; a job with the same name replaces the built-in one. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/admin`, 120s delay, 15s period, 40 retries | ~12-minute total window for first-boot migrations to complete. |
+| `startup_probe` | HTTP `/admin`, 120s delay, 15s period, 40 retries | ~12-minute total window. The migrations run before the start in the `payload-migrate` job. The first 120s are a fixed wait at every start. |
 | `liveness_probe` | HTTP `/admin`, 30s delay | Liveness probe. |
 
 ### Group 21 — Redis Cache
@@ -402,8 +423,9 @@ resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint / port. |
-| `storage_buckets` | Always empty — no bucket is provisioned. |
+| `storage_buckets` | The buckets created, including the `media` bucket that keeps uploaded files. |
 | `container_image` / `container_registry` | Built image and Artifact Registry repo. |
 | `initialization_jobs` | Names of the `db-init` and `payload-migrate` jobs. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
@@ -423,12 +445,12 @@ resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `PAYLOAD_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session, forcing all users to log back in. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `startup_probe` / `payload-migrate` timing | Allow the full ~12-minute window | High | If the probe window is shortened below the time `payload-migrate` needs, the revision can be marked unhealthy before schema migration finishes, since the two run concurrently rather than the probe waiting on the job. |
-| Media/upload persistence | Add a real storage adapter before production use | High | With no storage bucket wired, all uploaded media lives on local container disk and is lost on every pod restart, redeploy, or cold start. |
-| `enable_gcs_storage` | Do not rely on this toggle | Medium | Declared but not forwarded to `Payload_Common` — enabling it does not provision or wire any storage. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `startup_probe` / `payload-migrate` timing | Keep the default window | Medium | The job finishes before the service starts, so the window covers only the server's own start. Too short a window stops the server before it is ready. |
+| Media/upload persistence | Leave the default media mount in place, or put your own mount at `/app/media` | High | Without a mount at `/app/media`, uploads stay inside the container and are lost on every restart, redeploy, or cold start. Files uploaded before the update that added the mount are lost when the container is replaced; download them first. |
+| `enable_gcs_storage` | Do not rely on this toggle | Medium | Declared but not forwarded to `Payload_Common` — it has no effect. The media bucket is mounted either way. |
 | `enable_redis` / `redis_*` | Do not rely on these toggles | Medium | Declared but not forwarded to `Payload_Common`, which has no Redis wiring — setting them has no effect. |
-| First admin creation | Complete promptly after deploy | Medium | Until the first admin is created via the `/admin` signup form, the instance has no authenticated user at all. |
+| First administrator password (`admin@example.com`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Payload. |
 | `container_image_source` | Leave at `custom` | Low | There is no prebuilt Payload image; setting `prebuilt` without a valid `container_image` breaks the deploy. |
 
 ---

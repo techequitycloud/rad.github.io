@@ -91,14 +91,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Linkwarden's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Linkwarden and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Linkwarden's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised Linkwarden and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -174,6 +173,10 @@ focused set of Google Cloud services:
   in this catalogue.
 - **Minimum 1 replica is maintained** (GKE does not support scale-to-zero) so
   the in-container background archiving worker keeps processing the queue.
+- **Maximum 1 replica by default** (`max_instance_count = 1`). Every container
+  runs the archiving worker, so with more than one the same link can be
+  archived more than once. Raise it only if you accept that. No
+  PodDisruptionBudget is created while the maximum is 1.
 - **Headless Chrome runs in-process with the web server.** Size
   `container_resources` for the whole container's peak (2 vCPU / 2Gi default;
   bump memory to 4Gi for heavy archiving loads).
@@ -181,8 +184,12 @@ focused set of Google Cloud services:
   absolute path Linkwarden's storage code resolves `STORAGE_FOLDER` to. The
   image's whole container runs as root, so no gcsfuse uid/gid mount-option
   override is needed (unlike some other GKE modules in this catalogue).
-- **No seeded superuser.** The first user to register through the standard
-  NextAuth registration flow becomes the instance owner.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. The administrator adds people in the user administration.
 
 ---
 
@@ -205,7 +212,7 @@ pods actually request.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload
@@ -227,7 +234,8 @@ application database and user; Linkwarden then runs its own
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -305,8 +313,6 @@ Monitoring, with optional uptime checks and alert policies.
   upgrading the application version applies schema changes automatically.
 - **`NEXTAUTH_SECRET` is immutable after first boot.** Generated once and
   written to Secret Manager. Rotating it invalidates every active session.
-- **No pre-seeded admin account.** The first user to register through the
-  standard NextAuth registration flow becomes the instance owner.
 - **Background archiving worker.** A separate process (`worker.ts`, run via
   `concurrently` alongside the web server in the same container) polls
   PostgreSQL directly and processes queued links in batches
@@ -353,7 +359,7 @@ is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `container_resources` | `{ cpu_limit="2000m", memory_limit="2Gi" }` | Headless Chrome archiving runs in-process; bump memory to `4Gi` for heavy workloads. |
 | `min_instance_count` | `1` | GKE has no scale-to-zero; keeps the archiving worker alive. |
-| `max_instance_count` | `5` | HPA upper bound. |
+| `max_instance_count` | `1` | HPA upper bound. Default 1: every container runs Linkwarden's archiving worker; with more than one the same link can be archived more than once. |
 | `container_port` | `3000` | Linkwarden (Next.js) listens on port 3000. |
 | `enable_cloudsql_volume` | `true` | Required — launches the cloud-sql-proxy sidecar the entrypoint connects to. |
 | `enable_image_mirroring` | `true` | Mirror the Linkwarden image into Artifact Registry. |
@@ -362,6 +368,8 @@ is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
 | `environment_variables` | `{}` | Static env vars. `DATABASE_URL`, `NEXTAUTH_URL` are set automatically — do not set them here. |
 | `disable_browser` | `false` | Sets `DISABLE_BROWSER` — skips all headless-Chrome archiving tasks. |
 | `archive_take_count` | `5` | Links processed per background-worker batch (`ARCHIVE_TAKE_COUNT`). |
@@ -410,6 +418,14 @@ is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 ---
 
+### Group 17 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `NEXTAUTH_SECRET`: API tokens are signed with it, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { NEXTAUTH_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ## 5. Outputs
 
 Returned on a successful deployment — the quickest way to locate and explore
@@ -431,6 +447,7 @@ the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -443,7 +460,7 @@ the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session, forcing all users to log in again. |
+| `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session, forcing all users to log in again. API tokens stop working too. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `database_type` | `POSTGRES_15` (fixed) | Critical | Any other engine breaks the first-boot Prisma migration entirely. |
 | `enable_cloudsql_volume` | `true` (required) | Critical | Disabling it removes the cloud-sql-proxy sidecar the entrypoint depends on — `DATABASE_URL` connects to nothing. |

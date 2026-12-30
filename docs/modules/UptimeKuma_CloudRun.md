@@ -69,11 +69,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Uptime Kuma and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Uptime Kuma and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -110,7 +110,7 @@ by card, bank transfer or mobile money.
 
 ## 1. Overview
 
-Uptime Kuma runs as a Node.js container on Cloud Run v2. It is one of the simplest modules in the catalogue — there is no external database, no cache, and no application secret. The deployment wires together a focused set of Google Cloud services:
+Uptime Kuma runs as a Node.js container on Cloud Run v2. It is one of the simplest modules in the catalogue — there is no external database, no cache, and only one secret (the first administrator password). The deployment wires together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
@@ -119,7 +119,7 @@ Uptime Kuma runs as a Node.js container on Cloud Run v2. It is one of the simple
 | Container image | Artifact Registry | Custom Cloud Build (`container_image_source = "custom"`) — a thin layer `FROM louislam/uptime-kuma` that patches the SQLite journal mode for NFS safety (see below) |
 | Database | — | None — Uptime Kuma v1 uses embedded SQLite; `database_type = "NONE"` |
 | Cache | — | None — Redis is not required (`enable_redis = false`) |
-| Secrets | Secret Manager | No application secrets (`secret_ids = {}`); admin credentials live in SQLite |
+| Secrets | Secret Manager | The first administrator password; all other credentials live in SQLite |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -130,7 +130,18 @@ Uptime Kuma runs as a Node.js container on Cloud Run v2. It is one of the simple
 - **NFS persistence is mandatory.** `enable_nfs = true` with `nfs_mount_path = "/app/data"` mounts a Filestore (NFS) volume holding the SQLite database and uploads, so monitors and history survive restarts and revisions. Requires the gen2 execution environment.
 - **Single-writer SQLite.** SQLite over NFS relies on file locking; run a **single instance** in production (`max_instance_count = 1`). The module default is `max_instance_count = 3` for burst headroom on the dashboard — lower it for production.
 - **Custom build patches SQLite for NFS safety.** `container_image_source = "custom"` is the default — do not change it to `"prebuilt"`. Uptime Kuma unconditionally sets `PRAGMA journal_mode = WAL` on every boot (hardcoded in `server/database.js`, not configurable via env var); WAL relies on shared-memory byte-range locking between the DB file and its `-wal` sidecar, which the NFS-backed `/app/data` volume does not reliably provide and has produced observed `SQLITE_CORRUPT` errors. The Cloud Build step (`UptimeKuma_Common/scripts/Dockerfile`) source-patches that PRAGMA to `DELETE` mode, which only needs standard whole-file locking that NFS handles correctly. `enable_image_mirroring = true` additionally pushes the built image through Artifact Registry to avoid Docker Hub rate limits.
-- **No application secrets** — there is nothing to inject from Secret Manager. The admin account is created interactively on first access.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin`.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -159,7 +170,7 @@ All Uptime Kuma state — the embedded SQLite database, monitor history, uploads
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud run services describe <service-name> --project "$PROJECT" --region "$REGION" \
     --format="yaml(spec.template.spec.volumes)"
   ```
@@ -205,7 +216,12 @@ Container logs flow to Cloud Logging; Cloud Run metrics flow to Cloud Monitoring
 ## 3. Uptime Kuma Application Behaviour
 
 - **No initialization jobs.** Uptime Kuma creates its embedded SQLite schema automatically on first boot; there is no `db-init` or migration job, and `initialization_jobs` defaults to `[]`.
-- **First-run setup.** On first access, Uptime Kuma presents a setup page asking you to create the admin account — there are no default credentials baked into the image. The account is stored in SQLite on the NFS volume, so it persists across revisions.
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
+  The account is stored in SQLite on the NFS volume, so it persists across revisions.
 - **The check scheduler runs in-process.** Monitor polling, retries, and notification dispatch all run inside the Node.js process, driven by timers — not by inbound HTTP requests. This is why `cpu_always_allocated = true` is the default and why continuous monitoring additionally requires an instance to be running (`min_instance_count = 1`).
 - **Scale-to-zero pauses monitoring.** If you lower `min_instance_count` to `0`, Cloud Run stops the last instance when it goes idle. While scaled to zero, no checks execute and no alerts fire; polling resumes when the next request (e.g. opening the dashboard) cold-starts an instance. This is safe for casual/lab use but wrong for production monitoring.
 - **Single-writer SQLite.** SQLite is a single-writer database. Multiple concurrent instances writing the same SQLite file over NFS risk lock contention or corruption — keep `max_instance_count = 1` in production.
@@ -248,7 +264,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `uptimekuma` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `1` | Uptime Kuma image tag — the v1 stable line (embedded SQLite). |
+| `application_version` | `1.23.17` | Uptime Kuma release to run, as an exact tag of its image. `latest` means the tested release `1.23.17`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `1` follows every new release without a test and is not recommended. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -358,6 +374,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `cicd_enabled` / `github_repository_url` / `cicd_configuration` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` / `artifact_registry_repository` | CI/CD status, build trigger, and registry details. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 
 ---
 
@@ -377,7 +394,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_type` | `NONE` (default) | High | Provisioning Cloud SQL wastes money — Uptime Kuma v1 cannot use it. |
 | `execution_environment` | `gen2` (default) | High | NFS mounts require gen2; gen1 cannot mount Filestore. |
 | `vpc_egress_setting` | per target scope | Medium | `PRIVATE_RANGES_ONLY` routes only private-range probes through the VPC; set `ALL_TRAFFIC` if monitor probes to external targets need VPC/NAT egress. |
-| `enable_iap` / `ingress_settings` | IAP or `internal` for private dashboards | Medium | The dashboard (and setup page, on first deploy) is otherwise publicly reachable at the `run.app` URL. Complete first-run admin setup immediately after deploy. |
+| `enable_iap` / `ingress_settings` | IAP or `internal` for private dashboards | Medium | The dashboard's sign-in page is otherwise publicly reachable at the `run.app` URL. |
 | `enable_image_mirroring` | `true` (default) | Low | Direct pulls from Docker Hub can hit rate limits and break deploys. |
 | `container_image_source` | `custom` (default) | Critical | Setting `"prebuilt"` skips the Cloud Build step and deploys the unpatched upstream image — Uptime Kuma then writes SQLite in WAL mode over NFS, which has produced observed `SQLITE_CORRUPT` database corruption. |
 

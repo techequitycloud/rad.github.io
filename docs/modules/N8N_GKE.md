@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -119,17 +119,22 @@ Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — n8n uses PostgreSQL for all workflow and credential data |
 | Shared files | Filestore (NFS) | Binary file data shared across all replicas; also serves as the default Redis endpoint |
 | Object storage | Cloud Storage | A dedicated data bucket |
-| Queue & coordination | Redis | Enabled by default; enables n8n queue mode for horizontal scaling |
-| Secrets | Secret Manager | Auto-generated encryption key and SMTP password placeholder |
+| Queue & coordination | Redis | Address passed to n8n; used only if you set up queue mode yourself |
+| Secrets | Secret Manager | Auto-generated encryption key, password of the first owner, and SMTP password placeholder |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed; selecting any other
   engine or `NONE` breaks startup.
-- **Redis is enabled by default.** Queue mode allows multiple n8n replicas to
-  distribute workflow execution. Without Redis, only a single replica can process
-  workflows reliably.
+- **One copy of n8n runs.** Without queue mode, several copies can run the same trigger more
+  than once: with two copies, n8n 2.4.7 ran every schedule twice. The module therefore runs one
+  replica unless `environment_variables` sets `EXECUTIONS_MODE = "queue"`.
+- **The first owner is created for you.** The `n8n-prepare` job creates it from `admin_email`
+  and a generated password before the site is public. Read the password from the secret named in
+  the `admin_password_secret` output. A site that already has an owner is not changed.
+- **`/metrics` is off.** It has no sign-in, so it would be public. Set `N8N_METRICS = "true"` in
+  `environment_variables` only if the site is not reachable from the internet.
 - **The encryption key is irreplaceable.** `N8N_ENCRYPTION_KEY` is generated once
   and stored in Secret Manager. All workflow credentials are encrypted with it. If
   the key is rotated or deleted, every saved credential becomes permanently
@@ -142,6 +147,15 @@ Google Cloud services:
   Manager before configuring email sending.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -185,8 +199,8 @@ initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -205,7 +219,7 @@ default Redis endpoint when no explicit `redis_host` is configured. A dedicated
   the data bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
@@ -214,18 +228,20 @@ default Redis endpoint when no explicit `redis_host` is configured. A dedicated
 
 See [App_GKE](App_GKE.md) for NFS provisioning, GCS Fuse, and CMEK options.
 
-### D. Redis queue
+### D. Redis
 
-Redis enables n8n's queue mode, which distributes workflow executions across
-multiple replicas using Bull. In queue mode one or more "worker" instances pick up
-executions from the queue while the main instance handles the editor and webhook
-registration. When no external Redis host is configured and NFS is enabled, the NFS
-host IP is used as the Redis endpoint.
+The module passes a Redis address to n8n, but n8n uses Redis only in **queue mode**. This
+module does not set queue mode up: it sets no `EXECUTIONS_MODE` and starts no workers, so n8n
+runs in its default mode and does not use Redis. To build queue mode yourself, set
+`EXECUTIONS_MODE = "queue"` in `environment_variables` and run the n8n workers; that has not
+been tested with this module. When no Redis host is set and NFS is enabled, the address is the
+NFS server's IP.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -257,7 +273,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -288,10 +304,11 @@ Monitoring. Optional uptime checks and alert policies are available.
   n8n-native `DB_POSTGRESDB_*` equivalents at container startup. The Cloud SQL
   Auth Proxy socket path is rewritten to a symlink that PostgreSQL drivers can
   locate.
-- **Queue mode operation.** With `enable_redis = true` (the default), n8n starts
-  in queue mode. The main pod handles webhook registration, the editor UI, and
-  execution coordination; additional replicas act as workers picking jobs from the
-  Bull queue.
+- **Owner account.** `n8n-prepare` runs after `db-init` and creates the first owner if the site
+  has none. After that, n8n manages the password; changing the secret does not change it.
+- **Version updates.** Changing `application_version` builds an image with that n8n release, and
+  n8n upgrades its database at the first start. Back up the database first: n8n does not support
+  going back to an older release on an upgraded database.
 - **Webhook URL stability.** `WEBHOOK_URL` and `N8N_EDITOR_BASE_URL` are set to
   the predicted service URL before deployment. If the external IP or custom domain
   changes, these values must be updated and the workload redeployed.
@@ -335,7 +352,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `n8n` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `N8N Workflow Automation` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Workload description annotation. |
-| `application_version` | `2.4.7` | n8n image version tag; increment to roll out a new version. |
+| `application_version` | `2.49.9` | The n8n release to install: an exact version, 2.4.7 or newer. `latest` installs 2.49.9. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 
 ### Group 4 — Runtime & Scaling
@@ -344,8 +361,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `cpu_limit` | `2000m` | CPU per pod; 2 vCPU recommended for n8n workflow execution. |
 | `memory_limit` | `4Gi` | Memory per pod. |
-| `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 so queued workflows always have a worker. |
-| `max_instance_count` | `3` | Maximum replicas (autoscaler ceiling). |
+| `min_instance_count` | `1` | Minimum replicas. Keep 1: schedules and polling run inside the pod. |
+| `max_instance_count` | `1` | Used only with `EXECUTIONS_MODE = "queue"`; otherwise one copy runs. |
 | `container_port` | `5678` | n8n listens on port 5678. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for socket connections. |
 | `enable_image_mirroring` | `true` | Mirror the n8n image into Artifact Registry before deploy. |
@@ -360,6 +377,12 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency (~30 days). |
 
+**Mail.** Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SSL` and `EMAIL_FROM` in `environment_variables`; the start
+script hands them to n8n under n8n's own names (`N8N_SMTP_*`). `SMTP_SSL` is `true` for port 465 and `false` for port 587,
+where n8n switches to encryption by itself. `EMAIL_FROM` is needed when the user name is no mail address (SendGrid: `apikey`). Google Cloud blocks port 25 to outside servers. The password is `SMTP_PASSWORD`
+(as a reference in `secret_environment_variables`) or a new version of the secret behind `N8N_SMTP_PASS`. Whoever sets
+`N8N_SMTP_HOST` uses n8n's own names for all of them, and the names above are then ignored.
+
 ### Group 6 — GKE Backend & Cluster
 
 | Variable | Default | Description |
@@ -367,7 +390,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing required for n8n's WebSocket editor sessions. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | Leave empty for auto-discovery. |
 | `namespace_name` | `""` | Leave empty to auto-generate. |
 | `configure_service_mesh` | `false` | Enable Istio injection for the namespace. |
@@ -403,7 +426,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` database setup job. |
+| `initialization_jobs` | `[]` | Your own setup jobs. They run in addition to `db-init` and `n8n-prepare`; a job with one of those names replaces it. |
 | `cron_jobs` | `[]` | Scheduled CronJobs. n8n's built-in scheduler handles workflow triggers; use these for external operations (maintenance scripts, custom data jobs). |
 | `additional_services` | `[]` | Sidecar or helper GKE services deployed alongside n8n. |
 
@@ -422,7 +445,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes volume name for the NFS mount. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM. Leave empty for auto-discovery. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -437,7 +460,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `true` | Use Redis for queue-mode workflow execution. |
+| `enable_redis` | `true` | Pass a Redis address to n8n. Used only in queue mode, which the module does not set up. |
 | `redis_host` | `""` | Leave empty to use the NFS host IP; set explicitly when NFS is disabled. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -446,8 +469,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `n8n_db` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `n8n_user` | Application user. Immutable after first deploy. |
+| `db_name` | `n8n_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `n8n_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -457,7 +480,24 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `N8N_ENCRYPTION_KEY`: all credentials saved in n8n. It is not in a backup made since this version; older ones hold it, see below. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { N8N_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
+**Older backups hold the key.** n8n writes its key in plain text into its own folder on the shared disk, and backups made
+before this version copied that folder. The key is in such an archive as `nfs_files/n8n/.n8n/config`, beside the
+database: whoever can read the archive can open every credential saved in n8n. Backups made since leave this one file
+out, and the log of the backup job says so; n8n makes the file again at its next start. For the older ones:
+
+- See which archives hold it: `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep n8n/.n8n/config`
+- Limit who can read the backups bucket, and any place you copied an archive to.
+- Make a new backup first. Then delete the older archives you no longer need:
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. A deleted archive can still be brought back for a while,
+  because the bucket keeps deleted files. The backup job also removes archives older than `backup_retention_days`,
+  but it always keeps the newest three.
+- If somebody who should not have read an archive may have done so, change the passwords and tokens of the accounts
+  saved in n8n. Do not change `N8N_ENCRYPTION_KEY` itself: what is saved under it could no longer be read.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -481,6 +521,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 | `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -507,6 +550,7 @@ locate and explore the running resources.
 
 | Output | Description |
 |---|---|
+| `admin_password_secret` | Secret with the generated password of the first owner. |
 | `service_name` | Kubernetes Service name. |
 | `namespace` | Namespace the workload runs in. |
 | `service_cluster_ip` | In-cluster ClusterIP. |
@@ -540,13 +584,13 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `N8N_ENCRYPTION_KEY` | _(auto-generated, never rotate)_ | Critical | Rotating or deleting this key destroys all saved workflow credentials permanently. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all workflow data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | Without shared storage, binary files are not shared across replicas and `filesystem` binary mode fails. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `enable_redis` | `true` | High | Without Redis queue mode, running more than one replica causes workflow execution conflicts. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `max_instance_count` | `1` | High | More copies without queue mode can run the same trigger more than once; the module prevents it. |
 | `redis_host` | `""` (NFS) or explicit | High | No valid endpoint if Redis is on but NFS is off and no host is set. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, WebSocket editor sessions drop when routed to a different pod. |
-| `min_instance_count` | `1` | High | `0` leaves queued workflows with no worker to pick them up. |
+| `min_instance_count` | `1` | High | `0` stops schedules and polling while no pod runs. |
 | `memory_limit` | `4Gi` | High | Too little memory causes OOM during large workflow execution batches. |
 | `enable_iap` / `enable_cloud_armor` | enable for production | Medium | The n8n editor is otherwise publicly reachable and exposes all saved credentials. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

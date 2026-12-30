@@ -96,8 +96,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Immich's own nightly export of the database and library metadata is kept in that bucket; the original photos and videos live in the GKE pod's attached storage and the NFS share, which are not individually destroyed by this path, so your library itself survives the 30 days intact — it is specifically the metadata/database backup copy that is not recoverable from a deleted project's bucket.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -142,6 +141,7 @@ workers, custom-built image) and a separate prebuilt machine-learning container.
 | Media library | NFS (shared platform volume) | Mounted at `/usr/src/app/upload` (`IMMICH_MEDIA_LOCATION`) — Immich has no object-storage backend |
 | Cache & queue | Redis | Required — Immich's job queue and pub/sub; the NFS-server co-hosted Redis is injected by default |
 | Image build | Cloud Build + Artifact Registry | Thin custom build adding the cloud entrypoint |
+| Secrets | Secret Manager | Generated password of the first administrator; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -158,22 +158,33 @@ workers, custom-built image) and a separate prebuilt machine-learning container.
 - **The Deployment uses the `Recreate` strategy**, not `RollingUpdate` — App_GKE
   switches automatically for NFS-backed apps, so version updates incur a short
   outage instead of deadlocking two pods on the same library.
-- **`application_version = "latest"` resolves to Immich's rolling `release` tag.**
+- **`application_version = "latest"` resolves to the tested release `v4.0.1`.**
   Immich publishes `release` and `vX.Y.Z` tags but no `latest`; the shared layer
-  maps `latest` → `release` via the app-specific `IMMICH_VERSION` build ARG, and
+  maps `latest` → `v4.0.1` via the app-specific `IMMICH_VERSION` build ARG, and
   the machine-learning image uses the same resolved tag (lock-step).
 - **pgvector is the vector backend.** Cloud SQL has no VectorChord (Immich's
   preferred extension); Immich runs on its documented pgvector fallback. The
   `db-init` job pre-creates `vector` and `earthdistance` extensions.
 - **Probes hit `GET /api/server/ping`** — Immich's unauthenticated liveness
   endpoint (`{"res":"pong"}`).
-- **No app-level secrets.** Immich's JWT signing keys live in the database;
-  `DB_PASSWORD` is injected by the foundation under the exact name Immich reads.
-- **First run is interactive.** Visit the web UI and create the admin account on
-  the sign-up screen; the Immich mobile apps (iOS/Android) then connect to the same
-  server URL.
+- **One app-level secret: the first administrator's password.** Immich's JWT signing keys
+  live in the database; `DB_PASSWORD` is injected by the foundation under the exact name
+  Immich reads.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin_email` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier
+  keeps its accounts; for it, that secret is not used.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -213,7 +224,8 @@ and pre-creates the `pgvector` and `earthdistance` extensions; Immich runs with
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Inside psql — confirm the vector extension:
   #   SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector','earthdistance');
   ```
@@ -332,9 +344,13 @@ default (`enable_custom_domain = true`, `reserve_static_ip = true`).
   triggers the CLIP model download, so it is noticeably slow once per ML pod
   lifetime. Job progress is visible in the web UI under Administration →
   Jobs.
-- **First-run admin.** On first visit the web UI shows the sign-up screen; the
-  first registered account becomes the admin. Immich's iOS/Android apps connect to
-  the same server URL for mobile auto-backup.
+- **First sign-in.** Sign in with `admin_email` and the password from the secret named by
+  the output `admin_password_secret`, then change the password. A password changed in
+  Immich is not written back to Secret Manager. Immich's iOS/Android apps connect to the
+  same server URL for mobile auto-backup.
+- **Administrator check at every start.** Before the site opens, the entrypoint starts
+  Immich on a private port, asks whether there is an administrator and creates one if
+  there is none. Without a clear answer the container stops and starts again.
 - **Telemetry is off** (`IMMICH_TELEMETRY_INCLUDE = ""`) and `IMMICH_ENV =
   production`; the API and background workers run in one container (upstream
   merged the microservices container in v1.106).
@@ -367,7 +383,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `immich` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Server + ML image tag, kept in lock-step. `latest` resolves to Immich's rolling `release` tag (no `latest` tag exists upstream); pin `vX.Y.Z` in production. |
+| `application_version` | `latest` | Immich release to run, as an exact tag of its image. `latest` means the tested release `v4.0.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The same tag is used for the server and the machine-learning image. A moving tag such as `release` follows every new release without a test and is not recommended. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no user. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -395,7 +412,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `service_type` | `LoadBalancer` | External IP for the web UI and mobile apps. |
 | `session_affinity` | `ClientIP` | Sticky routing (single replica, so mostly moot). |
-| `network_tags` | `["nfsserver"]` | Required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Grace before force-kill. |
 | `deployment_timeout` | `1800` | Seconds Terraform waits for the rollout. |
 
@@ -425,8 +442,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `immich_db` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `immich_user` | Application database user. Immutable after first deploy. |
+| `db_name` | `immich_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `immich_user` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 ### Group 17 — Backup & Maintenance
@@ -453,6 +470,9 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Requires custom domain and both OAuth credentials (validated). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Redis & Cloud Armor
 
@@ -492,6 +512,7 @@ Standard App_GKE inputs: `enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`,
 | `kubernetes_ready` | Whether all Kubernetes resources were deployed (false on the first apply of a new inline cluster). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -510,16 +531,18 @@ Standard App_GKE inputs: `enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`,
 |---|---|---|---|
 | `enable_nfs` | `true` (validated) | Critical | With NFS off, the entire media library sits on the pod's ephemeral disk — **every pod rescheduling wipes all photos and videos**. Immich has no S3/GCS backend to fall back to. Blocked at plan time. |
 | `max_instance_count` | `1` (validated) | Critical | More than one replica means multiple writers on one NFS library and duplicated in-process job workers — library corruption and racing jobs. Blocked at plan time. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all asset metadata, albums, and users. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Immich. |
 | `backup_retention_days` | Raise for production | High | The NFS library is the only copy of the media; 7 days of backups is thin for a photo archive. |
 | `enable_redis` / `redis_host` | `true` / `""` (validated) | High | Without Redis the server exits at startup (the entrypoint fails fast with a clear error). With Redis on but no NFS and no explicit host, `REDIS_HOST` is empty — also blocked at plan time. |
 | ML `IMMICH_PORT` override | Keep the built-in `IMMICH_PORT = "3003"` on the ML service | High | The foundation propagates the server's env into additional services, and the ML image reads the **same `IMMICH_PORT` variable** as the server — without the override the ML container inherits `2283`, binds the wrong port, and its `:3003` startup probe never passes (the ML Deployment never becomes Ready). |
 | `IMMICH_MACHINE_LEARNING_URL` | Leave the injected real-DNS URL alone | High | The foundation's `output_env_var_name` mechanism composes the URL from the bare additional-service name (`http://ml:3003`), but the Service it creates is named `<service>-ml` — the bare name does not resolve and smart search/face recognition fail. The module injects the real Service DNS URL via `module_env_vars` and parks the foundation-composed value in the unused `IMMICH_ML_URL_FOUNDATION_UNUSED`. |
 | `ml_memory_limit` | `4Gi` (default; treat as the floor) | Medium | Below the ~2–3Gi the CLIP + face models need resident, model load OOM-kills the ML pod — **smart search and face recognition silently fail while the main app looks perfectly healthy** (uploads and browsing still work). Watch for `OOMKilled` restarts on the ML pod. |
 | `enable_iap` | `false` unless mobile access is managed | Medium | IAP intercepts the API the mobile apps call; auto-backup breaks for devices that cannot complete Google sign-in. |
-| `application_version` | `latest` (→ `release`) or a pinned `vX.Y.Z` | Medium | Setting a tag that doesn't exist upstream fails the build/pull; the server and ML tags are kept in lock-step automatically — do not point them at different versions manually. |
+| `application_version` | `latest` (→ `v4.0.1`) or an exact `vX.Y.Z` | Medium | Immich release to run, as an exact tag of its image. `latest` means the tested release `v4.0.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The same tag is used for the server and the machine-learning image. A moving tag such as `release` follows every new release without a test and is not recommended. |
 | Version updates | Expect brief downtime | Low | NFS-backed apps deploy with the `Recreate` strategy — the old pod stops before the new one starts. This is intentional (rolling updates deadlock on the shared library). |
 | pgvector vs VectorChord | Accept pgvector on Cloud SQL | Low | Smart-search index builds and queries are slower than Immich's preferred VectorChord — expected on Cloud SQL, which does not offer VectorChord. Functionally complete, just slower on large libraries. |
+| Machine-learning disk | 10 GiB (set by the module) | Medium | The models take over 2 GB on the pod's own disk. Before 2026-12-25 the limit was 1 GiB: GKE evicted the pod at the first photo, so search by meaning and face recognition did not work for the photos uploaded then. After updating, open **Administration → Job Queues** and run **Missing** for *Smart Search* and *Face Detection*. |
 | First ML query latency | Expect a slow first search | Low | CLIP/face models download on first use (cache on ephemeral disk, re-downloaded after ML pod rescheduling) — the first smart-search query after a deploy is slow. |
 | Startup probe path | `/api/server/ping` | Low | Any authenticated endpoint returns 401/403 to the unauthenticated kubelet probe and wedges the rollout; keep the default. |
 

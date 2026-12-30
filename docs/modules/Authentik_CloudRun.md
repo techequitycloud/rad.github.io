@@ -85,11 +85,11 @@ need — far better than running Authentik continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything Authentik writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -156,7 +156,7 @@ together a focused set of Google Cloud services:
   Manager. It must remain stable for the deployment's life — rotating it
   invalidates all sessions and makes encrypted fields unreadable.
 - **The `akadmin` admin account is bootstrapped on first boot** with
-  `bootstrap_email` (default `admin@techequity.cloud`) and a Secret Manager-backed
+  `bootstrap_email` (default `admin@example.com`) and a Secret Manager-backed
   password. Bootstrap variables apply on the **first** boot only.
 - **`application_version = "latest"` is pinned.** authentik publishes no `latest`
   tag on GHCR; the build pins `latest` to a known-good release (`2026.5.4`) via
@@ -168,6 +168,9 @@ together a focused set of Google Cloud services:
   liveness `GET /-/health/live/`.
 - **LDAP/RADIUS outposts are out of scope on Cloud Run** (non-HTTP long-running
   listeners). Browser SSO (OIDC/SAML) and the embedded outpost work normally.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -208,7 +211,8 @@ creates the tenant-scoped database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -322,7 +326,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `project_id` | _(required)_ | Target Google Cloud project. |
 | `region` | `us-central1` | Region for the service and regional resources. |
-| `bootstrap_email` | `admin@techequity.cloud` | Email of the built-in `akadmin` account, set on first boot. |
+| `bootstrap_email` | `admin@example.com` | Email of the built-in `akadmin` account, set on first boot. |
 | `bootstrap_password` | `""` (auto-generated) | Initial `akadmin` password. **First boot only**; stored in Secret Manager. |
 
 ### Group 2 — Deployment Environment
@@ -406,8 +410,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | authentik requires PostgreSQL — MySQL values are rejected by validation. |
-| `db_name` | `authentik` | Database base name (tenant-prefixed at deploy). Immutable after first deploy. |
-| `db_user` | `authentik` | Application DB user base name (tenant-prefixed). |
+| `db_name` | `authentik` | Database base name (tenant-prefixed at deploy). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `authentik` | Application DB user base name (tenant-prefixed). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 ### Group 13 — Jobs & Scheduled Tasks
@@ -467,6 +471,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the first password of the administrator (user name: akadmin): generated, or your bootstrap_password. |
 
 ---
 
@@ -481,7 +486,7 @@ running resources.
 |---|---|---|---|
 | `AUTHENTIK_SECRET_KEY` (auto-generated) | Never rotate | Critical | Rotating it invalidates **all** active sessions and makes encrypted fields (stored credentials, tokens) unreadable. |
 | `database_type` | `POSTGRES_15` | Critical | MySQL is blocked by validation — authentik requires PostgreSQL ≥ 14. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all identity data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | Worker listen ports (entrypoint-managed) | Leave the entrypoint's `AUTHENTIK_LISTEN__*` loopback defaults | Critical | The co-located `ak worker` also starts an HTTP listener and inherits the server's default `0.0.0.0:9000`; if it wins the bind race it answers **every** route — health endpoints included — with empty 200s: a blank UI with phantom-healthy probes. The entrypoint pins the worker to loopback ports (`127.0.0.1:9001`/`9444`/`9301`) so the server owns `:9000` — a 200 with an empty body means the wrong process answered. |
 | `min_instance_count` | `1` (with always-on CPU) | High | `0` lets the instance scale away: outpost WebSockets disconnect, and background tasks (scheduled jobs, outpost sync) are delayed until the next request wakes an instance. |
 | `cpu_always_allocated` | `true` | High | Request-based billing throttles the co-located worker between requests — the task queue stalls even at `min=1`. |

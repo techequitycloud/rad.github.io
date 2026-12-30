@@ -88,11 +88,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Netbox and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Netbox and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -139,7 +139,7 @@ set of Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — NetBox does not support MySQL or SQLite in production |
 | Object storage | Cloud Storage (GCS Fuse CSI) | A `media` bucket mounted at `/etc/netbox/media`, NetBox's real `MEDIA_ROOT` |
 | Cache & queue | Redis (mandatory) | Task queue (`REDIS_DATABASE=0`) and cache (`REDIS_CACHE_DATABASE=1`) on separate logical databases; defaults to the NFS server IP |
-| Secrets | Secret Manager | Auto-generated `SECRET_KEY` and `SUPERUSER_PASSWORD`; database password |
+| Secrets | Secret Manager | Auto-generated `SECRET_KEY`, `SUPERUSER_PASSWORD` and `API_TOKEN_PEPPER_1`; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer by default; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -166,16 +166,26 @@ set of Google Cloud services:
   (default `1`) replicas, keeping the RQ worker continuously active.
 - **The container runs as root** (uid 0 / gid 0) — the official
   `netboxcommunity/netbox` image sets no `USER`.
+- **API tokens work from the start.** NetBox needs a key of its own for them
+  (`API_TOKEN_PEPPER_1`, generated automatically). Every API token stops working when it changes.
 - **`SECRET_KEY` and `SUPERUSER_PASSWORD` are generated automatically** and
   stored in Secret Manager.
 - **Health checks use `/login/`, not `/api/status/`.** The login page is public
   and unauthenticated; the status API requires auth and would fail every probe.
 - **`service_type = "LoadBalancer"` and `reserve_static_ip = true` are the
-  defaults** — public by default. Switch to `service_type = "ClusterIP"` and
-  `reserve_static_ip = false` for an internal-only deployment reachable via
+  defaults** — public by default. Switch to `service_type = "ClusterIP"`, `enable_custom_domain = false` and `reserve_static_ip = false` for an internal-only deployment reachable via
   `kubectl port-forward` (useful when the project's static-IP quota is tight).
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+databases 0 and 1, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -218,7 +228,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding
@@ -255,6 +266,7 @@ cache.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> -n 0 llen rq:queue:default   # inspect the RQ default queue depth
   # Confirm the resolved Redis host injected into the running pod:
@@ -283,14 +295,13 @@ The database password secret name is in the [Outputs](#5-outputs). See
 By default the workload is exposed through an external Cloud Load Balancing
 IP. A custom domain with a Google-managed certificate can be enabled, and a
 static IP can be reserved so the address survives redeploys. For an
-internal-only deployment (e.g. when static-IP quota is constrained), switch
-`service_type = "ClusterIP"` and `reserve_static_ip = false`, then reach the
+internal-only deployment (e.g. when static-IP quota is constrained), set `service_type = "ClusterIP"`, `enable_custom_domain = false` and `reserve_static_ip = false`, then reach the
 service with `kubectl port-forward`.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   # Internal-only access:
   kubectl port-forward -n "$NAMESPACE" svc/<service-name> 18080:8080
@@ -412,7 +423,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings. Do not set `SECRET_KEY`, `SUPERUSER_PASSWORD`, or `DB_*` here. |
+| `environment_variables` | `{}` | Extra non-secret settings. Do not set `SECRET_KEY`, `SUPERUSER_PASSWORD`, `API_TOKEN_PEPPER_1` or `DB_*` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -421,10 +432,10 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. Use `ClusterIP` for internal-only. |
+| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. Use `ClusterIP` and `enable_custom_domain = false` for internal-only. |
 | `workload_type` | `Deployment` (auto) | `Deployment` (default stateless) or `StatefulSet`. |
 | `session_affinity` | `ClientIP` | Sticky routing for UI sessions. |
-| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 | `gke_cluster_name` / `namespace_name` | auto-discover | Leave empty to auto-discover / auto-generate. |
@@ -490,8 +501,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `netbox` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `netbox` | Application database user. |
+| `db_name` | `netbox` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `netbox` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off / `90` | Zero-downtime DB password rotation. |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Not applicable — NetBox uses PostgreSQL. |
@@ -502,7 +513,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `API_TOKEN_PEPPER_1`: a check value of every API token of version 2, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { API_TOKEN_PEPPER_1 = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -510,7 +524,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_custom_domain` | `true` | Gateway API routing + managed SSL certificate for custom hostnames. |
 | `application_domains` | `[]` | Hostnames to serve. |
-| `reserve_static_ip` | `true` | Stable external IP across redeploys. Set `false` (with `service_type = "ClusterIP"`) for an internal-only, no-external-IP deployment. |
+| `reserve_static_ip` | `true` | Stable external IP across redeploys. Set `false` (with `service_type = "ClusterIP"` and `enable_custom_domain = false`) for an internal-only, no-external-IP deployment. |
 | `static_ip_name` | `""` | Leave empty to auto-generate. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
@@ -520,6 +534,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of NetBox. Requires `enable_custom_domain = true`. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & Redis Cache
 
@@ -581,6 +598,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_user, default admin). |
 
 ---
 
@@ -596,8 +614,8 @@ to locate and explore the running resources.
 | `gcs_volumes` mount path (auto-set to `/etc/netbox/media`) | Never override to a different path unless you've confirmed NetBox's real `MEDIA_ROOT` | Critical | A wrong mount path leaves uploads on the ephemeral pod filesystem — readable back immediately, but silently lost on every restart. Confirmed and fixed on this exact module. |
 | GCS Fuse mount `uid`/`gid` (auto-set to `0`/`0`) | Match the container's actual runtime UID | Critical | On GKE (unlike Cloud Run), an unpinned mount is root-owned by default; a non-root process would get `EACCES` on every write. NetBox's container already runs as root, so this is applied defensively. |
 | `SECRET_KEY` (auto-generated) | Never rotate after first boot | Critical | Invalidates all active sessions and signed cookies; NetBox also enforces a minimum 50-character length. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` | `true` (mandatory) | Critical | NetBox's background task system and cache layer do not function without Redis. |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but NFS is off and no host is set, background processing silently never runs. |
 | `REDIS_DATABASE` / `REDIS_CACHE_DATABASE` | Keep separate (`0` / `1`) | High | Sharing one logical Redis database risks losing queued background tasks during a cache flush. |

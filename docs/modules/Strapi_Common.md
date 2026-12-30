@@ -23,8 +23,8 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Area | Provided by Strapi_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | Generates and stores five Strapi secrets in **Secret Manager** | Injected automatically as env vars at runtime |
-| Container image | Defines a two-stage Node.js 20 build (node:20-alpine) with the Strapi admin panel pre-compiled | `container_image` output of the platform deployment |
+| Cryptographic secrets | Generates and stores six Strapi secrets in **Secret Manager** | Injected automatically as env vars at runtime |
+| Container image | Defines a two-stage Node.js 24 build (`node:24-alpine`) with the Strapi admin panel pre-compiled | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the required engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job that creates the database, user, and grants (including `CREATEDB`) | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** uploads bucket (`strapi-uploads` suffix) | `storage_buckets` output |
@@ -44,8 +44,10 @@ on first deploy and stored in Secret Manager — they are never set in plain tex
 | `APP_KEYS` | Four 32-character keys (comma-joined) that sign Strapi session cookies |
 | `ADMIN_JWT_SECRET` | Signs admin panel JWT tokens |
 | `JWT_SECRET` | Signs user-facing API JWT tokens |
+| `ADMIN_PASSWORD` | First password of the super admin `admin@example.com`. Read only while Strapi has no administrator |
 | `API_TOKEN_SALT` | Hashes generated API tokens |
 | `TRANSFER_TOKEN_SALT` | Hashes data transfer tokens |
+| `ENCRYPTION_KEY` | Encrypts API tokens so the admin panel can show them again |
 
 Retrieve a secret after deployment:
 
@@ -83,7 +85,8 @@ Proxy and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -98,9 +101,14 @@ The instance, database, and user names are in the platform deployment outputs.
   and disables development-only middleware.
 - **Container port** — Strapi's HTTP server listens on port 1337 by default. The
   Cloud Run variant overrides this to 8080 to align with Cloud Run's standard port.
-- **Proxy trust** — `proxy: true` is hardcoded in `config/server.js` so Strapi
-  correctly reads `X-Forwarded-Proto` and `X-Forwarded-For` headers behind the Cloud
-  Run and GKE load balancers.
+- **Proxy trust** — `TRUSTED_PROXY_HOPS` says how many entries at the end of
+  `X-Forwarded-For` were written by Google. Strapi uses only those to recognise a
+  visitor, because the visitor can write the entries before them and could otherwise
+  avoid the sign-in limit. The platform modules set it: 1 on a Cloud Run URL, 2 behind
+  the Cloud Run load balancer or the GKE Gateway, and 0 on a plain GKE LoadBalancer,
+  where Strapi ignores the forwarded headers. With Cloud Deploy only
+  the last stage counts 2, because the other stages keep a public address. If you put your own proxy in front, set
+  the right number in `environment_variables`.
 - **GCS upload provider** — `config/plugins.js` detects `GCS_BUCKET_NAME` and enables
   `@strapi-community/strapi-provider-upload-google-cloud-storage` automatically.
   `GCS_BUCKET_NAME` and `GCS_BASE_URL` are injected by the platform modules.
@@ -116,18 +124,13 @@ The instance, database, and user names are in the platform deployment outputs.
 
 ## 5. Health probe behaviour
 
-The default probes target Strapi's `/_health` endpoint, which returns HTTP 200 only
-when the application and database connection are fully initialised.
+The default probes target Strapi's `/_health` endpoint, which answers HTTP 204 once
+Strapi has started. Each wrapper module sets its own values:
 
-- **Startup probe** — HTTP `/_health`, 30-second initial delay, 10-second period, 30
-  failure threshold — providing up to ~330 seconds of grace time during first-boot
-  database initialisation and admin panel compilation.
-- **Liveness probe** — HTTP `/_health`, 15-second initial delay, 30-second period,
-  3 failure threshold — restarts unhealthy containers promptly in steady state.
-
-Both GKE and Cloud Run variants use HTTP probes directly against `/_health`, since
-there is no HTTP-to-HTTPS redirect issue for Strapi (unlike PHP applications that
-redirect plain HTTP).
+- **Cloud Run** uses `/_health` for both probes.
+- **GKE** uses `/_health` for the startup probe and `/admin` for the liveness probe,
+  readiness probe and load balancer health check, because the load balancer accepts
+  only a 200.
 
 ---
 
@@ -147,17 +150,15 @@ gcloud storage buckets list --project "$PROJECT"
 
 ## 7. Container image
 
-`Strapi_Common` defines a two-stage build on `node:20-alpine`:
+`Strapi_Common` defines a two-stage build on `node:24-alpine`:
 
 - **Build stage** — installs all npm dependencies, compiles the Strapi admin panel
   (`npm run build`), and produces build artefacts.
-- **Runtime stage** — installs production-only dependencies, copies source files and
-  build artefacts, removes macOS extended attribute files, creates the `public/uploads`
-  directory required by Strapi at runtime, and sets the `node` user for least-privilege
-  operation. Uses `tini` as PID 1 for correct signal handling.
+- **Runtime stage** — copies the built project, creates the `public/uploads` directory,
+  and runs as the `node` user with `tini` as PID 1.
 
-The `vips-dev` library is included to satisfy the `sharp` npm package, which Strapi
-uses for image processing in the media library. The `strapi-entrypoint.sh` script
+The Strapi release is set by the `STRAPI_VERSION` build argument, which comes from
+`application_version`. The `strapi-entrypoint.sh` script
 resolves the `$(NFS_SERVER_IP)` placeholder in `REDIS_HOST` before starting Strapi.
 
 ---

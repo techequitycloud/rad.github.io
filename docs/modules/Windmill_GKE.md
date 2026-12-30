@@ -69,11 +69,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Windmill and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Windmill and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -160,8 +160,8 @@ Windmill stores all application data — scripts, flows, variables, resources, s
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password are all surfaced in the [Outputs](#5-outputs). For the connection model, automated backups, and password rotation, see [App_GKE](App_GKE.md).
@@ -202,7 +202,7 @@ By default the workload is exposed through an external Cloud Load Balancing IP. 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -264,7 +264,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `application_name` | `windmill` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Windmill` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
-| `application_version` | `latest` | Windmill image version tag; set to a specific release (e.g. `1.400.0`) for production. |
+| `application_version` | `latest` | Windmill release to run, as an exact tag of its image. `latest` means the tested release `1.921.2`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -297,7 +297,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `None` | Windmill's API is stateless; sticky routing is not required. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. |
+| `network_tags` | `['nfsserver']` | Node/pod tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | GKE cluster to use. Leave empty for auto-discovery. |
 | `namespace_name` | `""` | Kubernetes namespace. Leave empty to auto-generate. |
 
@@ -359,8 +359,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_16` | Fixed — Windmill requires PostgreSQL 16. Do not change. |
-| `db_name` | `windmill` | Database name. Immutable after first deploy. |
-| `db_user` | `windmill` | Application user. Immutable after first deploy. |
+| `db_name` | `windmill` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `windmill` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 | `rotation_propagation_delay_sec` | `90` | Seconds to wait after rotation before restarting pods. |
@@ -371,7 +371,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -384,7 +384,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `['nfsserver']` | GKE node/pod tags for firewall rules. |
+| `network_tags` | `['nfsserver']` | GKE node/pod tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -393,6 +393,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 | `enable_iap` | `false` | Require Google sign-in in front of Windmill. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & Redis
 
@@ -444,6 +447,7 @@ These values are returned on a successful deployment and are the quickest way to
 | `kubernetes_ready` | Whether the cluster/workload is ready. `false` on the first apply of a new inline cluster; re-run apply to complete. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the password for the superadmin admin@windmill.dev. |
 
 ---
 
@@ -455,9 +459,9 @@ These values are returned on a successful deployment and are the quickest way to
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_16` | Critical | Windmill requires PostgreSQL 16; using an older version causes the init job to fail and the database to remain uninitialised. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all scripts, flows, and job history. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `true` | Critical | Windmill connects via the Auth Proxy Unix socket; disabling this causes immediate database failure and CrashLoopBackOff. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `cpu_limit` | `2000m` | High | Combined mode runs 3 workers in-process; insufficient CPU throttles all script execution. Each worker needs ~500m. |
 | `memory_limit` | `2Gi` | High | Windmill workers execute arbitrary user scripts; OOM kills mid-execution produce silent failures in the UI. |

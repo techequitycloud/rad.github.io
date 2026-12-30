@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised GoAlert and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised GoAlert and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -203,7 +204,8 @@ symlinks it to `/tmp/.s.PGSQL.5432` before assembling `GOALERT_DB_URL`.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -323,10 +325,13 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `goalert` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `GoAlert` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Image tag. `"latest"` maps to a pinned Dockerfile build arg (`GOALERT_VERSION = v0.34.1`), matching upstream's own recommendation against bare `latest`/`nightly` in production. |
+| `application_version` | `latest` | Image tag. `"latest"` maps to a pinned Dockerfile build arg (`GOALERT_VERSION = v0.35.0`), matching upstream's own recommendation against bare `latest`/`nightly` in production. |
 | `admin_username` | `admin` | Username created by the `admin-bootstrap` init job. Genuinely forwarded through `goalert.tf` into `GoAlert_Common`. |
-| `admin_email` | `admin@techequity.cloud` | Email for the initial admin account. |
+| `admin_email` | `admin@example.com` | Email for the initial admin account. |
 | `public_url` | `""` | Left empty, auto-computes `https://<service>-<project-number>.<region>.run.app`. Used for OIDC/CSRF-referer validation and outgoing-notification links. |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 4 — Runtime & Scaling
 
@@ -366,8 +371,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_17` | Cloud SQL engine. GoAlert requires PostgreSQL. |
-| `db_name` | `goalert` | PostgreSQL database name. |
-| `db_user` | `goalert` | PostgreSQL application user. |
+| `db_name` | `goalert` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `goalert` | PostgreSQL application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `db_password_env_var_name` | `""` | **Leftover copy-paste default from a prior template.** Additive per Foundation semantics — injects an unused extra secret env var alongside the standard `DB_PASSWORD` that GoAlert's entrypoint actually reads. Harmless; clear to `""` if it bothers you. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
@@ -375,7 +380,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty for `GoAlert_Common`'s default 3-job chain (`db-init` → `db-migrate` → `admin-bootstrap`). A non-empty list replaces it entirely — you take over ordering and content. |
+| `initialization_jobs` | `[]` | Leave empty for `GoAlert_Common`'s default 3-job chain (`db-init` → `db-migrate` → `admin-bootstrap`). Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | GoAlert has no platform-scheduled recurring tasks by default. |
 
 ### Group 14 — Observability & Health
@@ -395,6 +400,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 ### Group 22 — VPC Service Controls & Audit Logging
 
 Standard `App_CloudRun` VPC-SC integration — see [App_CloudRun](App_CloudRun.md).
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `GOALERT_DATA_ENCRYPTION_KEY`: the keys and sensitive settings GoAlert keeps encrypted in its database (signing keys, credentials of its integrations). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { GOALERT_DATA_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 
@@ -419,6 +426,7 @@ running resources.
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` | CI/CD status. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 ---
 

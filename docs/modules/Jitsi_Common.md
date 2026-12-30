@@ -102,9 +102,9 @@ The module directory.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `public_url` | `string` | `""` | `PUBLIC_URL` for web and prosody — the URL browsers use. Not derived when empty. |
+| `public_url` | `string` | `""` | `PUBLIC_URL` for web and prosody — the URL browsers use. Empty: the site's own address. |
 | `xmpp_domain` | `string` | `"meet.jitsi"` | Root of the internal XMPP domain family. Not public DNS. |
-| `xmpp_server_host` | `string` | `""` | prosody's Service DNS name. Set by the wrapper (`<service-name>-prosody`); do not override. |
+| `xmpp_server_host` | `string` | `""` | prosody's Service DNS name. Set by the wrapper (`<service-name>-prosody.<namespace>.svc.cluster.local`, the full name); do not override. |
 | `jvb_port` | `number` | `10000` | UDP media port. |
 | `jvb_loadbalancer_ip` | `string` | `""` | Reserved external IP jvb advertises. Set by the wrapper from a `google_compute_address`. |
 | `enable_auth` | `bool` | `false` | Require authentication to create a room. |
@@ -132,7 +132,7 @@ The module directory.
 | Variable | Value | Purpose |
 |---|---|---|
 | `TZ` | `var.timezone` | Container timezone. |
-| `PUBLIC_URL` | `var.public_url` | Public URL written into the served config. |
+| `PUBLIC_URL` | `var.public_url`, or the site's own address if empty | Public URL written into the served config. |
 | `XMPP_DOMAIN` | `var.xmpp_domain` | Main XMPP virtual host. |
 | `XMPP_AUTH_DOMAIN` | `auth.<xmpp_domain>` | Authenticated users. |
 | `XMPP_GUEST_DOMAIN` | `guest.<xmpp_domain>` | Guests. |
@@ -213,7 +213,7 @@ module "jitsi_app" {
 
   project_id          = var.project_id
   resource_prefix     = module.deployment_id.tenant_resource_prefix
-  xmpp_server_host    = "${module.deployment_id.service_name}-prosody"
+  xmpp_server_host    = local.jitsi_xmpp_server_host
   jvb_loadbalancer_ip = google_compute_address.jvb.address
   jvb_port            = var.jvb_port
   public_url          = var.public_url

@@ -91,11 +91,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised OpenClaw and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised OpenClaw and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,16 +144,18 @@ a focused set of Google Cloud services:
 
 **Sensible defaults worth knowing up front:**
 
-- **No database, no Redis.** OpenClaw is a stateful Node.js gateway backed entirely by GCS
-  Fuse at `/data`. Cloud SQL and Redis are never provisioned.
+- **No database, no Redis.** OpenClaw keeps its files in two places: the agent workspace in a
+  bucket at `/data`, its own state on the shared disk. Cloud SQL and Redis are never provisioned.
 - **Custom container image is always built.** The module layers an `entrypoint.sh` onto the
   upstream `ghcr.io/openclaw/openclaw` image. The `BASE_IMAGE` build arg is pinned to
   `application_version`.
 - **GCS workspace at `/data` is always mounted.** A dedicated `<prefix>-storage` bucket is
-  always provisioned and mounted by the GCS Fuse CSI driver. Persistent agent state lives
-  here across pod restarts.
-- **`OPENCLAW_STATE_DIR` is on local disk.** npm staging and the XDG config home are
-  redirected to `/tmp/openclaw` to avoid GCS Fuse hard-link limitations during startup.
+  always provisioned and mounted by the GCS Fuse CSI driver. The agent's
+  workspace files live here.
+- **`OPENCLAW_STATE_DIR` is on the shared disk** (`<nfs_mount_path>/openclaw`). It holds
+  conversations, approved browsers, provider sign-ins and timed jobs. It cannot lie on the
+  bucket: GCS Fuse has no hard links and no atomic rename. With `enable_nfs = false` it lies in
+  the container and is lost at every restart.
 - **`min_instance_count = 1` by default.** Keeps the agent warm so webhook events from
   Telegram or Slack are not dropped during cold-start.
 - **Session affinity is `ClientIP`.** Ensures a user's WebSocket sessions are consistently
@@ -189,14 +191,12 @@ See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
 
 ### B. Cloud Storage — GCS Fuse workspace
 
-All durable agent state is stored in a dedicated Cloud Storage bucket and mounted into pods
-at `/data` by the GCS Fuse CSI driver. The workspace layout is:
+The agent's workspace files are stored in a dedicated Cloud Storage bucket and mounted into pods
+at `/data` by the GCS Fuse CSI driver. OpenClaw's own state is on the shared disk, not here. The workspace layout is:
 
 ```
 <prefix>-storage/
 ├── workspace/              ← agent workspace (/data/workspace)
-│   └── skill-library/      ← shared skills repo (when skills_repo_url is set)
-├── agents/main/agent/      ← agent state directory
 └── ...
 ```
 
@@ -233,14 +233,14 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 ### D. Networking & ingress
 
 By default the workload is exposed as a `LoadBalancer` service with a public external IP.
-Set `service_type = "ClusterIP"` for internal-only access (typically behind an OpenClaw
+Set `service_type = "ClusterIP"` and `enable_custom_domain = false` for internal-only access (typically behind an OpenClaw
 router service), or enable a custom domain via the Kubernetes Gateway API for direct
 external access on a stable hostname.
 
 - **Console:** Kubernetes Engine → Services & Ingress; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -263,6 +263,23 @@ uptime check and alert policies are available.
 
 ## 3. OpenClaw Application Behaviour
 
+### Letting a browser in
+
+The gateway token alone does not open the Control UI. OpenClaw also asks the owner to approve
+each new browser once. After the token is entered, the page shows a command such as
+`openclaw devices approve <id>`. Run it in a shell inside the running container:
+
+```bash
+kubectl exec -n "$NAMESPACE" deploy/<service-name> -- openclaw devices approve <id>
+```
+
+The waiting page connects by itself. The approval is kept on the shared disk, so it survives
+restarts and updates. `openclaw devices list` shows the approved browsers, and
+`openclaw devices remove <id>` takes one away. Older versions of this module switched the
+approval off; OpenClaw 2026.9 ignores that setting.
+
+### Start-up and settings
+
 - **No database setup job.** OpenClaw requires no Cloud SQL and no init job. The agent state
   lives entirely on GCS; the first pod startup creates the workspace directories automatically
   via `entrypoint.sh`.
@@ -270,11 +287,11 @@ uptime check and alert policies are available.
   in `$OPENCLAW_STATE_DIR`, ensuring the Terraform-managed environment variables (API keys,
   gateway token, channel settings) win over any stale values previously persisted on GCS.
 - **Skills repository sync (optional).** When `skills_repo_url` is set, `entrypoint.sh`
-  performs a shallow clone or update of the repository into `/data/workspace/skill-library`
+  performs a shallow clone or update of the repository into `$OPENCLAW_STATE_DIR/skill-library`
   on every pod startup. The sync is non-fatal — the gateway starts even if the clone fails.
   Inspect the sync on a running pod:
   ```bash
-  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls /data/workspace/skill-library
+  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- sh -c 'ls "$OPENCLAW_STATE_DIR/skill-library"'
   ```
 - **Health path.** Startup and liveness probes both target `GET /health` on port 8080. The
   startup probe allows up to ~3 minutes (36 × 5 s) for npm to stage the bundled plugin
@@ -334,7 +351,7 @@ specific to or notable for OpenClaw are listed; every other input is inherited f
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "2Gi" }` | CPU and memory limits. Minimum 2 vCPU / 2 GiB recommended for agent workloads. |
 | `min_instance_count` | `1` | Minimum pod replicas. Keep ≥ 1 so webhook events are not dropped during cold start. |
-| `max_instance_count` | `3` | Maximum pod replicas. OpenClaw is stateful — use 1 per tenant unless using sticky session routing. |
+| `max_instance_count` | `1` | Maximum pod replicas. With the shared disk (the default) OpenClaw always runs as one pod and this setting is not used. |
 | `container_port` | `8080` | Port the OpenClaw gateway listens on. Must match the `PORT` env var. |
 | `timeout_seconds` | `3600` | Request timeout. Agent sessions are long-running; 3600 s is the maximum. |
 | `enable_image_mirroring` | `true` | Mirror the built image to Artifact Registry before deployment. |
@@ -358,7 +375,7 @@ specific to or notable for OpenClaw are listed; every other input is inherited f
 | `service_type` | `LoadBalancer` | `ClusterIP` for internal-only; `LoadBalancer` for direct external access. |
 | `session_affinity` | `ClientIP` | Sticky routing for WebSocket session consistency across replicas. |
 | `termination_grace_period_seconds` | `60` | Grace period for active agent sessions to complete before pod termination. |
-| `network_tags` | `[]` | Node/pod network tags for firewall rules. |
+| `network_tags` | `[]` | Node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet Configuration
 
@@ -415,7 +432,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `false` | OpenClaw uses GCS Fuse for state. NFS is not required and disabled by default. |
+| `enable_nfs` | `true` | Keeps conversations, approved browsers, provider sign-ins and timed jobs on the shared disk. Without it they are lost at every restart. |
 | `nfs_mount_path` | `/mnt/nfs` | NFS mount path. Only used when `enable_nfs = true`. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
@@ -432,7 +449,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `skills_repo_url` | `""` | GitHub URL of a shared skills repository. Cloned into `/data/workspace/skill-library` on every pod startup. Leave empty to skip. |
+| `skills_repo_url` | `""` | GitHub URL of a shared skills repository. Cloned into `$OPENCLAW_STATE_DIR/skill-library` on every pod startup. Leave empty to skip. |
 | `skills_repo_ref` | `main` | Git ref (branch, tag, or SHA) to check out. |
 | `enable_telegram` | `false` | Provision a Telegram bot token secret and inject `TELEGRAM_BOT_TOKEN`. Requires `telegram_bot_token`. |
 | `telegram_bot_token` | `""` | Telegram bot token from @BotFather. Sensitive. |
@@ -446,9 +463,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron for automated workspace backup (UTC). |
-| `backup_retention_days` | `7` | Retention days; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Import a workspace backup on deploy. `backup_format` defaults to `tar`. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`. It archives the site's folder on the shared disk and copies the workspace bucket to `files/storage/` in the backups bucket: one copy that each run brings up to date, no archive. See [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (the newest three always stay). A site with only buckets has no archive, and the copy in `files/` is never pruned. |
+| `enable_backup_import` / `backup_source` / `backup_format` | restore options | Restore into a new site on deploy: the pod's first step copies the buckets back from `files/` of the backups bucket (and unpacks the archive named by `backup_file`, on a site with a shared disk). From the backups bucket only. |
 
 ### Group 19 — Custom Domain & Static IP
 
@@ -465,7 +482,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of OpenClaw. Requires `enable_custom_domain`. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled. Sensitive. |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -524,7 +544,7 @@ explore the running resources.
 | `anthropic_api_key` | Set on first deploy | Critical | Without a valid key the agent starts but all AI requests fail with 401 errors. |
 | `gateway_token` consistency | Auto-generated or set once | Critical | Rotating the token in Secret Manager without restarting pods causes all client requests to be rejected until pods are recycled. |
 | `quota_memory_requests` / `quota_memory_limits` | binary units | Critical | Bare integers are bytes and block all pod scheduling. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `telegram_bot_token` / `slack_bot_token` | set when integration enabled | High | Empty token causes all API calls to fail; messages are dropped. |
 | `telegram_webhook_secret` / `slack_signing_secret` | set when integration enabled | High | Empty value disables signature verification, allowing fake webhook injection. |
 | `min_instance_count` | `1` | High | `0` means webhook events from Telegram/Slack are dropped during cold start (typically 30–60 s for GKE pod init). |
@@ -533,7 +553,7 @@ explore the running resources.
 | `session_affinity` | `ClientIP` | High | Without stickiness, multi-replica deployments split WebSocket state across pods. |
 | `enable_iap` | enable for admin-facing | Medium | The gateway is otherwise publicly reachable. Telegram/Slack webhook endpoints cannot authenticate with Google identity — ensure they are not behind IAP. |
 | `stateful_pvc_enabled` | `false` | Medium | OpenClaw uses GCS. PVCs add unused local disk and can block rescheduling. |
-| `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance; an accidental bucket purge permanently loses agent state. |
+| `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance where the site has archives (shared disk). It does not protect the bucket copy: `files/` is never pruned, but it lives in the same deployment as the workspace bucket. |
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |
 | `enable_vpc_sc` without `organization_id` | set explicitly | Medium | VPC-SC is silently skipped, leaving credentials without perimeter protection. |
 

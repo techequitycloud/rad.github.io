@@ -93,13 +93,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenEMR's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenEMR
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenEMR's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to OpenEMR you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -219,7 +219,8 @@ database and user; the `nfs-init` job prepares the NFS `sites/` directory.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -237,10 +238,10 @@ general-purpose **Cloud Storage** bucket is also provisioned.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   # Inspect the nfs-init job execution logs:
-  gcloud run jobs executions list --job nfs-init --project "$PROJECT" --region "$REGION"
+  gcloud run jobs executions list --job <service-name>-nfs-init --project "$PROJECT" --region "$REGION"
   ```
 
 See [App_CloudRun](App_CloudRun.md) for the NFS mount, GCS Fuse, and CMEK.
@@ -254,6 +255,7 @@ multi-instance deployments, a shared session store is required to prevent sessio
 - **Console:** Memorystore → Redis (if using a managed Memorystore instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -308,33 +310,42 @@ Monitoring, with optional uptime checks and alert policies.
 
 ## 3. OpenEMR Application Behaviour
 
-- **Two initialization jobs run on every deploy.**
+- **Three jobs run at the first install**, and again when their settings change.
 
   | Job | Purpose | Image |
   |---|---|---|
   | `nfs-init` | Prepares the NFS `sites/` directory structure, sets ownership to UID 1000 (Apache), and optionally restores a backup when `backup_uri` is set | `google-cloud-cli:alpine` |
   | `db-init` | Creates the MySQL database and application user | `mysql:8.0-debian` |
+  | `openemr-install` | Installs OpenEMR, or upgrades its database to a new version | the OpenEMR image |
 
   Inspect the jobs and their executions:
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
-  gcloud run jobs executions list --job nfs-init --project "$PROJECT" --region "$REGION"
-  gcloud run jobs executions list --job db-init --project "$PROJECT" --region "$REGION"
+  gcloud run jobs executions list --job <service-name>-nfs-init --project "$PROJECT" --region "$REGION"
+  gcloud run jobs executions list --job <service-name>-db-init --project "$PROJECT" --region "$REGION"
   ```
 
-- **First-boot schema installation takes 5–20 minutes.** After the init jobs complete,
-  the service container runs `auto_configure.php` to install the OpenEMR database
-  schema and create the admin account. During this phase a temporary PHP built-in web
-  server serves HTTP 200 on the startup probe path, preventing the instance from being
-  killed while the installer runs.
+- **The first install takes several minutes.** The `openemr-install` job creates the tables and
+  the admin account before the service starts.
 
 - **Startup probe is TCP.** The Cloud Run startup probe defaults to TCP on port 80 to
   avoid false failures during the first-boot installation phase when Apache/PHP may not
   yet be serving HTTP responses.
 
-- **Version-aware upgrades.** On subsequent deployments the startup script compares
-  the image version against the NFS-stored version and runs the appropriate upgrade
-  scripts (`fsupgrade-N.sh`) automatically.
+- **Versions and upgrades.** `application_version` chooses the OpenEMR release. A new version
+  first runs the `openemr-install` job, which upgrades the database; only then does the new
+  version start to serve. The app refuses to start on a database that is newer than its code.
+  See *Upgrading from OpenEMR 7* below before moving a site from 7 to 8.
+
+- **Database password.** Every start writes the current credentials to `sqlconf.php`, so a
+  rotated password keeps working.
+
+- **Files in `sites/default`.** Files that OpenEMR ships there are updated with OpenEMR, except
+  the ones you changed. If you changed `config.php` or `statement.inc.php`, the start log asks
+  you to compare your copy with the new one.
+
+- **Visitor address.** The sign-in limits and the audit log use the address added by Google's
+  load balancer. An address that a visitor puts in the `X-Forwarded-For` header is not trusted.
 
 - **Admin login.** The initial administrator username is `admin`. The password is
   auto-generated and stored in Secret Manager — retrieve it with:
@@ -349,6 +360,24 @@ Monitoring, with optional uptime checks and alert policies.
   HIPAA-regulated deployments, enable `enable_iap` or `enable_cloud_armor` to restrict
   access, set `enable_audit_logging = true`, and raise `backup_retention_days` to at
   least 90.
+
+### Upgrading from OpenEMR 7
+
+The old module installed OpenEMR 7.0.4, whatever `application_version` said. The next update
+does not move such a site to OpenEMR 8: the update stops before anything changes, the site keeps
+running, and the log of the `openemr-install` job explains what to do.
+
+- **To stay on 7:** set `application_version = "7.0.4"`.
+- **To upgrade:**
+  1. Back up the database and the files (`sites/` on the shared disk). The upgrade changes the
+     database, and only a backup can undo it.
+  2. Check your own additions: custom modules, forms, and changed files in `sites/default`.
+  3. Set `application_version = "latest"` and `allow_openemr_8_upgrade = true`, and update.
+- **To go back:** restore the database and the files from the backup, then set
+  `application_version = "7.0.4"`.
+
+The old version still answers while the job upgrades the database, so do this when nobody is
+entering data.
 
 ---
 
@@ -380,7 +409,8 @@ specific to or notable for OpenEMR are listed; every other input is inherited fr
 | `application_name` | `openemr` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `OpenEMR` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `7.0.4` | OpenEMR image version tag; increment to deploy a new release. |
+| `application_version` | `latest` | OpenEMR release: `latest` (8.6.0), `7.0.4`, or an exact 8.x release. |
+| `allow_openemr_8_upgrade` | `false` | Allows an update to move a site from OpenEMR 7 to 8. Back up first. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -423,7 +453,8 @@ specific to or notable for OpenEMR are listed; every other input is inherited fr
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` | `false` | Restore from a backup on deploy. |
 | `backup_source` | `gcs` | Import source: `gcs` or `gdrive`. |
-| `backup_uri` | `""` | GCS URI (`gs://bucket/path`) or Google Drive file ID. When set, injected into `nfs-init` as `BACKUP_FILEID`. |
+| `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket; with `backup_source = "gdrive"` the file ID on Google Drive. An archive made by this module's backup job brings back the database and the files (set `backup_format = "auto"`). Read only when `enable_backup_import = true`. |
+| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with the **content** of its `sites` folder: the folder `default` must be at the top of the zip, not inside a folder `sites`, or OpenEMR does not start. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
 | `backup_format` | `sql` | Backup file format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, or `zip`. |
 
 ### Group 8 — CI/CD & Binary Authorization
@@ -437,7 +468,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -464,8 +495,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed — do not change. OpenEMR requires MySQL. |
-| `db_name` | `openemr` | Database name. Immutable after first deploy. |
-| `db_user` | `openemr` | Application user. Immutable after first deploy. |
+| `db_name` | `openemr` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `openemr` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names under which connection details are injected. |
@@ -481,7 +512,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | **TCP** on port 80, 12 failures × 10s | TCP startup probe. Avoids HTTP probe failures during the first-boot installation phase. |
+| `startup_probe` | **TCP** on port 80, 24 failures × 10s | TCP startup probe. Avoids HTTP probe failures during the first-boot installation phase. |
 | `liveness_probe` | HTTP `GET /interface/login/login.php`, 10 failures × 30s | Login page returns HTTP 200 only when the full stack is operational. |
 | `uptime_check_config` | disabled | Cloud Monitoring uptime check. Enable explicitly once the service is reachable. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -552,8 +583,8 @@ running resources.
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Critical | Must match the OpenEMR sites directory path. A mismatch means `nfs-init` prepares the wrong location and the container never finds a configured `sqlconf.php`. |
 | `execution_environment` | `gen2` | Critical | `gen1` does not support NFS mounts; the service fails to start. |
 | `database_type` | `MYSQL_8_0` | Critical | OpenEMR requires MySQL; PostgreSQL or `NONE` breaks the installer and all PHP database calls. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all patient data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job and can corrupt the NFS sites directory. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. |
 | `backup_schedule` | `0 2 * * *` | Critical | Disabling backups for an EHR containing PHI is a HIPAA compliance violation. |
 | `startup_probe` | TCP (default) | High | An HTTP probe fails during the first-boot installation phase when Apache has not yet started fully, causing Cloud Run to restart the container before setup completes. |
 | `enable_redis` | `true` | High | Multiple instances with isolated PHP session stores cause session loss and login failures for clinical users. |

@@ -91,13 +91,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Logto and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Logto and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -150,11 +149,10 @@ Google Cloud services:
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
   application layer; a plan-time guard rejects any non-PostgreSQL `database_type`.
-- **Logto core is published on port 3001; the admin console (3002) is not.** A single
-  GKE Service publishes one port, so only the core API / OIDC endpoint (3001) is
-  reachable. The admin console — where the first admin account and applications are
-  registered — runs on 3002 and needs a separate route (e.g. `kubectl port-forward`)
-  for first-run setup (see §3).
+- **The site is public, the admin console is private.** The Service publishes the site
+  (port 3001), which signs your users in. The console, where the first person who opens
+  it becomes the administrator, is on port 3002 and is reached with `kubectl
+  port-forward` only (see §3).
 - **There is no application secret to protect.** Logto generates its OIDC signing keys
   on first boot and stores them **in the database**. Nothing in Secret Manager needs to
   be guarded or rotated except the foundation-managed DB password. Protecting Logto's
@@ -215,7 +213,8 @@ per-tenant RLS roles).
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database (`logto`), user (`logto`), and the Secret Manager secret
@@ -264,11 +263,15 @@ the external URL once the LoadBalancer IP / domain is assigned.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
 See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
+
+**Addresses in the audit log.** With `enable_custom_domain = false` (the plain load balancer) Logto's audit log can show an
+address the visitor invented: Logto takes it from the header `X-Forwarded-For`. Logto has no limit per address, so nothing can be
+got round with it, but do not rely on these addresses there. Behind the application load balancer (the default) this was not tested.
 
 ### F. Cloud Logging & Monitoring
 
@@ -302,14 +305,20 @@ problems.
   previously issued tokens and registered clients.
 - **No application secret to rotate.** There is no encryption key or JWT secret in
   Secret Manager — only the foundation-managed DB password.
-- **Admin console (3002) is not published.** The Service exposes only the core (3001).
-  Reach the admin console to create the first administrator and register applications
-  via a port-forward:
+- **Opening the admin console.** It is not published. Forward its port and open it:
   ```bash
   kubectl port-forward -n "$NAMESPACE" deploy/<service-name> 3002:3002
   # then open http://localhost:3002
   ```
-  `ADMIN_ENDPOINT` defaults to the same host as `ENDPOINT` for URL consistency.
+  On a new site, do it straight away: the first person who opens the console creates the
+  administrator account. Then register your applications there. Everyone who may forward
+  ports in the namespace can open it.
+  - Port 3002 on your computer must be free: the console answers at
+    `http://localhost:3002` only. Leave `ADMIN_ENDPOINT` alone, it is that address.
+  - The public address never answers for the console, whatever name a request carries.
+    Sites deployed before this change served the console on the public address too, where
+    any visitor could create the administrator. After the update, open the console and
+    check the list of administrators.
 - **`ENDPOINT` must match the browser-facing host.** Logto builds its OIDC issuer and
   redirect URLs from `ENDPOINT`; the entrypoint sets it from `GKE_SERVICE_URL`. Update
   it to the external LoadBalancer or custom-domain URL via `environment_variables` once
@@ -323,6 +332,9 @@ problems.
   kubectl port-forward -n "$NAMESPACE" deploy/<service-name> 3001:3001 &
   curl -s http://localhost:3001/oidc/.well-known/openid-configuration
   ```
+- **After a restore into a new site.** Logto uses one database account per tenant, and accounts are not in a
+  backup. The `db-init` job makes them again for the new site, with passwords of their own, and leaves the old
+  site's accounts alone. Its log then says "The database accounts of the tenants were set up for this site."
 - **Inspect init-job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -357,7 +369,7 @@ specific to or notable for Logto are listed; every other input is inherited from
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `logto` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Logto image tag (`svhd/logto:<tag>`); pin to a specific release (e.g. `1.33`) in production. |
+| `application_version` | `latest` | Logto release to run, as an exact tag of its image. `latest` means the tested release `1.47.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -437,6 +449,9 @@ specific to or notable for Logto are listed; every other input is inherited from
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ---
 
 ## 5. Outputs
@@ -491,7 +506,7 @@ and explore the running resources.
 | `enable_iap` | `false` for a public IdP | High | IAP blocks all unauthenticated requests, including the OIDC/login flows Logto exists to serve. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | High | Below ~2 GiB Logto is prone to OOM under load. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, sequential requests from one client can hit different pods mid-flow. |
-| Admin console access (3002) | `kubectl port-forward` for setup | High | The first-admin/setup UI is on 3002, unreachable via the LoadBalancer — first-run setup stalls without a port-forward. |
+| Admin console (3002) | `kubectl port-forward`, never published | Critical | The first person who opens the console of a new site becomes the administrator. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for the loopback PostgreSQL path on GKE. |
 | `enable_redis` | `false` | Low | Logto does not use Redis; enabling it wires an unused dependency. |

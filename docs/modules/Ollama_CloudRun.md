@@ -83,12 +83,10 @@ project — far better than running it continuously.
   Restoring is admitted like creating a new project: your purchased credit balance must still clear
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Ollama and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+- **There is no nightly backup by default.** `backup_schedule` is empty. With a schedule, the models
+  are copied to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project. Models can be downloaded again; if you made your own, copy them out before you delete.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -104,8 +102,8 @@ need it.**
 - **Most of the running cost is usually the database and any shared file/cache VM.** They stop only
   when nothing else in the project uses them, so deleting Ollama while something else shares the
   project saves only this app's own compute part.
-- **Keep your data first.** Nightly backups go to a bucket inside the deployment and are deleted
-  with it, so copy the latest backup out before deleting if you want to keep it.
+- **Keep your data first.** There is no nightly backup by default: copy models you made yourself out
+  of the models bucket before deleting. Models from a public library can be downloaded again.
 
 ### Lab sessions and Managed Environments
 
@@ -186,6 +184,12 @@ Ollama model weights are stored in a dedicated GCS bucket (named
 `<resource_prefix>-models`) and mounted into the container via **GCS Fuse** at `/mnt/gcs`.
 The environment variable `OLLAMA_MODELS` is set to `/mnt/gcs/ollama/models` so Ollama
 discovers and caches models there.
+
+**One Ollama per tenant.** The name of the models bucket holds the tenant but not the application's name. A second
+Ollama for the same tenant, on Cloud Run or on GKE, is refused with `RAD_NAME_IN_USE`, and another
+`application_name` does not help: give the second one another `tenant_id`. This applies to a restore into a new site
+as well. Restore under another `tenant_id`, or copy the backup out of the backups bucket, remove the old site and
+install it again.
 
 - **Console:** Cloud Storage → Buckets → select the models bucket to browse downloaded model
   files.
@@ -322,7 +326,7 @@ specific to or notable for Ollama are listed; every other input is inherited fro
 | `timeout_seconds` | `3600` | Maximum request duration. Large model inference can be slow; 3600 s is the Cloud Run maximum. |
 | `container_protocol` | `http1` | HTTP protocol version. |
 | `traffic_split` | `[]` | Traffic allocation across revisions for canary deployments. All entries must sum to 100. |
-| `enable_image_mirroring` | `true` | Mirror `ollama/ollama` to Artifact Registry to avoid Docker Hub rate limits. |
+| `enable_image_mirroring` | `true` | Mirror `ollama/ollama` to Artifact Registry to avoid Docker Hub rate limits. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 
 ### Group 5 — Access & Networking
 
@@ -347,8 +351,14 @@ specific to or notable for Ollama are listed; every other input is inherited fro
 
 ### Group 7 — Backup & Maintenance
 
-Not applicable for Ollama — model weights are stored durably in GCS. These variables are
-present for interface compatibility only. See [App_CloudRun](App_CloudRun.md).
+Rarely needed for Ollama — model weights are stored durably in GCS and can be pulled again.
+There is no database, so the foundation creates the job `SERVICE-files-export`, which copies
+the models bucket into `files/models/` of the backups bucket. `backup_schedule` is `""` here, so
+nothing starts it; a schedule stores every model twice. `enable_backup_import` copies the
+models bucket back from `files/models/` of the backups bucket, into a **new** site whose bucket
+holds no files; on a running site with models in the bucket, or without such a copy, the job
+`SERVICE-files-import` stops with an error and changes nothing. See *A site that has only
+buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.*
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -361,7 +371,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty and set `default_model` to use the auto-generated model-pull job. Provide a non-empty list to replace it entirely. |
+| `initialization_jobs` | `[]` | Leave empty and set `default_model` to use the auto-generated model-pull job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Recurring Cloud Run Jobs triggered by Cloud Scheduler. |
 
 ### Group 11 — Storage & Filesystem
@@ -447,7 +457,7 @@ resources.
 | `environment_variables.OLLAMA_KEEP_ALIVE` | `24h` (injected automatically) | Medium | Ollama's own default (`5m`) evicts models from memory, causing 30–60 s reload delays. The module injects `24h` automatically. |
 | `environment_variables.OLLAMA_ORIGINS` | restrict for browser use | Medium | Ollama's default CORS policy accepts any origin. Restrict to specific UI origins when exposed through a load balancer. |
 | `gcs_volumes` mount options | include `implicit-dirs` | Medium | Without `implicit-dirs`, GCS Fuse directory listings fail and Ollama cannot discover cached models. |
-| `enable_image_mirroring` | `true` | Medium | Disabling pulls from Docker Hub, which is rate-limited. Keep `true` in production. |
+| `enable_image_mirroring` | `true` | Medium | Disabling pulls from Docker Hub, which is rate-limited. Keep `true` in production. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 
 ---
 

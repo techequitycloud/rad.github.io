@@ -78,11 +78,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Homepage and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Homepage and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -138,9 +138,9 @@ cache** — its entire state is a directory of YAML files:
   deployed directly. `enable_image_mirroring = true` still copies it into
   Artifact Registry (avoids GHCR rate limits), but that is a mirror, not a
   build.
-- **Port 3000, health path `/api/healthcheck`.** Confirmed via a live
-  deployment: `GET /api/healthcheck` returns an unauthenticated `200 "up"`
-  once the app is ready (backed by the image's own `HEALTHCHECK` directive).
+- **Port 3000, health path `/robots.txt`.** `/api/healthcheck` also answers
+  `200 "up"`, but it refuses the check as soon as `homepage_allowed_hosts`
+  names your own hosts.
 - **No database, no Redis — architecturally unusual for this catalogue.**
   Almost every other application module wires a Cloud SQL instance and/or
   Redis through the foundation; Homepage needs neither. This also means it
@@ -243,7 +243,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~homepage"
   configuring `docker.yaml`/label-based discovery if you connect it to a
   Docker/Kubernetes API.
 - **Health path.** Startup and liveness probes both target
-  `GET /api/healthcheck` — an unauthenticated `200 "up"`, confirmed live.
+  `GET /robots.txt`, which answers 200 whatever `homepage_allowed_hosts` says.
 - **Inspect job execution (should show nothing, by design):**
   ```bash
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
@@ -296,6 +296,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `container_port` | `3000` | Homepage's Next.js standalone server port. |
 | `cpu_limit` / `memory_limit` | `1000m` / `512Mi` | Lightweight — the gen2 512Mi floor is plenty. |
 | `min_instance_count` / `max_instance_count` | `0` / `3` | Both directions are genuinely safe here — see §1; a rare case in this catalogue where the wide default is intentional, not a placeholder. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `enable_image_mirroring` | `true` | Mirrors the prebuilt image into Artifact Registry (avoids GHCR rate limits) — not a build. |
 | `container_protocol` | `http1` | Plain HTTP/1.1; no gRPC/h2c requirement. |
 | `enable_cloudsql_volume` | `false` | Homepage has no Cloud SQL — keep `false`. |
@@ -323,7 +324,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/api/healthcheck` | Unauthenticated `200 "up"` — an accurate default matching the image's own `HEALTHCHECK` directive, forwarded unchanged from `Homepage_Common`. |
+| `startup_probe` / `liveness_probe` | HTTP `/robots.txt` | Uses `/robots.txt`, the one path that answers 200 whatever `homepage_allowed_hosts` says (`/api/healthcheck` then refuses the check). |
 
 ---
 
@@ -349,7 +350,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|---|
 | `gcs_volumes` / storage at `/app/config` | Leave the automatic `storage` mount in place | **Critical** | Removing or misconfiguring this volume loses every YAML config file on the next cold start — Homepage has no other source of truth. |
 | `HOMEPAGE_ALLOWED_HOSTS` | Leave `*` unless you know the final hostname, then tighten it | Medium | A too-narrow value 400s every API-backed widget (page shell still loads) if the actual request hostname doesn't match; treating it as a real auth boundary is a false sense of security either way. |
-| Probe path | Leave at `/api/healthcheck` | High | An authenticated or nonexistent probe path would leave the revision permanently unhealthy even though the app booted fine. |
+| Probe path | Leave at `/robots.txt` | High | An authenticated or nonexistent probe path would leave the revision permanently unhealthy even though the app booted fine. |
 | `enable_redis` | Leave the hardcoded `false` alone (do not attempt to force it via `environment_variables`) | Low | Homepage has nothing to cache; enabling Redis wastes a Memorystore/NFS-Redis dependency for no benefit. |
 | Assumed GCS FUSE mount UID/GID | Don't rely on the configured `uid=1000,gid=1000` being literal on Cloud Run | Low | Cloud Run's own gcsfuse integration silently uses `uid=2000,gid=2000` instead — harmless in practice, but a red herring if you're debugging a permissions issue by reading the Terraform instead of the actual mount log line. |
 

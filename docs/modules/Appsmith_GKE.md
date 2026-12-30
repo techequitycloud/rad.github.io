@@ -10,7 +10,7 @@ description: "Configuration reference for deploying Appsmith on GKE Autopilot wi
 Appsmith is an open-source low-code platform for building internal tools, admin
 panels, and dashboards — a self-hosted alternative to Retool. The Community
 Edition ships as a single "fat" container that bundles an embedded MongoDB,
-Redis, the Java backend, and the React client behind nginx, persisting all
+Redis, the Java backend, and the React client behind Caddy, persisting all
 application state under `/appsmith-stacks`. This module deploys Appsmith on
 **GKE Autopilot** on top of the [App_GKE](App_GKE.md) foundation, which
 provisions and manages the shared Google Cloud and Kubernetes infrastructure.
@@ -89,11 +89,11 @@ need — far better than running Appsmith continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything Appsmith writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -137,8 +137,8 @@ Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | Single-container StatefulSet pod on port 80, 2 vCPU / 2Gi by default |
 | Persistent state | PersistentVolumeClaim (`stateful_pvc_enabled`) | 20Gi PVC mounted at `/appsmith-stacks`, backing the embedded MongoDB, Redis, uploads, and config |
-| Container image | Docker Hub (prebuilt) | `appsmith/appsmith-ce`, mirrored into Artifact Registry by default |
-| Secrets | Secret Manager | Auto-generated `APPSMITH_ENCRYPTION_PASSWORD`, `APPSMITH_ENCRYPTION_SALT`, `APPSMITH_SUPERVISOR_PASSWORD` |
+| Container image | Cloud Build + Artifact Registry | Thin custom build on top of the official `appsmith/appsmith-ce` |
+| Secrets | Secret Manager | Auto-generated `APPSMITH_ENCRYPTION_PASSWORD`, `APPSMITH_ENCRYPTION_SALT`, `APPSMITH_SUPERVISOR_PASSWORD`, and the password of the first administrator |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; custom domain with Google-managed certificate enabled by default |
 
 **Sensible defaults worth knowing up front:**
@@ -160,11 +160,15 @@ Cloud services:
   embedded MongoDB instances — there is no clustering. `max_instance_count` is
   not blocked above 1 at plan time (only `min ≤ max` is enforced), so raising
   it is a real footgun.
-- **The fat image is pulled prebuilt from Docker Hub.** `container_image_source`
-  defaults to `"prebuilt"` (`appsmith/appsmith-ce`), correctly forwarded to the
-  App_GKE foundation — there is no Dockerfile or custom build for this module.
-  `enable_image_mirroring = true` copies the image into Artifact Registry to
-  avoid Docker Hub rate limits.
+- **The image is a thin build on top of the official one.** `container_image_source`
+  defaults to `"custom"`: Cloud Build adds an entrypoint to `appsmith/appsmith-ce`
+  that creates the administrator before a new site is open. With `"prebuilt"` the
+  official image runs unchanged, and the first visitor of a new site becomes its
+  administrator. A deployment that already stores `prebuilt` keeps the official image.
+- **The administrator exists before the site is open.** A new site starts with the
+  administrator `admin_email` and a generated password in Secret Manager (output
+  `admin_password_secret`). A site that was set up earlier keeps its accounts; for
+  it, that secret is not used.
 - **Three secrets are auto-generated and required for data continuity.**
   `APPSMITH_ENCRYPTION_PASSWORD` / `APPSMITH_ENCRYPTION_SALT` secure the
   AES-256 encryption of datasource credentials and Git SSH keys at rest —
@@ -204,10 +208,9 @@ backend), so allow several minutes before it reports Ready.
   shows the external IP.
 - **CLI:**
   ```bash
-  kubectl get statefulset,pods,svc -n "$NAMESPACE" --selector="app.kubernetes.io/name~appsmith" 2>/dev/null || \
-    kubectl get statefulset,pods,svc -n "$NAMESPACE"
+  kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the StatefulSet vs
@@ -226,20 +229,20 @@ but is **not** shared across replicas.
 - **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
-  kubectl describe pvc -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pvc -n "$NAMESPACE" -l app=<application-name>
   kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- du -sh /appsmith-stacks
   ```
 
 See [App_GKE](App_GKE.md) Group 7 for StorageClass selection (SSD `standard-rwo`
-by default; override to HDD `standard` if regional SSD quota is tight).
+by default; override to HDD `rad-hdd-rwo` if regional SSD quota is tight).
 
 ### C. Container image & Artifact Registry
 
-The deployed image is the official `appsmith/appsmith-ce` fat image from
-Docker Hub — no Dockerfile or Cloud Build step builds it. With
-`enable_image_mirroring = true` (default) it is copied into Artifact Registry
-first so the cluster pulls from Google's network rather than Docker Hub
-directly.
+The deployed image is a thin build `FROM appsmith/appsmith-ce`, made by Cloud
+Build and stored in Artifact Registry. It adds only the entrypoint that creates
+the first administrator. With `container_image_source = "prebuilt"` the official
+image is used instead, copied into Artifact Registry first when
+`enable_image_mirroring = true` (default).
 
 - **Console:** Artifact Registry → Repositories.
 - **CLI:**
@@ -254,7 +257,9 @@ Three Appsmith secrets are generated automatically and stored in Secret
 Manager: `APPSMITH_ENCRYPTION_PASSWORD`, `APPSMITH_ENCRYPTION_SALT` (both
 secure at-rest encryption of datasource credentials and Git SSH keys), and
 `APPSMITH_SUPERVISOR_PASSWORD` (gates the container's internal supervisor
-panel). On GKE, secrets are projected into the pod via the Secret Store CSI
+panel). A fourth secret, named by the output `admin_password_secret`, holds the
+first administrator's password; it is read only while the site has no
+administrator. On GKE, secrets are projected into the pod via the Secret Store CSI
 driver.
 
 - **Console:** Security → Secret Manager.
@@ -276,7 +281,7 @@ hostname to `application_domains` to provision a Google-managed certificate.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -304,6 +309,13 @@ Monitoring. Optional uptime checks and alert policies are available
   embedded MongoDB and Redis, and creates the initial application data on
   first start. `initialization_jobs` defaults to `[]`; only caller-supplied
   jobs are honoured.
+- **First sign-in.** Sign in with `admin_email` and the password from the secret
+  named by the output `admin_password_secret`, then change the password. A
+  password changed in Appsmith is not written back to Secret Manager.
+- **The site stays closed until there is an administrator.** At each start,
+  `/api/*` answers `503` until the server confirms that an administrator exists;
+  on a new site the entrypoint creates one first. The health check is under
+  `/api/` too, so the pod is not Ready before that.
 - **Persistent state lives entirely on the PVC.** `/appsmith-stacks` holds the
   Mongo data directory, Redis dump, uploaded/plugin assets, and Git-connected
   app data. Losing the PVC loses everything — there is no separate database to
@@ -351,18 +363,19 @@ behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `appsmith` | Base name for the Kubernetes workload, Artifact Registry repository, and Secret Manager secrets. |
-| `application_version` | `latest` | Tag applied to the pulled `appsmith/appsmith-ce` image; since the image is prebuilt (not a custom Dockerfile build), `latest` resolves directly to Docker Hub's `latest` tag — no version-pin ARG trap applies here. |
+| `application_version` | `latest` | Tag of the `appsmith/appsmith-ce` base image, passed to the build as `APPSMITH_VERSION`; `latest` is Docker Hub's `latest` tag. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no user. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | Pulls the official `appsmith/appsmith-ce` fat image from Docker Hub. Correctly forwarded to the App_GKE foundation. |
-| `container_port` | `80` | Appsmith CE serves on port 80 via its internal nginx. |
+| `container_image_source` | `custom` | `custom` builds a thin image on top of `appsmith/appsmith-ce` that creates the administrator before a new site is open. `prebuilt` runs the official image unchanged, without the automatic administrator. |
+| `container_port` | `80` | Appsmith CE serves on port 80 via its internal Caddy. |
 | `container_resources` | `cpu_limit=2000m`, `memory_limit=2Gi` | The fat image bundles MongoDB, Redis, and a Java backend in one container, so 2Gi+ is recommended. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | **Keep both at 1.** The embedded MongoDB and per-pod PVC are not multi-replica safe; `max_instance_count` is not blocked above 1 at plan time. |
 | `enable_cloudsql_volume` | `false` | Always false — Appsmith CE has no external Cloud SQL database. |
-| `enable_image_mirroring` | `true` | Mirrors the Docker Hub image into Artifact Registry before deployment. |
+| `enable_image_mirroring` | `true` | Mirrors the Docker Hub image into Artifact Registry before deployment (used with `prebuilt`). |
 
 ### Group 6 — GKE Backend & Cluster
 
@@ -394,7 +407,7 @@ behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Provisions the per-pod PVC that backs `/appsmith-stacks` (embedded Mongo, Redis, uploads, config). Auto-selects `StatefulSet`. |
 | `stateful_pvc_size` | `20Gi` | Size of the PVC. Raise for larger datasource/app libraries. |
 | `stateful_pvc_mount_path` | `/appsmith-stacks` | Where all Appsmith state is persisted. |
-| `stateful_pvc_storage_class` | `""` → cluster default (SSD `standard-rwo`) | Override to `standard` (HDD) if regional SSD quota is constrained. |
+| `stateful_pvc_storage_class` | `""` → cluster default (SSD `standard-rwo`) | Override to `rad-hdd-rwo` (HDD) if regional SSD quota is constrained. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -411,6 +424,8 @@ behaviour and defaults.
 | `enable_redis` | `false` | Leave off — Appsmith CE bundles its own Redis internally and does not read the generic `REDIS_HOST`/`REDIS_URL` env vars this would inject. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `APPSMITH_ENCRYPTION_PASSWORD`: the credentials of the datasources and the Git keys saved in Appsmith (together with APPSMITH_ENCRYPTION_SALT); `APPSMITH_ENCRYPTION_SALT`: the credentials of the datasources and the Git keys saved in Appsmith (together with APPSMITH_ENCRYPTION_PASSWORD). They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { APPSMITH_ENCRYPTION_PASSWORD = "...", APPSMITH_ENCRYPTION_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -441,6 +456,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -468,11 +484,13 @@ to locate and explore the running resources.
 | `APPSMITH_ENCRYPTION_PASSWORD` / `APPSMITH_ENCRYPTION_SALT` (auto-generated) | Never change after first boot | Critical | Rotating either independently of a full data reset makes previously-encrypted datasource credentials and Git SSH keys permanently unreadable. |
 | `database_type` | `NONE` | Critical | Appsmith CE has no external database integration; setting a Cloud SQL engine provisions an unused instance and does nothing for the app. |
 | `enable_cloudsql_volume` | `false` | High | Blocked at plan time when `database_type = "NONE"` — there is no Cloud SQL instance to proxy to. |
+| `container_image_source` | `custom` | High | With `prebuilt`, the first visitor of a new site becomes its administrator. |
+| First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Appsmith. |
 | `enable_redis` | `false` | Medium | Appsmith CE bundles Redis internally and does not read the generic `REDIS_HOST`/`REDIS_URL` env vars this injects — turning it on adds inert environment variables and, if misread as a real dependency, false confidence in an external cache that isn't used. |
 | `stateful_pvc_size` | `20Gi` (raise as needed) | Medium | Undersizing forces manual PVC expansion later; the embedded Mongo and uploaded assets share this one volume. |
 | `startup_probe_config` timing | `initial_delay_seconds=120`, `failure_threshold=40` | Medium | The fat container (Mongo + Redis + Java) boots slowly; a shorter window can flag a healthy-but-still-booting pod as failed and trigger a restart loop. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any configured custom domain. |
-| `stateful_pvc_storage_class` | `""` (SSD) or `standard` (HDD) | Low–Medium | SSD (`standard-rwo`) draws the tighter regional `SSD_TOTAL_GB` quota; override to HDD `standard` on quota-constrained projects — a single-pod app has no IOPS requirement that demands SSD. |
+| `stateful_pvc_storage_class` | `""` (SSD) or `rad-hdd-rwo` (HDD) | Low–Medium | SSD (`standard-rwo`) draws the tighter regional `SSD_TOTAL_GB` quota; override to HDD `rad-hdd-rwo` on quota-constrained projects — a single-pod app has no IOPS requirement that demands SSD. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

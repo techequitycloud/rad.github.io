@@ -97,13 +97,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Loki and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Loki and want to keep
+  that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -171,10 +170,10 @@ set of Google Cloud services:
   GCS, not local disk, so a per-pod block PVC is not required for correctness (a
   `StatefulSet` option exists via `stateful_pvc_enabled` for local index-cache
   durability, but is not the default).
-- **`service_type = "LoadBalancer"`** exposes Loki externally by default, so
-  log-shipping clients outside the cluster (or even outside the project) can reach
-  it. Set `reserve_static_ip = true` (the default) for a stable address across
-  redeploys.
+- **`service_type = "LoadBalancer"`** gives Loki an internal address by default, so
+  log-shipping clients outside the cluster but in the same VPC can reach it. The internet
+  cannot. Loki has no authentication, so a public LoadBalancer is refused at plan time;
+  for access from outside, use a Gateway with IAP.
 - **Config-file driven, not env-var driven.** Loki's storage/schema settings live
   entirely in a config file baked into the image; only the GCS bucket name is
   templated in at pod start via the `LOKI_GCS_BUCKET` environment variable.
@@ -367,7 +366,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | External exposure is the default — required for log-shipping clients outside the cluster. |
+| `service_type` | `LoadBalancer` | Internal to the VPC with the default `service_annotations`. Needed by log-shipping clients outside the cluster. |
 | `workload_type` | `Deployment` | Sufficient since Loki's durable state is GCS, not local disk. |
 | `session_affinity` | `None` | No pod stickiness needed at the single-replica default scale. |
 
@@ -405,7 +404,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `reserve_static_ip` | `true` | Keeps the LoadBalancer address stable across redeploys — recommended when external clients hard-code the Loki push endpoint. |
+| `reserve_static_ip` | `false` | Reserves a static **external** IP. It cannot be used for the default internal address. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -469,11 +468,10 @@ running resources.
 |---|---|---|---|
 | `max_instance_count` | Leave at default (effectively pinned to `1`) | Critical | Even though `Loki_Common` overrides this to `1` in the config it passes to the Foundation, don't rely on scaling Loki horizontally in this deployment shape — the in-memory ring and singleton compactor are not designed for concurrent replicas. |
 | `container_port` | `3100` (do not change without also editing the config template) | Critical | Loki's `server.http_listen_port` is baked into the config file, not read from `container_port` at runtime — mismatching them breaks routing between the Kubernetes Service and the pod. |
-| `service_type` | `LoadBalancer` for external log-shipping | High | Setting `ClusterIP` makes Loki reachable only from inside the cluster, blocking Promtail/Alloy agents running elsewhere. |
-| Access control | None by default (`auth_enabled: false`) | High | Loki's HTTP API (push and query) has no built-in authentication. Anyone who can reach the external IP can push or query logs. Front it with Cloud Armor, IAP, or a reverse-proxy auth layer if this matters for your deployment. |
+| `service_type` | `LoadBalancer` (internal) for log shipping from outside the cluster | High | Setting `ClusterIP` makes Loki reachable only from inside the cluster, blocking Promtail/Alloy agents running elsewhere. |
+| Access control | None by default (`auth_enabled: false`) | High | Loki's HTTP API (push and query) has no built-in authentication. Anyone in the VPC who can reach the internal address can push or query logs. For access from outside, use a Gateway with IAP. |
 | `application_version` | Pin an explicit tag (e.g. `3.6.12`) for production | Medium | `"latest"` silently resolves to whatever tag `Loki_Common`'s Dockerfile currently pins, which changes only when the module source changes. |
 | `container_resources.memory_limit` | Raise above `512Mi` for high-cardinality labels or heavy query load | Medium | Loki's query engine and in-memory index cache can OOM under load with the conservative default. |
-| `reserve_static_ip` | `true` | Medium | With `false`, the external IP can change on redeploy and (per the fleet-wide GKE finding documented for other modules) `GKE_SERVICE_URL`-style self-referencing values can fall back to an unreachable internal DNS name if computed before the ephemeral LoadBalancer IP is known. |
 | `database_type` | Leave at `NONE` | Low | Setting anything else has no effect — `Loki_Common` never wires a database connection into Loki's config regardless. |
 
 ---

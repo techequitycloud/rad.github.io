@@ -22,6 +22,15 @@ Authorization, VPC Service Controls, backups, and the deployment lifecycle —
 refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than
 repeating them here.
 
+> **With the default settings, Maybe Finance syncs accounts and recalculates balances only while somebody uses
+> the site.** Cloud Run gives the container CPU only while it answers a request, and stops it when nobody
+> visits. Its Sidekiq worker (account sync, balance calculation, imports) runs inside the web container and
+> stands still in between. To keep them running, set both `min_instance_count = 1` and `cpu_always_allocated =
+> true`. Then one instance runs and is billed all the time: about $116 a month for 2 CPUs and 4 GiB (list
+> price, calculated, not taken from a bill). This follows from how Cloud Run bills and from where the worker
+> runs in this module; it was measured on Zammad on 25 December 2026 (a job due every 30 seconds had not run
+> for 11 minutes), not on this app.
+
 ---
 
 ## What MaybeFinance costs on RAD, and how that compares
@@ -92,13 +101,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised MaybeFinance and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised MaybeFinance and want
+  to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -192,8 +200,8 @@ services:
   runtime entrypoint never runs migrations.
 - **`container_image_source = "custom"`.** Cloud Build builds a thin wrapper
   image `FROM ghcr.io/maybe-finance/maybe:<version>`. `application_version`
-  defaults to `"stable"`; a `"latest"` request is mapped to the pinned
-  `stable` channel via the app-specific `MAYBE_VERSION` build ARG (the
+  defaults to `"0.6.0"`; a `"latest"` request is mapped to the exact
+  release `0.6.0` via the app-specific `MAYBE_VERSION` build ARG (the
   Foundation's generic `APP_VERSION` build arg is intentionally not used).
 
 ---
@@ -242,7 +250,8 @@ without superuser access), and pre-creates the `pgcrypto` extension;
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -259,17 +268,17 @@ the injected `REDIS_HOST` resolves to the shared NFS server's IP (the NFS VM
 co-hosts Redis in this repo's platform convention), which is why `enable_nfs`
 must stay `true` unless an explicit `redis_host` is supplied.
 
-> **Sidekiq needs Redis 6.2 or newer, and the NFS-hosted Redis is 6.0.** The shared Redis on the
-> NFS VM runs 6.0.16, and Sidekiq 7 refuses to start against it. The web UI still serves (the
-> entrypoint backgrounds Sidekiq), so the deployment looks healthy while no background job runs.
-> Point `redis_host` at a Redis 6.2+ instance — for example Memorystore, via `create_redis = true`
-> in Services_GCP, which provisions Redis 7.2.
+> **Background jobs need Redis 6.2 or newer.** The shared Redis on the NFS VM is version 7.0 once
+> `Services_GCP` has been updated. A tenant whose `Services_GCP` has not been updated still runs
+> 6.0.16: Sidekiq 7 refuses to start against it, the web UI keeps serving, and no background job
+> runs. Update `Services_GCP` first, or point `redis_host` at another Redis 6.2+ instance.
 
 - **Console:** Filestore → Instances; Compute Engine → VM instances (the NFS
   VM, if it also runs Redis).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -354,11 +363,11 @@ checks and alert policies.
   in its job spec, so it reuses the image and toolchain built for the app),
   depends on `db-init` completing first, and retries up to 3 times
   (`max_retries = 3`, `timeout_seconds = 1200`, `memory_limit = 2Gi`).
-- **First-run admin registration, not an auto-created secret.**
-  `SELF_HOSTED = "true"` enables Maybe's self-host UI, which lets the first
-  visitor register the initial admin account through the web UI — there is
-  no auto-generated admin password secret to retrieve.
-  {/* TODO: verify whether a first-run invite/registration lock exists after the first admin is created */}
+- **The administrator is created before the site is public.** On a new site a job creates the
+  administrator `admin_email` with a generated password (Secret Manager, output
+  `admin_password_secret`) and turns on "require invite code", so nobody can register without an
+  invitation. The site does not start while it has no users. A site that already has users is not
+  changed: look at its user list, and at the invite setting under **Settings → Self hosting**.
 - **`SECRET_KEY_BASE` is immutable in practice.** It is generated once by
   `MaybeFinance_Common` and shared by the web and Sidekiq processes. Rotating
   it after first boot invalidates existing sessions and makes
@@ -424,7 +433,7 @@ and defaults.
 | `application_name` | `maybefinance` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Maybe` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `stable` | `ghcr.io/maybe-finance/maybe` image tag used as the custom-build base; `latest` is mapped to the pinned `stable` release channel via `MAYBE_VERSION`. |
+| `application_version` | `0.6.0` | Maybe release to run, as an exact tag of its image. `latest` means the tested release `0.6.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 
 `application_display_name`/`application_description` are inert Foundation
 mirror declarations (never forwarded to the Foundation call) — the effective
@@ -480,6 +489,9 @@ identity comes from `display_name`/`description` above.
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: the encrypted columns of the database of Maybe (Rails derives their key from it). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -512,7 +524,7 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Additional GCS bucket beyond the auto-provisioned `storage` bucket. |
 | `enable_nfs` | `true` | Attachments persist and are shared across revisions; also the default source for the Redis host IP. |
 | `nfs_mount_path` | `/rails/storage` | Where Maybe stores uploaded attachments. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(auto-discover)_ | Existing/inline NFS VM naming. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(auto-discover)_ | Existing/inline NFS VM naming. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2); not used out of the box. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -521,8 +533,8 @@ bucket after provisioning. See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | A plan-time precondition restricts this to `POSTGRES_13`/`14`/`15`/`NONE`; MySQL is rejected. |
-| `db_name` | `maybefinance` | Effective PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `maybefinance` | Effective application database user; password auto-generated in Secret Manager. |
+| `db_name` | `maybefinance` | Effective PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `maybefinance` | Effective application database user; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Left off — `db-init.sh` already pre-creates `pgcrypto` via the `cloudsqlsuperuser` grant. |
@@ -592,6 +604,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator |
 
 ---
 
@@ -612,13 +625,13 @@ the running resources.
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` (or `13`/`14`) | Critical | A non-PostgreSQL engine is rejected at plan time; forcing one around the guard breaks the installer and every query. |
 | `enable_redis` | `true` | Critical | The plan-time precondition blocks `false` outright — Maybe has no functioning background-job queue without Redis. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY_BASE` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all sessions and makes ActiveRecord-encrypted columns unreadable. |
 | `enable_cloudsql_volume` | `false` (Cloud Run) | Critical | Switching it on changes `DB_HOST` to a socket directory Rails cannot parse directly; the entrypoint falls back to `DB_IP`, but a mis-set `database_type = "NONE"` combined with `enable_cloudsql_volume = true` is blocked at plan time because the proxy sidecar would have no instance to connect to. |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but `enable_nfs` is off and no host is set, the plan-time precondition fails; if `enable_nfs` is disabled after a working deploy, uploaded attachments become ephemeral and the Redis host may go stale. |
 | `min_instance_count` / `cpu_always_allocated` | `1` / `true` for production | High | With the cost-first defaults (`0` / `false`), the co-located Sidekiq worker only runs while an instance happens to be alive — account syncing, import processing, and notifications silently stop firing between requests and during scale-to-zero windows. |
 | `memory_limit` | `4Gi` (default) | High | The combined Rails + Sidekiq process is memory-hungry under import/sync workloads; Maybe recommends at least 2Gi. |
-| `SELF_HOSTED` (auto-injected `"true"`) | Register the first admin promptly | High | Leaving the deployment reachable before an admin registers allows anyone with the URL to claim the initial administrator account. |
+| "Require invite code" (in Maybe, on by default on a new site) | Leave on | High | Without it, anyone with the URL can create an account. |
 | `ingress_settings` | `all` | Medium | Setting to `internal` blocks access to the web UI for anyone outside the VPC. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cloud_armor` | enable for production | Medium | The admin UI is publicly reachable without WAF protection. |

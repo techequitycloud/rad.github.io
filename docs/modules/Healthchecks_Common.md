@@ -30,7 +30,7 @@ platform guides ([Healthchecks_GKE](Healthchecks_GKE.md),
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15**, and sets `DB = "postgres"` explicitly | §Database in the platform guides |
 | Database bootstrap | Defines `db-init` (create database + role) and `admin-bootstrap` (migrate + seed superuser) | `initialization_jobs` output |
 | Object storage | None — Healthchecks stores all state in PostgreSQL | `storage_buckets` output (`[]`) |
-| Core settings | Sets the baseline Healthchecks environment: `DB`, `DEBUG=False`, `SITE_ROOT`, `SITE_NAME`, `ALLOWED_HOSTS="*"`, `DEFAULT_FROM_EMAIL` | Application behaviour in the platform guides |
+| Core settings | Sets the baseline Healthchecks environment: `DB`, `DEBUG=False`, `SITE_ROOT`, `SITE_NAME`, `ALLOWED_HOSTS="*"`, `DEFAULT_FROM_EMAIL`, `REGISTRATION_OPEN` | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/` | §Observability in the platform guides |
 
 ---
@@ -94,7 +94,8 @@ On the first deployment, two initialization jobs run:
 Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -147,6 +148,10 @@ comes up correctly and safely on first boot:
 - **`DEFAULT_FROM_EMAIL`** — a placeholder (`healthchecks@example.org`) until
   the operator configures real outbound SMTP (`EMAIL_HOST`/`EMAIL_HOST_USER`/
   `EMAIL_HOST_PASSWORD` via `environment_variables`/`secret_environment_variables`).
+- **`REGISTRATION_OPEN`** — `"False"` unless `registration_open = true`. The
+  upstream default is open: anybody who reaches the site could create an account.
+  Closed, only the administrator seeded by `admin-bootstrap` can sign in. A
+  `REGISTRATION_OPEN` entry in `environment_variables` overrides it.
 
 ---
 

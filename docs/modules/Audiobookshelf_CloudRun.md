@@ -74,12 +74,12 @@ need — far better than running Audiobookshelf continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything Audiobookshelf writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything Audiobookshelf writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -113,7 +113,7 @@ by card, bank transfer or mobile money.
 
 ## 1. Overview
 
-Audiobookshelf runs as a Node.js container on Cloud Run v2. Unusually for this catalogue, it needs **no external database, no Redis, and no application secrets** — the deployment footprint is deliberately small:
+Audiobookshelf runs as a Node.js container on Cloud Run v2. Unusually for this catalogue, it needs **no external database and no Redis**, and its only secret is the first administrator's password — the deployment footprint is deliberately small:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
@@ -121,19 +121,29 @@ Audiobookshelf runs as a Node.js container on Cloud Run v2. Unusually for this c
 | Database | None | Audiobookshelf embeds its own SQLite database under `/data/config` — no Cloud SQL |
 | Persistent state | Cloud Storage (GCS FUSE) | A dedicated `storage` bucket mounted at `/data` (gen2 required) |
 | Container image | Cloud Build + Artifact Registry | Thin wrapper built `FROM ghcr.io/advplyr/audiobookshelf` and mirrored into your registry |
-| Secrets | Secret Manager | No application secrets — the admin user is created in the first-run web UI |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin` |
 | Ingress | Cloud Run URL / Cloud Load Balancing | **Defaults to `all`** (public internet); optional external HTTPS load balancer |
 
 **Sensible defaults worth knowing up front:**
 
 - **No external database.** `database_type = "NONE"` and `enable_cloudsql_volume = false` are fixed by `Audiobookshelf_Common`; Audiobookshelf creates and migrates its internal SQLite database on first boot. No `db-init` job runs.
 - **One persistent mount covers everything.** `CONFIG_PATH = /data/config` (SQLite DB + app config) and `METADATA_PATH = /data/metadata` (cover art, cached metadata) are both redirected under `/data`, which is backed by an automatically provisioned GCS bucket mounted via GCS FUSE. Losing this bucket loses all Audiobookshelf state.
+- **Where to keep the sound files.** A new site has two libraries, **Audiobooks** in `/data/audiobooks` and **Podcasts** in `/data/podcasts`. For another library choose a folder under `/data` or on a volume of your own. Files anywhere else are gone after the next restart, although the books stay in the list. The folders `/audiobooks` and `/podcasts` of Audiobookshelf's own guide are therefore refused ("Invalid folder directory"), unless you mount a volume there.
 - **Single instance.** `min_instance_count = 1` and `max_instance_count = 1` — one shared SQLite library must be served by exactly one writer. Do not raise the maximum.
 - **Ingress defaults to `all`.** The `run.app` URL is publicly reachable from a browser out of the box, matching the `App_CloudRun` foundation default. Set `ingress_settings = "internal"` (or front the service with the load balancer) to lock it down to VPC-only access.
-- **Custom (thin-wrapper) image.** Cloud Build wraps the upstream `ghcr.io/advplyr/audiobookshelf` image so it is mirrored into Artifact Registry. The Dockerfile reads the app-specific `AUDIOBOOKSHELF_VERSION` build ARG; `application_version = "latest"` resolves to the pinned `2.17.0`.
-- **No generated secrets.** The initial **root** user is created interactively in the first-run web UI, and API tokens are minted in the UI afterwards — `Audiobookshelf_Common` exposes empty `secret_ids`.
-- **Health probes target `/healthcheck`**, Audiobookshelf's unauthenticated 200 endpoint (startup: 15 s initial delay, 10 failures allowed; liveness: 30 s delay, 3 failures).
+- **Custom (thin-wrapper) image.** Cloud Build wraps the upstream `ghcr.io/advplyr/audiobookshelf` image so it is mirrored into Artifact Registry. The Dockerfile reads the app-specific `AUDIOBOOKSHELF_VERSION` build ARG; `application_version = "latest"` resolves to the pinned `2.39.0`.
+- **The administrator exists before the site is reachable.** A new site starts with the **root** user `admin` and a generated password in Secret Manager (output `admin_password_secret`), so no visitor can claim it. An existing site keeps its accounts and passwords; for it, that secret is not used.
+- **Health probes target `/healthcheck`**, Audiobookshelf's unauthenticated 200 endpoint (startup: 15 s initial delay, 55 failures allowed; liveness: 30 s delay, 3 failures).
 - **No Redis.** `enable_redis` is explicitly forced to `false` in the foundation call.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -218,10 +228,17 @@ Container logs flow to Cloud Logging; Cloud Run metrics flow to Cloud Monitoring
 
 ## 3. Audiobookshelf Application Behaviour
 
+> **The last changes before a crash may be missing.** The live database, with its library, users and
+> listening progress, lies in a Cloud Storage bucket. By its file format it should save each change there at
+> once, as Chroma does, where eight copies of the bucket missed nothing. This was not measured on this
+> application. The nightly backup fetches all parts of the database as they stood at one moment, and opens
+> and checks that copy (up to 1 GB of databases). For work you cannot repeat, use
+> [Audiobookshelf_GKE](Audiobookshelf_GKE.md), which keeps the database on a disk of its own by default.
+
 - **Self-contained first boot.** On first start Audiobookshelf creates its SQLite database and directory layout under `CONFIG_PATH`/`METADATA_PATH` — no init job, migration job, or database provisioning is involved. Because both paths sit under the persistent `/data` mount, the database survives revision rollouts, version upgrades, and scale events.
-- **First-run setup wizard.** Open the service URL (`/`) — Audiobookshelf prompts you to create the initial **root** user interactively. There is no environment-based admin bootstrap; API tokens are minted in the web UI afterwards.
+- **First sign-in.** Open the service URL (`/`) and sign in as `admin` with the password from the secret named by the output `admin_password_secret`, then change it in the UI. The secret is read only while the site has no administrator: a password changed in the UI is not written back, and changing the secret does not change the app. If the container cannot tell whether there is an administrator, it stops and starts again instead of opening the site. API tokens are minted in the web UI.
 - **Single writer.** SQLite over a shared FUSE mount tolerates exactly one writer. The module pins `min_instance_count = 1` / `max_instance_count = 1`; running replicas against the same `/data` risks database corruption.
-- **Health endpoint.** `/healthcheck` returns HTTP 200 unauthenticated once the server is ready; it backs the startup probe (15 s initial delay, up to ~115 s of grace), the liveness probe, and the optional uptime check. The web UI is at `/`.
+- **Health endpoint.** `/healthcheck` returns HTTP 200 unauthenticated once the server is ready; it backs the startup probe (15 s initial delay, up to ~565 s of grace), the liveness probe, and the optional uptime check. The web UI is at `/`.
 - **GCS FUSE latency caveat.** A media server ideally wants block storage for its SQLite database and library scans. GCS FUSE is fine for light-to-moderate use; for large or production libraries prefer `Audiobookshelf_GKE`, which mounts a real block PVC at `/data`.
 - **Verification CLI:**
   ```bash
@@ -259,7 +276,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `audiobookshelf` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image tag; `latest` builds the pinned `2.17.0`. Change to trigger a new build and rollout. |
+| `application_version` | `latest` | Image tag; `latest` builds the pinned `2.39.0`. Change to trigger a new build and rollout. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -300,9 +317,9 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no database, the job `SERVICE-files-export` copies the data bucket into `files/storage/` of the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | off / `gcs` / `""` / `tar` | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | off / `gcs` / `""` / `tar` | Restore on deploy, into a **new** site only: the job `SERVICE-files-import` copies the data bucket back from `files/storage/` of the backups bucket, and only into a bucket that holds no files (on a running site it stops with an error and changes nothing). There is no archive, so the backup file setting can stay at its default; copy the old site's `files/` folder into the new backups bucket first. See *A site that has only buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.* |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -348,7 +365,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/healthcheck`, 15 s initial delay, 10 failures | Allows ~115 s of first-boot grace. |
+| `startup_probe` | HTTP `/healthcheck`, 15 s initial delay, 55 failures | Allows ~565 s of first-boot grace. |
 | `liveness_probe` | HTTP `/healthcheck`, 30 s initial delay, 3 failures | Restarts a hung instance. |
 | `uptime_check_config` | disabled, path `/healthcheck` | Enable only when the endpoint is publicly reachable. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -385,6 +402,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (user name `admin`). |
 
 ---
 
@@ -400,9 +418,9 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `CONFIG_PATH` / `METADATA_PATH` overrides | leave defaults | Critical | Changing them after first boot orphans the existing SQLite database and cached metadata. |
 | `container_port` | `80` | Critical | Audiobookshelf listens on the Cloud Run auto-injected `$PORT`, derived from `container_port=80` (no explicit `PORT` env var is set — it's a reserved name Cloud Run rejects); a `container_port` mismatch fails every health probe. |
 | `execution_environment` | `gen2` | High | GCS FUSE mounts require gen2; gen1 cannot mount the `/data` bucket. |
-| `enable_backup_import` | `false` unless restoring | High | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring into a new site | High | On a running site, whose bucket already holds files, the import job `SERVICE-files-import` stops with an error and the update fails; nothing is changed. It restores only into a new site. |
 | `ingress_settings` | `all` (default) / `internal` when needed | Medium | Default `all` is publicly reachable; set `internal` (or add the load balancer) only if you specifically want to lock the service to VPC-only access. |
-| `application_version` | pinned tag | Medium | `latest` silently resolves to the pinned `2.17.0`; pin explicitly to control upgrades. |
+| `application_version` | pinned tag | Medium | `latest` silently resolves to the pinned `2.39.0`; pin explicitly to control upgrades. |
 | `min_instance_count` | `1` | Medium | `0` saves cost (state is on GCS, so it is data-safe) but adds a cold start to the first stream after idle. |
 | Library size on GCS FUSE | small/medium libraries | Medium | Large libraries and frequent scans suffer FUSE latency — use `Audiobookshelf_GKE` (block PVC) for production-scale libraries. |
 | `enable_cloudsql_volume` | `false` | Low | No Cloud SQL exists; enabling wastes a sidecar. |

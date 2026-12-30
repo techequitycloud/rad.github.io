@@ -78,9 +78,8 @@ EXPOSE 3210
 
 `LOBECHAT_VERSION` is an **app-specific** build ARG (not the generic `APP_VERSION`,
 which the Foundation injects into `build_args` and would overwrite with `latest`).
-`LobeChat_Common` sets it from `application_version`, mapping `"latest"` straight
-through to the real rolling `lobehub/lobe-chat:latest` tag — a shell-capable image,
-so `latest` deploys cleanly.
+`LobeChat_Common` sets it from `application_version`, and turns `"latest"` into the
+fixed version 1.143.3, the last one published for `lobehub/lobe-chat`.
 
 The image is built via Cloud Build (`image_source = "custom"`,
 `container_build_config.enabled = true`) and, when `enable_image_mirroring = true`

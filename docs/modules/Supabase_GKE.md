@@ -63,8 +63,8 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 
 **No Cloud SQL database is needed.** Supabase runs its own PostgreSQL inside the cluster. Before 22 December 2026, RAD
 also created a shared Cloud SQL instance (about US$51 a month) in the project, which Supabase never used. An existing
-project keeps that instance, and Google keeps billing it. Traffic and the external load balancer's forwarding rule are
-extra.
+project keeps that instance, and Google keeps billing it. Traffic, the external load balancer's forwarding rule and
+the two 10 GiB disks for the database and the uploaded files (about US$2 a month together) are extra.
 
 ### How it compares
 
@@ -82,7 +82,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: **your Supabase data is not backed up, and it does not survive a pause.** RAD's nightly backup job covers Cloud SQL databases only. Supabase keeps its tables in its own PostgreSQL pod, and uploaded files in its storage pod, both on temporary disk that is wiped when the pod restarts. If you have tables or files you want to keep, export them yourself before deleting, and store the copy outside the project. For a default install with nothing irreplaceable in it, this does not matter.
+**Backups of the tables and files.** Supabase keeps its tables and the uploaded files on disks of their own in the cluster, which survive restarts and updates but are deleted with the deployment. RAD's scheduled backup takes a snapshot of each disk every night, one shortly after the other, and stores an archive of it in the backups bucket, together with a copy of the module's Cloud Storage buckets. That bucket lies in the same project: to keep a backup beyond the project, copy it elsewhere before deleting. A restore goes into a new deployment (`enable_backup_import`, Group 17).
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -120,10 +120,9 @@ a set of Supabase microservices. It wires together the following Google Cloud se
   breaks startup.
 - **Kong runs in declarative (database-less) mode.** Routing is defined in
   `/home/kong/kong.yml` baked into the container image — no Kong database is needed.
-- **JWT credentials are auto-generated or placeholder.** The JWT signing secret is
-  auto-generated (32 random characters). The anon key and service role key are stored
-  as placeholders and **must be replaced with valid signed JWTs** before production
-  use.
+- **The keys are made for you.** Leave `jwt_secret`, `anon_key` and `service_role_key` empty: the module
+  makes a signing secret and two keys that fit it, and stores all three in Secret Manager. The example secret
+  from Supabase's documentation is refused, because everybody knows the key that goes with it.
 - **The in-namespace Postgres superuser password is auto-generated.** Like the
   Realtime `SECRET_KEY_BASE`/`DB_ENC_KEY`, it's a `random_password` with no
   corresponding input variable — not user-supplied, and internal-only (ClusterIP,
@@ -182,15 +181,35 @@ SQL, and with no Auth Proxy involved. On first deploy the `db-init` job connects
 it as `supabase_admin` and sets the service-role passwords, creates the Supabase
 schemas, and applies the `public`-schema grants.
 
-> **Data is ephemeral.** The postgres pod writes to the pod's local disk
-> (`ephemeral_storage_limit = "4Gi"`), so data resets when the pod restarts —
-> acceptable for a lab/test deployment; a production deploy needs a per-pod block PVC.
+The data lies on a disk of its own (`stateful_pvc_size`, 10 GiB by default), mounted at
+`/var/lib/postgresql/disk`, and survives restarts and updates. The key with which Supabase Vault
+encrypts secrets (`pgsodium_root.key`) lies on the same disk: a copy of the tables without that
+file cannot read the saved secrets.
 
-- **Console:** Kubernetes Engine → Workloads → the `postgres` Deployment.
+> **Sites installed before this change.** Their database lay inside the container and was lost at
+> every restart. The update gives the site a new, **empty** database (`<service-name>-db`; before,
+> `<service-name>-postgres`). Export what you want to keep first, and import it after the update:
+>
+> ```bash
+> kubectl exec -n "$NAMESPACE" deploy/<service-name>-postgres -- sh -c \
+>   'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h localhost -U supabase_admin -d postgres -n public' > public.sql
+> ```
+>
+> ```bash
+> # After the update. One message, 'schema "public" already exists', is expected.
+> kubectl exec -i -n "$NAMESPACE" deploy/<service-name>-db -- sh -c \
+>   'PGPASSWORD="$POSTGRES_PASSWORD" psql -h localhost -U supabase_admin -d postgres' < public.sql
+> ```
+>
+> This brings back the tables of `public` with their indexes, policies and grants. Accounts and uploaded
+> files have their records in the `auth` and `storage` schemas, which it leaves out: people sign up
+> again, and a table that refers to `auth.users` gives errors for rows of accounts that are gone.
+
+- **Console:** Kubernetes Engine → Workloads → the `<service-name>-db` Deployment.
 - **CLI:**
   ```bash
-  kubectl get deploy,svc -n "$NAMESPACE" | grep postgres
-  kubectl exec -n "$NAMESPACE" deploy/<postgres-workload> -- \
+  kubectl get deploy,svc,pvc -n "$NAMESPACE" | grep -- -db
+  kubectl exec -n "$NAMESPACE" deploy/<service-name>-db -- \
     psql -U supabase_admin -d postgres -c '\dn'
   ```
 
@@ -219,9 +238,9 @@ Supabase authentication is built on JWTs. Six secrets are stored in Secret Manag
 
 | Secret suffix | Content | Notes |
 |---|---|---|
-| `-jwt-secret` | 32-char JWT signing secret | Auto-generated if `jwt_secret` is empty |
-| `-anon-key` | Public anonymous JWT | **Placeholder by default — must be replaced** |
-| `-service-role-key` | Service role JWT | **Placeholder by default — must be replaced** |
+| `-jwt-secret` | 32-char JWT signing secret | Made by the module if `jwt_secret` is empty |
+| `-anon-key` | Public anonymous JWT | Made by the module if the input is empty |
+| `-service-role-key` | Service role JWT | Made by the module if the input is empty |
 | `-publishable-key` | Publishable (anon) opaque API key | Placeholder if not provided |
 | `-secret-key` | Server-side opaque API key | Placeholder if not provided |
 | `-key-base` | 64-char `secret_key_base` for Realtime/Supavisor | Auto-generated if `secret_key_base` is empty |
@@ -251,7 +270,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -283,17 +302,10 @@ Monitoring. Optional uptime checks and alert policies are available.
   (`execute_on_apply = false`) with its own `pg_isready` wait loop, because the
   foundation creates initialization jobs before additional services. It is safe to
   re-run.
-- **JWT placeholder replacement.** After the first deploy, the anon key and service
-  role key secrets contain placeholder strings. These **must be replaced** with valid
-  JWTs signed by the auto-generated `jwt_secret` before Supabase clients can
-  authenticate:
-  1. Retrieve the JWT secret: `gcloud secrets versions access latest --secret=<prefix>-jwt-secret`
-  2. Generate an anon JWT (`role: anon`) and a service_role JWT (`role: service_role`)
-     using [jwt.io](https://jwt.io) or the
-     [Supabase JWT generator](https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys).
-  3. Upload each JWT: `echo -n "<jwt>" | gcloud secrets versions add <secret-name> --data-file=-`
-  4. Restart the Kong pod to pick up the updated secrets:
-     `kubectl rollout restart deploy/<kong-workload> -n "$NAMESPACE"`
+- **Reading the keys.** `gcloud secrets versions access latest --secret=<prefix>-anon-key` gives the key for apps
+  and browsers, `<prefix>-service-role-key` the one for servers. Never put the second into an app or a page. To
+  use keys of your own, set all three inputs together; a changed value in Secret Manager alone does not reach the
+  services. Never paste the signing secret into a website.
 - **JWT credentials are immutable as a set.** The `jwt_secret`, `anon_key`, and
   `service_role_key` must always be regenerated together. Changing the JWT secret
   while leaving derived keys unchanged invalidates all issued tokens immediately.
@@ -310,6 +322,10 @@ Monitoring. Optional uptime checks and alert policies are available.
   failures × 10 s period`) for first-boot database setup to complete.
 - **Realtime uses PostgreSQL LISTEN/NOTIFY.** No Redis is required for the core
   Supabase stack; `enable_redis` defaults to `false`.
+- **Realtime is reached at `/realtime/v1/`.** The client libraries of Supabase build this address
+  themselves from the address of the site and the `anon` key. Messages between clients work at once.
+  To receive the changes of a table, add it to the publication first:
+  `alter publication supabase_realtime add table public.my_table;`
 
 ---
 
@@ -363,15 +379,15 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `environment_variables` | `{}` | Extra non-secret settings. Core Kong/Supabase values are set automatically. |
 | `secret_environment_variables` | `{}` | Additional Secret Manager references injected as env vars. |
-| `jwt_secret` | `""` | JWT signing secret. Leave empty to auto-generate 32-char random. **Treat as permanently immutable after first deploy.** |
-| `anon_key` | `""` | Public anonymous JWT. Leave empty; a placeholder is stored — replace post-deploy. |
-| `service_role_key` | `""` | Service role JWT (full DB access). Leave empty; replace post-deploy. **Never expose in client code.** |
+| `jwt_secret` | `""` | Signing secret, 32 characters or more. Empty: the module makes one. **Do not change it after the first deploy.** |
+| `anon_key` | `""` | Key for apps and browsers. Empty: the module makes one that fits the secret. |
+| `service_role_key` | `""` | Key with full database access. Empty: the module makes one. **Never expose in client code.** |
 | `publishable_key` | `""` | Publishable (anon) opaque API key for newer Supabase clients. Placeholder if empty. |
 | `supabase_secret_key` | `""` | Server-side opaque API key for newer Supabase clients. Placeholder if empty. |
 | `secret_key_base` | `""` | 64-char internal encryption secret for Realtime/Supavisor. Auto-generated if empty. |
-| `site_url` | `http://localhost:3000` | Base URL for GoTrue auth redirects. Set to your public domain. |
-| `api_external_url` | `http://localhost:8000` | External Supabase API URL for OAuth redirect construction. |
-| `supabase_public_url` | `http://localhost:8000` | Public base URL for the dashboard and REST API. |
+| `site_url` | `""` | Address of your own app, where people land after signing in or after a link in a mail. Empty: this site's address. |
+| `api_external_url` | `""` | Address in links in mails and for sign-in through a provider. Empty: this site's address. |
+| `supabase_public_url` | `""` | Address of this Supabase site. Empty: the one the module gives it. |
 | `jwt_expiry` | `3600` | JWT expiry in seconds for GoTrue-issued tokens. |
 | `pgrst_db_schemas` | `public,storage,graphql_public` | PostgreSQL schemas exposed by PostgREST. |
 
@@ -391,8 +407,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Enable PVC templates in the StatefulSet. Applies to the Kong gateway only, which holds no state. It does not make the database persistent: see section 2.B. |
-| `stateful_pvc_size` | `10Gi` | PVC size per pod (if StatefulSet PVCs are enabled). |
+| `stateful_pvc_enabled` | `null` | Enable PVC templates in the StatefulSet. Applies to the Kong gateway only, which holds no state. The database and the uploaded files always have a disk of their own: see section 2.B. |
+| `stateful_pvc_size` | `10Gi` | Size of the database's disk and of the disk for uploaded files. |
 
 ### Group 8 — Resource Quota
 
@@ -464,9 +480,15 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Covers Cloud SQL only, so it does not back up Supabase's own database. |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`. It archives the database's disk as `backups/backup-TIME.tar.gz` and the disk of the uploaded files as `disk-backups/storage/backup-TIME.tar.gz`, from snapshots, and copies the module's Cloud Storage buckets to `files/<bucket>/` in the backups bucket. The database is as after a power cut at that moment; PostgreSQL repairs it when it starts. |
+| `backup_retention_days` | `7` | Days a backup job keeps its archives. The copy of the buckets in `files/` is never pruned. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restores both disks and the buckets into a new site, before the services start. Copy the folders `backups/`, `disk-backups/` and `files/` of the old backups bucket into the new one first. The database takes the new site's password by itself. Set `jwt_secret`, `anon_key` and `service_role_key` to the values of the old site if applications outside use its keys; with other values they get new keys and their users sign in again. |
+
+**The backup holds the key of Supabase's vault.** Secrets saved in the vault are encrypted with a key that Supabase keeps
+on the disk of the database (`pgsodium_root.key`), so the key and the encrypted secrets are in the same archive. This is on
+purpose: without the key a restored site could not read its vault. It also means that whoever can read the archive can
+read every secret in the vault, beside the tables and the accounts. Give read access to the backups bucket only to people who may administer the
+site, and protect every copy of an archive in the same way.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -481,7 +503,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `network_tags` | `[]` | Network tags applied to GKE nodes and pods. |
+| `network_tags` | `[]` | Network tags applied to GKE nodes and pods. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -490,7 +512,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of the Kong gateway. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -542,6 +567,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the dashboard, Supabase Studio (user name: supabase). |
 
 ---
 
@@ -553,18 +579,18 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `jwt_secret` | auto-generated or fixed at first deploy | Critical | Changing it post-deploy invalidates every issued JWT; all client connections break. `anon_key` and `service_role_key` must be regenerated together. |
-| `anon_key` / `service_role_key` | signed JWTs (replace placeholders) | Critical | Placeholder values cause every Supabase API call to return 401. All three JWT credentials must be regenerated as an atomic set. |
+| `anon_key` / `service_role_key` | leave empty, or signed JWTs | Critical | A key that is not signed with `jwt_secret` gives 401 on every call. Set all three together or none. |
 | `enable_cloudsql_volume` | `false` | Low | Inert for Supabase — GoTrue, PostgREST, Realtime and Storage all connect to the in-namespace `supabase/postgres` over their own `postgres://` URLs, not through the Auth Proxy. |
 | `database_type` | `NONE` | Medium | Any other value makes RAD create a Cloud SQL instance (about US$51 a month) that Supabase never uses: PostgreSQL 15 runs as an in-namespace `supabase/postgres` service. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`) | Critical | Bare integers are bytes and block all pod scheduling. |
 | `enable_postgres_extensions` | `false` | Low | Overridden to `false` in `main.tf` (the foundation's extension jobs target Cloud SQL, which this module does not use); the extensions ship inside the `supabase/postgres` image. |
 | `min_instance_count` | `1` | High | Setting to `0` allows scale-to-zero; Kong cold starts take 15–30 s and disrupt OAuth redirect flows. |
 | `container_resources` CPU | `2000m` for production | High | Insufficient CPU causes elevated latency and 504 timeouts under load. |
 | `container_resources` memory | `2Gi` minimum | High | Too little memory causes OOM kills under concurrent load. |
 | `startup_probe_config` / `startup_probe` | inert — `main.tf` hardcodes the deployed probe to TCP (`failure_threshold=30`, `period_seconds=10`, ~5 min) | High | Setting these variables has no effect on the deployed Kong container; do not rely on them to extend first-boot tolerance — see §3. |
-| `site_url` / `api_external_url` / `supabase_public_url` | real public URLs | High | Localhost defaults prevent OAuth flows and redirect construction from working outside the cluster. |
+| `site_url` | the address of your app | Medium | Empty means this Supabase site, so people who sign in or follow a link in a mail land there and not in your app. |
 | `application_version` | pinned (not `latest`) | Medium | Pulling `latest` risks Kong versions incompatible with the bundled declarative config. |
 | `enable_nfs` | `false` | Low | NFS is unnecessary for Supabase; enabling it adds Filestore cost and a dependency that can delay provisioning. |
 | `enable_redis` | `false` | Medium | Redis is optional. If set to `true`, `redis_host` must point to a reachable endpoint; an unreachable host causes Kong startup timeouts. |

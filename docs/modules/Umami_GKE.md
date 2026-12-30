@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Umami and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Umami and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -194,7 +194,7 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 | `application_name` | `"umami"` | `"gkeapp"` | Used as the base name for all GCP and Kubernetes resources. **Do not change after deployment.** |
 | `application_display_name` | `"Umami"` | `"App GKE Application"` | Shown in the platform UI and dashboards. Can be changed freely. |
 | `application_description` | `"Umami Analytics on GKE Autopilot"` | `"App GKE Custom Application…"` | Descriptive label. Can be changed freely. |
-| `application_version` | `"postgresql-latest"` | `"1.0.0"` | The Umami release version to build and deploy. Must use a `postgresql-` prefixed tag. |
+| `application_version` | `"3.5.1"` | `"1.0.0"` | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
 | `deploy_application` | `true` | `true` | Set `false` to provision supporting infrastructure only without deploying the Umami workload. |
 
 ---
@@ -232,13 +232,13 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 | `iap_authorized_groups` | `[]` | Google Groups granted IAP access. |
 | `iap_oauth_client_id` | `""` | OAuth client ID for IAP configuration. |
 | `iap_oauth_client_secret` | `""` | OAuth client secret for IAP configuration. |
-| `iap_support_email` | `""` | Support email shown on the Google OAuth consent screen. |
+| `iap_support_email` | `""` | Support email shown on the Google OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
 | `enable_cloud_armor` | `false` | Attaches a Cloud Armor security policy to the GKE Ingress backend. |
 | `admin_ip_ranges` | `[]` | Admin CIDR ranges permitted through Cloud Armor. |
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Name of the Cloud Armor security policy to attach. |
 | `enable_vpc_sc` | `false` | Enables VPC Service Controls perimeter enforcement. |
 | `network_name` | `""` | VPC network name. Leave empty to auto-discover. |
-| `network_tags` | `[]` | Firewall tags applied to GKE cluster nodes. |
+| `network_tags` | `[]` | Firewall tags applied to GKE cluster nodes. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `enable_network_segmentation` | `false` | Applies Kubernetes NetworkPolicy rules to restrict pod-to-pod traffic. |
 
 **IAP note for Umami:** IAP protects the Umami analytics dashboard. If applying IAP, note that the tracking script endpoint (`/script.js`) and event collection endpoint (`/api/send`) must remain publicly accessible for tracked websites to report data. Consider routing architecture carefully if restricting access.
@@ -278,9 +278,9 @@ environment_variables = {
 |---|---|---|
 | `gke_cluster_name` | `""` | Name of the target GKE Autopilot cluster. Leave empty to auto-discover. |
 | `namespace_name` | `""` | Kubernetes namespace. Auto-generated from `application_name` and `tenant_id` when empty. |
-| `service_type` | `"LoadBalancer"` | Kubernetes Service type. `"LoadBalancer"` (the default) exposes Umami directly on an external IP; use `"ClusterIP"` for internal-only access behind an Ingress. |
+| `service_type` | `"LoadBalancer"` | Kubernetes Service type. `"LoadBalancer"` (the default) exposes Umami directly on an external IP; use `"ClusterIP"` and `enable_custom_domain = false` for internal-only access. |
 | `session_affinity` | `"None"` | Session affinity mode. `"None"` is correct for Umami — all state is in PostgreSQL, so any pod can handle any request. |
-| `enable_multi_cluster_service` | `false` | Registers the service with GKE Multi Cluster Services. |
+| `enable_multi_cluster_service` | `false` | Registers the service with GKE Multi Cluster Services. Not shown in the form: this setting has no effect; the app runs in one cluster. |
 | `configure_service_mesh` | `false` | Injects Anthos Service Mesh (Istio) sidecar proxies. |
 | `termination_grace_period_seconds` | `30` | Seconds Kubernetes waits for the pod to terminate before force-killing. |
 | `deployment_timeout` | `1800` | Maximum seconds to wait for the GKE deployment to reach a healthy state. |
@@ -313,7 +313,7 @@ When `initialization_jobs` is left as the default (empty list `[]`), `Umami Comm
 | Execute on every apply | `true` |
 | CPU / Memory | `1000m` / `512Mi` |
 
-Override `initialization_jobs` with a non-empty list to replace this default with your own jobs. Each custom job must specify at least one of `command`, `args`, or `script_path`.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. Each custom job must specify at least one of `command`, `args`, or `script_path`.
 
 **CronJobs:** The `cron_jobs` and `additional_services` variables are available and behave identically to `App_GKE`. Use `cron_jobs` for tasks such as regular analytics data exports or database maintenance.
 
@@ -388,7 +388,7 @@ Umami does not require NFS. `enable_nfs` defaults to `false`. All Umami data is 
 | `enable_nfs` | `false` | Provisions a Cloud Filestore (NFS) instance. Not required for Umami. |
 | `nfs_mount_path` | `"/mnt/nfs"` | Container NFS mount path. Only used when `enable_nfs = true`. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM. Auto-discovered when empty. |
-| `nfs_instance_base_name` | `"app-nfs"` | Base name for an inline NFS GCE VM. |
+| `nfs_instance_base_name` | `"app-nfs"` | Base name for an inline NFS GCE VM. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `nfs_volume_name` | `"nfs-data-volume"` | Kubernetes volume name for the NFS mount. |
 
 ---
@@ -450,7 +450,7 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-19--access--networking)
 | `reserve_static_ip` | `true` | Reserves a Global Static IP for the load balancer. Recommended for production deployments. |
 | `static_ip_name` | `""` | Name for the reserved IP. Auto-generated if empty. |
 | `enable_cdn` | `false` | Enables Cloud CDN on the GKE Ingress backend. |
-| `network_tags` | `[]` | VPC firewall network tags applied to GKE nodes. |
+| `network_tags` | `[]` | VPC firewall network tags applied to GKE nodes. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `network_name` | `""` | VPC network name. Auto-discovered when empty. |
 
 ---
@@ -460,7 +460,7 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-19--access--networking)
 | Variable | Default | Description |
 |---|---|---|
 | `enable_backup_import` | `false` | Triggers a one-time database import job during deployment. |
-| `backup_source` | `"gcs"` | Source for the backup file: `"gcs"` or `"gdrive"`. |
+| `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
 | `backup_file` | `"backup.sql"` | Filename of the backup to import. |
 | `backup_format` | `"sql"` | Backup format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
@@ -546,7 +546,7 @@ If `uptime_check_config.enabled = true` was set, navigate to **Monitoring → Up
 
 ## Exploring with gcloud and kubectl
 
-Use these commands to inspect the Umami GKE deployment. Replace `PROJECT_ID`, `CLUSTER_NAME`, `REGION`, `NAMESPACE`, and `DEPLOYMENT_NAME` with your values.
+Use these commands to inspect the Umami GKE deployment. Replace `PROJECT_ID`, `CLUSTER_NAME`, `REGION`, `NAMESPACE`, and `SERVICE_NAME` with your values (see [App_GKE](App_GKE.md#finding-your-sites-names)).
 
 ```bash
 # Get GKE cluster credentials
@@ -558,13 +558,13 @@ gcloud container clusters get-credentials CLUSTER_NAME \
 kubectl get pods -n NAMESPACE
 
 # Describe the Umami deployment
-kubectl describe deployment DEPLOYMENT_NAME -n NAMESPACE
+kubectl describe deployment SERVICE_NAME -n NAMESPACE
 
 # View Umami pod logs
-kubectl logs -n NAMESPACE -l app=DEPLOYMENT_NAME --tail=100
+kubectl logs -n NAMESPACE -l app=umami --tail=100
 
 # Follow live logs from all Umami pods
-kubectl logs -n NAMESPACE -l app=DEPLOYMENT_NAME -f
+kubectl logs -n NAMESPACE -l app=umami -f
 
 # Check resource usage across Umami pods
 kubectl top pods -n NAMESPACE
@@ -643,6 +643,7 @@ gcloud monitoring uptime list-configs \
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled. |
 | `github_repository_url` | GitHub repository URL connected for CI/CD. |
 | `kubernetes_ready` | `true` when the GKE cluster endpoint is reachable and all Kubernetes workload resources are deployed. `false` on the first apply of a new inline cluster — re-run apply to complete the deployment. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin. |
 
 ---
 
@@ -658,8 +659,8 @@ gcloud monitoring uptime list-configs \
 | `application_database_user` | `"umami"` | **Critical** | Changing this after initial deployment recreates the Cloud SQL user, invalidating credentials and breaking all database connectivity. |
 | `container_port` | `3000` | **Critical** | Umami listens on 3000. Mismatching this causes all health probes to fail and Kubernetes to continuously restart the pod. |
 | `container_image_source` | `"custom"` | **High** | The official Umami image does not accept individual DB_* variables — it requires a fully-formed `DATABASE_URL`. Using `"prebuilt"` without manually setting `DATABASE_URL` in `environment_variables` will cause Umami to fail at startup with a missing database connection error. |
-| `application_version` | `"postgresql-latest"` | **High** | Must use a `postgresql-` prefixed tag. Plain tags (e.g., `latest`) do not exist for the PostgreSQL variant of Umami. An invalid tag causes the container pull to fail. |
-| `admin_password` | _(change on first login)_ | **Critical** | Default credentials (`admin` / `umami`) are publicly known. Leaving them unchanged exposes the analytics dashboard and all tracked data to anyone who knows the service URL. |
+| `application_version` | `"3.5.1"` | **High** | Umami release to run, as an exact tag of its image. `latest` means the tested release `3.5.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `postgresql-latest` follows every new release without a test and is not recommended. |
+| `admin` password | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known `umami`; deploy again to replace it. |
 | `container_resources.memory_limit` | `"512Mi"` | **Medium** | 512Mi is sufficient for light to moderate traffic. Under heavy concurrent dashboard use or complex analytics queries, Umami may OOM. Increase to `1Gi` if memory pressure is observed. |
 | `enable_cloudsql_volume` | `true` | **Critical** | Umami connects to Cloud SQL via the Auth Proxy Unix socket. Disabling this removes the socket, causing all database connections to fail. |
 | `startup_probe_config.failure_threshold` | `30` | **High** | With `period_seconds = 10`, a `failure_threshold` of 30 gives Umami up to 5 minutes to start and run Prisma migrations. Reducing this below 10 may cause Kubernetes to restart the pod before migrations complete, creating a restart loop on fresh deployments. |

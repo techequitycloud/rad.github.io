@@ -82,11 +82,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Headscale and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Headscale and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -142,8 +142,19 @@ set of Google Cloud services:
   `stateful_pvc_enabled = true` by default runs Headscale as a StatefulSet
   with a per-pod PVC — this is the platform variant that actually solves the
   SQLite/file-locking problem Cloud Run cannot. `stateful_pvc_storage_class`
-  defaults to `standard` (HDD `pd-standard`, not SSD) since Headscale's files
+  defaults to `rad-hdd-rwo` (HDD `pd-standard`, not SSD) since Headscale's files
   are small with no high-IOPS need.
+- **Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not
+  used: it belongs to the older in-tree disk driver, and a disk made with it
+  cannot take a snapshot, so the files backup cannot work. `rad-hdd-rwo` is a
+  class the foundation makes: still a hard disk (`pd-standard`), one per
+  cluster, shared by all sites, and it stays when a site is removed. A site made
+  before this change keeps its `standard` disk: the class of a disk cannot be
+  changed, and the module ignores a change of this setting on an existing site.
+  Its backup job fails within about half a minute with a message that names the
+  cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new site,
+  with the data moved by the application's own export and import. (Proven on
+  Radicale; not run on Headscale.)
 - **`max_instance_count` is hardcoded to `1` downstream, not just defaulted.**
   `Headscale_Common` sets `config.max_instance_count = 1` as a literal value
   regardless of what this module's variable holds. Headscale has no
@@ -253,14 +264,16 @@ serving HTTP". GKE metrics flow to Cloud Monitoring.
   Create the first user and a pre-auth key by exec'ing directly into the
   running pod:
   ```bash
-  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<service-name> -o jsonpath='{.items[0].metadata.name}')
+  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<application-name> -o jsonpath='{.items[0].metadata.name}')
 
   # Create the first user/namespace:
   kubectl exec -n "$NAMESPACE" "$POD" -- /ko-app/headscale users create myuser
 
   # Issue a pre-auth key for that user (valid 1 hour, reusable):
+  # --user needs the ID, which the first command shows:
+  kubectl exec -n "$NAMESPACE" "$POD" -- /ko-app/headscale users list
   kubectl exec -n "$NAMESPACE" "$POD" -- /ko-app/headscale preauthkeys create \
-    --user myuser --reusable --expiration 1h
+    --user 1 --reusable --expiration 1h
   ```
   See the [hands-on lab](../labs/Headscale_GKE.md) for the full walkthrough.
 - **Connecting a real Tailscale client.** Once a pre-auth key exists:
@@ -318,7 +331,7 @@ defaults.
 |---|---|---|
 | `stateful_pvc_enabled` | **`true`** | The default, and the reason this platform variant doesn't share Cloud Run's SQLite/gcsfuse risk — see [Pitfalls](#7-pitfalls--gotchas). |
 | `stateful_pvc_mount_path` | `/var/lib/headscale` | Must not be changed — this is where Headscale stores its SQLite DB and keys. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Deliberately not SSD — small files, no high-IOPS need, and HDD draws from the much larger `DISKS_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Deliberately not SSD — small files, no high-IOPS need, and HDD draws from the much larger `DISKS_TOTAL_GB` quota. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size. |
 
 ### Group 12 — Database (forwarded for compatibility)
@@ -339,6 +352,9 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | **Never enable for normal use** — IAP requires a Google identity, which the `tailscale` CLI cannot present, blocking client registration. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 22 — Observability & Health
 
@@ -401,7 +417,7 @@ to locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `stateful_pvc_enabled` | Keep `true` (the default) | **Critical if overridden to `false`** | This is the setting that gives Headscale's SQLite database real POSIX file locking. Setting it `false` falls back to the same GCS-Fuse-backed volume as `Headscale_CloudRun`, reintroducing the confirmed-live SQLite/gcsfuse write-error risk (`BufferedWriteHandler.OutOfOrderError`) that this platform variant exists specifically to avoid. Only disable this if you have a strong independent reason. |
-| `stateful_pvc_storage_class` | `standard` (HDD, the default) | Medium (cost/quota) | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the much tighter `SSD_TOTAL_GB` regional quota for no real benefit — Headscale's files are small with no high-IOPS need. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD, the default) | Medium (cost/quota) | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the much tighter `SSD_TOTAL_GB` regional quota for no real benefit — Headscale's files are small with no high-IOPS need. |
 | `max_instance_count` | Leave at `1` (it's hardcoded anyway) | High | The variable is declared but never actually read by `Headscale_Common` — `config.max_instance_count` is a literal `1`. Setting it higher gives a false impression that horizontal scaling is available. |
 | `server_url` | Set once, before registering clients | Critical | Baked into every client's registration. Changing it after clients have registered requires re-registering every node. |
 | `enable_iap` | `false` | Critical | IAP requires a Google identity for every request. The `tailscale` CLI cannot present one, so enabling IAP blocks all client registration and mesh sync traffic. |

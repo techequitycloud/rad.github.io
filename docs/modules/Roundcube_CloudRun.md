@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -180,7 +180,8 @@ application database and user; the schema is then created by Roundcube itself
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -326,8 +327,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `display_name` | `Roundcube` | Human-readable name shown in the Console. |
 | `application_version` | `1.6.19-apache` | `roundcube/roundcubemail` tag, passed as the `ROUNDCUBE_VERSION` build ARG. This wrapper's value is the one that wins. Pin an exact `-apache` tag. |
 | `php_memory_limit` | `512M` | PHP `memory_limit`, applied through `conf.d/zz-rad-overrides.ini`. |
-| `admin_email` | `admin@example.com` | **No effect** — Roundcube creates no accounts. |
-| `enable_gcs_storage_volume` | `true` | **No effect** — `Roundcube_Common` declares it but never uses it; nothing is mounted. |
+| `admin_email` | `admin@example.com` | **No effect** — Roundcube creates no accounts. Not shown in the form: this setting has no effect; Roundcube has no administrator account. |
+| `enable_gcs_storage_volume` | `true` | **No effect** — `Roundcube_Common` declares it but never uses it; nothing is mounted. Not shown in the form: this setting has no effect; the module decides about the storage. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -371,7 +372,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -422,7 +423,7 @@ matter if `enable_nfs` is turned on. See [App_CloudRun](App_CloudRun.md).
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Supplying any list replaces it. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | No platform-scheduled recurring tasks by default. |
 
 ### Group 14 — Observability & Health
@@ -497,10 +498,10 @@ running resources.
 | `container_image_source` | `custom` | **Critical** | `prebuilt` deploys an image without the wrapper entrypoint — the database password is no longer URL-encoded into the DSN, so the connection fails on the punctuation Cloud SQL passwords contain. |
 | `database_type` | `MYSQL_8_0` | **Critical** | The entrypoint always builds a `mysql://` DSN. Any other engine (or `NONE`) leaves Roundcube without a usable database. |
 | `application_version` | An exact `-apache` tag | Medium | `latest` or a rolling `1.6.x-apache` tag can change content under the same tag string, which produces no Terraform diff and no new revision — the running container silently keeps the old image. The `-fpm` variants have no web server. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and loses stored preferences and contacts. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | Set once, at first deploy | High | Changing it on a running deployment writes a new password the database does not hold, and every connection fails until the database job is re-run. |
 | `php_memory_limit` | `512M` or higher | Medium | The image's own default is 64M; large messages and attachments are where a small PHP heap runs out. |
-| `admin_email`, `enable_gcs_storage_volume` | Leave as-is | Low | Neither has any effect on this module, whatever their descriptions say. |
+| `admin_email`, `enable_gcs_storage_volume` | Leave as-is | Low | Neither has any effect on this module, whatever their descriptions say. Not shown in the form: these settings have no effect. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency, including the `installto.sh` run, to the first request after idle. |
 | `enable_cloud_armor` | enable for production | Medium | The login form is publicly reachable without WAF protection by default. |
 

@@ -69,7 +69,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised your content types or uploaded assets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised your content types or uploaded assets you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -99,7 +99,7 @@ focused set of Google Cloud services:
 | Shared files | Filestore (NFS) | Media uploads and assets shared across all replicas |
 | Object storage | Cloud Storage | A dedicated uploads bucket (`strapi-uploads` suffix) |
 | Cache (optional) | Redis / Memorystore | Optional; disabled by default |
-| Secrets | Secret Manager | Five auto-generated cryptographic secrets plus the database password |
+| Secrets | Secret Manager | Six auto-generated cryptographic secrets plus the database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -107,10 +107,14 @@ focused set of Google Cloud services:
 - **PostgreSQL is required.** Strapi's data layer is wired to PostgreSQL; MySQL and
   `NONE` break startup.
 - **A custom container image is built via Cloud Build.** `container_image_source`
-  defaults to `"custom"` — the module builds a production-ready two-stage Node.js 20
+  defaults to `"custom"` — the module builds a production-ready two-stage Node.js 24
   image on every version increment.
-- **Five cryptographic secrets are auto-generated.** `JWT_SECRET`, `ADMIN_JWT_SECRET`,
-  `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`, and `APP_KEYS` are generated and stored in
+- **The first administrator exists before the site is public.** Strapi creates the super admin
+  `admin@example.com`, with a generated password in Secret Manager, before it accepts visitors. The
+  output `admin_password_secret` names the secret. An existing administrator is never changed. On a
+  site that was once open without an administrator, check the user list for unknown accounts.
+- **Six cryptographic secrets are auto-generated.** `JWT_SECRET`, `ADMIN_JWT_SECRET`,
+  `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, and `APP_KEYS` are generated and stored in
   Secret Manager on first deploy and must never change after that — they sign all
   active sessions and API tokens.
 - **NFS is enabled by default.** Strapi stores uploaded media under `/uploads`. Without
@@ -125,6 +129,15 @@ focused set of Google Cloud services:
   bucket that does not exist by default — see Section 3 and the module README's Notes for the fix.
 
 ---
+
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -165,8 +178,8 @@ first deploy an initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -188,7 +201,7 @@ does not connect to it out of the box.
   the uploads bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<uploads-bucket>/        # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -199,9 +212,10 @@ See [App_GKE](App_GKE.md) for NFS provisioning, GCS Fuse, and CMEK options.
 
 ### D. Secret Manager
 
-Five Strapi cryptographic secrets are generated on first deploy and stored in Secret
+Six Strapi cryptographic secrets are generated on first deploy and stored in Secret
 Manager: `JWT_SECRET`, `ADMIN_JWT_SECRET`, `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`,
-and `APP_KEYS` (four comma-joined keys). The database password is also stored here.
+`ENCRYPTION_KEY`, and `APP_KEYS` (four comma-joined keys). The database password and the first
+administrator's password are also stored here.
 All secrets are injected into pods at runtime; plaintext never appears in configuration.
 
 - **Console:** Security → Secret Manager.
@@ -217,13 +231,15 @@ The database password secret name is in the [Outputs](#5-outputs). See
 ### E. Redis cache (optional)
 
 When `enable_redis = true`, Redis is used as a session store and REST API response
-cache via the `strapi-plugin-redis` and `strapi-plugin-rest-cache` plugins. When
+cache via the `@strapi-community` Redis and REST cache plugins. Nothing is cached until you list
+content types in `REST_CACHE_CONTENT_TYPES`. When
 `redis_host` is left empty and NFS is enabled, the NFS host IP is used as the Redis
 endpoint.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm Redis env vars are injected into the pod:
@@ -239,7 +255,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -282,13 +298,25 @@ Monitoring. Optional uptime checks and alert policies are available.
   `config/plugins.js` automatically enables the `nodemailer` email provider for
   Strapi notifications (user invitations, password resets, workflow events). Set
   `SMTP_PASSWORD` via `secret_environment_variables`.
-- **Health probe.** Both startup and liveness probes target `/_health` — a Strapi
-  endpoint that returns 200 only when the application and database connection are
-  ready. The startup probe allows up to ~300 seconds for first-boot initialisation.
+- **Updating from Strapi 4 needs your permission.** Earlier versions of this module
+  installed Strapi 4.24.2, even though the version setting said `5.0.0`. Moving to
+  Strapi 5 changes the database permanently. The `db-init` job therefore stops the
+  update, before the running site is replaced, until you set
+  `allow_strapi_4_upgrade = true`. Take a database backup first: it is the only way
+  back to Strapi 4. Strapi 5 also changes the format of API responses, so check any
+  front end that reads the API.
+- **Uploaded files are private by default.** Links to uploaded files return 403 to
+  visitors. Set `public_uploads = true` to let anyone with a link open a file.
+  Listing the bucket stays denied. After you turn it off again, a recently opened file
+  can stay available for up to an hour from Google's cache.
+- **Health probe.** The startup probe uses `/_health` and allows about 5 minutes. The
+  liveness probe, readiness probe and load balancer health check use `/admin`, because
+  the load balancer accepts only a 200: Strapi 5 answers `/` with 302 and `/_health`
+  with 204. A saved `/` or `/_health` is replaced with `/admin` automatically.
 - **Session affinity.** Defaults to `ClientIP` — recommended because the Strapi admin
   panel uses persistent WebSocket connections for real-time content updates.
-- **Cryptographic secrets are immutable after first deploy.** All five auto-generated
-  secrets sign active sessions and API tokens. Regenerating any of them immediately
+- **Cryptographic secrets are immutable after first deploy.** The six auto-generated
+  secrets sign sessions, hash API tokens and encrypt stored tokens. Regenerating any of them immediately
   invalidates all active sessions and tokens.
 
 ---
@@ -321,7 +349,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `strapi` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Strapi CMS` | Friendly name shown in the Console. |
 | `application_description` | `Strapi Headless CMS on GKE` | Workload description annotation. |
-| `application_version` | `5.0.0` | Image tag; increment to trigger a new Cloud Build run and workload revision. Does **not** select the Strapi package version — `@strapi/strapi` is pinned in `Strapi_Common/scripts/package.json` (currently `4.24.2`) and this variable has no effect on it. |
+| `application_version` | `latest` | Strapi 5 release to install. `latest`, and the older saved value `5.0.0`, install the release this module was tested with (`5.68.0`). Any other `5.x.y` installs that release. A site still on Strapi 4 is not updated until `allow_strapi_4_upgrade` is `true`. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -356,7 +384,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing recommended for Strapi WebSocket admin connections. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when per-pod storage is enabled. |
-| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. |
+| `network_tags` | `["nfsserver"]` | Node/pod tags; `nfsserver` is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | Target cluster name; auto-discovered when empty. |
 | `namespace_name` | `""` | Kubernetes namespace; auto-generated when empty. |
 
@@ -392,7 +420,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe_config` | HTTP `/_health`, 10s delay | Startup probe targeting Strapi's health endpoint. |
-| `health_check_config` | HTTP `/_health`, 15s delay | Liveness probe targeting Strapi's health endpoint. |
+| `health_check_config` | HTTP `/admin`, 15s delay | Liveness, readiness and load balancer health check. The path must return exactly 200. |
 | `uptime_check_config` | disabled, path `/` | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
 
@@ -400,7 +428,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
+| `initialization_jobs` | `[]` | Extra setup jobs. The built-in `db-init` job always runs, unless you add your own job with that name. |
 | `cron_jobs` | `[]` | Recurring Kubernetes CronJobs triggered by Cloud Scheduler. |
 | `additional_services` | `[]` | Sidecar or helper GKE services deployed alongside Strapi. |
 
@@ -456,6 +484,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `ENCRYPTION_KEY`: the API tokens Strapi keeps encrypted so that it can show them again; `API_TOKEN_SALT`: the hashes of the Strapi API tokens (under another salt no API token is accepted); `TRANSFER_TOKEN_SALT`: the hashes of the Strapi transfer tokens (under another salt no transfer token is accepted). They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "...", API_TOKEN_SALT = "...", TRANSFER_TOKEN_SALT = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -478,6 +509,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Strapi. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -510,6 +544,7 @@ locate and explore the running resources.
 | `service_cluster_ip` | In-cluster ClusterIP. |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
 | `service_url` | URL to reach Strapi. |
+| `admin_password_secret` | Secret Manager secret with the first password of `admin@example.com`. |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` | Application database name. |
 | `database_user` | Application database user. |

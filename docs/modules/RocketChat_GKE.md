@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -273,6 +273,10 @@ GKE metrics flow to Cloud Monitoring. An optional uptime check targets `/api/inf
   service URL. If you serve Rocket.Chat on a custom domain, set `ROOT_URL` (via
   `environment_variables`) to that URL, or links and OAuth redirects point at the
   wrong host.
+  Sites deployed before 2026-12-25 used `http://localhost:3000` whatever the service URL was, so
+  invitation links, links in mails and sign-in callbacks did not work for anybody else. The next update
+  corrects the address, also in **Administration → Workspace → Settings → General → Site URL** where it was stored,
+  unless you had set another one there. Send invitations again that were made before.
 - **Updates recreate the single pod.** With one StatefulSet replica on a `RWO` PVC, a
   rollout terminates the old pod before the new one attaches the disk — brief downtime
   is expected during version upgrades.
@@ -410,9 +414,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
-| `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a MongoDB dump on deploy. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the CronJob `SERVICE-files-export`: a snapshot of the data disk is archived to the backups bucket (`backups/backup-<time>.tar.gz`). The archive holds MongoDB's data files as they were at that moment, not a `mongodump`. See [App_GKE](App_GKE.md), Group 17. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives (older ones are removed after a new one is complete; the newest three stay); raise to 30–90 for production/compliance. |
+| `enable_backup_import` / `backup_source` / `backup_format` | restore options | Restore an archive of the backup job into a new site on deploy (`backup_file`). It does not load a MongoDB dump. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -429,6 +433,9 @@ Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_iap` | `false` | Require Google sign-in in front of Rocket.Chat (requires `enable_custom_domain`). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -476,6 +483,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the generated admin password. |
 
 ---
 

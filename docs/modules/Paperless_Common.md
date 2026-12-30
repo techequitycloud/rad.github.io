@@ -107,7 +107,7 @@ A list of GCS bucket configurations for provisioning by the platform module:
 | `liveness_probe` | `object` | see §4 | Liveness health probe configuration |
 | `enable_image_mirroring` | `bool` | `true` | Mirror the GHCR image to Artifact Registry before deployment |
 | `min_instance_count` | `number` | `1` | Minimum running instances |
-| `max_instance_count` | `number` | `3` | Maximum running instances |
+| `max_instance_count` | `number` | `3` | Maximum running instances. The Cloud Run and GKE variants pass `1` by default: every container runs Paperless's task scheduler, mail fetcher and folder consumer, so with more than one the same mail or document can be taken in more than once. |
 
 ### Storage & Volumes
 
@@ -174,7 +174,7 @@ One `db-init` job runs by default (when `initialization_jobs = []`):
 5. Grants all necessary privileges on the database.
 6. Signals Cloud SQL Proxy shutdown after completion.
 
-Override `initialization_jobs` with a non-empty list to replace this default with custom jobs. Each custom job must specify at least one of `command`, `args`, or `script_path`.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. Each custom job must specify at least one of `command`, `args`, or `script_path`.
 
 ---
 
@@ -281,8 +281,8 @@ The `paperless-media` GCS bucket is the primary persistence layer for all proces
 
 | Aspect | Paperless CloudRun | Paperless GKE |
 |---|---|---|
-| `min_instance_count` | `0` (default in `variables.tf`; user-configurable) | `1` (default in `variables.tf`; user-configurable) |
-| `max_instance_count` | `3` (default in `variables.tf`; user-configurable) | `3` (default in `variables.tf`; user-configurable) |
+| `min_instance_count` | `1` (default in `variables.tf`; user-configurable) | `1` (default in `variables.tf`; user-configurable) |
+| `max_instance_count` | `1` (default in `variables.tf`; user-configurable) | `1` (default in `variables.tf`; user-configurable) |
 | `GCS Fuse` | Mounted via Cloud Run native GCS Fuse volume | Mounted via GCS Fuse CSI Driver |
 | `PAPERLESS_URL` | Set to predicted Cloud Run service URL | Set to load balancer or custom domain URL |
 | `Redis` | Required; defaults to NFS server IP when `redis_host` blank | Required; defaults to NFS server IP when `redis_host` blank |

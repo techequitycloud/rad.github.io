@@ -29,7 +29,7 @@ guides ([App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 | Database bootstrap | **None** — no `db-init` job; nothing needs to exist before Homepage's first boot | n/a |
 | Object storage | Declares the **Cloud Storage** `storage` bucket that backs `/app/config` | `storage_buckets` output |
 | Core settings | Fixes the container port to `3000`; sets `PUID=1000`/`PGID=1000`; sets `HOMEPAGE_ALLOWED_HOSTS` | Application behaviour in the platform guide |
-| Health checks | Supplies default startup/liveness probes targeting `GET /api/healthcheck` — an accurate, non-placeholder default | §Observability in the platform guide |
+| Health checks | Supplies default startup/liveness probes targeting `GET /robots.txt` | §Observability in the platform guide |
 
 ---
 
@@ -118,17 +118,15 @@ Platform-specific mounting of `/app/config`:
 ## 6. Health probe behaviour
 
 `Homepage_Common` declares `startup_probe`/`liveness_probe` variables
-targeting **`GET /api/healthcheck`** — this is a genuinely accurate default
-(matching the image's own baked-in `HEALTHCHECK` directive), unlike several
-other Common modules in this catalogue whose placeholder probe defaults get
-overridden downstream. `Homepage_CloudRun` forwards these unchanged:
+targeting **`GET /robots.txt`**, the one path that answers 200 whatever
+`homepage_allowed_hosts` says. `Homepage_CloudRun` forwards these unchanged:
 
 - **Startup probe** — `initial_delay = 10s`, `timeout = 5s`, `period = 10s`,
   `failure_threshold = 10`.
 - **Liveness probe** — `initial_delay = 30s`, `timeout = 5s`, `period = 30s`,
   `failure_threshold = 3`.
 
-Confirmed live: `GET /api/healthcheck` returns an unauthenticated `200 "up"`.
+`GET /api/healthcheck` answers 200 too, but only while every host is allowed.
 
 ---
 

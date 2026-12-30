@@ -76,11 +76,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised GoToSocial and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised GoToSocial and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -202,7 +202,8 @@ Cloud Run apps in this catalogue, this is *not* a Unix socket connection).
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~gotosocial"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -299,6 +300,12 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   ```bash
   gcloud run jobs execute <service-name>-admin-create --region "$REGION" --project "$PROJECT" --wait
   ```
+  If somebody tried to sign in before the job had run, the server remembers "no such user" and refuses even
+  the right password until it restarts. A new revision restarts it:
+  ```bash
+  gcloud run services update <service-name> --region "$REGION" --project "$PROJECT" --update-env-vars=RESTARTED="$(date +%s)"
+  ```
+  The next update of the deployment removes that variable again.
   Retrieve the generated password:
   ```bash
   SECRET=$(gcloud secrets list --project "$PROJECT" --filter="name~superuser-password" --format="value(name)")
@@ -382,7 +389,7 @@ behaviour.
 | `display_name` | `GoToSocial` | Human-readable name shown in the Console. |
 | `description` | `GoToSocial — a lightweight, self-hosted ActivityPub/Fediverse server` | Service description. |
 | `application_version` | `latest` | Docker Hub image tag. |
-| `host` | `gotosocial.local` | `GTS_HOST` — the public domain. Baked into every ActivityPub URI at creation time, **immutable after first boot**. Set your real domain before production. |
+| `host` | `""` | `GTS_HOST` — the public domain. Empty: the site uses the address the deployment gets by itself, and sign-in works. The name goes into every account and post, so set your real domain **before** production; it cannot be changed later. A site still on the old default `gotosocial.local`, where nobody could sign in, takes its own address with the next update. |
 | `account_domain` | `""` | `GTS_ACCOUNT_DOMAIN` — optional vanity handle domain, separate from `host`. Defaults to `host` when empty. Same immutability risk. |
 
 ### Group 4 — Runtime & Scaling
@@ -462,8 +469,8 @@ Standard App_CloudRun custom SQL script execution — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | **Plan-validated** — `validation.tf` rejects anything but PostgreSQL 13/14/15 or `NONE`. |
-| `db_name` | `gotosocial` | The database actually created (with `C` collation) and injected as `GTS_DB_DATABASE`. Immutable after first deploy. |
-| `db_user` | `gotosocial` | The role actually created and injected as `GTS_DB_USER`; password auto-generated in Secret Manager. |
+| `db_name` | `gotosocial` | The database actually created (with `C` collation) and injected as `GTS_DB_DATABASE`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `gotosocial` | The role actually created and injected as `GTS_DB_USER`; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `db_host_env_var_name` / `db_port_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_password_env_var_name` | `GTS_DB_ADDRESS` / `GTS_DB_PORT` / `GTS_DB_USER` / `GTS_DB_DATABASE` / `GTS_DB_PASSWORD` | **Set by `main.tf`, not left at their generic-empty variable defaults** — this is the mechanism that lets the GoToSocial binary read its own `GTS_DB_*` names while still getting values from the Foundation's standard `DB_*` generation. |
 
@@ -524,6 +531,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com; the account is admin). |
 
 ---
 

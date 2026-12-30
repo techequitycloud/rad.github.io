@@ -79,7 +79,7 @@ If Evolution API runs in **a project RAD manages for you**, you have an option b
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$339 a month of keeping it running.** Deploy Evolution API, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -139,6 +139,15 @@ together a focused set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 6, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume `PROJECT` and `REGION` are set. Service and resource names are
@@ -176,7 +185,8 @@ and user; Prisma migrations then create the schema on container boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=evolution --database=evolution --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -207,6 +217,7 @@ endpoint; the container entrypoint assembles the URI at runtime.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the cache URI is set in the running revision:
@@ -278,6 +289,10 @@ Monitoring, with optional uptime checks and alert policies. The entrypoint emits
   instance's memory and are not shared across replicas. `min_instance_count = 1` keeps
   one warm; `max_instance_count = 1` prevents fragmenting live connections. Do not
   scale out.
+- **WhatsApp Web version.** The module leaves `CONFIG_SESSION_PHONE_VERSION` empty, so Evolution API asks for the
+  current WhatsApp Web version at each connection. The image itself names a version of its release day, which
+  WhatsApp no longer accepts: no QR code was made. Set the variable in `environment_variables` only if you need
+  one exact version. The service needs access to the internet for this.
 - **Webhook / QR callback URL.** The entrypoint defaults `SERVER_URL` to the injected
   `CLOUDRUN_SERVICE_URL`, so QR-code and webhook callback URLs use the real service
   address. Verify the running service URL:
@@ -372,8 +387,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `evolution` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `evolution` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `evolution` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `evolution` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -439,9 +454,9 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `AUTHENTICATION_API_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every already-provisioned WhatsApp instance unreachable and returns `401` to all clients holding the old key. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all message history. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `max_instance_count` | `1` | Critical | Scaling out fragments in-memory WhatsApp socket sessions across instances, breaking live connections and duplicating webhook deliveries. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` | `true` | High | Disabling drops Evolution API's instance/message cache; the app is configured to expect it (`CACHE_REDIS_ENABLED = true`). |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but NFS is off and no host is set, the cache URI is blank and caching is silently disabled. |
 | `memory_limit` | `4Gi` (min `2Gi`) | High | Below 2 GiB Evolution API is prone to OOM kills under message load. |

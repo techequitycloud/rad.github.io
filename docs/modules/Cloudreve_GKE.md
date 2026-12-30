@@ -69,7 +69,7 @@ If Cloudreve runs in **a project RAD manages for you**, you have a second option
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$225 a month of keeping it running.** Deploy Cloudreve, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cloudreve and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cloudreve and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -160,7 +160,7 @@ block PVC, not a `Deployment`.
   ```bash
   kubectl get statefulsets,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the
@@ -185,7 +185,7 @@ migrates anything left at the old location.
 - **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
-  kubectl describe pvc -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pvc -n "$NAMESPACE" -l app=<application-name>
   gcloud compute disks list --project "$PROJECT" --filter="name~cloudreve"
   ```
 
@@ -235,8 +235,8 @@ mechanics (rotation has no effect here since no service secret exists).
 
 By default the workload uses `enable_custom_domain = true` with
 `reserve_static_ip = true` (Kubernetes Gateway API with a Google-managed
-certificate). `service_type` defaults to `ClusterIP` — the Gateway, not the
-Service, is the external entry point unless you switch to `LoadBalancer`.
+certificate). While the Gateway is on, the Service behind it is `ClusterIP`: the
+Gateway is the external entry point.
 
 - **Console:** Network services → Load balancing / Gateways; VPC network →
   IP addresses.
@@ -350,7 +350,7 @@ defaults.
 | `stateful_pvc_enabled` | `true` | **Required** for Cloudreve — its SQLite DB and uploads must live on a block volume, not gcsfuse. |
 | `stateful_pvc_size` | `20Gi` | Size for the SQLite DB plus uploaded files; raise for larger libraries. |
 | `stateful_pvc_mount_path` | `/cloudreve` | Cloudreve's working directory — do not change without also updating the app's data-path expectations. |
-| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; switch to `standard` (HDD) if the tight `SSD_TOTAL_GB` quota is a constraint (see [App_GKE](App_GKE.md)). |
+| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; switch to `rad-hdd-rwo` (HDD) if the tight `SSD_TOTAL_GB` quota is a constraint (see [App_GKE](App_GKE.md)). |
 | `stateful_fs_group` | `3000` | Matches the Cloudreve Helm chart's `fsGroup` convention (container runs as UID 1000/GID 2000) so the PVC is group-writable. |
 
 ### Group 9 — Reliability
@@ -391,7 +391,7 @@ defaults.
 |---|---|---|
 | `enable_custom_domain` | `true` | On by default, unlike many other application modules. |
 | `reserve_static_ip` | `true` | Stable external address across redeploys. |
-| `network_tags` | `["nfsserver"]` | Default carries the `nfsserver` tag even though `enable_nfs` defaults `false` for Cloudreve — harmless unless NFS is separately enabled. |
+| `network_tags` | `["nfsserver"]` | Default carries the `nfsserver` tag even though `enable_nfs` defaults `false` for Cloudreve — harmless unless NFS is separately enabled. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
@@ -429,6 +429,11 @@ to locate and explore the running resources.
 
 ## 6. Configuration Pitfalls & Sensible Defaults
 
+**The address in share links.** Cloudreve starts with `http://localhost` as its own address. At each start the module replaces that
+first value with the site's real address (`GKE_SERVICE_URL`), so share links open for the people who get them. An address
+you save yourself under **Site URL** on the admin page is never changed. With an own domain, set it there. To use another address
+from the start, set `CLOUDREVE_SITE_URL` in `environment_variables`.
+
 > Risk: **Critical** (data loss / outage / security) — **High** (service
 > degraded) — **Medium** (cost or partial degradation) — **Low** (minor).
 
@@ -447,7 +452,7 @@ to locate and explore the running resources.
 | `stateful_pvc_mount_path` | `/cloudreve` | Critical | Changing this away from Cloudreve's working directory disconnects the persistent volume from where the app actually reads/writes its DB and uploads. |
 | Dockerfile binary relocation (`/usr/local/bin/cloudreve`) | Keep as shipped | Critical | Reverting to `ENTRYPOINT ["./cloudreve"]` inside `/cloudreve` re-introduces volume-shadowing: the block PVC mount hides the binary and the pod CrashLoopBackOffs with `exec ./cloudreve: no such file or directory`. |
 | `max_instance_count` | `1` | High | Cloudreve has no verified multi-node/clustering mode in this module; scaling beyond 1 risks concurrent writers against the same SQLite file (only one pod actually owns the PVC in `OrderedReady` StatefulSet mode, but do not assume higher counts are safe). |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD); `standard` (HDD) under quota pressure | Medium | SSD draws the tight `SSD_TOTAL_GB` quota. Scaling to zero does not release the PVC — only deletion does. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD); `rad-hdd-rwo` (HDD) under quota pressure | Medium | SSD draws the tight `SSD_TOTAL_GB` quota. Scaling to zero does not release the PVC — only deletion does. |
 | Admin password retrieval | Capture from `kubectl logs` immediately after first boot | Medium | The generated admin password is only printed to container logs once; missing it locks you out of the first-run super-admin account until reset via the container. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP/Gateway address can change across redeploys, breaking DNS and bookmarked links. |

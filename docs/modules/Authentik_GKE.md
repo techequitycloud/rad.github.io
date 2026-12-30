@@ -86,11 +86,11 @@ need — far better than running Authentik continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything Authentik writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -155,7 +155,7 @@ together a focused set of Google Cloud services:
   pass the GKE SecretSync `targetKey` validation; the `AUTHENTIK_POSTGRESQL__*`
   mapping happens inside the entrypoint from the injected `DB_*` variables.
 - **The `akadmin` admin account is bootstrapped on first boot** with
-  `bootstrap_email` (default `admin@techequity.cloud`) and a Secret Manager-backed
+  `bootstrap_email` (default `admin@example.com`) and a Secret Manager-backed
   password. Bootstrap variables apply on the **first** boot only.
 - **`application_version = "latest"` is pinned.** authentik publishes no `latest`
   tag on GHCR; the build pins `latest` to a known-good release (`2026.5.4`) via
@@ -164,6 +164,9 @@ together a focused set of Google Cloud services:
   lock so concurrent pods don't collide — no separate migrate job.
 - **Health endpoints are unauthenticated**: startup `GET /-/health/ready/`,
   liveness `GET /-/health/live/`.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -210,7 +213,8 @@ a single `db-init` Job creates the tenant-scoped database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -260,7 +264,7 @@ applications must match the URL users reach authentik on.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -327,7 +331,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `project_id` | _(required)_ | Target Google Cloud project. |
 | `region` | `us-central1` | Region for the workload and regional resources. |
-| `bootstrap_email` | `admin@techequity.cloud` | Email of the built-in `akadmin` account, set on first boot. |
+| `bootstrap_email` | `admin@example.com` | Email of the built-in `akadmin` account, set on first boot. |
 | `bootstrap_password` | `""` (auto-generated) | Initial `akadmin` password. **First boot only**; stored in Secret Manager. |
 
 ### Group 2 — Deployment Environment
@@ -446,7 +450,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -461,6 +465,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | IAP in front of an IdP double-gates every login and breaks OAuth/SAML callbacks — leave off unless you know you need it. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -507,6 +514,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the first password of the administrator (user name: akadmin): generated, or your bootstrap_password. |
 
 ---
 

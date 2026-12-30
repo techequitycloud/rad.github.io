@@ -24,7 +24,7 @@ platform guides ([LubeLogger_GKE](LubeLogger_GKE.md),
 
 | Area | Provided by LubeLogger_Common | Where it surfaces |
 |---|---|---|
-| Authentication | **No generated secrets at all** — the first account is created via self-service registration on `/Login`'s Register form | LubeLogger `/Login` page on first access |
+| Authentication | One generated secret — the administrator exists from the start; the password is in the Secret Manager secret ending in `-admin-password` | LubeLogger `/Login` page |
 | Container image | Points directly at the official prebuilt `ghcr.io/hargata/lubelogger` image — no custom Dockerfile or Cloud Build step | `container_image` output of the platform deployment |
 | Database engine | **None by default** — LubeLogger's default mode uses an internal embedded LiteDB database file under `/App/data` (`database_type = "NONE"`) | §Database in the platform guides |
 | Database bootstrap | **None** — there is no `db-init` job; LubeLogger manages its own storage | n/a |
@@ -36,15 +36,12 @@ platform guides ([LubeLogger_GKE](LubeLogger_GKE.md),
 
 ## 2. Secrets
 
-LubeLogger's default (embedded LiteDB) mode has **no generated secrets at all**.
-Authentication is configured entirely through **self-service registration**: the
-first person to submit the Register form on `/Login` becomes able to use the app.
-All auth tokens/sessions are then issued and stored by LubeLogger itself.
+The module generates one secret: the administrator's password. All auth
+tokens/sessions are then issued and stored by LubeLogger itself. The administrator exists from the
+start.
 
-`LubeLogger_Common`'s `secret_ids` and `secret_values` outputs are therefore
-hardcoded to empty maps — the CloudRun/GKE variants still reference them (to wire
-`module_secret_env_vars` / explicit secret values) for a uniform module contract, but
-nothing is ever created or injected.
+`LubeLogger_Common`'s `secret_ids` and `secret_values` outputs hold this one secret, `RAD_ADMIN_PASSWORD`.
+The start script reads it and removes it before LubeLogger starts.
 
 See [App_Common](App_Common.md) for the shared secret and Workload Identity model.
 
@@ -108,8 +105,11 @@ securely on first boot and write its state to the persistent volume:
   `temp/`, `themes/`, and `translations/` subdirectories under `/App/data`
   automatically.
 - **Container port `8080`** — matches the image's own `ASPNETCORE_HTTP_PORTS` default.
-- **No telemetry, queue, or execution-mode settings** — the first account is created
-  via self-service registration; nothing further is configured at boot.
+- **The administrator exists from the start.** LubeLogger calls it the root user: name
+  `admin_username` (default `siteadmin`), password in the Secret Manager secret ending in
+  `-admin-password`. The start script passes both to LubeLogger as hashes. A name and password saved
+  in LubeLogger replace them; LubeLogger needs up to about 24 seconds until a changed password works. Strangers cannot register: LubeLogger asks for an invitation from the
+  administrator.
 
 Platform-specific mounting of `/App/data`:
 

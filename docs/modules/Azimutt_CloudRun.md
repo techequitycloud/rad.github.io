@@ -86,11 +86,11 @@ need — far better than running Azimutt continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything Azimutt writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -132,7 +132,7 @@ Azimutt runs as a single Elixir/Phoenix container on Cloud Run v2, listening on 
 |---|---|---|
 | Compute | Cloud Run v2 | Phoenix container, 2 vCPU / 4 GiB by default, serverless autoscaling; scale-to-zero enabled |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Azimutt does not support MySQL or other engines |
-| Object storage | Cloud Storage | A bucket is provisioned; uploads default to local ephemeral disk (`FILE_STORAGE_ADAPTER = local`) |
+| Object storage | Cloud Storage | The bucket `gcs-<application_name><prefix>-storage` is mounted at `/app/uploads` by default; it holds the content of projects "stored in Azimutt" |
 | Secrets | Secret Manager | Auto-generated Phoenix `SECRET_KEY_BASE`; database password |
 | Image build | Cloud Build + Artifact Registry | Thin wrapper FROM `ghcr.io/azimuttapp/azimutt`, mirrored into Artifact Registry |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
@@ -140,8 +140,10 @@ Azimutt runs as a single Elixir/Phoenix container on Cloud Run v2, listening on 
 **Sensible defaults worth knowing up front:**
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
-  application layer; selecting any other engine breaks startup. All Azimutt project
-  data (schemas, diagrams, layouts, users) lives in Postgres.
+  application layer; selecting any other engine breaks startup. Postgres holds the
+  users and one row for each project. The content of a project that is "stored in
+  Azimutt" is a file in the storage bucket, not in Postgres (see
+  [Cloud Storage](#c-cloud-storage)).
 - **Azimutt connects to Postgres over private-IP TCP with SSL, not the socket.**
   Ecto/postgrex cannot parse the Cloud SQL Unix-socket DSN, so the cloud entrypoint
   builds `DATABASE_URL` against `DB_IP` and sets `DATABASE_ENABLE_SSL=true`. The
@@ -157,8 +159,9 @@ Azimutt runs as a single Elixir/Phoenix container on Cloud Run v2, listening on 
 - **Migrations run automatically on every boot.** The container command is
   `/app/bin/migrate && /app/bin/server`, so a version upgrade applies its schema
   changes on start — allow extra time on the first boot.
-- **`application_version = "latest"` maps to Azimutt's `main` tag.** Azimutt
-  publishes no `:latest` tag; pin to a specific release in production.
+- **`application_version = "latest"` means the tested build of Azimutt's `main` tag,
+  fixed by digest.** Azimutt publishes no numbered releases; the site does not change
+  version on its own.
 - **Sign-up is open by default.** Azimutt lets anyone with the URL create an account.
   Restrict access after creating your first account (custom domain + IAP, or Azimutt's
   own auth settings via `environment_variables`).
@@ -204,7 +207,8 @@ and role; Azimutt then runs its own Ecto migrations on boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -213,10 +217,23 @@ backups, and password rotation.
 
 ### C. Cloud Storage
 
-A **Cloud Storage** bucket is provisioned for Azimutt. With the default
-`FILE_STORAGE_ADAPTER = "local"`, Azimutt writes file uploads to the container's local
-ephemeral disk rather than to this bucket; the bucket exists for operators who switch
-Azimutt to an S3-compatible file adapter. Project data itself lives in Postgres.
+A **Cloud Storage** bucket, `gcs-<application_name><prefix>-storage`, is provisioned for Azimutt
+and mounted in the container at `/app/uploads` by default (GCS Fuse). Azimutt keeps the
+content of every project that is "stored in Azimutt" as a file in `./uploads`
+(`FILE_STORAGE_ADAPTER = "local"`); the entrypoint also links `/app/bin/uploads` to the
+mount. Postgres holds only the project's row, not its content.
+
+- **Stored projects survive a restart.** Tested on a real Cloud Run site on
+  25 December 2026: a new project was still there, identical, after a restart and after
+  a second apply. With the earlier code the file was inside the container, and a stored
+  project could not be opened after a restart.
+- **Your own `gcs_volumes` are added to this mount.** The mount is left out only when
+  something else already sits at `/app/uploads`: a `gcs_volumes` entry with that `mount_path`, or the shared disk (`enable_nfs` with `nfs_mount_path = "/app/uploads"`).
+  Project files then live on that mount instead. Checked in a plan, not on a running site.
+- **`create_cloud_storage = false`:** the module creates no bucket but still mounts one. Create a bucket named `gcs-<application_name><prefix>-storage` first, or the site does not start (from the code, not tested).
+- **The mount needs `execution_environment = "gen2"`**, which is the default (from the
+  code, not tested).
+- **Existing sites:** project files saved before this update are inside the container. They are lost when the update replaces the container. Nothing copies them. Download every stored project from Azimutt before you apply the update.
 
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
@@ -247,7 +264,7 @@ See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
 Azimutt's image is a thin wrapper built FROM `ghcr.io/azimuttapp/azimutt`; Cloud Build
 produces the wrapped image and it is mirrored into Artifact Registry
 (`enable_image_mirroring = true`). The base tag comes from the `AZIMUTT_VERSION` build
-arg (with `latest` mapped to `main`).
+arg (with `latest` mapped to the tested build of `main`, fixed by digest).
 
 - **Console:** Cloud Build → History; Artifact Registry → Repositories.
 - **CLI:**
@@ -349,7 +366,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `application_name` | `azimutt` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Azimutt` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Azimutt image tag; `latest` maps to the `main` tag. Pin to a release in production. |
+| `application_version` | `latest` | Azimutt build to run. Azimutt publishes no numbered releases, only the moving tag `main`. `latest` means the tested build of `main`, fixed by its digest, so a site does not change on its own. To move to a newer build, take a backup, set `main@sha256:<digest of that build>` and apply. Plain `main` follows every new build without a test and is not recommended. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -390,8 +407,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Provisions and mounts a Filestore NFS share at `nfs_mount_path` (`/opt/azimutt/storage`). With the default `FILE_STORAGE_ADAPTER = local`, Azimutt still writes uploads to its own ephemeral working directory rather than this mount. |
-| `gcs_volumes` | `[]` | Optional GCS Fuse volume mounts (requires gen2). |
+| `enable_nfs` | `false` | Provisions and mounts a Filestore NFS share at `nfs_mount_path` (`/opt/azimutt/storage`). It has no effect on Azimutt: project files go to `/app/uploads` (the storage bucket), never to this mount. |
+| `gcs_volumes` | `[]` | GCS Fuse volume mounts (requires gen2). The module always mounts the storage bucket at `/app/uploads`; your entries are added. The default mount is left out only when an entry has the same `mount_path`. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -399,8 +416,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `azimutt` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `azimutt` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `azimutt` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `azimutt` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -477,13 +494,13 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `SECRET_KEY_BASE` (auto-generated) | Never rotate outside a maintenance window | Critical | Rotating it invalidates every active session cookie — all users are signed out. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and orphans all Azimutt data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `container_port` | `4000` | Critical | Phoenix binds 4000; a mismatched port makes every probe hit a dead port and the revision never becomes Ready. |
 | `enable_cloudsql_volume` | `true` | High | The socket mount is what lets `db-init` create the role/database without SSL; disabling it breaks first-deploy bootstrap. |
-| `application_version` | Pin a release | High | `latest` maps to the rolling `main` tag; an unexpected upstream change can break a redeploy. |
+| `application_version` | `latest` (the tested build) | High | Azimutt build to run. Azimutt publishes no numbered releases, only the moving tag `main`. `latest` means the tested build of `main`, fixed by its digest, so a site does not change on its own. To move to a newer build, take a backup, set `main@sha256:<digest of that build>` and apply. Plain `main` follows every new build without a test and is not recommended. |
 | `memory_limit` | `4Gi` | High | Undersizing the Elixir BEAM VM risks OOM kills while rendering large schemas. |
 | `ingress_settings` / `enable_iap` | Restrict after first account | High | Sign-up is open by default; leaving the service publicly reachable lets anyone create an account. |
-| `FILE_STORAGE_ADAPTER` (auto `local`) | Leave `local` unless using S3 | Medium | `local` writes uploads to ephemeral disk — they are lost on redeploy/scale-to-zero. Project data in Postgres is safe. |
+| `FILE_STORAGE_ADAPTER` (auto `local`) | Leave `local` unless using S3 | Medium | `local` writes project files to `/app/uploads`, where the storage bucket is mounted, so they survive a restart. Your own `gcs_volumes` are added and do not remove that mount. |
 | `min_instance_count` | `0` (or `1` for background jobs) | Medium | Scale-to-zero adds cold-start latency; background Oban jobs need `min ≥ 1` + `cpu_always_allocated = true`. |
 | `enable_redis` | `false` | Low | Azimutt uses Postgres/Oban, not Redis — enabling it has no effect on Azimutt itself. |
 

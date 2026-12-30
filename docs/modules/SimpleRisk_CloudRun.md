@@ -75,12 +75,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -115,7 +115,7 @@ deployment wires together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Apache + PHP, 1 vCPU / 2 GiB by default; scale-to-zero by default |
 | Database | Cloud SQL for MySQL 8.0 | Required — `SimpleRisk_Common` fixes the engine; holds the risk register, users and sessions |
 | Object storage | Cloud Storage (GCS FUSE) | A `storage` bucket mounted at `/var/www/simplerisk/files` for uploaded files; a generic `data` bucket is also created but unused |
-| Secrets | Secret Manager | The database password only — SimpleRisk needs no other generated secret |
+| Secrets | Secret Manager | The database password and the first administrator password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -129,10 +129,10 @@ deployment wires together a focused set of Google Cloud services:
   [SimpleRisk_Common](SimpleRisk_Common.md)).
 - **MySQL 8.0 is mandatory**, reached over the instance's **private IP**
   (`DB_IP`) — `enable_cloudsql_volume = false`, no Auth Proxy socket.
-- **There are no default credentials.** On first access SimpleRisk shows a
-  *Default Admin Account Creation* form, and whoever submits it becomes the
-  administrator. The service is public by default, so create the account as soon
-  as the deployment finishes (see [§6](#6-configuration-pitfalls--sensible-defaults)).
+- **The administrator is created at deployment.** SimpleRisk has no default
+  password; while it has no users, it lets the first visitor create the
+  administrator. The `create-admin` setup job creates the user `admin`, with a
+  generated password, before the site is created or updated.
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`,
   `max_instance_count = 1`). Sessions are stored in the database, so raising
   `max_instance_count` does not log users out when requests land on different
@@ -180,7 +180,8 @@ SimpleRisk's schema (`/simplerisk.sql`, shipped inside the vendor image).
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -205,11 +206,12 @@ SimpleRisk does not use it. Both are created only when
 
 ### D. Secret Manager
 
-SimpleRisk itself mints no secrets. The only generated credential is the database
-password, which the Foundation creates and injects as `DB_PASSWORD`; its secret
-name is the `database_password_secret` output. Data-at-rest encryption (a
-SimpleRisk Extra) is deliberately not enabled: it would introduce a key file on
-the container filesystem, which is ephemeral on Cloud Run.
+The module generates one secret, the first password of the user `admin` (named
+by the `admin_password_secret` output). The database password is created by the
+Foundation and injected as `DB_PASSWORD`; its secret name is the
+`database_password_secret` output. Data-at-rest encryption (a SimpleRisk Extra)
+is deliberately not enabled: it would introduce a key file on the container
+filesystem, which is ephemeral on Cloud Run.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -271,19 +273,24 @@ probed.
 - **Health check behaviour.** Startup and liveness probes are HTTP `GET /`
   (startup: 30s initial delay, 15s period, 20 failures allowed). Note that the
   page renders before SimpleRisk needs the database, so a passing probe does not
-  prove the database connection works — use the first-run form or a login to
-  check that.
+  prove the database connection works — use a login to check that.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   ```
-- **First-run administrator.** On first access SimpleRisk renders a *Default Admin
-  Account Creation* form; submitting it creates the administrator. Seeing that
-  form is also the proof that the app is talking to the (empty-of-users) Cloud
-  SQL database.
+- **First administrator.** The `create-admin` job (app image, after
+  `schema-load`) creates the user `admin`, with `admin_email` as its address and
+  a generated password. Read the password with
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  A site that already has users is left alone, so a password you choose is never
+  changed. If the check is unclear, the deployment stops with an error.
 - **Scheduled tasks.** The wrapper runs Apache only — the vendor's
-  supervisord-managed `cron` is not started — so SimpleRisk's scheduled reports
-  and notifications do not run inside the container. Use `cron_jobs` if you need
-  them; an entry without `image` runs the app image.
+  supervisord-managed `cron` is not started in the container. The module runs
+  SimpleRisk's scheduler as a scheduled job instead: `simplerisk-cron` (a Cloud Run
+  job triggered by Cloud Scheduler) runs `cron-once.php` from the image
+  through the start script on the schedule in `scheduler_schedule` (default
+  `*/15 * * * *`). It starts SimpleRisk's timed work, such as notification mails and
+  scheduled reports. Set `scheduler_schedule = ""` to switch it off. Your own
+  `cron_jobs` are added after it; an entry without `image` runs the app image.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -322,7 +329,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `description` | `SimpleRisk IT asset management on Cloud Run` | Cloud Run service description; the shipped wording is a leftover and purely cosmetic. |
 | `application_version` | `20260909-001` | `simplerisk/simplerisk` tag, passed to the build as `SIMPLERISK_VERSION`. Dated build ids, not semver. |
 | `php_memory_limit` | `512M` | Injected as the lowercase `memory_limit` env var. The vendor entrypoint that read it is replaced by the module's own, which does not. |
-| `admin_email` | `admin@example.com` | Not used — the administrator is created through SimpleRisk's first-run form. |
+| `admin_email` | `admin@example.com` | Email address of the administrator `admin`. Used only when the `create-admin` job creates the account. |
 | `enable_gcs_storage_volume` | `true` | GCS-FUSE-mount the `storage` bucket at `/var/www/simplerisk/files`. |
 
 ### Group 4 — Runtime & Scaling
@@ -367,8 +374,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated database backup cron (UTC), run by Cloud Scheduler. |
-| `backup_retention_days` | `7` | Retention, enforced as a lifecycle rule on the backups bucket. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives: after a new backup is complete it removes older ones and keeps the newest three. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -419,8 +426,9 @@ use them to alter SimpleRisk's own tables. `nfs_instance_name` and
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `schema-load` chain; a non-empty list replaces both. |
-| `cron_jobs` | `[]` | No scheduled tasks by default. An entry without `image` runs the app image. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `schema-load` → `create-admin` chain. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
+| `scheduler_schedule` | `*/15 * * * *` | How often SimpleRisk's timed work runs, as the job `simplerisk-cron`: notification mails, scheduled reports. Each run is billed for at least one minute, so a shorter interval costs more. Empty switches it off. |
+| `cron_jobs` | `[]` | Your own scheduled tasks, added after `simplerisk-cron`. An entry without `image` runs the app image. |
 
 ### Group 14 — Observability & Health
 
@@ -466,13 +474,14 @@ running resources.
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs (`db-init`, `schema-load`). |
+| `initialization_jobs` | Names of the setup jobs (`db-init`, `schema-load`, `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `cicd_configuration` | CI/CD status and details. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -485,14 +494,14 @@ running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| First-run administrator form | Create the admin account immediately after deploy, or restrict access first | **Critical** | SimpleRisk has no default credentials; whoever submits the *Default Admin Account Creation* form first becomes administrator. With `ingress_settings = "all"` and the `allUsers` invoker binding, that can be anyone who finds the URL. `ingress_settings = "internal-and-cloud-load-balancing"` or `enable_iap = true` closes the public URL. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | A restored database that has no users shows the create-administrator form to any visitor until the next deployment creates `admin`. A restored database with users keeps its own passwords. |
 | `container_image_source` | `custom` | **Critical** | `prebuilt` deploys an image without the wrapper entrypoint; the stock image ignores Cloud SQL, runs its own MySQL in the container and loses all data on every cold start, silently. |
-| `db_name` / `db_user` | Set once | **Critical** | Changing them points SimpleRisk at a new, empty database. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | Leave unchanged after first deploy | **High** | Changing it writes a new password to Secret Manager without updating the Cloud SQL user, so the service and both jobs fail to authenticate. The HTTP probes stay green because `/` renders without the database. Re-run the `db-init` job (it runs `ALTER USER`) to resync. |
 | `application_version` | An exact dated tag | **High** | A rebuild under an unchanged tag produces no Terraform diff and no new revision — the running service keeps the old image. |
-| `initialization_jobs` | `[]` | **High** | Any non-empty list replaces `db-init` and `schema-load`; the schema is then never loaded into a fresh database. |
+| `initialization_jobs` | `[]` | **High** | A job of yours named `db-init` or `schema-load` replaces the built-in one; without `schema-load` a fresh database has no schema. |
 | `db_host_env_var_name` | `DB_IP` | **High** | The entrypoint requires `DB_IP`; without it the container exits at start. |
-| `enable_backup_import` | `false` unless restoring | **Critical** | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | **Critical** | Enabling without a valid `backup_file` fails the import job. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero adds cold-start latency, and no uptime check is created while it is `0`. |
 | `enable_cloud_armor` | enable for production | Medium | The service is publicly reachable without WAF protection by default. |
 | `service_annotations` | custom-namespace keys only | Low | `run.googleapis.com/*` keys pass the plan and fail at apply ("system annotations are not supported"). |

@@ -86,11 +86,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Nextcloud and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Nextcloud and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -201,7 +201,8 @@ application database and user with `utf8mb4` collation.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -223,7 +224,7 @@ workload service account is granted access automatically.
   the data bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<nc-data-bucket>/
   # Confirm the NFS share is mounted inside a pod:
@@ -242,6 +243,7 @@ host is configured and NFS is enabled, the NFS server IP is used as the Redis en
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -274,7 +276,7 @@ Nextcloud's `NEXTCLOUD_TRUSTED_DOMAINS` list automatically.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -300,6 +302,13 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **First-deploy database setup.** An initialization Job creates the Nextcloud
   database and user with `utf8mb4` character set and grants privileges before the
   application starts. It is idempotent and safe to re-run.
+- **Background jobs run as a scheduled job.** The module creates the job `nextcloud-cron`
+  (a Kubernetes CronJob), which runs Nextcloud's `cron.php` through
+  the start script on the schedule in `scheduler_schedule` (default `*/5 * * * *`):
+  notifications, clean-up of the trash and old versions, share expiry, file scans and activity
+  mails. Running it also switches Nextcloud's background-jobs mode to "Cron". Without the job
+  they only run when somebody opens a page (AJAX mode). The job needs the shared disk
+  (`enable_nfs`); set `scheduler_schedule = ""` to switch it off.
 - **`occ maintenance:install` on first boot.** On the very first start Nextcloud runs
   its installation routine synchronously before Apache begins serving. This can take
   several minutes on a cold Cloud SQL instance. The startup probe allows up to 10
@@ -326,6 +335,44 @@ Monitoring. Optional uptime checks and alert policies are available.
   the canonical health endpoint.
 - **Admin login.** The initial admin username is configurable; the password is
   retrieved from Secret Manager (see §2.E).
+
+### Settings and apps
+
+With shared storage (`enable_nfs = true`, the default), these survive restarts and updates:
+
+- settings you change in Nextcloud, such as the mail server, and settings made with `occ config:system:set`;
+- apps you install from the app store.
+
+If the shared folder is empty while the database has users with files, the site does not start and the running version stays.
+Restore the folder and deploy again. Only to go on without the files, set `NEXTCLOUD_START_WITHOUT_FILES = "true"` in
+`environment_variables`.
+
+The module itself sets the database, Redis, the site address, trusted domains it knows, and maintenance mode at every start.
+**When you update a site from an earlier version of this module**, settings and apps are lost one last time, because they
+were inside the old container. Before you deploy, write down the settings you changed (for example the mail server) and the
+names of the apps from the app store. Afterwards, enter the settings and install the apps again; the apps' data is in the
+database and is still there. In our test, signed-in users stayed signed in during the update.
+
+### Upgrading Nextcloud
+
+Nextcloud can only be upgraded one major release at a time, and it cannot go back. A site on 31 becomes 32, then 33, 34 and 35.
+
+1. **Make a backup** of the database and the shared folder.
+2. Set `application_version` to an exact release of the next major version (for example `36.0.1`) and deploy.
+3. Check the site: sign in, open a file, and look at the apps you use.
+4. Repeat until you reach the release you want.
+
+The `nextcloud-upgrade` job checks the release and upgrades the database before the new version serves. Visitors see a maintenance page, then an error (503) while the pod is replaced. In the lab, with little data, both together took 1 to 2.5 minutes per step. Large sites take longer; choose a quiet time.
+
+| What you deploy | What happens |
+|---|---|
+| The next major release | The site is upgraded |
+| A newer patch of the same release | The database is upgraded too, if needed |
+| A release that skips one, or an older one | The deployment fails with the reason, and the running version stays |
+| Nothing set, or `latest` | Means **35.0.4**. A site on 34 is upgraded; an older site fails as above, so set an exact release of its next major version yourself |
+
+If an upgrade is interrupted, the maintenance page stays. Deploy the same version again to finish it.
+The reason for a failed deployment is in the log of the `nextcloud-upgrade` job, not in the deployment output.
 
 ---
 
@@ -357,7 +404,7 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 | `application_name` | `nextcloud` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Nextcloud` | Friendly name shown in the Console. |
 | `application_description` | `Nextcloud self-hosted collaboration and file sharing platform on GKE Autopilot` | Workload description annotation. |
-| `application_version` | `30` | Nextcloud image version tag; increment to roll out a new version. |
+| `application_version` | `35.0.4` | Nextcloud release, for example `35.0.4`. Nextcloud can only be upgraded one major release at a time and cannot go back: a site on 31 must be deployed with 32, then 33, and so on. A deployment that skips a release fails with a message, and the running version stays. Make a database backup first. `latest` means 35.0.4. To move to a newer release of the same major version, set its exact number (for example `35.0.5`); `35` alone follows every new 35.x release without a test. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -377,7 +424,7 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{ SMTP_HOST = "", SMTP_PORT = "25", SMTP_USER = "", SMTP_PASSWORD = "", SMTP_SSL = "false", EMAIL_FROM = "ghost@example.com" }` | Extra non-secret settings injected into the pod (the default seeds empty SMTP placeholders). Core Nextcloud vars are set automatically. |
+| `environment_variables` | `{}` | Extra plain settings for the pod, for example for mail (see below). Core Nextcloud variables are set automatically. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
@@ -391,7 +438,7 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing; recommended for stateful file operations. |
-| `network_tags` | `['nfsserver']` | `nfsserver` tag is required for NFS connectivity. |
+| `network_tags` | `['nfsserver']` | `nfsserver` tag is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Grace period before SIGKILL. |
 
 ### Group 7 — StatefulSet
@@ -435,7 +482,8 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` and `nextcloud-upgrade` jobs. |
+| `scheduler_schedule` | `*/5 * * * *` | How often Nextcloud's background jobs (`cron.php`) run, as the job `nextcloud-cron`: notifications, clean-up of the trash and old versions, share expiry, file scans and activity mails. Needs `enable_nfs`. Empty switches it off. Each run is a short pod in the cluster. |
 | `cron_jobs` | `[]` | Kubernetes CronJobs for recurring scheduled tasks. |
 | `additional_services` | `[]` | Additional sidecar or companion GKE services. |
 
@@ -453,7 +501,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. User data goes to `<nfs_mount_path>/nextcloud-data`. |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes volume name for the NFS mount. |
 | `nfs_instance_name` | `""` | Existing NFS GCE VM name. Auto-discovered when empty. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for inline NFS VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for inline NFS VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -481,8 +529,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `database_type` | `MYSQL_8_0` | Fixed — do not change. |
 | `application_database_name` | `gkeappdb` | Database name. Immutable after first deploy. |
 | `application_database_user` | `gkeappuser` | Application user. Immutable after first deploy. |
-| `db_name` | `nextcloud` | Convenience alias forwarded to `Nextcloud_Common` as `db_name`. |
-| `db_user` | `nextcloud` | Convenience alias forwarded to `Nextcloud_Common` as `db_user`. |
+| `db_name` | `nextcloud` | Convenience alias forwarded to `Nextcloud_Common` as `db_name`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `nextcloud` | Convenience alias forwarded to `Nextcloud_Common` as `db_user`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -492,7 +540,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -515,7 +563,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Nextcloud. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -545,11 +596,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 ### Email / SMTP
 
-There are no dedicated SMTP variables — outbound email is configured through the
-`environment_variables` map (Group 5), whose default seeds the placeholders
-`SMTP_HOST` (empty = email disabled; password resets and share notifications will not
-work), `SMTP_PORT` (`25`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL` (`false`), and
-`EMAIL_FROM`. Set them to your mail relay's values to enable email.
+Mail is set up through the `environment_variables` map (Group 5). Nextcloud reads it only when `SMTP_HOST`,
+`MAIL_FROM_ADDRESS` (the part before the `@`) and `MAIL_DOMAIN` are all set; `SMTP_PORT`, `SMTP_SECURE` (`tls` or
+`ssl`) and `SMTP_NAME` (the user) follow your mail server. Put `SMTP_PASSWORD` into `secret_environment_variables`.
+Older versions of the form offered `SMTP_USER`, `SMTP_SSL` and `EMAIL_FROM`, which Nextcloud does not read.
 
 ---
 
@@ -584,6 +634,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: nextcloud_admin_user, default admin). |
 
 ---
 
@@ -599,7 +650,7 @@ locate and explore the running resources.
 | `enable_cloudsql_volume` | `true` | Critical | Nextcloud connects via Unix socket; removing the sidecar breaks all DB connections on startup. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
 | `application_domains` | include all access hostnames | Critical | Nextcloud blocks requests from unlisted domains with "Access through untrusted domain". |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `enable_redis` | `true` | High | With > 1 replica, file locks become stale and concurrent writes return HTTP 503. |
 | `redis_host` | `""` or explicit IP | High | No valid Redis endpoint when NFS is off and no host is set. |

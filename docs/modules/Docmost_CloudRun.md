@@ -90,13 +90,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -172,8 +172,8 @@ together a focused set of Google Cloud services:
   keep the collaboration endpoint warm.
 - **`APP_URL` is injected as the predicted service URL** (via `service_url_env_var_name = "APP_URL"`)
   and used to build absolute links and the editor collaboration WebSocket endpoint.
-- **First-run setup is via the UI.** Docmost has no default credentials — the first
-  visitor creates the initial workspace and administrator account.
+- **The first administrator is created for you**, with a generated password in Secret Manager. The
+  `admin_password_secret` output names the secret.
 
 ---
 
@@ -214,7 +214,8 @@ its own schema migrations automatically on boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -231,6 +232,7 @@ is true, the NFS server VM's IP is used as the Redis endpoint; set `redis_host`
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the assembled REDIS_URL is present in the running revision:
@@ -249,7 +251,7 @@ automatically (available if you switch Docmost to an object-storage driver).
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for NFS, GCS Fuse, and CMEK options.
@@ -305,7 +307,7 @@ Monitoring, with optional uptime checks and alert policies.
   idempotently creates the application database and user and grants privileges. The
   job is safe to re-run.
 - **Migrations run automatically on start.** Docmost runs its own schema migrations on
-  every boot via its default `pnpm start` command, so upgrading the application version
+  every boot, so upgrading the application version
   applies schema changes with no separate migration step.
 - **`APP_SECRET` is immutable after first boot.** It is generated once and written to
   Secret Manager. Rotating it invalidates all existing sessions and makes data
@@ -322,9 +324,11 @@ Monitoring, with optional uptime checks and alert policies.
 - **Health path.** Startup and liveness probes target `/api/health` — Docmost's public
   200 endpoint. Allow ~2 minutes on first boot (60-second initial delay plus the retry
   window) while migrations run.
-- **First-run account creation.** Docmost ships with no default credentials. Browse to
-  the service URL and complete the setup form to create the first workspace and admin
-  user. Do this promptly after deploy so no one else can claim the workspace.
+- **First administrator.** The module creates `admin@example.com` before the site is public. Read
+  the generated password, sign in, and change both in Docmost:
+  ```bash
+  gcloud secrets versions access latest --project "$PROJECT" --secret=<admin_password_secret output>
+  ```
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -360,7 +364,7 @@ specific to or notable for Docmost are listed; every other input is inherited fr
 |---|---|---|
 | `application_name` | `docmost` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Docmost` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Docmost image tag (mapped to the `DOCMOST_VERSION` build ARG); pin to a specific release in production. |
+| `application_version` | `latest` | `latest` installs the release this module was tested with (0.98.2). Set another release to choose it yourself. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -412,8 +416,8 @@ specific to or notable for Docmost are listed; every other input is inherited fr
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Docmost requires PostgreSQL 15. |
-| `db_name` | `docmost` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `docmost` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `docmost` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `docmost` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -447,6 +451,14 @@ All other inputs follow standard [App_CloudRun](App_CloudRun.md) behaviour.
 
 ---
 
+### Group 7 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_SECRET`: the OAuth tokens of integrations; API keys are signed with it as well. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ## 5. Outputs
 
 Returned on a successful deployment — the quickest way to locate and explore the
@@ -474,6 +486,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of admin@example.com. |
 
 ---
 
@@ -487,7 +500,7 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `APP_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all sessions and makes data encrypted under the old value unrecoverable. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Critical | Docmost requires PostgreSQL 15; any other engine breaks startup. |
 | `enable_redis` | `true` | Critical | Docmost's real-time editor and job queues need Redis; disabling it prevents the app from working correctly. |
 | `enable_nfs` | `true` | High | With NFS off, uploaded attachments land on ephemeral disk and are lost on restart / not shared across instances. |

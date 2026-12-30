@@ -124,7 +124,7 @@ The module wires together a focused set of Google Cloud services around the Bank
 | Fleet | GKE Hub / Fleet membership | The cluster is registered in the fleet, which is required to enable the mesh feature |
 | Ingress | Cloud Load Balancing (external L4) | The frontend is exposed via the upstream `frontend` Service of type LoadBalancer; a global static IP is also reserved |
 | Observability | Cloud Monitoring, Managed Service for Prometheus, Cloud Logging, Cloud Trace | Managed Prometheus on the cluster; one monitored service + CPU-utilisation SLO per workload |
-| Application | Bank of Anthos `v0.6.10` workloads | Nine workloads — seven microservice Deployments plus two PostgreSQL StatefulSets — in the `bank-of-anthos` namespace |
+| Application | Bank of Anthos `v0.6.12` workloads | Nine workloads — seven microservice Deployments plus two PostgreSQL StatefulSets — in the `bank-of-anthos` namespace |
 
 **Things to know up front:**
 
@@ -134,7 +134,7 @@ The module wires together a focused set of Google Cloud services around the Bank
 - **The mesh control plane is fully managed.** With `enable_cloud_service_mesh = true`, Google runs the Istio control plane — no `istiod` pods run in your cluster. The `bank-of-anthos` namespace is labelled `istio.io/rev=asm-managed`, which triggers automatic Envoy sidecar injection so every pod runs `2/2`.
 - **Apply waits for the mesh to be ready.** Provisioning verifies the fleet membership and mesh control plane reach `ACTIVE` before deploying the application, so first deploys take a while (roughly 30–45 minutes).
 - **Config Management inputs are present but not active.** `enable_config_management` and its related inputs exist for forward compatibility, but this module does **not** currently provision Anthos Config Management / Config Sync resources. Leave it at the default.
-- **The application manifests are fetched from GitHub at apply time.** The module downloads the Bank of Anthos `v0.6.10` release archive and applies its Kubernetes manifests with `kubectl`. Outbound internet access from the deployment runner is required.
+- **The application manifests are fetched from GitHub at apply time.** The module downloads the Bank of Anthos `v0.6.12` release archive and applies its Kubernetes manifests with `kubectl`. Outbound internet access from the deployment runner is required.
 
 ---
 
@@ -229,13 +229,13 @@ Nine services in three tiers: `frontend` (Python web UI); `userservice`, `contac
 - **Standalone provisioning.** A successful apply creates the VPC and subnet (with pod/service secondary ranges), Cloud Router + NAT, firewall rules, the GKE cluster, the fleet membership, the Cloud Service Mesh feature, the monitored services and SLOs, a reserved global static IP, and the Bank of Anthos workloads.
 - **The Bank of Anthos components.** With `deploy_application = true` the module deploys nine microservices — `frontend`, `userservice`, `contacts`, `ledgerwriter`, `balancereader`, `transactionhistory`, `loadgenerator`, and the `accounts-db` and `ledger-db` PostgreSQL databases — into the `bank-of-anthos` namespace, along with the JWT signing/verification secret.
 - **Mesh-first ordering.** The apply enables the GKE Hub and mesh APIs, grants the GKE Hub service agent the roles it needs, registers the fleet membership, enables the mesh feature, and then **waits** (via polling) for the membership and mesh control plane to report `ACTIVE` before deploying the application. This is why first deploys take roughly 30–45 minutes.
-- **Application deployment.** The module downloads the Bank of Anthos `v0.6.10` release archive from GitHub, creates the `bank-of-anthos` namespace labelled with the channel-matching CSM revision (`istio.io/rev=asm-managed` for `REGULAR`, `-rapid`/`-stable` for the other channels), applies the JWT secret and the Kubernetes manifests with `kubectl`, and waits for all deployments to become available. It also creates a project-local Workload Identity service account (`bank-of-anthos@<project>.iam.gserviceaccount.com`), grants it `roles/cloudtrace.agent` and `roles/monitoring.metricWriter`, binds it to the `bank-of-anthos` Kubernetes service account, and re-annotates that KSA — the upstream v0.6.10 manifests hardcode a service account in Google's own CI project, which otherwise crashes the Java services at startup.
+- **Application deployment.** The module downloads the Bank of Anthos `v0.6.12` release archive from GitHub, creates the `bank-of-anthos` namespace labelled with the channel-matching CSM revision (`istio.io/rev=asm-managed` for `REGULAR`, `-rapid`/`-stable` for the other channels), applies the JWT secret and the Kubernetes manifests with `kubectl`, and waits for all deployments to become available. It also creates a project-local Workload Identity service account (`bank-of-anthos@<project>.iam.gserviceaccount.com`), grants it `roles/cloudtrace.agent` and `roles/monitoring.metricWriter`, binds it to the `bank-of-anthos` Kubernetes service account, and re-annotates that KSA — the upstream v0.6.12 manifests hardcode a service account in Google's own CI project, which otherwise crashes the Java services at startup.
 - **Mesh injection.** Because the namespace carries the `asm-managed` revision label, every pod is injected with an Envoy sidecar at admission and runs `2/2`. All in-namespace traffic is mTLS-encrypted by default.
 - **How the app is exposed.** The upstream `frontend` Service is type `LoadBalancer`, so Google Cloud assigns it an external IP serving plain HTTP on port 80. The reserved global static IP and the Gateway API add-on are available for advanced exposure patterns but are not wired into an HTTPS load balancer by this module.
 - **Monitoring & SLOs.** When `enable_monitoring = true`, one Cloud Monitoring service and one CPU-limit-utilisation SLO (95% goal, daily calendar period, 5-minute windows) are created per workload, giving a ready-made SLO framework to explore.
 - **Manual follow-up.** TLS/HTTPS, a custom domain, IAP in front of the frontend, traffic-management policies (VirtualService/DestinationRule), and any GitOps/Config Sync setup are not provisioned by the module and must be configured manually after deploy if desired.
 - **Standard-mode extras.** With `create_autopilot_cluster = false`, the module additionally creates a node service account, a Spot node pool (`e2-standard-2`, 50 GB pd-ssd) sized at **2 nodes per zone across every available zone in the region** (8 nodes in a four-zone region such as `us-central1`), and the IAM bindings and Workload Identity pool that Autopilot would otherwise provide automatically.
-- **Runtime notes.** The release archive is re-downloaded on every apply, so updates re-fetch the manifests; the demo databases (`accounts-db`, `ledger-db`) hold all account and transaction data and are deleted with the cluster on teardown.
+- **Runtime notes.** The release archive is re-downloaded on every apply, so updates re-fetch the manifests; the demo databases (`accounts-db`, `ledger-db`) hold all account and transaction data **inside their pods only**. New accounts and payments are lost whenever a database pod is recreated, which includes an update to another Bank of Anthos version; the demo users are then created afresh. After such an update give the app about two minutes: until the new pods are ready, signing in can fail.
 
 ---
 
@@ -287,7 +287,7 @@ Variables are grouped exactly as they appear on the deployment platform.
 
 | Variable | Default | Description |
 |---|---|---|
-| `deploy_application` | `true` | Deploy the Bank of Anthos `v0.6.10` microservices onto the cluster. Set `false` to provision the cluster and infrastructure only. |
+| `deploy_application` | `true` | Deploy the Bank of Anthos `v0.6.12` microservices onto the cluster. Set `false` to provision the cluster and infrastructure only. |
 
 ---
 

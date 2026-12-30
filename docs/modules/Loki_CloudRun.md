@@ -94,13 +94,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Loki and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Loki and want to keep
+  that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -148,7 +147,7 @@ narrow, GCS-centric set of Google Cloud services:
 | Compute | Cloud Run v2 | Go binary service, 1 vCPU / 512Mi by default, request-based billing |
 | Object storage | Cloud Storage | A single `storage` bucket — Loki's actual object-storage backend for chunks and the shipped TSDB index, not incidental file storage |
 | Secrets | Secret Manager | None generated — `Loki_Common` declares `secret_ids = {}` |
-| Ingress | Cloud Run URL | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
+| Ingress | Cloud Run URL | `run.app` URL, reachable from inside the VPC only |
 
 **Sensible defaults worth knowing up front:**
 
@@ -176,6 +175,23 @@ narrow, GCS-centric set of Google Cloud services:
   this module looks unusual.
 
 ---
+
+
+**The newest log lines are in the container before they are in the bucket.** Loki holds received
+lines in memory and writes them to the bucket when a stream has been quiet for 2 minutes, or after
+10 minutes at the latest, and when the container is asked to end. Before 2026-12-26 it kept them
+for 30 minutes to 2 hours and did not write them at the end, so every replacement of the container
+(an update, or one Cloud Run makes itself) lost them: 150 of 150 confirmed lines in a test. With the
+change the same test finds 150 of 150 again. Two things to know: after an update the lines that the
+old container still held cannot be queried until that container has ended (about 4 minutes
+measured), and a container that is killed without a request to end can still lose up to about
+10 minutes of lines.
+
+**Do not make the backup right after an update.** Loki writes the lines and the index that finds them
+in two steps. A backup made about two minutes after an update had the lines but not yet their index:
+the restore ended well, and the new site did not find these lines. The index reached the bucket when
+the replaced container had ended. For a planned move, wait about 15 minutes after the last update and
+the last important lines, then make the backup.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -238,10 +254,10 @@ layer).
 
 ### D. Networking & ingress
 
-The service is reachable at its `run.app` URL by default (`ingress_settings =
-"all"`), which allows log-shipping clients (Promtail, Alloy) outside the project's
-VPC to push logs in. An external HTTPS load balancer with a custom domain, Cloud
-CDN, and Cloud Armor can be layered on.
+Only callers inside the VPC reach the service (`ingress_settings = "internal"`), because Loki has
+no authentication of its own. Log shippers such as Promtail or Alloy must run in the VPC, or be
+Cloud Run services that send their traffic through it. The plan refuses settings that would put
+Loki on the internet.
 
 - **Console:** Cloud Run (service URL); Network services → Load balancing.
 - **CLI:**
@@ -359,7 +375,7 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `ingress_settings` | `all` | `all` is required for external log-shipping clients (Promtail, Alloy) outside the project VPC to reach the push API. |
+| `ingress_settings` | `internal` | Only callers inside the VPC. Other values are refused at plan time, because Loki has no authentication. |
 | `enable_iap` | `false` | Enabling IAP blocks unauthenticated log pushes/queries from external agents. |
 
 ### Group 6 — Environment Variables & Secrets
@@ -460,7 +476,7 @@ running resources.
 |---|---|---|---|
 | `max_instance_count` | Leave at default (effectively pinned to `1`) | Critical | Even though `Loki_Common` overrides this to `1` in the config it passes to the Foundation, don't rely on scaling Loki horizontally in this deployment shape — the in-memory ring and singleton compactor are not designed for concurrent instances. |
 | `container_port` | `3100` (do not change without also editing the config template) | Critical | Loki's `server.http_listen_port` is baked into the config file, not read from `container_port` at runtime — mismatching them breaks routing between Cloud Run and the container. |
-| `ingress_settings` | `all` for external log-shipping | High | Setting `internal` blocks Promtail/Alloy agents running outside the project VPC from pushing logs in. |
+| `ingress_settings` | `internal` (default) | High | Promtail/Alloy agents outside the project's VPC cannot push logs. Run them in the VPC. |
 | `enable_iap` | `false` unless all log-shipping clients can authenticate through IAP | High | IAP blocks all unauthenticated requests, including the push API used by log-shipping agents. |
 | Access control | None by default (`auth_enabled: false`) | High | Loki's HTTP API (push and query) has no built-in authentication. Anyone who can reach the service URL can push or query logs. Front it with IAP, a Cloud Armor policy, or a reverse-proxy auth layer if this matters for your deployment. |
 | `application_version` | Pin an explicit tag (e.g. `3.6.12`) for production | Medium | `"latest"` silently resolves to whatever tag `Loki_Common`'s Dockerfile currently pins, which changes only when the module source changes — not a live upstream `latest`, but also not something you control per-deployment without setting an explicit tag. |

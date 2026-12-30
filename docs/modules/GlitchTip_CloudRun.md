@@ -75,11 +75,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised GlitchTip and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised GlitchTip and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -117,16 +118,16 @@ latest backup out before deleting if you want to keep it.
 ## 1. Overview
 
 GlitchTip runs as a Python container on Cloud Run v2, served by **Granian** on port
-8080. The `all_in_one` server role runs the web server, the Celery worker, and Celery
-beat inside the one container. The deployment wires together a focused set of Google
+8080. The `all_in_one` server role runs the web server, the task worker, and task
+scheduler inside the one container. The deployment wires together a focused set of Google
 Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | Cloud Run v2 | Django/Granian service, 2 vCPU / 4 GiB by default; `min_instance_count = 1` keeps the worker/beat alive |
 | Database | Cloud SQL for PostgreSQL 15 | Required — GlitchTip does not support MySQL or other engines |
-| Task queue & cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` routes the Celery queue, cache, and sessions through Postgres; Redis is optional |
-| Object / file storage | Cloud Storage + NFS | A `storage` data bucket; NFS mounted at `/opt/glitchtip/storage` for uploaded attachments |
+| Task queue & cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` routes the task queue, cache, and sessions through Postgres; Redis is optional |
+| Object / file storage | Cloud Storage + NFS | A `storage` data bucket; NFS mounted at `/opt/glitchtip/storage` for uploaded source maps |
 | Secrets | Secret Manager | Auto-generated Django `SECRET_KEY` and the initial superuser password; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
@@ -134,28 +135,34 @@ Cloud services:
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared application
   layer; selecting any other engine breaks startup.
-- **The image is a thin custom build.** GlitchTip is built `FROM glitchtip/glitchtip:6.2.0`
+- **The image is a thin custom build.** GlitchTip is built `FROM glitchtip/glitchtip:7.0.3`
   with a cloud entrypoint that composes `DATABASE_URL` from the injected `DB_*` vars
   (the DB password is a runtime secret, uninterpolatable at plan time) and disables
   Valkey/Redis before handing off to the image's own `./bin/start.sh`.
-- **No Redis by default.** `VALKEY_URL = ""` means the Celery queue, cache, and sessions
+- **No Redis by default.** `VALKEY_URL = ""` means the task queue, cache, and sessions
   all use PostgreSQL. This is correct for a single always-on instance; enable Redis only
   when you need to scale the worker fleet.
-- **`min_instance_count = 1` and `cpu_always_allocated = true`.** Because the Celery
+- **`min_instance_count = 1` and `cpu_always_allocated = true`.** Because the task
   worker and beat run in-process (`SERVER_ROLE = all_in_one`), scaling to zero or
   throttling CPU between requests would stop background event processing and scheduled
   cleanup.
+- **`max_instance_count = 1`.** Every container runs GlitchTip's task scheduler (beat), so
+  with more than one each periodic task runs once per container. Raise it only if you
+  accept that.
 - **`SECRET_KEY` and the superuser password are generated automatically** and stored in
   Secret Manager. `SECRET_KEY` is injected into the container; the superuser password is
   consumed only by the `glitchtip-migrate` job.
 - **The initial owner is seeded, not self-registered.** `glitchtip-migrate` creates the
-  superuser `admin@techequity.cloud`; `ENABLE_OPEN_USER_REGISTRATION` defaults to
+  superuser `admin@example.com`; `ENABLE_OPEN_USER_REGISTRATION` defaults to
   `false`.
 - **Public ingress is the default** (`ingress_settings = "all"`) so application SDKs and
   browsers can reach the ingest endpoint and the dashboard. Enabling IAP blocks
   unauthenticated event ingestion.
 - **Event retention is 90 days** (`GLITCHTIP_MAX_EVENT_LIFE_DAYS = 90`); stored events
   older than that are purged by the background worker.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -183,7 +190,7 @@ traffic splitting.
 
 ### B. Cloud SQL for PostgreSQL 15
 
-GlitchTip stores all application data (projects, issues, events, users, and the Celery
+GlitchTip stores all application data (projects, issues, events, users, and the task
 queue) in a managed Cloud SQL for PostgreSQL 15 instance. The service connects privately
 through the **Cloud SQL Auth Proxy** over a Unix socket; no public IP is exposed. On
 first deploy the `db-init` and `glitchtip-migrate` Jobs create the database and user,
@@ -194,7 +201,8 @@ run migrations, and create the superuser.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -204,7 +212,7 @@ rotation.
 ### C. Cloud Storage & NFS
 
 A dedicated **Cloud Storage** data bucket (`storage` suffix) is provisioned automatically.
-GlitchTip's uploaded attachments and source maps are stored on **NFS** mounted at
+GlitchTip's uploaded source maps are stored on **NFS** mounted at
 `/opt/glitchtip/storage` by default (`enable_nfs = true`).
 
 - **Console:** Cloud Storage → Buckets; Filestore/Compute Engine for the NFS server.
@@ -218,14 +226,15 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
 
 ### D. Redis / Valkey (optional)
 
-Redis is **disabled by default** (`VALKEY_URL = ""` → PostgreSQL-backed queue and cache).
-Setting `enable_redis = true` and supplying `redis_host` points GlitchTip's Celery
-broker and cache at Redis/Valkey — useful only when you separate the worker fleet from
-the web tier at higher volumes.
+GlitchTip uses PostgreSQL for its queue and cache, and the start script switches Redis off
+(`VALKEY_URL = ""`). `enable_redis = true` only adds `REDIS_*` variables that GlitchTip does not
+read. To use a Redis server, set `VALKEY_URL` in `environment_variables`; use one that no other
+app shares.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the queue backend in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -284,10 +293,10 @@ Monitoring, with optional uptime checks and alert policies.
 - **Migrations + superuser bootstrap.** The `glitchtip-migrate` Job runs on the built
   GlitchTip image (`depends_on = ["db-init"]`). It composes `DATABASE_URL`, runs
   `./manage.py migrate --noinput`, then `createsuperuser --noinput` using
-  `SUPERUSER_EMAIL` (`admin@techequity.cloud`) and the Secret Manager superuser password.
+  `SUPERUSER_EMAIL` (`admin@example.com`) and the Secret Manager superuser password.
   A duplicate account is skipped, so re-runs are safe. The initial admin password is in
   Secret Manager (`secret-<prefix>-<app>-superuser-password`).
-- **`all_in_one` server role.** `SERVER_ROLE = all_in_one` runs the web server, Celery
+- **`all_in_one` server role.** `SERVER_ROLE = all_in_one` runs the web server, task
   worker, and beat in one container. Keep `min_instance_count >= 1` and
   `cpu_always_allocated = true` — scaling to zero stops background ingestion and the
   daily event-retention purge.
@@ -336,7 +345,7 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 | `application_name` | `glitchtip` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `GlitchTip Error Tracking` | Human-readable name shown in the platform UI. |
 | `description` | `GlitchTip - Open-source Sentry-compatible error tracking platform` | Brief description of the application's purpose. |
-| `application_version` | `6.2.0` | GlitchTip image tag; drives the `FROM glitchtip/glitchtip:<tag>` build. |
+| `application_version` | `7.0.3` | GlitchTip image tag; drives the `FROM glitchtip/glitchtip:<tag>` build. Version 7 needs a database that 6.0.9 or later has migrated; every version this module has shipped is newer than that. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -346,9 +355,9 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 | `container_image_source` | `custom` | GlitchTip is a thin custom build; keep `custom`. |
 | `cpu_limit` | `2000m` | CPU per instance. |
 | `memory_limit` | `4Gi` | Memory per instance. |
-| `cpu_always_allocated` | `true` | Required — the in-process Celery worker/beat must run between requests. |
+| `cpu_always_allocated` | `true` | Required — the in-process task worker/beat must run between requests. |
 | `min_instance_count` | `1` | Keep ≥ 1 so the worker/beat stay alive. |
-| `max_instance_count` | `5` | Autoscaling upper bound. |
+| `max_instance_count` | `1` | Autoscaling upper bound. Default 1: every container runs GlitchTip's task scheduler (beat); more than one runs each periodic task once per container. |
 | `container_port` | `8080` | GlitchTip is served by Granian on port 8080. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy socket. |
@@ -418,8 +427,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — GlitchTip requires PostgreSQL 15. |
-| `db_name` | `glitchtip` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `glitchtip` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `glitchtip` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `glitchtip` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -444,7 +453,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Use Redis/Valkey for the queue and cache instead of PostgreSQL. |
+| `enable_redis` | `false` | Leave `false`: GlitchTip does not use it (see Redis / Valkey above). |
 | `redis_host` | `""` | Redis endpoint. Must be set explicitly on Cloud Run. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -486,6 +495,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -498,9 +508,9 @@ resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all stored events and projects. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY` (auto-generated) | Never rotate casually | High | Rotating it invalidates all sessions, logging every user out. |
-| `min_instance_count` | `1` | High | Scaling to zero stops the in-process Celery worker/beat — event ingestion queues stall and the retention purge never runs. |
+| `min_instance_count` | `1` | High | Scaling to zero stops the in-process task worker/beat — event ingestion queues stall and the retention purge never runs. |
 | `cpu_always_allocated` | `true` | High | Request-based billing throttles CPU to ~0 between requests, starving the worker/beat. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup file fails the import job. |
 | `ingress_settings` | `all` | High | Setting to `internal` blocks external SDK event ingestion. |

@@ -28,7 +28,7 @@ platform guides ([OpenProject_GKE](OpenProject_GKE.md),
 | Container image | Wraps the official `openproject/openproject` all-in-one image with a custom `cloud-entrypoint.sh`; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy jobs (`db-init` → `db-migrate`) that create the role/database and then run `rake db:migrate db:seed` | `initialization_jobs` output |
-| Core settings | Sets the baseline OpenProject environment: `RAILS_ENV`, HTTPS mode, STDOUT logging, `good_job` async execution, DB pool sizing | Application behaviour in the platform guides |
+| Core settings | Sets the baseline OpenProject environment: `RAILS_ENV`, HTTPS mode, STDOUT logging, the `good_job` worker, DB pool sizing | Application behaviour in the platform guides |
 | Health checks | Defines **HTTP** startup/liveness probe defaults (`/health_checks/default`) — `OpenProject_CloudRun`/`OpenProject_GKE` override these to **TCP** to sidestep Rails Host Authorization; also assembles a `readiness_probe` object that is inert (not a recognized `App_CloudRun`/`App_GKE` input field) | §Observability in the platform guides |
 
 ---
@@ -101,7 +101,8 @@ validates this setting against a fixed list `{file_store, memcache, redis}`).
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -128,13 +129,13 @@ only addition is `cloud-entrypoint.sh`, which runs before the stock startup:
 - **Sets `OPENPROJECT_HOST__NAME` and `OPENPROJECT_HTTPS`** so OpenProject builds
   correct absolute URLs behind the platform HTTPS front-end.
 - **Execs the stock all-in-one entrypoint + the `CMD`** — on this platform the `CMD`
-  is `./docker/prod/web` (Puma only), so `good_job` runs its worker and cron in-process
-  via `GOOD_JOB_EXECUTION_MODE = async`.
+  starts Puma (`./docker/prod/web`) and OpenProject's own worker (`./docker/prod/worker`)
+  side by side with `start-with-worker.sh`. The worker is restarted if it stops.
 
 The image uses an app-specific `OPENPROJECT_VERSION` build ARG (not the generic
-`APP_VERSION` the Foundation injects and would clobber). OpenProject publishes only
-numeric major tags (16, 15, …) and **no `latest` tag**, so the campaign default
-`"latest"` is pinned to the stable major `16`.
+`APP_VERSION` the Foundation injects and would clobber). OpenProject publishes
+numeric tags (16, 16.6.10, …) and **no `latest` tag**, so the campaign default
+`"latest"` is mapped to the exact release `16.6.10`.
 
 ---
 
@@ -154,8 +155,9 @@ correctly on first boot:
   total outage), which is why the variant passes this through conditionally instead of
   hardcoding it.
 - **`RAILS_LOG_TO_STDOUT = true`** — emit logs for Cloud Logging / GKE.
-- **`GOOD_JOB_EXECUTION_MODE = async`** — background jobs (emails, notifications,
-  scheduled work) run in-process inside the web container. There is **no Redis**:
+- **Background jobs** (emails, notifications, exports, project copies, scheduled work) run in
+  OpenProject's own worker, beside the web server in the same container. `GOOD_JOB_EXECUTION_MODE`
+  has no effect: OpenProject sets the mode in its code. There is **no Redis**:
   `good_job` runs its queue on PostgreSQL, so the module forwards `enable_redis = false`.
 - **`RAILS_MAX_THREADS = 5`** — the Rails DB connection pool, kept above concurrency to
   avoid pool timeouts.
@@ -212,6 +214,15 @@ guides: **[OpenProject_GKE](OpenProject_GKE.md)** and
 **[OpenProject_CloudRun](OpenProject_CloudRun.md)**.
 
 <!-- related-guides -->
+
+## The visitor's address
+
+Rails takes the visitor's address from the header `X-Forwarded-For`, whoever sent the request. The image therefore carries a
+small filter, `visitor-address.rb`, that runs before Rails. It believes the header only as far back as every sender is a known
+proxy: Google's load balancers, this site's own load balancer address and, on Cloud Run, the internal address requests come from.
+Behind the application load balancer the app then sees the visitor's real address; behind the plain GKE load balancer it sees a
+cluster machine's address and ignores the header. Set `VISITOR_TRUSTED_PROXIES` (addresses and networks, separated by commas) to
+replace the list, for example when the site stands behind another proxy.
 
 ## Related guides
 

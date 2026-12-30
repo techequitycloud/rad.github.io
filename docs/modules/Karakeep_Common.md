@@ -25,7 +25,7 @@ platform guides ([Karakeep_GKE](Karakeep_GKE.md),
 | Area | Provided by Karakeep_Common | Where it surfaces |
 |---|---|---|
 | Cryptographic secrets | Generates `NEXTAUTH_SECRET` (44-char alphanumeric) and `MEILI_MASTER_KEY` (32-char alphanumeric) and stores them in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
-| Container image | References the official `ghcr.io/karakeep-app/karakeep` image directly — no custom build | `container_image` output of the platform deployment |
+| Container image | References the official `ghcr.io/karakeep-app/karakeep` image through a small Dockerfile that adds the start script | `container_image` output of the platform deployment |
 | Database engine | **None** — `database_type = "NONE"`; Karakeep uses no Cloud SQL instance | §Database in the platform guides |
 | Persistence | Declares no database bootstrap job; state lives entirely on the platform's NFS volume, wired at the Application Module level | N/A — no `initialization_jobs` from this layer |
 | Object storage | None — `storage_buckets = []` | `storage_buckets` output (empty) |
@@ -77,15 +77,15 @@ not by this Common layer — Common only assumes the volume will be present.
 ## 4. Container image
 
 `Karakeep_Common` sets `container_image = "ghcr.io/karakeep-app/karakeep:<tag>"`
-and `image_source = "prebuilt"` directly — no Dockerfile, no Cloud Build step.
+and `image_source = "custom"`: Cloud Build adds the start script.
 This is a deliberate departure from this module's clone source
 (`UptimeKuma_Common`), which needed a custom build to patch SQLite's journal
 mode away from WAL. Karakeep's own source already gates WAL mode behind an
 opt-in `DB_WAL_MODE` environment variable (defaulting to the NFS-safe `DELETE`
 mode), which this module never sets — so no patch is required.
 
-`<tag>` resolves from `application_version`: `"latest"` maps to Karakeep's own
-rolling `"release"` tag (there is no literal `"latest"` tag on Docker Hub/GHCR);
+`<tag>` resolves from `application_version`: `"latest"` maps to the tested
+release `"0.36.0"` (there is no literal `"latest"` tag on Docker Hub/GHCR);
 any other value passes through unchanged (e.g. `"0.28.0"`).
 
 ---

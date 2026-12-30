@@ -37,7 +37,7 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 Three secrets are generated automatically and stored in Secret Manager — they are
 never set in plain text and **must never be changed after the first deployment**.
-They are generated with `random_id` (whose `.hex` output is valid hex — a
+They are generated with `random_bytes` (whose `.hex` output is valid hex — a
 `random_password` would emit non-hex alphanumerics and `LOCKBOX_MASTER_KEY` would
 fail ToolJet's `\h{64}` validation):
 
@@ -96,19 +96,21 @@ and idempotently:
    and its `public` schema,
 4. Grants `cloudsqlsuperuser` to the app role so ToolJet can manage the `pgcrypto`
    extension, and pre-creates `pgcrypto` on both databases defensively,
-5. **Resets the `postgrest` schema as app-owned** (`DROP SCHEMA IF EXISTS postgrest
-   CASCADE; CREATE SCHEMA postgrest AUTHORIZATION <app_user>`) on both databases —
-   ToolJet's on-boot `reconfigurePostgrest` runs `GRANT`/`CREATE FUNCTION` as the app
-   user, which fails `permission denied for schema postgrest` if the schema is
-   `postgres`-owned; the schema holds only PostgREST bootstrap config that ToolJet
-   rebuilds immediately, so a clean app-owned reset is safe and idempotent,
+5. **Checks the `postgrest` schema** on both databases. ToolJet's on-boot
+   `reconfigurePostgrest` runs `GRANT`/`CREATE FUNCTION` as the app user, which fails
+   `permission denied for schema postgrest` if something in it is `postgres`-owned.
+   When everything in it belongs to the app user it is kept, because ToolJet fills it
+   only when it starts; otherwise it is dropped and made anew, app-owned. User tables
+   are in `public` and are not touched,
 6. Signals the Cloud SQL Auth Proxy to shut down gracefully.
 
 The job is safe to re-run. Inspect the databases directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=tooljet --project "$PROJECT"
-gcloud sql connect <instance-name> --user=<db-user> --database=<service_name>_tjdb --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

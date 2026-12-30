@@ -24,8 +24,10 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by Mautic_Common | Where it surfaces |
 |---|---|---|
 | Admin credential | Generates the Mautic admin password and stores it in **Secret Manager** | Retrieve via Secret Manager (see below) |
+| Secret key | Generates Mautic's `secret_key`, which encrypts plugin credentials and signs links | Secret Manager secret ending in `-secret-key`; do not change it |
+| Saved settings | Keeps the admin pages' settings file on the shared volume; platform values always win | Application behaviour in the platform guides |
 | Container image | Pins the official Mautic image (PHP/Apache) and the build that extends it | `container_image` output of the platform deployment |
-| Database engine | Fixes **Cloud SQL for MySQL 8.0** as the only supported engine | §Database in the platform guides |
+| Database engine | Fixes **Cloud SQL for MySQL 8.4** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** media bucket (provisioned but unused; uploads live on NFS) | `storage_buckets` output |
 | Core settings | Sets the baseline Mautic environment (admin identity, mailer identity, migrations on start, trusted proxies) | Application behaviour in the platform guides |
@@ -53,7 +55,7 @@ and Workload Identity model.
 
 ## 3. Database engine and bootstrap
 
-Mautic requires **MySQL 8.0**; the engine is fixed and PostgreSQL is not supported.
+Mautic requires **MySQL 8.4**; the engine is fixed and PostgreSQL is not supported.
 On the first deployment a one-shot job connects to Cloud SQL through the Auth Proxy
 and idempotently:
 
@@ -64,7 +66,8 @@ and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

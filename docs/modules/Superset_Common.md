@@ -24,7 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Area | Provided by Superset_Common | Where it surfaces |
 |---|---|---|
 | Flask secret key | Generates `SUPERSET_SECRET_KEY` (50-char random) and stores it in **Secret Manager** | Retrieve via Secret Manager (see below) |
-| Container image | Pins `apache/superset:latest` and the Cloud Build configuration that extends it | `container_image` output of the platform deployment |
+| Container image | Extends `apache/superset:<application_version>` (default `latest`, which means `6.1.0`) with a Cloud Build configuration | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the `db-init` job (database + user creation) and the `app-init` job (schema migration + admin creation) | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** data bucket | `storage_buckets` output |
@@ -78,7 +78,8 @@ On the first deployment a two-phase initialisation pipeline runs automatically.
 Both jobs are idempotent and safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -110,6 +111,11 @@ gcloud artifacts docker images list <registry-path> --project "$PROJECT"
 - **Container port** — Superset/Gunicorn listens on port **8088**.
 - **Resource defaults** — 2 vCPU and 2 GiB memory per container instance. Under 1 GiB,
   Gunicorn workers are OOM-killed during query execution.
+- **Celery worker** (only when Redis is on): the start script runs a worker next to the web
+  server in the same container. It takes asynchronous SQL Lab queries, thumbnails and cache
+  warming from the queue. The script watches both processes; if one ends, the container
+  restarts. Allow 1 GiB of memory on top. Without Redis only the web server runs. There is
+  no beat process and no browser, so Alerts & Reports are not available.
 - **Database connection** — the application uses the Cloud SQL Auth Proxy Unix socket
   path for all PostgreSQL connections. The socket path is injected via `DB_HOST` at
   runtime.
@@ -138,7 +144,7 @@ break HTTP probes.
 
 A dedicated **Cloud Storage** data bucket is declared here and provisioned by the
 foundation. The workload service account is granted access automatically. This bucket
-is used for chart data exports, scheduled report outputs, and any file-based
+is used for chart data exports and any file-based
 integrations. List it with:
 
 ```bash

@@ -15,7 +15,7 @@ and manages the shared Google Cloud and Kubernetes infrastructure.
 
 Uptime Kuma v1 is unusual among the applications in this repository: it stores
 **all state in an embedded SQLite database** under `/app/data` — there is no
-external database, no Redis cache, and no application secret to manage.
+external database, no Redis cache, and only one secret, the first administrator password.
 
 This guide focuses on the cloud services Uptime Kuma uses and how to explore
 and operate them from the Google Cloud Console and the command line. For the
@@ -86,11 +86,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Uptime Kuma and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Uptime Kuma and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -137,7 +137,7 @@ small set of Google Cloud services:
 | Database | None (embedded SQLite) | `database_type = "NONE"` — no Cloud SQL instance is provisioned |
 | File persistence | Cloud Filestore (NFS) | The SQLite database and uploads persist under `/app/data`, shared across pods |
 | Object storage | Cloud Storage | None provisioned by default — `storage_buckets = []` |
-| Secrets | Secret Manager | None — Uptime Kuma has no application secret; admin credentials live in its own SQLite DB |
+| Secrets | Secret Manager | The first administrator password; all other credentials live in its own SQLite DB |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -152,8 +152,8 @@ small set of Google Cloud services:
   Alternatively, `stateful_pvc_enabled = true` (off by default) moves the same
   `/app/data` path onto a per-pod block PVC, the stronger backing for SQLite;
   the NFS mount is then dropped, because one path cannot have two volume mounts.
-- **No Redis, no application secrets.** `UptimeKuma_Common` outputs
-  `secret_ids = {}`; there is nothing to inject from Secret Manager.
+- **No Redis.** `UptimeKuma_Common` outputs one secret, `ADMIN_PASSWORD`, the first
+  administrator password.
 - **Custom build patches SQLite for NFS safety.** `container_image_source =
   "custom"` builds a thin image `FROM louislam/uptime-kuma:<application_version>`
   (default tag `1`, the v1 stable/SQLite line) via Cloud Build. Uptime Kuma
@@ -172,8 +172,9 @@ small set of Google Cloud services:
 - **`tenant_id` gets a `-gke` suffix** when the variant calls
   `UptimeKuma_Common`, so a CloudRun and GKE variant on the same
   `tenant_id` do not collide on Common-owned naming.
-- **First-run setup is entirely in-app.** There is no default admin account —
-  Uptime Kuma prompts you to create one on first access.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin`.
 
 ---
 
@@ -198,7 +199,7 @@ the NFS volume if selected).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -215,7 +216,7 @@ protect for this module: losing it loses everything.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls -la /app/data
   ```
@@ -238,10 +239,11 @@ for exported backups or automation.
 
 ### D. Secret Manager
 
-Uptime Kuma requires **no application secrets** — `secret_ids = {}`. The
+Uptime Kuma has one application secret, the **first administrator password**
+(`ADMIN_PASSWORD`, named by the `admin_password_secret` output). The
 database password output surfaced by the Foundation is unused (there is no
-Cloud SQL instance). Only Foundation-level secrets you explicitly add via
-`secret_environment_variables` will appear here.
+Cloud SQL instance). Secrets you add via `secret_environment_variables` also
+appear here.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -259,7 +261,7 @@ enabled via `enable_custom_domain`/`application_domains`.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -290,10 +292,11 @@ Kuma.
   Uptime Kuma creates its SQLite schema itself on first boot against the
   empty `/app/data` volume. User-supplied jobs are still honoured if
   provided.
-- **First-run setup is manual and in-app.** On first access to the service
-  URL, Uptime Kuma serves its setup wizard to create the initial admin
-  account — there are no default or auto-generated credentials to retrieve
-  from Secret Manager.
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
 - **Health path.** Both the default startup and liveness probes are **HTTP**
   `GET /api/entry-page` on port `3001` — `/` is always a 302, which the Gateway's
   health check treats as unhealthy (startup: 30 s initial delay, 10 s period, failure
@@ -324,7 +327,7 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `uptimekuma` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `1` | `louislam/uptime-kuma` image tag; `"1"` is the v1 stable line (embedded SQLite). |
+| `application_version` | `1.23.17` | Uptime Kuma release to run, as an exact tag of its image. `latest` means the tested release `1.23.17`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `1` follows every new release without a test and is not recommended. |
 
 ### Group 3 — Runtime & Scaling
 
@@ -396,6 +399,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 
 ---
 
@@ -422,8 +426,8 @@ to locate and explore the running resources.
 | `container_port` | `3001` | High | Uptime Kuma listens on 3001; pointing the Service/probes at any other port makes the workload unreachable and probes fail. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS, bookmarks, and any external status-page embed. |
-| First-run admin setup | Complete immediately after deploy | Medium | The setup wizard is reachable by anyone who finds the URL before an admin account is created — do not leave a freshly deployed instance with a public IP unconfigured for long. |
-| `backup_retention_days` | `7` (raise for prod) | Medium | Applies to Foundation-managed backups; since Uptime Kuma's real state is the NFS-hosted SQLite file, verify NFS/Filestore backup coverage separately rather than relying solely on this setting. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Uptime Kuma. |
+| `backup_retention_days` | `7` (raise for prod) | Medium | Days the foundation's backup job keeps its archives of Uptime Kuma's folder on the shared disk (each with a checked copy of the SQLite file); older ones are removed after a new one is complete, and the newest three stay. |
 | `container_image_source` | `custom` (default) | Critical | Setting `"prebuilt"` skips the Cloud Build step and deploys the unpatched upstream image — Uptime Kuma then writes SQLite in WAL mode over NFS, which has produced observed `SQLITE_CORRUPT` database corruption. |
 
 ---

@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Wallos and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Wallos and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -128,7 +128,7 @@ which drives several of the defaults below:
 | Persistent state (uploads) | Cloud Storage (GCS FUSE), always | Mounted at `/var/www/html/images/uploads/logos`; a StatefulSet PVC only supports one mount_path, spent on the database |
 | Database | None (embedded SQLite) | `database_type = NONE`; no Cloud SQL is provisioned; confirmed no MySQL/Postgres support exists anywhere in the app |
 | Cache & queue | None | Wallos uses no Redis |
-| Secrets | Secret Manager | No app secrets generated; users live in the SQLite DB |
+| Secrets | Secret Manager | The first administrator password; users live in the SQLite DB |
 | Ingress | Cloud Load Balancing | `LoadBalancer` Service by default (Wallos is a browser-driven web UI); custom domain + managed certificate available |
 | Background jobs | In-container cron daemon | 8 baked-in scheduled tasks (exchange-rate refresh, renewal notifications, an email-verification poll every 2 minutes, etc.) — runs continuously inside the main pod, not as a separate CronJob |
 
@@ -141,19 +141,31 @@ which drives several of the defaults below:
   relocated via an environment variable.
 - **HDD block PVC by default for the database.** `stateful_pvc_enabled = true`
   (default) runs the workload as a **StatefulSet** with a per-pod PVC (default
-  `10Gi`, StorageClass **`standard`** — HDD `pd-standard`, not SSD) mounted at
+  `10Gi`, StorageClass **`rad-hdd-rwo`** — HDD `pd-standard`, not SSD) mounted at
   `/var/www/html/db`; the GCS FUSE volume for that same path is automatically
   disabled to avoid a double-mount. HDD is deliberate: SQLite needs write-locking
   correctness, not IOPS, and HDD draws from the much larger `DISKS_TOTAL_GB` quota
   instead of the tight `SSD_TOTAL_GB` quota. The uploads path always uses GCS FUSE
   regardless, since only one PVC mount_path is available.
+- **Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not
+  used: it belongs to the older in-tree disk driver, and a disk made with it
+  cannot take a snapshot, so the files backup cannot work. `rad-hdd-rwo` is a
+  class the foundation makes: still a hard disk (`pd-standard`), one per
+  cluster, shared by all sites, and it stays when a site is removed. A site made
+  before this change keeps its `standard` disk: the class of a disk cannot be
+  changed, and the module ignores a change of this setting on an existing site.
+  Its backup job fails within about half a minute with a message that names the
+  cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new site,
+  with the data moved by the application's own export and import. (Proven on
+  Radicale; not run on Wallos.)
 - **CRITICAL — single always-on replica, not just cold-start tuning.**
   `min_instance_count = max_instance_count = 1`. Wallos's SQLite database has no
   multi-writer support (so `max = 1` is required), and its baked-in cron daemon
   only fires scheduled tasks while a pod is actually running (so `min = 1` is
   required). Scaling to zero silently stops every scheduled task with no error.
-- **Default login is `admin` / `admin`.** Wallos seeds this on first boot;
-  change it in the web UI immediately after deploy.
+- **Generated administrator password.** The container creates the account at its start,
+  before the site is public. The `admin_password_secret` output names the Secret Manager
+  secret that holds the password of `admin`.
 - **No Redis, no init job.** `enable_redis = false` and no `db-init` job runs; the
   pod is ready as soon as the container starts.
 - **Container port 80.** Wallos serves plain HTTP/1.1 on port 80.
@@ -201,7 +213,7 @@ differently:
 
 - **Database (`/var/www/html/db/wallos.db`):** by default a block
   **PersistentVolumeClaim** (`stateful_pvc_enabled = true`, `10Gi`, StorageClass
-  `standard` / HDD); if the PVC is disabled, a dedicated **Cloud Storage** bucket
+  `rad-hdd-rwo` / HDD); if the PVC is disabled, a dedicated **Cloud Storage** bucket
   mounted via GCS FUSE through the CSI driver instead.
 - **Uploads (`/var/www/html/images/uploads/logos`):** always a dedicated
   **Cloud Storage** bucket mounted via GCS FUSE, regardless of the PVC setting.
@@ -218,10 +230,10 @@ See [App_GKE](App_GKE.md) for CMEK options, GCS FUSE, and StatefulSet PVCs.
 
 ### C. Secret Manager
 
-Wallos generates **no application secrets** — there is no encryption key or JWT
-secret to manage, because all identity state lives in the SQLite database. Secret
-Manager is still used by the foundation for platform-managed secrets (e.g. CI/CD
-tokens if configured).
+Wallos has one application secret, the **first administrator password** (named by the
+`admin_password_secret` output). There is no encryption key or JWT secret to manage,
+because all identity state lives in the SQLite database. Secret Manager also holds
+platform-managed secrets (e.g. CI/CD tokens if configured).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -240,7 +252,7 @@ a supplied hostname on a stable IP.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -266,15 +278,16 @@ pod's own logs — there is no separate CronJob to inspect.
 
 - **No first-deploy database setup.** There is no `db-init` job and no Cloud SQL
   instance. On first start Wallos creates its SQLite database at
-  `/var/www/html/db/wallos.db` if it does not already exist and seeds the default
-  `admin`/`admin` user.
+  `/var/www/html/db/wallos.db` if it does not already exist.
 - **State persistence.** Subscriptions, categories, settings, and users live
   entirely in `/var/www/html/db/wallos.db` on the database mount (PVC by default,
   or GCS FUSE bucket), surviving restarts and redeploys. Custom provider logos
   persist separately on the always-GCS-FUSE uploads mount.
-- **Default credentials must be changed.** The seeded `admin`/`admin` login is
-  well-known. Log in and change the password (and ideally the username) in the web
-  UI immediately after the first deploy.
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container creates the account at its start, before the site is public. A site that
+  already has users is not changed: on an existing site, check the user list for accounts
+  you do not know.
 - **Single-writer constraint.** The embedded SQLite database does not support
   concurrent writers. Keep `min_instance_count = max_instance_count = 1`; the
   StatefulSet block PVC gives proper file locking but is still single-replica.
@@ -352,7 +365,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Recommended default — stores the database on a block PVC instead of GCS FUSE (SQLite file-locking correctness). |
 | `stateful_pvc_size` | `10Gi` | Per-pod PVC storage size — Wallos's SQLite database is small. |
 | `stateful_pvc_mount_path` | `/var/www/html/db` | Fixed — the directory holding Wallos's SQLite database file. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard` — SQLite needs write-locking correctness, not SSD IOPS; avoids the tight `SSD_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard` — SQLite needs write-locking correctness, not SSD IOPS; avoids the tight `SSD_TOTAL_GB` quota. |
 | `stateful_fs_group` | `0` (unset) | bellamy/wallos's runtime UID/GID was not confirmed during research; adjust if the pod hits a PVC permission error. |
 
 ### Group 9 — Reliability Policies
@@ -415,6 +428,9 @@ Not applicable — Wallos has no SQL database. `database_password_length` and
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ### Group 22 — VPC Service Controls & Audit Logging
 
 | Variable | Default | Description |
@@ -454,6 +470,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 
 ---
 
@@ -469,9 +486,9 @@ locate and explore the running resources.
 | `min_instance_count` | `1` | Critical | Scaling to zero silently stops Wallos's cron daemon — renewal notifications and every other scheduled task stop firing, with no error anywhere. |
 | `max_instance_count` | `1` | Critical | >1 puts concurrent writers on the single SQLite database, corrupting it. |
 | `db` / `uploads` volumes (PVC/bucket) | Never delete | Critical | The embedded SQLite DB and custom logos live here; deleting either destroys that state permanently. |
-| `admin` / `admin` (seeded login) | Change on first login | Critical | Leaving the default credential lets anyone who can reach the service take full control. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Wallos. |
 | `stateful_pvc_mount_path` | `/var/www/html/db` | High | Must match the SQLite file's fixed directory; a mismatch stores the DB on ephemeral disk and loses state on restart. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Medium | `standard-rwo` (SSD) draws from the tight, quota-constrained `SSD_TOTAL_GB` pool for no IOPS benefit SQLite actually needs. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Medium | `standard-rwo` (SSD) draws from the tight, quota-constrained `SSD_TOTAL_GB` pool for no IOPS benefit SQLite actually needs. |
 | `stateful_pvc_enabled` + GCS FUSE for the database | Let Common disable GCS FUSE | High | Both mounted at the same database path double-mount; Common auto-sets `enable_gcs_db_volume = false` when the PVC is on — do not force both. |
 | `container_port` | `80` | High | Wallos listens on 80; a different port makes the startup probe fail and the pod never becomes Ready. |
 | `startup_probe` / `liveness_probe` path | `/` | Medium | No dedicated `/health` endpoint is documented for `bellamy/wallos` — if the app ever gates its root path behind auth, the probe path needs adjusting. |

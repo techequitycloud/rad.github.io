@@ -77,7 +77,8 @@ On the first deployment a one-shot `db-init` job runs against Cloud SQL via the 
 The job runs on every apply (`execute_on_apply = true`) and is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=directus --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

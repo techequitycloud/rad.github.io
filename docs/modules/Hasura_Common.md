@@ -82,7 +82,8 @@ automatically — there is no separate migration job. The `db-init` job is safe 
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -93,7 +94,7 @@ The instance, database, and user names are in the platform deployment outputs.
 
 The custom image wraps `hasura/graphql-engine:<version>` with a thin POSIX shell
 entrypoint (`hasura-entrypoint.sh`) that runs before `graphql-engine serve`. The base
-tag comes from an app-specific `HASURA_VERSION` build ARG (default `v2.36.0`;
+tag comes from an app-specific `HASURA_VERSION` build ARG (default `v2.51.11`;
 `"latest"` is remapped to that pinned tag) — deliberately **not** the generic
 `APP_VERSION` that the foundation injects and would otherwise overwrite.
 

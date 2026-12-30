@@ -25,7 +25,7 @@ the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by Element_Common | Where it surfaces |
 |---|---|---|
 | Container image | Wraps the official `vectorim/element-web` image with a custom entrypoint that generates `config.json`; builds via Cloud Build | `container_image` output of the platform deployment |
-| Version pinning | Maps `application_version = "latest"` to a pinned known-good tag (`v1.11.86`) via an app-specific `ELEMENT_VERSION` build ARG | `container_build_config.build_args` |
+| Version pinning | Maps `application_version = "latest"` to a pinned known-good tag (`v1.12.38`) via an app-specific `ELEMENT_VERSION` build ARG | `container_build_config.build_args` |
 | Runtime homeserver config | Writes `/app/config.json` at container start from `HOMESERVER_URL` / `HOMESERVER_NAME` | Application behaviour in the platform guides |
 | Database engine | Sets `database_type = "NONE"` — Element is a static client with no server-side storage | §Database in the platform guides |
 | Secrets | **None** — `secret_ids` and `secret_values` are empty maps | — |
@@ -78,7 +78,7 @@ The build is defined by `scripts/Dockerfile` and pushed by `scripts/cloudbuild.y
 build ARG** rather than the generic `APP_VERSION` — the Foundation injects
 `APP_VERSION` and would otherwise overwrite the tag with `latest`, which is not a
 valid `element-web` tag. `Element_Common` resolves `application_version = "latest"` to
-the pinned `v1.11.86` before setting the ARG.
+the pinned `v1.12.38` before setting the ARG.
 
 ---
 

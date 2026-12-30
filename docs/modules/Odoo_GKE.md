@@ -134,13 +134,13 @@ environment, a seasonal business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits).
   Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Odoo's nightly database and file backups
-  are written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have made changes to Odoo you want
-  to keep, copy a backup out (to Google Drive, or a bucket outside the project) before you delete,
-  the same as the redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Odoo's nightly database and file backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made changes to
+  Odoo you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before
+  you delete, the same as the redeploy workflow below. For a default installation with nothing
+  irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -159,10 +159,10 @@ it.**
 - **Keep your data first.** The nightly backups are written to a bucket inside the
   deployment, and that bucket is deleted with it. Before deleting, copy the latest backup to
   Google Drive, or to a bucket you keep.
-- **Restore when you redeploy.** Deploy again with `enable_backup_import = true`,
-  `backup_source = "gdrive"`, `backup_file` set to the Drive file ID and `backup_format` to
-  `sql`, `tar` or `zip`. The import reads from Google Drive or from the new deployment's own
-  backup bucket, so a copy kept elsewhere in Cloud Storage has to be uploaded there first.
+- **Restore when you redeploy.** The import reads the new deployment's own backups bucket only, so the copy has to be
+  uploaded there first. Deploy with `deploy_application = false`, upload the file, then update with
+  `deploy_application = true`, `enable_backup_import = true`, `backup_format = "auto"` and `backup_file` set to
+  its name in the bucket.
   Check your attachments after the import.
 - **Note your settings.** RAD does not recreate a deleted deployment for you; you enter the
   settings again when you deploy.
@@ -267,8 +267,8 @@ creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Confirm database and user were created:
   gcloud sql databases list --instance=<instance-name> --project "$PROJECT"
   gcloud sql users list --instance=<instance-name> --project "$PROJECT"
@@ -310,6 +310,7 @@ Redis is disabled by default; set `enable_redis = true` and `redis_host` to enab
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm Redis env vars are injected into the running pod:
@@ -343,7 +344,7 @@ the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -376,11 +377,13 @@ Optional uptime checks and alert policies are available.
     application user. Both jobs are safe to re-run.
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" -l job-name=nfs-init
-  kubectl logs -n "$NAMESPACE" -l job-name=db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-nfs-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
   ```
-- **Schema migration on start.** The container starts Odoo with `-i base`, which applies any
-  pending schema migrations automatically. Version upgrades are applied on next pod start.
+- **Set up once, never migrated.** The first start creates the database. Later starts leave it
+  alone. Odoo cannot open a database from another major version, so if `application_version`
+  no longer matches the database, the app refuses to start, says so in its log and changes
+  nothing. Set the old version back, or migrate the database at [upgrade.odoo.com](https://upgrade.odoo.com) first.
 - **Odoo master password.** An auto-generated 16-character alphanumeric password is stored in
   Secret Manager and injected as `ODOO_MASTER_PASS`. It protects the database management
   interface at `/web/database/manager`. Override it using `explicit_secret_values`:
@@ -434,7 +437,7 @@ specific to or notable for Odoo are listed; every other input is inherited from
 | `application_name` | `odoo` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Odoo ERP` | Friendly name shown in the Console. |
 | `application_description` | `Odoo ERP on GKE Autopilot` | Workload description annotation. |
-| `application_version` | `18.0` | Odoo nightly channel to install (`"18.0"`, `"17.0"`, `"16.0"`). Increment to upgrade. |
+| `application_version` | `18.0` | Odoo nightly channel to install (`"18.0"`, `"17.0"`, `"16.0"`). Choose it at first install; changing the major version needs a database migration first. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -466,7 +469,7 @@ specific to or notable for Odoo are listed; every other input is inherited from
 | `service_type` | `LoadBalancer` | How the Service is exposed. While a Gateway is in use (the Odoo default), `LoadBalancer` is created as `ClusterIP`, so the Gateway is the only public entry. |
 | `session_affinity` | `ClientIP` | Sticky routing; required when Redis is not enabled for session sharing. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Pod tags; `nfsserver` is required for NFS firewall connectivity. |
+| `network_tags` | `['nfsserver']` | Pod tags; `nfsserver` is required for NFS firewall connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | Target cluster name; leave empty for auto-discovery. |
 | `namespace_name` | `""` | Kubernetes namespace; leave empty to auto-generate. |
 
@@ -582,7 +585,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Odoo. Recommended for admin-only ERP deployments. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -632,6 +638,7 @@ explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

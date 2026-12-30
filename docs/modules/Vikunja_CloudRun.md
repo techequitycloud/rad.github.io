@@ -79,11 +79,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Vikunja and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Vikunja and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -194,7 +194,8 @@ socket path). No public IP is exposed.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -285,19 +286,12 @@ Monitoring, with optional uptime checks and alert policies.
 - **`VIKUNJA_SERVICE_JWTSECRET` is immutable after first boot.** It is generated once
   and written to Secret Manager. Changing it invalidates all active user sessions.
   Only rotate during a planned maintenance window.
-- **First registered account becomes the owner.** Vikunja ships no pre-seeded admin.
-  Open `$SERVICE_URL` and register — the first account owns the instance. Then
-  disable open registration:
-  ```bash
-  # add VIKUNJA_SERVICE_ENABLEREGISTRATION="false" to environment_variables and Update
-  ```
-- **Health path.** Startup and liveness probes target `/health` — a public,
-  unauthenticated endpoint that returns 200 once the server binds its port.
-- **Inspect job execution:**
-  ```bash
-  gcloud run jobs list --project "$PROJECT" --region "$REGION"
-  gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
-  ```
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the account `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. To add people, set `registration = "open"` until they have registered, then `closed`.
 
 ---
 
@@ -363,7 +357,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra `VIKUNJA_*` settings (e.g. `VIKUNJA_SERVICE_ENABLEREGISTRATION`). Do not set `VIKUNJA_DATABASE_*` or `VIKUNJA_SERVICE_JWTSECRET` here. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
+| `environment_variables` | `{}` | Extra `VIKUNJA_*` settings (e.g. `VIKUNJA_SERVICE_TIMEZONE`). Do not set `VIKUNJA_DATABASE_*` or `VIKUNJA_SERVICE_JWTSECRET` here. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency. |
@@ -374,7 +371,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated Cloud SQL backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -469,6 +466,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -483,14 +481,14 @@ running resources.
 |---|---|---|---|
 | `VIKUNJA_SERVICE_JWTSECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login for everyone. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_nfs` | `true` (default) | High | Without NFS, file attachments live on ephemeral disk and are lost on every revision/restart. |
 | `memory_limit` | `512Mi` (gen2 floor) | High | Values below 512Mi are rejected at plan time on gen2. |
 | `cpu_always_allocated` | `true` | Medium | Flipping to `false` pauses the in-process reminder scheduler while the instance is idle — reminders won't fire until the next request. |
 | `container_image_source` | `custom` | High | `prebuilt` deploys the raw `scratch` image with no shell/entrypoint mapping — the container cannot map `DB_*` and fails to connect. |
 | `ingress_settings` | `all` | Medium | `internal` makes the UI/API unreachable from outside the VPC. |
 | `enable_iap` | enable for private instances | Medium | Without IAP the UI is public; anyone with the URL can reach the login/registration page. |
-| `VIKUNJA_SERVICE_ENABLEREGISTRATION` (env var) | `"false"` after first admin | High | Leaving registration open allows anyone with the URL to create an account. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 
 ---

@@ -29,7 +29,7 @@ platform guides ([Activepieces_GKE](Activepieces_GKE.md),
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, grants, and installs `pgvector` | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** data bucket | `storage_buckets` output |
-| Core settings | Sets the baseline Activepieces environment: queue mode, port, telemetry, execution mode, sign-up state | Application behaviour in the platform guides |
+| Core settings | Sets the baseline Activepieces environment: queue mode, port, telemetry, execution mode, first administrator | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/v1/flags` | §Observability in the platform guides |
 
 ---
@@ -82,7 +82,8 @@ using `postgres:15-alpine` and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -125,9 +126,11 @@ application comes up correctly on first boot:
 - **Execution mode** — `AP_EXECUTION_MODE = "UNSANDBOXED"` with `AP_SANDBOX_TYPE = "NO_SANDBOX"`,
   required because Cloud Run and GKE do not support the privileged container sandbox
   that Activepieces' sandboxed mode requires.
-- **Sign-up** — `AP_SIGN_UP_ENABLED = "true"` by default. Override this to `"false"`
-  via `environment_variables` after creating the initial administrator account to
-  prevent unauthorised account creation.
+- **First administrator** — the start script creates `admin_email` with a generated password on a
+  site without any account, before the web server starts. Later accounts need an invitation;
+  `AP_SIGN_UP_ENABLED` does nothing in current versions.
+- **Worker** — the start script runs the image's own start command, which starts the web server and
+  the worker that runs the flows.
 
 Platform-specific adjustments handled here:
 

@@ -82,11 +82,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Headscale and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Headscale and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -162,6 +162,15 @@ Google Cloud services:
   baked default can't reliably satisfy per deployment.
 - **No default initialization job.** Unlike apps backed by an external
   database, Headscale's SQLite file is created automatically on first boot.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -255,23 +264,22 @@ uptime checks and alert policies.
 - **First-run setup is a manual, post-deploy step.** Headscale ships with no
   web-based signup flow. Creating the first "user" (namespace) and issuing a
   pre-auth key for registering client nodes both happen via the `headscale`
-  CLI, run against the same `/ko-app/headscale` binary the service uses. On
-  Cloud Run, the practical way to run these one-off commands is a Cloud Run
-  Job execution against the deployed image:
+  CLI. It talks to the running server through a socket inside the container, so
+  a Cloud Run job cannot do this. Open a shell in the running container instead:
   ```bash
-  # Create the first user/namespace:
-  gcloud run jobs execute <job-name> --project "$PROJECT" --region "$REGION" \
-    --container <service-name> --command="/ko-app/headscale" \
-    --args="users,create,myuser" --wait
+  # Allow a shell in the running container (once; creates no new version):
+  gcloud beta run services update <service-name> --project "$PROJECT" --region "$REGION" --ssh
 
-  # Issue a pre-auth key for that user (valid 1 hour, reusable):
-  gcloud run jobs execute <job-name> --project "$PROJECT" --region "$REGION" \
-    --container <service-name> --command="/ko-app/headscale" \
-    --args="preauthkeys,create,--user,myuser,--reusable,--expiration,1h" --wait
+  # Open the shell:
+  gcloud beta run services ssh <service-name> --project "$PROJECT" --region "$REGION"
   ```
-  See the [hands-on lab](../labs/Headscale_CloudRun.md) for the full,
-  concrete walkthrough — the exact job/exec mechanics depend on how the
-  platform names its one-off execution resources.
+  In that shell:
+  ```bash
+  /ko-app/headscale users create myuser
+  /ko-app/headscale users list          # shows the ID of the user
+  /ko-app/headscale preauthkeys create --user 1 --reusable --expiration 1h   # 1 = the ID
+  ```
+  See the [hands-on lab](../labs/Headscale_CloudRun.md) for the full walkthrough.
 - **Connecting a real Tailscale client.** Once a pre-auth key exists:
   ```bash
   tailscale up --login-server=<server_url> --authkey=<preauthkey>
@@ -279,8 +287,8 @@ uptime checks and alert policies.
   The device then appears as a node in Headscale's registry.
 - **Inspecting registered nodes:**
   ```bash
-  # Run against the deployed binary the same way as user/key creation above:
-  # headscale nodes list
+  # In a shell in the running container, as above:
+  /ko-app/headscale nodes list
   ```
 
 ---
@@ -313,6 +321,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Per-instance resource limits. |
 | `min_instance_count` | `0` | Scale-to-zero; cold starts are fast (no DB/index to warm). |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `max_instance_count` | `1` | **Hardcoded to `1` downstream regardless of this value** — see [Pitfalls](#7-pitfalls--gotchas). |
 | `container_port` | `8080` | Headscale's native listen port. |
 | `execution_environment` | `gen2` | Required for the NFS (and GCS Fuse) storage mounts. |

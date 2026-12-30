@@ -87,8 +87,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Kestra's own nightly export covers its database (flow definitions, execution history); copy it out first if you want a restorable snapshot beyond the project's own 30 days.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -189,7 +188,8 @@ deploy an initialization job creates the Kestra database, user, and grants requi
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -262,7 +262,7 @@ are available (the uptime check is disabled by default — enable it for product
 
 - **First-deploy database setup.** An initialization job (`db-init`) uses `postgres:15-alpine`
   to connect through the Cloud SQL Auth Proxy and idempotently creates the Kestra database and
-  user, grants privileges, and resets the public schema so Flyway can apply all migrations
+  user, grants privileges, and, only while the database holds no table, makes the public schema anew so Kestra can apply all migrations
   cleanly on a fresh Cloud SQL instance. The job signals the proxy to shut down cleanly
   when done.
 - **Flyway migrations on start.** Kestra runs Flyway-based schema migrations on every startup.
@@ -280,11 +280,21 @@ are available (the uptime check is disabled by default — enable it for product
   The default startup probe allows up to ~14 minutes for JVM startup. The infrastructure-level
   startup probe is TCP (no path), giving Cloud Run's routing layer a simple liveness signal
   before the application probe takes over.
-- **Admin login.** The initial admin username is `admin`. The password is retrieved from
-  Secret Manager (see §2.D).
+- **Admin login.** The sign-in name is the address in `admin_email` (default `admin@techequity.cloud`); Kestra sends no mail to it.
+  Set an address of your own when you make the site. Kestra takes the name and the password from the settings at every start: a
+  changed `admin_email` is the new sign-in name after the next update, the old name stops working, and the password stays the
+  same. For the same reason a password changed inside Kestra does not last. The password is in Secret Manager (see §2.D).
 - **Scheduled triggers.** Kestra's internal scheduler processes flow-defined triggers (cron,
   interval, webhook). `min_instance_count = 1` ensures one warm instance is always available.
   Scale-to-zero (`0`) causes missed trigger windows during cold starts.
+
+**Kestra: an update or a restore could delete everything (fixed in December 2026).** In versions before release 13.2 the setup
+job `db-init` cleared the database each time it ran again: at an update that changes the job (release 13 does) and right after a
+restore. All flows and executions were gone, the site answered with error 500 and the next backup was nearly empty.
+
+- **Update directly to release 13.2 or newer**, never to 13 or 13.1. Make a backup before.
+- **It has happened:** act soon. Backups are deleted after `backup_retention_days` (7 by default), and the newest ones are nearly
+  empty. Find the last large one (`gcloud storage ls -l`), copy it to another place, then restore it with release 13.2 or newer.
 
 ---
 
@@ -316,6 +326,7 @@ specific to or notable for Kestra are listed; every other input is inherited fro
 | `application_name` | `kestra` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | Kestra image version tag; increment to roll out a new version (e.g. `0.17.0`). |
 | `display_name` | `Kestra Data Orchestration` | Friendly name shown in the Console and platform UI. |
+| `admin_email` | `admin@techequity.cloud` | The name the administrator signs in with, in the form of an email address. Set your own on a new site. A change applies with the next update; the password stays. |
 | `description` | `Kestra Data Orchestration - ETL/ELT pipeline and workflow orchestration on Cloud Run` | Cloud Run service description. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 
@@ -355,7 +366,7 @@ specific to or notable for Kestra are listed; every other input is inherited fro
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -394,8 +405,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `kestra` | PostgreSQL database name. **Immutable after first deploy.** |
-| `db_user` | `kestra` | Application user. **Immutable after first deploy.** |
+| `db_name` | `kestra` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `kestra` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` | Cloud SQL engine. Kestra requires PostgreSQL. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_cloudsql_volume` | `true` | Required for the Unix-socket JDBC bridge. |
@@ -404,7 +415,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Provide a non-empty list to replace it entirely. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Recurring Cloud Run Jobs triggered by Cloud Scheduler. |
 | `additional_services` | `[]` | Supplementary Cloud Run services deployed alongside the main Kestra service. |
 
@@ -424,6 +435,9 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_iap` | `false` | Require Google sign-in via Identity-Aware Proxy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access through IAP. |
+
+> The people you allow get into this app only. When you update from release 11 or older, update all Cloud Run apps with IAP
+> in the project together, or people can be shut out of the others for a while. More in [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### Group 22 — VPC Service Controls & Audit Logging
 
@@ -463,6 +477,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with the address in admin_email). |
 
 ---
 
@@ -473,10 +488,10 @@ resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `db_name` | `kestra` — set once | Critical | Immutable after first deploy; changing it connects Kestra to an empty database, losing all flows, execution history, triggers, and namespaces. |
+| `db_name` | `kestra` — set once | Critical | ; changing it connects Kestra to an empty database, losing all flows, execution history, triggers, and namespaces. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_name` | `kestra` — set once | Critical | Immutable after first deploy; changing it renames all GCP resources, causing full recreation with data loss. |
-| `KESTRA_BASICAUTH_ENABLED` (injected `true`) | leave as injected | Critical | Overriding to `false` exposes the full Kestra UI and REST API without authentication. Only disable behind a trusted auth proxy (IAP, Cloud Armor). |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `admin_email` | an address of your own, set on a new site | Medium | With the default, the sign-in name is the same known address as on other sites. Changing it later changes the sign-in name for everybody who uses it, scripts that call the API included. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `max_instance_count` | `1` | High | Multiple instances cause PostgreSQL queue-lock conflicts and task double-assignment in Community Edition. |
 | `min_instance_count` | `1` | High | Setting to `0` causes scheduled triggers to be missed during cold-start periods. |
 | `memory_limit` | `4Gi` | High | Values below 2 GiB cause JVM OutOfMemoryErrors under concurrent execution load. |

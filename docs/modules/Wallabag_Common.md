@@ -43,7 +43,8 @@ is never set in plain text:
   bakes in a **publicly-known** default Symfony secret
   (`ovmpmAWXRCabNlMgzlzFXDYmCFfzGv`) used for CSRF tokens and other
   security-sensitive signing — this module generates a real one and overrides
-  it.
+  it. The key under which Wallabag saves sign-ins for other sites is made from it
+  as well, so do not change it by hand.
 
 The secret is materialised in Secret Manager under the simple key `APP_SECRET`
 (not the real target name `SYMFONY__ENV__SECRET`) because GKE's SecretSync CRD
@@ -91,7 +92,8 @@ by this layer. Two initialization jobs run in sequence:
 Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -133,6 +135,13 @@ CMD ["wallabag"]
 - **Explicitly sets `SYMFONY__ENV__DATABASE_DRIVER=pdo_mysql`.** See §5 below —
   this is the fix for a real, previously-encountered silent-failure bug.
 - **Aliases `APP_SECRET` onto `SYMFONY__ENV__SECRET`.**
+- **Keeps the key for saved sign-ins.** Wallabag encrypts the sign-ins it saves
+  for other sites with a key in `data/site-credentials-secret-key.txt`, and
+  makes a new one when the file is missing, as it is after every restart. The
+  script writes the file from `APP_SECRET` at each start, so the key stays the
+  same. Sign-ins saved before this change must be entered once more. A key file
+  on a volume of your own is left alone; it is then the real key, and
+  `restore_data_keys` does not bring it back.
 - **Hands off to the base image unmodified** — `exec /original-entrypoint.sh
   "$@"` preserves the base image's own `wallabag` (start server) vs.
   CLI-passthrough vs. import/migrate command dispatch logic untouched.

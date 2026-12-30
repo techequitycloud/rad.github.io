@@ -97,7 +97,8 @@ migrations** — `db-init` only prepares the empty database and a sufficiently-p
 role; see §5. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -114,7 +115,23 @@ entrypoint can run (per the repo's scratch/distroless convention):
 - The base tag comes from an **app-specific build ARG `ZITADEL_VERSION`** (not the
   generic `APP_VERSION`, which the foundation injects and clobbers to `latest` — a tag
   Zitadel does not always publish). `Zitadel_Common` maps `application_version = "latest"`
-  to a pinned known-good tag (`v2.71.0`).
+  to a pinned known-good tag: `v4.23.2` for a new site, the last release of its own major
+  version for an existing one (`version.tf`).
+- The image also holds Zitadel 3.4 and `psql`. At its start the entrypoint asks the database
+  whether it still is on version 2 (or an early version 3). Only then it runs
+  `zitadel setup` of 3.4 before version 4 starts, the one way the maker supports; version 4 alone
+  stops with `type eventstore.command2[] does not exist`. If the database does not answer, Zitadel
+  is not started.
+- Only one container at a time changes the database, under a PostgreSQL lock that ends with the
+  container. Zitadel by itself waits for ever after it was killed during a database step
+  (`migration already started, will check again in 5 seconds`); here the next start clears that step
+  (`zitadel setup cleanup`) and repeats it. A site pinned to version 2 or 3 starts as before.
+- A **first installation** that is killed in the middle can stay unfinished (`already exists` in the log at
+  every start): some of Zitadel's first steps cannot be repeated. Such a site has never been in use; delete
+  it and deploy it again. The steps of an update from version 2 can all be repeated.
+- There is no way back from version 4: a site pinned to version 2 or 3 refuses to start on a database that
+  version 4 has changed, and names the cure (version 4 again, or a backup from before the update). While an
+  update has not succeeded, the old version goes on serving the site.
 - The entrypoint is installed with `COPY --chmod` (no `RUN`, which would need
   `/etc/group`) and invoked through the grafted busybox `sh`.
 - The image's `CMD` is `["/app/zitadel", "start-from-init", "--masterkeyFromEnv"]` —
@@ -141,7 +158,7 @@ parameter expansion (no `sed` — busybox has no `sed` symlink on PATH):
   (= `container_port`); the entrypoint reads it (falling back to `8080` on GKE where
   `PORT` is unset) so the binary listens on the right port.
 - **Computes `--tlsMode` from `ZITADEL_EXTERNALSECURE`** (`external` when `"true"`,
-  `disabled` otherwise) and execs `zitadel start-from-init --masterkeyFromEnv --tlsMode <mode>`
+  `disabled` otherwise) and runs `zitadel init` and `zitadel setup`, then execs `zitadel start --masterkeyFromEnv --tlsMode <mode>`
   as PID 1 — this is the mechanism that lets the flag track the env var instead of
   being fixed by the image's `CMD`.
 

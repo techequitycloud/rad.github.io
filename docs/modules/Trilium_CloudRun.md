@@ -78,11 +78,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Trilium and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Trilium and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -127,7 +127,7 @@ wires together a deliberately small set of Google Cloud services:
 | Compute | Cloud Run v2 | Node.js service, 1 vCPU / 1 GiB by default, serverless autoscaling — but see scaling notes below |
 | Database | None (embedded SQLite) | Trilium's entire document store is a single SQLite file, `document.db`, on the persistent volume |
 | Data directory | Cloud Filestore (NFS) | `/home/node/trilium-data` is on the shared NFS volume by default; a GCS FUSE bucket is mounted there only if NFS is turned off |
-| Secrets | Secret Manager | None generated — Trilium has no env-var-driven credential |
+| Secrets | Secret Manager | One secret: the generated Trilium password (output `admin_password_secret`) |
 | Ingress | Cloud Run URL | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -137,11 +137,12 @@ wires together a deliberately small set of Google Cloud services:
 - **Single-instance only.** `min_instance_count = max_instance_count = 1`. Trilium's
   embedded SQLite database has no multi-writer support — running more than one
   instance risks database corruption from concurrent writes.
-- **No seeded credential.** Unlike apps with a Secret Manager-backed password,
-  Trilium has **no** env-var-driven auth bootstrap. On first visit, the app itself
-  presents a "Set Password" screen; complete it before sharing the URL.
+- **The password is generated.** The module generates a password and keeps it in
+  Secret Manager (output `admin_password_secret`). On a new site it is set before
+  the site can be reached. Sign in with it, then change it in Trilium under
+  Options → Password.
 - **Health probe is `/api/health-check`, not `/`.** The root path (`/`) returns a
-  302 redirect to the setup/login screen. Only `/api/health-check` returns an
+  302 redirect to the login screen. Only `/api/health-check` returns an
   unauthenticated `200 {"status":"ok"}` — confirmed live via local container testing.
 - **The data directory is everything.** `/home/node/trilium-data` holds the SQLite
   database, all attachments, revision history, and settings. Losing this volume
@@ -152,6 +153,15 @@ wires together a deliberately small set of Google Cloud services:
 - **`mount_options` set `uid=1000,gid=1000`** on the GCS FUSE fallback. Trilium's
   container runs as the `node` user; without matching mount options, GCS FUSE mounts
   the directory root-owned and the app fails to boot.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -223,16 +233,17 @@ with optional uptime checks and alert policies.
 
 ## 3. Trilium Application Behaviour
 
-- **No first-deploy database setup job.** Trilium creates and migrates its own
-  SQLite schema on first web visit, via its own setup wizard — there is no
+- **No first-deploy database setup job.** On the first start of a new site the
+  container's start script creates the Trilium document — there is no
   Terraform-managed `db-init` job to inspect.
-- **First-run "Set Password" screen.** Navigating to the root URL for the first
-  time presents a password-setup form (no default admin/username — Trilium is a
-  single-user app). There is no pre-seeded credential in Secret Manager to look up.
+- **The password is set at the first start.** Trilium has one user and no username.
+  On a new site the start script sets the generated password on the container's
+  internal address, before the site can be reached. A site that already has a
+  password is never changed. A site whose document cannot be read is not started,
+  and the site does not start without a password.
 - **Health path.** Startup and liveness probes target `/api/health-check`, which
-  returns `200 {"status":"ok"}` once the HTTP server is listening — regardless of
-  whether the SQLite database has been initialized yet (that only happens after the
-  operator completes the Set Password step).
+  returns `200 {"status":"ok"}` once the HTTP server is listening. On a new site
+  that is after the password has been set.
 - **Single-writer constraint.** Never raise `max_instance_count` above `1` — the
   embedded SQLite database is not safe for concurrent writers from multiple
   instances.
@@ -272,8 +283,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `trilium` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Trilium Notes` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Docker image version tag; mapped to a pinned build ARG (`TRILIUM_VERSION`) internally, not passed through as `latest` to the Dockerfile. |
-| `enable_password` | `false` | Reserved for parity with other single-user editor modules. **No effect** — Trilium has no env-var-driven password bootstrap. |
+| `application_version` | `latest` | Docker image version tag; mapped to a pinned build ARG (`TRILIUM_VERSION`) internally, not passed through as `latest` to the Dockerfile. `latest` builds v0.108.1. An update changes the document for good: go back only with a backup. Update desktop and mobile apps that sync with the site to the same version. |
+| `enable_password` | `false` | Reserved for parity with other single-user editor modules. **No effect** — the module always generates the password and sets it before a new site is public. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -283,6 +294,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `1Gi` | Memory per instance; Trilium is lightweight, raise only for very large note collections. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | **Keep both at 1** — no multi-writer support on the embedded SQLite database. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `container_port` | `8080` | Trilium's default HTTP port. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
 | `enable_image_mirroring` | `true` | Mirror the Trilium image into Artifact Registry. |
@@ -327,6 +339,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `service_location` | Region the service runs in. |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
 | `storage_buckets` | Created Cloud Storage buckets. |
+| `admin_password_secret` | Secret Manager secret that holds the generated Trilium password. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
@@ -343,9 +356,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `max_instance_count` | `1` | Critical | Raising it risks concurrent writers corrupting the embedded SQLite database — there is no query-layer protection against this. |
 | `enable_nfs` / `nfs_mount_path` | `true` / `/home/node/trilium-data` (the defaults) | Critical | Turning NFS off or moving the mount puts `document.db` on GCS FUSE, where WAL writes are silently lost on container replacement. |
 | Data bucket / `gcs_volumes` mount_options (GCS FUSE fallback only) | `uid=1000,gid=1000` | Critical | Wrong uid/gid mounts the data directory root-owned; the non-root Trilium process fails to boot with a permission error. |
-| First-visit "Set Password" step | Complete immediately | Critical | An un-set-password Trilium instance left on a public URL is reachable by anyone until the password is set. |
+| Generated password | Change it after the first sign-in | Low | The generated password stays readable in Secret Manager for everyone who may read the project's secrets. Change it in Trilium under Options → Password; the module never sets it again. |
 | `startup_probe` / `liveness_probe` path | `/api/health-check` | High | Pointing probes at `/` gets a 302 redirect, which most HTTP health checks treat as a failure, blocking the revision from ever becoming Ready. |
-| `ingress_settings` | `internal` for private use | Medium | `all` (default) makes the (initially unauthenticated, pre-Set-Password) instance reachable from the public internet. |
+| `ingress_settings` | `internal` for private use | Medium | `all` (default) makes the sign-in page reachable from the public internet. |
 | `memory_limit` | `1Gi` | Low | Trilium is lightweight; only raise for very large note/attachment collections. |
 
 ---

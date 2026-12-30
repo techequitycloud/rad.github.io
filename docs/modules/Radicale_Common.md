@@ -185,9 +185,8 @@ PVC (GCS-backed Deployment mode — not the recommended production
 configuration), the seed job's writes land in the same bucket the app uses,
 so the defaults do appear there too.
 
-If you supply your own `initialization_jobs`, this default is replaced
-entirely — you are then responsible for seeding (or not seeding) collections
-yourself.
+Jobs you add run alongside this one. To change or skip the seeding, supply a job
+with the same name; it replaces the built-in one.
 
 ---
 

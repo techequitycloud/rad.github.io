@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised FreshRSS and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised FreshRSS and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -197,7 +198,8 @@ database and user, and FreshRSS's own installer creates the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are all surfaced in the
@@ -216,7 +218,7 @@ variables.
   (PVCs).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls /var/www/FreshRSS/data
   ```
@@ -232,6 +234,7 @@ leave it off unless you have a specific reason to enable it.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -260,7 +263,7 @@ a reserved static IP, and a custom-domain Ingress is provisioned. Add hostnames 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -285,15 +288,14 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **First-deploy database setup.** The `db-init` Job runs using `postgres:15-alpine`.
   It connects through the Cloud SQL Auth Proxy and idempotently creates the
   application database and user and grants privileges. The job is safe to re-run.
-- **First-boot install.** The container's `platform-entrypoint.sh` resolves the DB
-  host (`127.0.0.1` proxy loopback on GKE), then drives FreshRSS's own
-  `cli/do-install.php` (creates `data/config.php` and the schema) and
-  `cli/create-user.php` (creates the `admin` account from `FRESHRSS_ADMIN_PASSWORD`),
-  then chains the upstream entrypoint. The install is idempotent — skipped once
-  `data/config.php` exists on the persistent volume.
-- **Feed refresh cron.** The upstream image starts an in-container cron
-  (`CRON_MIN = */15`) that actualizes subscribed feeds every 15 minutes. Because GKE
-  keeps at least one replica running, the cron always fires.
+- **Install and repair.** At every start `rad-setup.php` installs a new site, or checks an existing one
+  and writes the current database password to it. If the shared disk is empty but the database still
+  has articles, FreshRSS does not start and nothing is changed. See
+  [FreshRSS_Common](FreshRSS_Common.md), section 4.
+- **Visitor address.** FreshRSS sees the address that Google's front end reports. A forged
+  `X-Forwarded-For` header has no effect. Without HTTPS (`enable_custom_domain`, `enable_cdn` and
+  `enable_cloud_armor` all `false`) FreshRSS sees a cluster node's address instead of the visitor's.
+- **Feed refresh cron.** Feeds are refreshed every 15 minutes (`CRON_MIN`) by a job inside the pod.
 - **Admin credential.** The default login is `admin` with the generated
   `FRESHRSS_ADMIN_PASSWORD`; the same value is set as the API password used by
   Google Reader / Fever API mobile clients. Change it in the FreshRSS UI after first
@@ -312,7 +314,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   Ingress host and set `BASE_URL` (via `environment_variables`) or
   `application_domains` so FreshRSS's self-referencing links resolve correctly:
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   ```
 
 ---
@@ -328,7 +330,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `freshrss` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | FreshRSS image tag; `latest` is pinned to a known-good tag (`1.26.3`) at build time. Pin explicitly in production. |
+| `application_version` | `latest` | FreshRSS image tag; `latest` is pinned to a known-good tag (`1.31.1`) at build time. Pin explicitly in production. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -342,6 +344,7 @@ All other inputs follow standard App_GKE behaviour.
 | `memory_limit` | `2Gi` | Memory per pod; keep ≥ 512Mi. |
 | `min_instance_count` | `1` | Minimum replicas; GKE requires ≥ 1. Keeps FreshRSS and its refresh cron running. |
 | `max_instance_count` | `1` | Keep at 1 — a single pod owns the refresh cron and file-based state. |
+| `rebuild_lost_accounts` | `false` | Only when the files on the shared disk are lost without a backup. See [FreshRSS_Common](FreshRSS_Common.md), section 4. |
 | `container_port` | `80` | FreshRSS/Apache listens on port 80. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for Postgres connections. |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -355,7 +358,7 @@ All other inputs follow standard App_GKE behaviour.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `null` | Resolves to `Deployment`; NFS-backed, so it uses the `Recreate` strategy. Set `StatefulSet` only with a block PVC. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client stays on one pod. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -374,7 +377,7 @@ All other inputs follow standard App_GKE behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe` | TCP `/` 30s delay, threshold 20 | Startup probe; the high threshold allows first-boot install time. |
-| `liveness_probe` | HTTP `/i/` 300s delay | Liveness probe; `/status` is an alternative unauthenticated JSON endpoint. |
+| `liveness_probe` | HTTP `/api/` 300s delay | Liveness probe; `/status` is an alternative unauthenticated JSON endpoint. |
 | `uptime_check_config` | `{enabled=false, path="/"}` | Cloud Monitoring uptime check; disabled by default. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
 
@@ -452,6 +455,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

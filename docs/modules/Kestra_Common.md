@@ -44,8 +44,8 @@ gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
 gcloud secrets versions access latest --secret=secret-<resource_prefix>-kestra-admin-password --project "$PROJECT"
 ```
 
-The default admin username is `admin`. Log in to the Kestra UI with this username and the
-retrieved password.
+The sign-in name is the address in `admin_email` (default `admin@techequity.cloud`). Log in to the Kestra
+UI with it and the retrieved password.
 
 The database password is generated and managed separately by the foundation; its secret name
 is reported in the platform deployment outputs (`database_password_secret`). See
@@ -66,9 +66,9 @@ idempotently:
    user already exists).
 3. Creates the Kestra database with the correct owner (or reassigns it if it exists).
 4. Grants all required privileges on the database and public schema.
-5. Resets the public schema on fresh deployments that have no Flyway history — Cloud SQL
-   pre-installs PostgreSQL extension objects in the public schema, which cause Flyway to refuse
-   migration on a "non-empty schema". The reset allows Flyway to apply all migrations cleanly.
+5. Makes the public schema anew, **only while the database holds no table**: Cloud SQL puts objects of
+   extensions there, and the first migration wants an empty schema. A database with tables is never changed;
+   if the job cannot find out, it stops.
 6. Signals the Cloud SQL Auth Proxy to shut down via the `quitquitquit` endpoint.
 
 Kestra itself runs Flyway schema migrations on every startup (`FLYWAY_DATASOURCES_POSTGRES_BASELINE_ON_MIGRATE=true`),
@@ -77,7 +77,8 @@ so upgrading `application_version` applies schema changes automatically.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -92,10 +93,8 @@ correctly on first boot:
 - **GCS artifact storage** — `KESTRA_STORAGE_TYPE=gcs` and `KESTRA_STORAGE_GCS_BUCKET` are
   set to the auto-provisioned bucket. All flow execution inputs, outputs, and internal storage
   objects are written here.
-- **Basic authentication** — `KESTRA_BASICAUTH_ENABLED=true` and
-  `KESTRA_BASICAUTH_USERNAME=admin` are always set. The password is injected from Secret
-  Manager. Disabling basic auth without a replacement authentication layer exposes the Kestra
-  UI and full REST API publicly.
+- **Basic authentication** — always on, through `KESTRA_CONFIGURATION`: the name from `admin_email`,
+  the password from Secret Manager. Kestra writes both over its saved ones at every start.
 - **Micronaut server** — `MICRONAUT_SERVER_PORT=8080` and `ENDPOINTS_ALL_PORT=8080` ensure
   that Kestra's HTTP server and health endpoints are both accessible on port 8080 for platform
   health probes.

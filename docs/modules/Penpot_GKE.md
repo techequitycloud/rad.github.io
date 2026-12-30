@@ -85,13 +85,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Penpot's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to Penpot
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Penpot's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to Penpot you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -150,8 +150,8 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Backup Schedule & Retention | §3.B Database (Cloud SQL) | Identical. |
 | Custom SQL Scripts | §3.E Initialization Jobs & CronJobs | Identical. |
 | Observability & Health Checks | §3.A Compute (GKE Autopilot) | Health checks target `/api/health`; see [Group 14: Observability & Health](#group-14-observability--health). |
-| Cloud Armor WAF | §4.A Cloud Armor WAF | Identical. |
-| Identity-Aware Proxy | §4.B Identity-Aware Proxy (IAP) | Identical. |
+| Cloud Armor WAF | §4.A Cloud Armor WAF | Put a Cloud Armor policy in front of the pages and the API. Turns the Gateway on. The old http address only redirects. |
+| Identity-Aware Proxy | §4.B Identity-Aware Proxy (IAP) | Ask for a Google sign-in in front of the pages and the API. Needs `enable_custom_domain = true` and an OAuth client; the plan refuses it without the Gateway. The old http address only redirects. |
 | Binary Authorization | §4.C Binary Authorization | Identical. |
 | VPC Service Controls | §4.D VPC Service Controls | Identical. |
 | Secrets Store CSI Driver | §4.E Secrets Store CSI Driver | Always enabled — no configuration required. |
@@ -213,7 +213,7 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 | `application_name` | `"penpot"` | `"gkeapp"` | Used as the base name for all GCP and Kubernetes resources. The frontend service is named `<application_name>-frontend` and the exporter `<application_name>-exporter`. **Do not change after deployment.** |
 | `display_name` | `"Penpot - Open Source Design Tool"` | `"App GKE Application"` | Shown in the platform UI and dashboards. Can be changed freely. |
 | `description` | `"Penpot - Open-source design and prototyping tool for teams"` | `"App GKE Custom Application…"` | Descriptive label. Can be changed freely. |
-| `application_version` | `"latest"` | `"1.0.0"` | Version tag applied to **all three** Penpot container images (backend, frontend, exporter). All three images must use the same version tag to ensure API compatibility — do not mix versions between services. Pin to a specific version (e.g., `"2.3.0"`) for production. |
+| `application_version` | `"latest"` | `"1.0.0"` | Version tag applied to **all three** Penpot container images (backend, frontend, exporter). All three images must use the same version tag to ensure API compatibility — do not mix versions between services. Pin to a specific version (e.g., `"2.3.0"`) for production. `latest` installs 2.20.0, the release this module was tested with. |
 
 ---
 
@@ -248,7 +248,7 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Enables Identity-Aware Proxy authentication on the load balancer. |
+| `enable_iap` | `false` | Ask for a Google sign-in in front of the pages and the API. Needs `enable_custom_domain = true` and an OAuth client; the plan refuses it without the Gateway. The old http address only redirects. |
 | `iap_authorized_users` | `[]` | Individual users or service accounts granted IAP access. |
 | `iap_authorized_groups` | `[]` | Google Groups granted IAP access. |
 | `iap_oauth_client_id` | `""` | OAuth client ID for IAP configuration. |
@@ -257,8 +257,8 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 | `application_domains` | `[]` | Custom domain names (e.g. `["penpot.example.com"]`). |
 | `reserve_static_ip` | `true` | Reserves a Global Static IP for the load balancer. Recommended when using a custom domain. |
 | `static_ip_name` | `""` | Name for the reserved IP; auto-generated if blank. |
-| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. |
-| `enable_cloud_armor` | `false` | Enables a Cloud Armor WAF security policy. |
+| `network_tags` | `["nfsserver"]` | Firewall tags applied to GKE cluster nodes. The `nfsserver` tag is required for NFS connectivity. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
+| `enable_cloud_armor` | `false` | Put a Cloud Armor policy in front of the pages and the API. Turns the Gateway on. The old http address only redirects. |
 | `admin_ip_ranges` | `[]` | Admin CIDR ranges permitted through Cloud Armor. |
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Name of the Cloud Armor security policy to attach. |
 | `enable_vpc_sc` | `false` | Enables VPC Service Controls perimeter enforcement. |
@@ -272,7 +272,9 @@ These variables are specific to Penpot and are passed directly to `Penpot Common
 
 | Variable | Default | Options / Format | Description & Implications |
 |---|---|---|---|
-| `penpot_flags` | `"enable-registration enable-login disable-demo-users"` | Space-separated flag strings | Space-separated Penpot feature flags that control which features and authentication methods are active. The same flags string is passed to both the backend and the frontend nginx container so that the SPA's feature rendering matches the backend's capabilities. Key flags: `enable-registration` (allow self-registration), `disable-registration` (require admin-created invitations), `enable-login-with-password` (standard username/password login), `disable-demo-users` (disable the demo account accessible without sign-up), `enable-oidc` (enable generic OIDC provider), `enable-google-login`, `enable-github-login`. Flags are applied at startup — changing them requires a pod restart. |
+| `penpot_flags` | `"disable-registration enable-login disable-demo-users"` | Space-separated flag strings | Space-separated Penpot feature flags that control which features and authentication methods are active. The same flags string is passed to both the backend and the frontend nginx container so that the SPA's feature rendering matches the backend's capabilities. A registration flag is ignored: `registration_open` decides. Key flags: `enable-login-with-password` (standard username/password login), `disable-demo-users` (disable the demo account accessible without sign-up), `enable-oidc` (enable generic OIDC provider), `enable-google-login`, `enable-github-login`. Flags are applied at startup — changing them requires a pod restart. |
+| `admin_email` | `"admin@example.com"` | Email address | Email address of the first account, made by the module on a site without an account; its password is in the secret `admin_password_secret`. |
+| `registration_open` | `false` | `true` / `false` | Whether visitors can create an account themselves. Decides over a registration flag in `penpot_flags`. |
 | `jvm_max_heap` | `"1g"` | JVM heap size string (e.g. `"1g"`, `"2g"`, `"512m"`) | JVM maximum heap size for the Penpot backend. Should be set to roughly half of `memory_limit` to leave headroom for JVM overhead, Netty/HttpKit off-heap buffers, and OS. For a 2 Gi container, `"1g"` is appropriate. For a 4 Gi container, use `"2g"`. Setting `jvm_max_heap` close to `memory_limit` risks OOM kills from off-heap memory growth. |
 | `jvm_min_heap` | `"512m"` | JVM heap size string | JVM initial heap size. Controls how much heap the JVM reserves at startup. A higher `jvm_min_heap` reduces the frequency of JVM heap expansion pauses but increases the pod's baseline memory footprint. For production deployments, setting `jvm_min_heap` equal to `jvm_max_heap` eliminates all heap resizing pauses at the cost of a higher constant memory reservation. |
 
@@ -310,11 +312,14 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_backup_import` | `false` | When `true`, runs a one-time import job during deployment to restore the backup specified by `backup_uri`. |
-| `backup_source` | `"gcs"` | Source system for the backup file. `"gcs"` imports from a Cloud Storage URI; `"gdrive"` imports from a Google Drive file ID. |
-| `backup_uri` | `""` | Full GCS URI (e.g. `"gs://my-bucket/backups/penpot.sql"`) or Google Drive file ID. |
+| `enable_backup_import` | `false` | When `true`, runs a one-time import job during deployment to restore the backup specified by `backup_file`. |
+| `backup_source` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`, a file name in the backups bucket. |
 | `backup_file` | `"backup.sql"` | Filename of a backup already placed in the module-managed backups bucket. Only used when `enable_backup_import = true`. |
 | `backup_format` | `"sql"` | Format of the backup file. Supported values: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `PENPOT_SECRET_KEY`: access tokens are signed with it, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { PENPOT_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 > **Note:** A backup import restores the PostgreSQL database only. Design asset files stored in the GCS `assets` bucket (`gcs-<service-name>-assets`) must be migrated separately — copy them into the assets bucket after the database restore completes.
 
@@ -343,6 +348,8 @@ The standard variables (`environment_variables`, `secret_environment_variables`,
 ## Group 8: SMTP Configuration
 
 Penpot uses SMTP for invitation emails (inviting team members to a Penpot organisation) and password reset notifications. SMTP is optional — without it, Penpot still functions fully for invited users and login, but invitation emails and password reset emails cannot be sent.
+
+**Sign-in without a mail server.** Penpot asks every new account to confirm its e-mail address and refuses the sign-in until then. While `smtp_enabled` is `false` that message can never be sent, so the module switches the confirmation off (`disable-email-verification` is added to the flags) and a new account can sign in at once. To keep the confirmation, set `smtp_enabled = true` with a working mail server, or put `enable-email-verification` into `penpot_flags` yourself. An account that registered while the confirmation was still asked for stays unconfirmed after the update: register it again with another address, or confirm it in the database.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -379,7 +386,7 @@ kubectl logs -n NAMESPACE POD_NAME | grep -i "smtp\|email\|mail"
 
 These variables behave as described in [App_GKE](./App_GKE.md#group-11--workload-automation).
 
-**Default `db-init` job:** When `initialization_jobs` is empty (the default), `Penpot Common` supplies a `db-init` Kubernetes Job (image `postgres:15-alpine`, script `scripts/db-init.sh`, `execute_on_apply = true`) that creates the PostgreSQL database and application user. Penpot's Clojure application then handles schema creation and migration internally on backend startup, before accepting HTTP or WebSocket connections. Supplying a non-empty `initialization_jobs` list replaces the default job.
+**Default `db-init` job:** When `initialization_jobs` is empty (the default), `Penpot Common` supplies a `db-init` Kubernetes Job (image `postgres:15-alpine`, script `scripts/db-init.sh`, `execute_on_apply = true`) that creates the PostgreSQL database and application user. Penpot's Clojure application then handles schema creation and migration internally on backend startup, before accepting HTTP or WebSocket connections. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one.
 
 **CronJobs:**
 
@@ -434,8 +441,8 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Penpot GKE Default | App GKE Default | Notes |
 |---|---|---|---|
-| `db_name` | `"penpot"` | `"gkeappdb"` | Name of the PostgreSQL database created for Penpot. **Immutable after deployment** — changing this value recreates the database and destroys all Penpot projects, design files, and team data. |
-| `db_user` | `"penpot"` | `"gkeappuser"` | PostgreSQL user for Penpot. **Immutable after deployment.** |
+| `db_name` | `"penpot"` | `"gkeappdb"` | Name of the PostgreSQL database created for Penpot. **Immutable after deployment** — changing this value recreates the database and destroys all Penpot projects, design files, and team data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"penpot"` | `"gkeappuser"` | PostgreSQL user for Penpot. **Immutable after deployment.** Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | `32` | Length of the auto-generated database password. Valid range: 16–64 characters. |
 
 > **Important:** Penpot requires PostgreSQL. The `database_type` variable declared on `Penpot_GKE` is present only for Foundation-variable-mirroring convention (default `"POSTGRES"`) — it is never forwarded to `Penpot Common` or `App_GKE`, so setting it has **no effect**. The database engine actually provisioned is always `POSTGRES_15`, hardcoded inside `Penpot Common`.
@@ -608,7 +615,7 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-6--gke-backend-config).
 | Variable | Penpot GKE Default | Notes |
 |---|---|---|
 | `session_affinity` | `"ClientIP"` | Recommended for WebSocket stability. With `"None"`, WebSocket upgrade requests and subsequent WebSocket frames may be routed to different backend replicas — this can interrupt active collaboration sessions. `"ClientIP"` ensures a user's WebSocket connection always reaches the same backend pod. |
-| `service_type` | `"LoadBalancer"` | Exposes the Penpot backend via a Google Cloud Load Balancer. The frontend service (`ingress = "INGRESS_TRAFFIC_ALL"`) is also exposed externally and receives user browser traffic directly. The exporter service (`ingress = "INGRESS_TRAFFIC_INTERNAL_ONLY"`) is cluster-internal only. |
+| `service_type` | `"LoadBalancer"` | Exposes the Penpot backend via a Google Cloud Load Balancer. The frontend service (`ingress = "INGRESS_TRAFFIC_ALL"`) has its own external address: the site itself until https is ready, after that only a redirect to the Gateway. A new site moves with the first update after its certificate is ready, an older site needs two updates; the `https_status` output says why a site is, or is not yet, on https. Do not sign in while the site is on http. Changing the domain of a site on https interrupts it during the update, and puts it on http until the new certificate is ready and one more update has run. The exporter service (`ingress = "INGRESS_TRAFFIC_INTERNAL_ONLY"`) is cluster-internal only. |
 | `termination_grace_period_seconds` | `60` | Allows in-flight WebSocket sessions and export operations to drain before the pod is terminated. Consider increasing to 120+ seconds for teams that frequently use the PDF/PNG export feature. |
 
 Available variables: `gke_cluster_name`, `namespace_name`, `workload_type`, `service_type`, `session_affinity`, `configure_service_mesh`, `enable_network_segmentation`, `termination_grace_period_seconds`, `deployment_timeout`, `network_name`, `prereq_subnet_cidr_override`. (`enable_multi_cluster_service` and `gke_cluster_selection_mode` exist on `App_GKE` but are not mirrored onto `Penpot_GKE`.)
@@ -658,6 +665,7 @@ Setting `stateful_pvc_enabled = true` automatically selects `workload_type = "St
 | `cicd_enabled` | Whether the CI/CD pipeline is enabled |
 | `github_repository_url` | GitHub repository URL connected for CI/CD |
 | `kubernetes_ready` | `true` when the GKE cluster endpoint is reachable and all Kubernetes workload resources are deployed. `false` on the first apply of a new inline cluster — re-run apply to complete the deployment. |
+| `admin_password_secret` | Secret Manager secret holding the first account's password. Sign in with admin_email. |
 
 ---
 
@@ -676,10 +684,10 @@ Setting `stateful_pvc_enabled = true` automatically selects `workload_type = "St
 | `jvm_max_heap` | `"1g"` | **High** | Setting `jvm_max_heap` above `memory_limit` causes immediate OOM kill at JVM startup. Setting it too low causes excessive garbage collection under load, reducing WebSocket responsiveness and throughput. |
 | `timeout_seconds` | `3600` | **Medium** | Large PDF/PNG exports of complex multi-page designs can take several minutes. Reducing this below 120 seconds causes export jobs to time out and return an error to the user. |
 | `session_affinity` | `"ClientIP"` | **High** | Without session affinity, WebSocket upgrade requests and their subsequent frames may be routed to different backend replicas. Active collaboration sessions experience disconnections and event loss. |
-| `penpot_flags` | `"enable-registration enable-login disable-demo-users"` | **Medium** | Incorrect flags can disable login entirely (e.g. removing `enable-login-with-password` without configuring OIDC) or open registration to the public unexpectedly (removing `disable-registration` on an internet-facing deployment). |
+| `penpot_flags` | `"disable-registration enable-login disable-demo-users"` | **Medium** | Incorrect flags can disable login entirely (e.g. removing `enable-login-with-password` without configuring OIDC). Registration is decided by `registration_open`. |
 | `public_uri` (via `environment_variables`) | *(auto-predicted)* | **High** | Must match the actual URL users use to access Penpot. Incorrect `public_uri` breaks invitation email links, OIDC redirects, and the exporter's headless Chromium navigation — exported PDFs and PNGs will be blank or fail. |
-| `db_name` | `"penpot"` | **Critical** | Immutable after deployment — changing this recreates the database and destroys all Penpot projects, design files, components, and team data. |
-| `db_user` | `"penpot"` | **Critical** | Immutable after deployment — changing this recreates the user, invalidates credentials, and breaks Penpot's database connection. |
+| `db_name` | `"penpot"` | **Critical** | Immutable after deployment — changing this recreates the database and destroys all Penpot projects, design files, components, and team data. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `"penpot"` | **Critical** | Immutable after deployment — changing this recreates the user, invalidates credentials, and breaks Penpot's database connection. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_version` | `"latest"` | **High** | All three service images (backend, frontend, exporter) must use the same version tag. Mismatched versions between backend and frontend can cause API incompatibilities that break the web UI. Pin to a specific version for production. |
 | `backup_retention_days` | `7` | **Medium** | Insufficient for design teams with strict data recovery requirements. Increase to 30+ days for production deployments with active design work that cannot be recreated. |
 | `quota_memory_requests` / `quota_memory_limits` | `""` | **Critical** (GKE-specific) | Must use binary suffixes (`Gi`, `Mi`) when set. Bare integers are treated as bytes and prevent all pods from being scheduled — this affects all three Penpot services simultaneously. |

@@ -96,7 +96,8 @@ The job runs on apply (`execute_on_apply = true`, `max_retries = 3`) and is safe
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=miniflux --database=miniflux --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -133,7 +134,7 @@ runtime before executing the binary:
 
 The base-image tag comes from an **app-specific** build ARG (`MINIFLUX_VERSION`), not
 the generic `APP_VERSION` — the Foundation injects `APP_VERSION` and would otherwise
-clobber a pinned base tag. `:latest` is a valid, maintained Miniflux tag.
+clobber a pinned base tag. `latest` is mapped to the exact release `2.3.7`.
 
 ---
 

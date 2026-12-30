@@ -87,11 +87,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -135,7 +136,7 @@ The deployment wires together a focused set of Google Cloud services:
 | Database | Cloud SQL for MySQL 8.0 | Required — Castopod does not support PostgreSQL or other engines |
 | Media storage | Cloud Storage + Cloud Filestore (NFS) | A `media` bucket is provisioned; NFS is enabled by default to persist uploads across restarts |
 | Cache | Redis (optional) | File cache (`CP_CACHE_HANDLER = file`) is the default; Redis is opt-in |
-| Secrets | Secret Manager | Auto-generated `CP_ANALYTICS_SALT`; database password |
+| Secrets | Secret Manager | Auto-generated `CP_ANALYTICS_SALT`; generated password of the first administrator; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -153,6 +154,23 @@ The deployment wires together a focused set of Google Cloud services:
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`). Cold starts add a
   few seconds of latency to the first request after idle. Set `min_instance_count = 1`
   to keep Castopod always warm.
+- **Timed work runs every minute.** Posts to followers on other servers, notices to podcast hubs, video clips, podcast
+  imports and download figures are not done while a page is open but by a timer. A Cloud Run container has no computing
+  time between requests, so Cloud Scheduler calls the site every minute (`scheduler_schedule`), and the call stays open
+  while there is work. A long import or clip goes on from call to call. An idle call takes a fraction of a second; all
+  calls of a month cost roughly US$1 (estimate from 0.15 seconds of computing time per call). Because of the calls the site
+  is nearly always warm. The calls also reach a site with internal ingress. They cannot pass IAP: with
+  `enable_iap = true` there is no Scheduler job, and you need `cpu_always_allocated = true` and `min_instance_count = 1`,
+  so that the timer inside the container does the work alone.
+  See it work: `gcloud logging read 'textPayload:"[timed]"' --project "$PROJECT" --freshness 1h --format 'value(textPayload)'`
+  (it only writes a line when something was due).
+
+  **Updating an existing site.** Until this update none of this work ever ran. So that followers do not get months of posts
+  at once, the first run leaves alone every post to followers that was due more than a day ago; the log says how many.
+  They stay visible on your own site. Answers to a single person go out, also old ones. Waiting video clips are made, and
+  waiting podcast imports start, which can take hours and fill the media disk: look at them (Admin > Imports) before
+  you update and delete what you no longer want. An import that is running does not stop when you press Cancel. To hold
+  everything back, set `scheduler_schedule = ""`. Posts that wait while the timed work is switched off later go out when you switch it on.
 - **`max_instance_count = 1` by default.** Do not scale beyond one instance unless the
   shared media filesystem (NFS/GCS) and a shared cache are confirmed multi-instance-safe.
 - **NFS is enabled by default** (`enable_nfs = true`) to persist uploaded media across
@@ -161,6 +179,15 @@ The deployment wires together a focused set of Google Cloud services:
 - **The base URL is derived automatically.** The entrypoint sets `CP_BASEURL` from the
   runtime `CLOUDRUN_SERVICE_URL`, so podcast feed and media URLs reflect the real
   service address.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin_email` and a generated password in Secret Manager (output
+  `admin_password_secret`). There is no install wizard: its pages are
+  removed at every start.
+- **Check an existing site after the update.** In earlier versions of this module,
+  Castopod's installation pages stayed open on every site, also after the
+  setup, so anybody could add an administrator. The update closes these pages but does not
+  remove accounts. Look through the list of users in Castopod's admin area and remove every
+  administrator you do not know.
 - **CodeIgniter migrations run on container start** — there is no separate migrate job,
   because the platform wrapper entrypoint (`Castopod_Common/scripts/entrypoint.sh`)
   explicitly runs `php spark migrate --all` on every boot; the base `castopod/castopod`
@@ -205,7 +232,8 @@ initialization Job creates the application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~castopod"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs).
@@ -223,7 +251,7 @@ Castopod writes uploaded audio and artwork to the container filesystem under
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~media"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
@@ -238,6 +266,7 @@ and `REDIS_PORT` for Castopod's object cache. When `redis_host` is left empty an
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the injected cache/redis env in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -247,13 +276,16 @@ and `REDIS_PORT` for Castopod's object cache. When `redis_host` is left empty an
 ### E. Secret Manager
 
 One cryptographic secret is generated automatically and stored in Secret Manager:
-`CP_ANALYTICS_SALT` (used to anonymise podcast listener analytics). The database
-password is managed separately by the foundation.
+`CP_ANALYTICS_SALT` (used to anonymise podcast listener analytics).
+The generated password of the first administrator (`admin_email`) is a second secret, named
+by the output `admin_password_secret`. It is read only while the site has no administrator:
+a password changed later in Castopod is not written back. The database password is managed
+separately by the foundation.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~analytics-salt"
+  gcloud secrets list --project "$PROJECT" --filter="name~castopod"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
@@ -319,9 +351,13 @@ Monitoring, with optional uptime checks and alert policies.
   and connected to MySQL. Allow several minutes on first boot for the CodeIgniter
   migrations to complete (the startup probe provides a 30-second initial delay plus a
   20-retry window).
-- **First-run setup.** After deploy, open the service URL and complete Castopod's web
-  install wizard to create the first super-admin account and set the instance name and
-  podcast defaults. Media uploads then persist to the NFS-backed media directory.
+- **First sign-in.** Open `/cp-admin` on the service URL and sign in with `admin_email` and
+  the password from the secret named by the output `admin_password_secret`. Change the
+  password, then set the instance name in the admin area. Media uploads persist to the
+  NFS-backed media directory.
+- **The site opens only with an administrator.** At each start the entrypoint checks the
+  database for an administrator and creates one on a new site. It then removes the
+  installation pages. If one of these steps fails, the container stops and starts again.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -360,6 +396,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | `application_name` | `castopod` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Castopod` | Human-readable name shown in the Console. |
 | `application_version` | `latest` | Castopod image tag; `latest` is pinned to the current stable release (`1.15.5`). Pin explicitly in production. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Only used while the site has no user. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -400,10 +437,16 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed MySQL 8.0 engine. Do not change — Castopod does not support PostgreSQL. |
-| `db_name` | `castopod` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `castopod` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `castopod` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `castopod` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 All other inputs follow standard App_CloudRun behaviour.
+
+### Group 13 — Jobs & Scheduled Tasks
+
+| Variable | Default | Description |
+|---|---|---|
+| `scheduler_schedule` | `* * * * *` | How often Cloud Scheduler calls the site to run the timed work (§3): posts to followers, clips, imports, download figures. Empty switches it off. With `enable_iap` there is no such call (§3). |
 
 ### Group 14 — Observability & Health
 
@@ -453,6 +496,7 @@ resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -466,8 +510,10 @@ resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | Castopod is MySQL-only; any other engine breaks startup and migrations. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all podcast data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_nfs` | `true` | Critical | With NFS off, uploaded episode audio and artwork live on ephemeral disk and are lost on every restart/redeploy. |
+| First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Castopod. |
+| Administrators of a site from an earlier version | Check the list of users after the update | Critical | The installation pages were open on every site; an administrator added there keeps full access until you remove the account. |
 | `CP_ANALYTICS_SALT` (auto-generated) | Do not change after first boot | High | Changing it breaks listener de-duplication continuity for previously recorded analytics. |
 | `max_instance_count` | `1` unless shared state confirmed | High | Scaling beyond 1 without a shared media filesystem and cache causes inconsistent media and cache across instances. |
 | `memory_limit` | `2Gi` | High | Below 512Mi Castopod (PHP 8) fails to boot; large media libraries need more headroom. |

@@ -102,7 +102,7 @@ Navidrome uses a **thin-wrapper Dockerfile** — it does not add a custom entryp
 script and runs the upstream image's own start command unchanged:
 
 ```dockerfile
-ARG NAVIDROME_VERSION=0.54.3
+ARG NAVIDROME_VERSION=0.54.5
 FROM deluan/navidrome:${NAVIDROME_VERSION}
 ```
 
@@ -113,7 +113,7 @@ FROM deluan/navidrome:${NAVIDROME_VERSION}
 - **App-specific build ARG** — the Dockerfile reads `NAVIDROME_VERSION`, **not** the
   generic `APP_VERSION` that the foundation injects (and would force to `latest`).
   When `application_version = "latest"` the Common layer pins the build to
-  `0.54.3`; otherwise it passes the requested version straight through.
+  `0.54.5`; otherwise it passes the requested version straight through.
 - **No entrypoint translation** — because Navidrome needs no database wiring or URL
   rewriting at boot, the upstream image's default startup is used as-is.
 

@@ -77,12 +77,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -144,18 +144,12 @@ PostgreSQL — there is no filesystem persistence to manage.
   Manager, then injected as a container secret env var so Shlink bootstraps
   its first REST API key on initial start. Retrieve it after deploy — Shlink
   has no admin username/password login; all access is API-key based.
-- **The Dockerfile always builds `FROM shlinkio/shlink:stable`** — unlike
-  most custom-build modules in this repository, `application_version` is
-  **not** wired into the image tag via a build ARG (`container_build_config`
-  keeps `build_args = {}`). Changing `application_version` has no effect on
-  which image is built. {/* TODO: verify this is intentional and not a gap */} Pin a specific release by editing the
-  Common module's `Dockerfile` `FROM` line directly.
+- **`application_version` selects the image tag** (`FROM shlinkio/shlink:<application_version>`). Pin a
+  release in production: `latest` and `stable` move with every upstream release.
 - **Scales 1→3 pods by default** (`min_instance_count = 1`,
   `max_instance_count = 3`). Shlink is stateless per-request against
   PostgreSQL, so horizontal scaling is safe out of the box.
-- **`DEFAULT_DOMAIN` is not preset.** The public hostname used when
-  generating short URLs is unknown until after deploy — set it via
-  `environment_variables` once the LoadBalancer IP or custom domain is known.
+- **The short-URL host is set by itself.** The container works out `DEFAULT_DOMAIN` and `IS_HTTPS_ENABLED` from the site's address at each start, so short URLs carry the right host without a setting. Set `DEFAULT_DOMAIN` in `environment_variables` only to pin a domain of your own; that value wins. The `shlink` command inside the container (`kubectl exec`) does not see these values and prints short URLs without a host; the links themselves work.
 
 ---
 
@@ -179,7 +173,7 @@ as a standard `Deployment` with the default `RollingUpdate` strategy.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -201,7 +195,8 @@ endpoint.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -235,7 +230,7 @@ enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -290,12 +285,8 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   so the default `min_instance_count = 1` / `max_instance_count = 3` and the
   standard `RollingUpdate` deployment strategy are both safe without further
   tuning.
-- **Set `DEFAULT_DOMAIN` after the IP/domain is known.** It is not preset —
-  add it via `environment_variables` once the LoadBalancer IP or custom
-  domain is assigned, so generated short URLs use the correct public host:
-  ```bash
-  kubectl set env deploy/<service-name> -n "$NAMESPACE" DEFAULT_DOMAIN=shlink.example.com
-  ```
+- **A short domain of your own.** Set `environment_variables = { DEFAULT_DOMAIN = "s.example.com" }` and update.
+  Do not use `kubectl set env`: the next update would undo it.
 - **Optional visit geolocation.** Shlink can resolve visitor geolocation via
   a MaxMind GeoLite2 database if a `GEOLITE_LICENSE_KEY` is supplied; it is
   not set by this module — add it via `environment_variables` if geolocation
@@ -322,14 +313,14 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `shlink` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Not wired into the image build — the Dockerfile always builds `FROM shlinkio/shlink:stable`. |
+| `application_version` | `latest` | Shlink image tag to build (`shlinkio/shlink:<tag>`). Pin a release in production. |
 | `admin_username` | `shlink` | Not used by Shlink (API-key auth, not admin accounts). Retained for wrapper interface parity. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `custom` | Cloud Build builds the thin `shlinkio/shlink:stable` wrapper image. |
+| `container_image_source` | `custom` | Cloud Build builds the thin `shlinkio/shlink:<application_version>` wrapper image. |
 | `container_image` | `shlinkio/shlink:stable` | Used only when `container_image_source = "prebuilt"`. |
 | `container_port` | `8080` | Shlink's HTTP server listens on `8080`. |
 | `container_resources.cpu_limit` | `1000m` | 1 vCPU. |
@@ -431,7 +422,7 @@ to locate and explore the running resources.
 | `INITIAL_API_KEY` (auto-generated) | Retrieve after deploy | High | Shlink has no admin login — losing track of this secret without rotating it locks you out of the REST API and web client. |
 | `startup_probe_config` / `health_check_config` path | `/rest/health` | High | Pointing probes at `/` (404) or an authenticated endpoint prevents the pod from ever becoming Ready. |
 | `max_instance_count` | `3` (or higher) | Low | Shlink is stateless; scaling beyond 3 is safe if traffic warrants it — no shared-storage/lock risk. |
-| `DEFAULT_DOMAIN` (set post-deploy) | External LoadBalancer/domain URL | Medium | A wrong or missing domain makes generated short URLs point at the wrong host. |
+| `DEFAULT_DOMAIN` (in `environment_variables`) | empty, or a domain of your own | Medium | Empty is right: the site's address is used. A wrong value makes short URLs point at the wrong host. |
 | `memory_limit` | `512Mi` | Medium | The gen2/Autopilot memory floor and Swoole runtime needs; raise if pods OOM under sustained load. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any hardcoded `DEFAULT_DOMAIN`. |

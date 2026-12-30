@@ -88,8 +88,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Karakeep's own nightly export of its SQLite database and uploaded assets is kept in that bucket; for a default install this is the only copy of your bookmarks worth keeping.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -150,13 +149,27 @@ plus uploaded assets on the platform's shared NFS volume:
   is unset and search is silently disabled (bookmarking itself still works).
 - **No custom container build.** Karakeep's SQLite journal mode already defaults
   to the NFS-safe `DELETE` mode — the official prebuilt image is deployed as-is.
-- **No admin-bootstrap credential.** The first account created through the web
-  UI's sign-up form becomes the admin.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator (`admin_email`, default `admin@example.com`) with the
+  generated password from the Secret Manager secret ending in `-admin-password`. Accounts that exist
+  are never changed; if they cannot be read, the web server does not start. Registration is closed
+  on a new site; an existing site keeps its setting. The input `registration` decides: `auto`,
+  `open` or `closed`. The administrator adds people in the admin page.
 - **`NEXTAUTH_SECRET` is immutable after first boot.** Rotating it invalidates
   every active session.
-- **Request-based billing by default.** `cpu_always_allocated = false`,
-  `min_instance_count = 0` — Karakeep's core save/search path needs no
-  background CPU; async link-crawling/AI-tagging may pause while scaled to zero.
+- **One container is always on by default.** `cpu_always_allocated = true`,
+  `min_instance_count = 1` — the site answers at once and link-crawling/AI-tagging goes on in the
+  background; one instance is billed continuously. `min_instance_count = 0` turns on scale-to-zero:
+  cheaper, but that work pauses and the first visit after a pause waits for the start.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -211,7 +224,7 @@ Chrome screenshot capture) live on the platform's shared NFS volume, mounted at
   Filestore instance) — or Compute Engine → the self-managed NFS VM.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT" 2>/dev/null
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud compute instances list --project "$PROJECT" --filter="name~nfs"
   ```
 
@@ -258,17 +271,14 @@ Monitoring, with optional uptime checks and alert policies.
 - **No first-deploy database setup job.** Karakeep manages its own SQLite schema
   and migrations internally at startup — there is no separate `db-init` job to
   inspect.
-- **No admin-bootstrap credential to retrieve.** The first account created
-  through the web UI's sign-up form becomes the admin. There is nothing in
-  Secret Manager to fetch before first login.
 - **Search depends on the sidecar being reachable.** If the Meilisearch service
   fails to start, search silently stops working — bookmarking, tagging, and
   browsing all continue to function, but nothing is findable via search.
 - **Health path.** Startup and liveness probes target `/` — Karakeep's public
   login/landing page.
-- **Async work (link crawling, AI tagging) runs in-process.** With
-  `cpu_always_allocated = false` (the default), this work may pause while the
-  instance is scaled to zero between requests and resume on the next request.
+- **Async work (link crawling, AI tagging) runs in-process.** With the defaults
+  (`cpu_always_allocated = true`, `min_instance_count = 1`) it goes on between requests. With
+  `min_instance_count = 0` it pauses while the site is scaled to zero and resumes on the next request.
 
 ---
 
@@ -290,17 +300,19 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `karakeep` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Deployment-tracking tag. `Karakeep_Common` maps `"latest"` to Karakeep's own rolling `"release"` tag. |
+| `application_version` | `latest` | Karakeep release to run, as an exact tag of its image. `latest` means the tested release `0.36.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `release` follows every new release without a test and is not recommended. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_email` | `admin@example.com` | Address of the first account. Used once; set your own. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | No custom build needed — Karakeep's default SQLite journal mode is already NFS-safe. |
-| `min_instance_count` | `0` | Scale-to-zero. |
+| `container_image_source` | `custom` | `custom` adds the start script that creates the first account of a new site. `prebuilt` runs the official image without it: anybody can then register. |
+| `min_instance_count` | `1` | One container is always on. `0` turns on scale-to-zero. |
 | `max_instance_count` | `1` | **Pinned** — SQLite-over-NFS multi-writer safety. Do not raise. |
 | `container_port` | `3000` | Karakeep's native default port. |
-| `cpu_always_allocated` | `true` | Request-based billing. |
+| `cpu_always_allocated` | `true` | CPU is allocated all the time, for the background work. |
 
 ### Group 11 — Storage & Filesystem
 
@@ -346,6 +358,7 @@ running resources.
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -357,8 +370,8 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `max_instance_count` | `1` (pinned default) | Critical | Raising this risks SQLite corruption from concurrent NFS writers — Karakeep has no other database backend to fall back to. |
-| First account created via sign-up | Create it immediately after deploy | Critical | The first account to register becomes admin — if left open, any visitor who reaches the URL first claims that role. |
-| `enable_nfs` | `true` (default) | Critical | Disabling it removes all durable storage — the SQLite database and assets would live on Cloud Run's ephemeral filesystem and vanish on every revision restart. |
+| `registration` | `closed` | High | A site from an older module version keeps open registration until you set this. Check its accounts for strangers first; the first account usually has the most rights. |
+| `enable_nfs` | `true` (default) | Critical | Karakeep has no other place for its database and files. Without it the deployment is refused. |
 | `container_image_source` | `prebuilt` (default) | High | `"custom"` triggers an unnecessary Cloud Build with no Dockerfile configured in this module — the build will fail. |
 | Meilisearch sidecar reachability | Verify `MEILI_ADDR` resolved after deploy | Medium | If the sidecar fails to start, search silently stops working while the rest of the app continues functioning normally — an easy-to-miss degraded state. |
 | `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active user session. |

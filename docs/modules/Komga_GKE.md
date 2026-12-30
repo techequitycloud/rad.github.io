@@ -89,14 +89,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Komga's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Komga and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Komga's nightly backups are written
+  to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete
+  the project — even though the project itself is recoverable for 30 days. If you've
+  customised Komga and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,7 +147,7 @@ external database:
 | Compute | GKE Autopilot | JVM (Spring Boot) pod, 1 vCPU / 1 GiB by default; single replica |
 | Database | None | Komga uses an embedded SQLite database under `/config` — no Cloud SQL instance is created |
 | Object storage / block storage | Cloud Storage (GCS FUSE) or PVC | `stateful_pvc_enabled = true` (default) mounts a real block PVC at `/config`; disable it to use a GCS-FUSE-backed bucket instead |
-| Secrets | Secret Manager | None generated — Komga has no injectable service secret |
+| Secrets | Secret Manager | Generated password of the first administrator (`admin_email`) |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -157,10 +156,10 @@ external database:
   progress, and settings in an embedded SQLite database — confirmed via upstream
   issue #1327 (open, unimplemented feature request for external DB support).
   `database_type = "NONE"`, `enable_redis` forced `false`.
-- **Official prebuilt image.** `container_image_source = "prebuilt"` deploys
-  `gotson/komga` directly — no Cloud Build step. `enable_image_mirroring = true`
-  mirrors it into Artifact Registry (digest-aware copy) to avoid Docker Hub rate
-  limits.
+- **Thin image on top of the official one.** `container_image_source = "custom"` builds
+  it with Cloud Build `FROM gotson/komga`; its entrypoint creates the administrator. A
+  deployment that still stores `prebuilt` keeps the official image, **without** the
+  automatic administrator.
 - **Block-storage PVC is the recommended layout.** `stateful_pvc_enabled = true` by
   default runs Komga as a StatefulSet with a per-pod PVC mounted at `/config` —
   gcsfuse's lack of real file locking corrupts SQLite WAL files, so a real block
@@ -169,9 +168,10 @@ external database:
   Komga serves one shared SQLite library from one volume; do not scale beyond 1.
 - **Runs as root.** Komga's container has no `USER` directive (confirmed via local
   container testing), so no gcsfuse/PVC uid/gid mount-option workaround is needed.
-- **No generated secrets.** The admin account is created interactively through
-  Komga's first-run setup wizard at `/` — there is no master key or JWT secret to
-  seed ahead of time.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin_email` (default `admin@example.com`) and a generated password in
+  Secret Manager (output `admin_password_secret`), so no visitor can claim it. An existing
+  site keeps its accounts and passwords; for it, that secret is not used.
 - **Health endpoint is `/actuator/health`.** Confirmed via local container testing
   to return `200 {"status":"UP"}` unauthenticated. The versioned
   `/api/v1/actuator/health` path is auth-gated (401) — do not point probes at it.
@@ -225,9 +225,10 @@ See [App_GKE](App_GKE.md) for CMEK options and StorageClass details.
 
 ### C. Secret Manager
 
-Komga has no generated service secret — the admin account is created through the
-web setup wizard. Secret Manager only holds entries you add yourself via
-`secret_environment_variables`.
+The generated password of the first administrator is stored in Secret Manager; the output
+`admin_password_secret` names the secret. It is read only while the site has no user: a
+password changed later in Komga is not written back, and changing the secret does not change
+Komga. Entries you add yourself via `secret_environment_variables` are here too.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -244,7 +245,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -271,9 +272,10 @@ optional uptime checks and alert policies.
   Flyway schema migrations against the embedded SQLite database on first boot
   (confirmed via local container logs: `org.flywaydb.core.FlywayExecutor`,
   `Successfully validated 90 migrations`).
-- **First-run setup wizard.** Open the service URL and complete the setup wizard at
-  `/` to create the initial admin user — there is no seeded credential and no
-  API/CLI path to create one non-interactively.
+- **First sign-in.** Open the service URL and sign in with `admin_email` and the password
+  from the secret named by the output `admin_password_secret`, then change the password in
+  Komga. If the container cannot tell whether there is an administrator, it stops and starts
+  again instead of opening the site.
 - **Add a library after first login.** Once logged in, add a "library" pointing at
   a mounted media path and trigger a scan. This is a manual operator step; no init
   job seeds it.
@@ -287,7 +289,7 @@ optional uptime checks and alert policies.
 - **Block PVC over GCS FUSE.** When `stateful_pvc_enabled = true`,
   `enable_gcs_storage_volume` is auto-set `false` inside `Komga_Common` to avoid a
   double-mount at `/config`. If the project's SSD quota is constrained, override
-  `stateful_pvc_storage_class = "standard"` (HDD) — Komga's SQLite access pattern
+  `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) — Komga's SQLite access pattern
   does not need SSD IOPS.
 
 ---
@@ -318,14 +320,15 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `komga` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image tag, passed straight through as the `gotson/komga` tag. |
+| `application_version` | `latest` | Version of the official `gotson/komga` image to build on or, with `prebuilt`, to deploy. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Used only while the site has no user. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `prebuilt` | Deploys the official `gotson/komga` image directly — no build step. |
+| `container_image_source` | `custom` | `custom` (default) builds a thin image on top of the official `gotson/komga` that creates the administrator before a new site is reachable. `prebuilt` runs the official image unchanged, and the first visitor of a new site becomes its administrator. |
 | `cpu_limit` | `1000m` | CPU per pod. |
 | `memory_limit` | `1Gi` | Memory per pod; raise for very large libraries. |
 | `min_instance_count` | `1` | Keep at `1` to avoid cold starts during the Lucene index rebuild on boot. |
@@ -351,7 +354,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed — set `LoadBalancer` for direct external access. |
 | `workload_type` | `null` (auto → `StatefulSet`) | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | No sticky routing required — single replica. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL (lets Komga flush writes). |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -362,7 +365,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Enable a per-pod block PVC — recommended for Komga (gcsfuse corrupts its SQLite WAL database). Auto-selects `StatefulSet`. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC storage size — size to hold the config, library metadata, and SQLite database. |
 | `stateful_pvc_mount_path` | `/config` | Container mount path for the PVC — Komga's `KOMGA_CONFIGDIR`. |
-| `stateful_pvc_storage_class` | `standard-rwo` | StorageClass for PVCs. Override to `standard` (HDD) if SSD quota is constrained. |
+| `stateful_pvc_storage_class` | `standard-rwo` | StorageClass for PVCs. Override to `rad-hdd-rwo` (HDD) if SSD quota is constrained. |
 | `stateful_headless_service` | `null` | Create a headless Service for stable pod DNS names. |
 | `stateful_pod_management_policy` | `null` | Pod creation order: `OrderedReady` (safe for Komga) or `Parallel`. |
 | `stateful_update_strategy` | `null` | Update strategy: `RollingUpdate` or `OnDelete`. |
@@ -441,9 +444,9 @@ are declared for convention parity and forwarded to the foundation with no effec
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the files backup: with no SQL database the CronJob `<service>-files-export` archives a snapshot of the data disk into the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | restore options | Restore a files backup of the data disk into a new site (see [App_GKE](App_GKE.md), Group 17). `backup_uri` is not passed to the foundation. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -464,6 +467,9 @@ Not applicable — Komga has no SQL database. Declared for convention parity onl
 | `enable_iap` | `false` | Require Google sign-in in front of Komga's own auth. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -511,6 +517,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -526,11 +533,11 @@ locate and explore the running resources.
 | `max_instance_count` | `1` (never increase) | Critical | Multiple pods writing the same SQLite file concurrently risks database corruption. |
 | Health probe path | `/actuator/health` | Critical | `/api/v1/actuator/health` is auth-gated (401) — using it as the probe path means the pod never becomes Ready even though Komga is fully healthy. |
 | `stateful_pvc_enabled` vs `enable_gcs_storage_volume` | Let `Komga_Common` auto-toggle | Critical | Enabling both mounts two volumes at the same `/config` path — a double-mount conflict. |
-| `stateful_pvc_storage_class` | `standard-rwo`, override to `standard` under SSD pressure | Medium | SSD-backed PVCs draw the tight `SSD_TOTAL_GB` quota; a scale-to-zero campaign can exhaust it. |
-| First-run setup wizard | Complete promptly after deploy | High | An unclaimed setup wizard leaves the instance without an admin account; anyone who reaches the URL first can claim it. |
+| `stateful_pvc_storage_class` | `standard-rwo`, override to `rad-hdd-rwo` under SSD pressure | Medium | SSD-backed PVCs draw the tight `SSD_TOTAL_GB` quota; a scale-to-zero campaign can exhaust it. |
+| First administrator | Sign in and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Komga. |
 | `min_instance_count` | `1` | Medium | Restarting the single pod triggers cold-start latency including a Lucene index rebuild. |
 | `memory_limit` | `1Gi`, raise for large libraries | Medium | Undersized memory can OOM-kill during a large library scan. |
-| `container_image_source` | `prebuilt` | Medium | Switching to `custom` with no Dockerfile fails the build — Komga needs no custom build. |
+| `container_image_source` | `custom` | High | With `prebuilt` a new site has no administrator, and the first visitor who reaches the URL becomes it. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict the pod during maintenance with no protection. |
 

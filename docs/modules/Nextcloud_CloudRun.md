@@ -87,11 +87,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Nextcloud and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Nextcloud and want to keep that work, copy
+  a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -198,7 +198,8 @@ set and collation.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -219,7 +220,7 @@ provisioned per deployment.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<nc-data-bucket>/
   ```
@@ -237,6 +238,7 @@ endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -292,6 +294,13 @@ Monitoring, with optional uptime checks and alert policies.
 - **First-deploy database setup.** An initialization Job creates the Nextcloud
   database and user with `utf8mb4` character set before the service starts. It is
   idempotent.
+- **Background jobs run as a scheduled job.** The module creates the job `nextcloud-cron`
+  (a Cloud Run job triggered by Cloud Scheduler), which runs Nextcloud's `cron.php` through
+  the start script on the schedule in `scheduler_schedule` (default `*/15 * * * *`):
+  notifications, clean-up of the trash and old versions, share expiry, file scans and activity
+  mails. Running it also switches Nextcloud's background-jobs mode to "Cron". Without the job
+  they only run when somebody opens a page (AJAX mode). The job needs the shared disk
+  (`enable_nfs`); set `scheduler_schedule = ""` to switch it off.
 - **`occ maintenance:install` on first boot.** On the very first start Nextcloud runs
   its installation routine synchronously before Apache begins serving. This can take
   several minutes on a cold Cloud SQL instance. The startup probe allows up to 10
@@ -314,6 +323,43 @@ Monitoring, with optional uptime checks and alert policies.
   the canonical health endpoint.
 - **Admin login.** The initial admin username is configurable; the password is
   retrieved from Secret Manager (see §2.E).
+
+### Settings and apps
+
+With shared storage (`enable_nfs = true`, the default), these survive restarts and updates:
+
+- settings you change in Nextcloud, such as the mail server, and settings made with `occ config:system:set`;
+- apps you install from the app store.
+
+If the shared folder is empty while the database has users with files, the site does not start and the running version stays.
+Restore the folder and deploy again. Only to go on without the files, set `NEXTCLOUD_START_WITHOUT_FILES = "true"` in
+`environment_variables`.
+
+The module itself sets the database, Redis, the site address, trusted domains it knows, and maintenance mode at every start.
+**When you update a site from an earlier version of this module**, settings and apps are lost one last time, because they
+were inside the old container. Before you deploy, write down the settings you changed (for example the mail server) and the
+names of the apps from the app store. Afterwards, enter the settings and install the apps again; the apps' data is in the
+database and is still there. In our test, signed-in users stayed signed in during the update.
+
+### Upgrading Nextcloud
+
+Nextcloud can only be upgraded one major release at a time, and it cannot go back. A site on 31 becomes 32, then 33, 34 and 35.
+
+1. **Make a backup** of the database and the shared folder.
+2. Set `application_version` to an exact release of the next major version (for example `36.0.1`) and deploy.
+3. Check the site: sign in, open a file, and look at the apps you use.
+4. Repeat until you reach the release you want.
+
+The `nextcloud-upgrade` job checks the release and upgrades the database before the new version serves. Visitors see a maintenance page. In the lab, with little data, this took 3 to 4 minutes per step. Large sites take longer; choose a quiet time.
+
+| What you deploy | What happens |
+|---|---|
+| The next major release | The site is upgraded |
+| A newer patch of the same release | The database is upgraded too, if needed |
+| A release that skips one, or an older one | The deployment fails with the reason, and the running version stays |
+| Nothing set, or `latest` | Means **35.0.4**. A site on 34 is upgraded; an older site fails as above, so set an exact release of its next major version yourself |
+
+If an upgrade is interrupted, the maintenance page stays. Deploy the same version again to finish it.
 
 ---
 
@@ -344,8 +390,8 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 |---|---|---|
 | `application_name` | `nextcloud` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Nextcloud` | Friendly name shown in the Console. |
-| `description` | `Nextcloud self-hosted collaboration and file sharing platform` | Cloud Run service description. |
-| `application_version` | `31` | Nextcloud image version tag. |
+| `description` | `Nextcloud self-hosted collaboration and file sharing platform`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Cloud Run service description. |
+| `application_version` | `35.0.4` | Nextcloud release, for example `35.0.4`. Nextcloud can only be upgraded one major release at a time and cannot go back: a site on 31 must be deployed with 32, then 33, and so on. A deployment that skips a release fails with a message, and the running version stays. Make a database backup first. `latest` means 35.0.4. To move to a newer release of the same major version, set its exact number (for example `35.0.5`); `35` alone follows every new 35.x release without a test. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -385,7 +431,7 @@ specific to or notable for Nextcloud are listed; every other input is inherited 
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -418,7 +464,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `storage_buckets` | `[]` | Additional GCS buckets to provision. |
 | `enable_nfs` | `true` | Shared Filestore volume for Nextcloud config and data. **Requires gen2.** |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. User data goes to `<nfs_mount_path>/nextcloud-data`. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `gcs_volumes` | `[]` | GCS buckets to mount via GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -427,8 +473,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed — do not change. |
-| `db_name` | `nextcloud` | Database name. Immutable after first deploy. |
-| `db_user` | `nextcloud` | Application user. Immutable after first deploy. |
+| `db_name` | `nextcloud` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `nextcloud` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Additional env var names under which connection details are injected. |
@@ -437,14 +483,15 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` and `nextcloud-upgrade` jobs. |
+| `scheduler_schedule` | `*/15 * * * *` | How often Nextcloud's background jobs (`cron.php`) run, as the job `nextcloud-cron`: notifications, clean-up of the trash and old versions, share expiry, file scans and activity mails. Needs `enable_nfs`. Empty switches it off. Each run is billed for at least one minute of 1 vCPU and 1 GiB. Nextcloud recommends every 5 minutes, which costs three times as much. |
 | `cron_jobs` | `[]` | Recurring Cloud Run jobs triggered by Cloud Scheduler. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | `{ path="/status.php", initial_delay_seconds=60, failure_threshold=40 }` | Allows up to ~10 minutes for first-boot `occ maintenance:install`. |
+| `startup_probe` | `{ path="/status.php", initial_delay_seconds=5, failure_threshold=60 }` | Allows up to ~10 minutes for first-boot `occ maintenance:install`. |
 | `liveness_probe` | `{ path="/status.php", initial_delay_seconds=120, failure_threshold=3 }` | Restarts the instance after 3 consecutive failures. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Cloud Monitoring uptime check; disabled by default. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -516,6 +563,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: nextcloud_admin_user, default admin). |
 
 ---
 
@@ -529,9 +577,9 @@ running resources.
 | `database_type` | `MYSQL_8_0` | Critical | Nextcloud requires MySQL; other engines break the init job and startup. |
 | `enable_nfs` | `true` | Critical | Without shared storage all user files and `config.php` are lost on each cold start. |
 | `enable_cloudsql_volume` | `true` | Critical | Nextcloud connects via Unix socket; removing the sidecar breaks all DB connections. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_domains` | include all access hostnames | Critical | Nextcloud blocks requests from unlisted domains with "Access through untrusted domain". |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `execution_environment` | `gen2` | Critical | NFS mounts require gen2; gen1 cannot mount NFS and the service fails to start. |
 | `enable_redis` | `true` | High | With > 1 instance, file locks become stale and concurrent writes return HTTP 503. |
 | `redis_host` | `""` or explicit IP | High | No valid Redis endpoint when NFS is off and no host is set. |

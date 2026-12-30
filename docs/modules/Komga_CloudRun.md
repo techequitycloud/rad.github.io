@@ -88,14 +88,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Komga's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Komga and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Komga's nightly backups are written
+  to a bucket inside the project, and that bucket keeps deleted objects for only 7 days
+  (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete
+  the project — even though the project itself is recoverable for 30 days. If you've
+  customised Komga and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -147,7 +146,7 @@ a minimal set of Google Cloud services — there is no external database:
 | Database | None | Komga uses an embedded SQLite database under `/config` — no Cloud SQL instance is created |
 | Shared storage | Filestore (NFS) | Mounted at `/config` (`enable_nfs = true`); holds the SQLite databases and index |
 | Object storage | Cloud Storage | A `storage` bucket, mounted at `/config` via GCS FUSE only if NFS is not |
-| Secrets | Secret Manager | None generated — Komga has no injectable service secret |
+| Secrets | Secret Manager | Generated password of the first administrator (`admin_email`) |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -156,19 +155,20 @@ a minimal set of Google Cloud services — there is no external database:
   progress, and settings in an embedded SQLite database — confirmed via upstream
   issue #1327 (open, unimplemented feature request for external DB support).
   `database_type = "NONE"`.
-- **Official prebuilt image.** `container_image_source = "prebuilt"` deploys
-  `gotson/komga` directly — no Cloud Build step. `enable_image_mirroring = true`
-  mirrors it into Artifact Registry (digest-aware copy) to avoid Docker Hub rate
-  limits.
+- **Thin image on top of the official one.** `container_image_source = "custom"` builds
+  it with Cloud Build `FROM gotson/komga`; its entrypoint creates the administrator. A
+  deployment that still stores `prebuilt` keeps the official image, **without** the
+  automatic administrator.
 - **Single instance only.** `min_instance_count = 1` and `max_instance_count = 1` —
   Komga serves one shared SQLite library from one volume; do not scale beyond 1.
 - **`/config` is the single source of truth.** The SQLite database
   (`database.sqlite`, WAL mode), Lucene search index, thumbnail cache, and task
   queue all live under `/config` (set via the image's `KOMGA_CONFIGDIR`), backed by
   the NFS share on Cloud Run.
-- **No generated secrets.** The admin account is created interactively through
-  Komga's first-run setup wizard at `/` — there is no master key or JWT secret to
-  seed ahead of time.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin_email` (default `admin@example.com`) and a generated password in
+  Secret Manager (output `admin_password_secret`), so no visitor can claim it. An existing
+  site keeps its accounts and passwords; for it, that secret is not used.
 - **Health endpoint is `/actuator/health`.** Confirmed via local container testing
   to return `200 {"status":"UP"}` unauthenticated. The versioned
   `/api/v1/actuator/health` path is auth-gated (401) — do not point probes at it.
@@ -179,6 +179,15 @@ a minimal set of Google Cloud services — there is no external database:
   shared-memory file SQLite's WAL mode needs, and both databases are lost there. The
   default keeps `/config` on NFS; Komga's own startup checks refuse a database on any network filesystem (they test the filesystem type, not whether locking works); the module sets `KOMGA_DATABASE_CHECKLOCALFILESYSTEM` and `KOMGA_TASKSDB_CHECKLOCALFILESYSTEM` to `false` only while `/config` is on NFS.
   `Komga_GKE` uses a block PVC instead.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -223,9 +232,10 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 ### C. Secret Manager
 
-Komga has no generated service secret — the admin account is created through the
-web setup wizard. Secret Manager only holds entries you add yourself via
-`secret_environment_variables`.
+The generated password of the first administrator is stored in Secret Manager; the output
+`admin_password_secret` names the secret. It is read only while the site has no user: a
+password changed later in Komga is not written back, and changing the secret does not change
+Komga. Entries you add yourself via `secret_environment_variables` are here too.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -266,9 +276,10 @@ with optional uptime checks and alert policies.
   Flyway schema migrations against the embedded SQLite database on first boot
   (confirmed via local container logs: `org.flywaydb.core.FlywayExecutor`,
   `Successfully validated 90 migrations`).
-- **First-run setup wizard.** Open the service URL and complete the setup wizard at
-  `/` to create the initial admin user — there is no seeded credential and no
-  API/CLI path to create one non-interactively.
+- **First sign-in.** Open the service URL and sign in with `admin_email` and the password
+  from the secret named by the output `admin_password_secret`, then change the password in
+  Komga. If the container cannot tell whether there is an administrator, it stops and starts
+  again instead of opening the site.
 - **Add a library after first login.** Once logged in, add a "library" pointing at
   a mounted media path (see `gcs_volumes` for additional read-mostly comic/book
   storage) and trigger a scan. This is a manual operator step; no init job seeds it.
@@ -314,14 +325,15 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `komga` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Komga` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Image tag, passed straight through as the `gotson/komga` tag. |
+| `application_version` | `latest` | Version of the official `gotson/komga` image to build on or, with `prebuilt`, to deploy. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Used only while the site has no user. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `prebuilt` | Deploys the official `gotson/komga` image directly — no build step. |
+| `container_image_source` | `custom` | `custom` (default) builds a thin image on top of the official `gotson/komga` that creates the administrator before a new site is reachable. `prebuilt` runs the official image unchanged, and the first visitor of a new site becomes its administrator. |
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `1Gi` | Memory per instance; raise for very large libraries. |
 | `min_instance_count` | `1` | Keep at `1` to avoid cold starts during the Lucene index rebuild on boot. |
@@ -357,9 +369,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). With no SQL database the job `SERVICE-files-export` archives the site's folder on the shared disk, with a checked copy of every SQLite file, and copies the `storage` bucket. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore the site's files from an archive of its backup job (`backup_source = "gcs"` only) into a **new** site, before the application starts; a site whose folder on the shared disk already holds files is refused. See [App_CloudRun](App_CloudRun.md). |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -449,6 +461,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 
 ---
 
@@ -464,10 +477,10 @@ running resources.
 | `max_instance_count` | `1` (never increase) | Critical | Multiple instances writing the same SQLite file concurrently risks database corruption. |
 | Health probe path | `/actuator/health` | Critical | `/api/v1/actuator/health` is auth-gated (401) — using it as the probe path means the revision/pod never becomes Ready even though Komga is fully healthy. |
 | `enable_nfs` / `nfs_mount_path` | `true` / `/config` | Critical | Moving `/config` off NFS puts it on GCS FUSE (or ephemeral disk), where the SQLite databases are not persisted. |
-| First-run setup wizard | Complete promptly after deploy | High | An unclaimed setup wizard leaves the instance without an admin account; anyone who reaches the URL first can claim it. |
+| First administrator | Sign in and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Komga. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero adds cold-start latency including a Lucene index rebuild on every cold boot. |
 | `memory_limit` | `1Gi`, raise for large libraries | Medium | Undersized memory can OOM-kill during a large library scan (Lucene index + thumbnail cache held in the JVM heap). |
-| `container_image_source` | `prebuilt` | Medium | Switching to `custom` with no Dockerfile in `Komga_Common/scripts` fails the build — Komga needs no custom build. |
+| `container_image_source` | `custom` | High | With `prebuilt` a new site has no administrator, and the first visitor who reaches the URL becomes it. |
 
 ---
 

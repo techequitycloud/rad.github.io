@@ -91,8 +91,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Infisical's own nightly export of secrets and configuration is kept in that bucket, so copy it out first if you want a restorable snapshot beyond the project's own 30 days.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -151,12 +150,9 @@ together a focused set of Google Cloud services:
   `redis_auth` is empty (the default), the Foundation's own NFS-hosted Redis
   plain-env injection supplies `REDIS_HOST`/`REDIS_PORT`. When `redis_auth` is set,
   `Infisical_Common` instead creates and injects its own `REDIS_URL` secret.
-- **`site_url` does not auto-compute on GKE.** Unlike the Cloud Run variant, this
-  module passes `site_url` straight through with no predicted-URL computation.
-  Leaving it empty means the app's own `SITE_URL` falls back to
-  `http://localhost:8080`; the `admin-bootstrap` job is not affected — its script
-  resolves the Foundation-injected `GKE_SERVICE_URL` when `INFISICAL_API_URL` is
-  empty. See [§3](#3-infisical-application-behaviour).
+- **An empty `site_url` means the site's own address.** The module passes the
+  placeholder `$(GKE_SERVICE_URL)`, and the platform puts the address of the site
+  in its place. Set `site_url` only to use another address. See [§3](#3-infisical-application-behaviour).
 - **The health probes target HTTP `/api/status`,** unlike the Cloud Run variant's
   TCP-only startup probe. Allow a generous `initial_delay_seconds`/
   `failure_threshold` on first boot — that endpoint only returns 2xx once the
@@ -170,8 +166,8 @@ together a focused set of Google Cloud services:
   `enable_postgres_extensions = false`. Infisical does not use pgvector.
 - **The admin account is bootstrapped headlessly, not via the web UI.** An
   `admin-bootstrap` init job runs the `infisical` CLI's `bootstrap` command against
-  the running server. On GKE the job's pod is scheduled immediately and retries
-  until the server answers — see [§3](#3-infisical-application-behaviour).
+  the running server. On GKE it starts beside the server and waits for it, and the
+  deployment waits for its result — see [§3](#3-infisical-application-behaviour).
 
 ---
 
@@ -214,7 +210,8 @@ initialization job creates the application database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -230,6 +227,7 @@ instead of relying on the Foundation's plain-env injection.
 
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm which Redis path is active in the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
@@ -239,8 +237,8 @@ instead of relying on the Foundation's plain-env injection.
 
 Three cryptographic secrets are generated automatically and stored in Secret
 Manager: `ENCRYPTION_KEY` (encrypts every secret Infisical stores),
-`AUTH_SECRET` (signs JWT session tokens), and `ADMIN_PASSWORD` (consumed only
-by the `admin-bootstrap` job, never injected into the running pod). A
+`AUTH_SECRET` (signs JWT session tokens), and `ADMIN_PASSWORD` (the first
+administrator's password; the start script uses it and removes it before Infisical starts). A
 `REDIS_URL` secret is created conditionally. The database password is managed
 separately by the foundation.
 
@@ -296,18 +294,19 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **The admin account is bootstrapped headlessly, and retries until the server is
   reachable.** The `admin-bootstrap` init job (image `infisical/cli:latest`,
   depends on `db-init`) runs `infisical bootstrap --ignore-if-bootstrapped`
-  against `INFISICAL_API_URL` (set from `site_url`). On GKE,
-  `execute_on_apply = false` only gates Terraform's *wait* for the job — the job's
-  pod is still scheduled and runs immediately, retrying up to 20 times (15s apart).
-  **If `site_url` is set, it must resolve to the actual reachable service.** When
-  it is left empty, `admin-bootstrap.sh` falls back to the Foundation-injected
-  `GKE_SERVICE_URL`, and only then to `http://localhost:8080` if that is unset
-  too. To pin the target explicitly, set `site_url` to the external LoadBalancer
-  IP or custom domain (known after the Service has an external IP) and re-apply:
+  against the server's address inside the cluster, so `site_url` need not answer yet.
+  The server also creates the administrator itself while it starts, so the job often
+  finds the work done. The job ends well only when the server says that it has an
+  administrator, and the deployment waits for that result after the site is up. If it
+  fails, the deployment ends with an error and shows the job's last lines; an update
+  without changes repeats the job. If the message says that an earlier try has left the
+  user without its organization, set another `admin_email` and deploy again: Infisical
+  does not finish a half-made administrator. To check it yourself:
   ```bash
-  kubectl get svc <service-name> -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
-  # set site_url = "https://<that-ip-or-domain>" and re-apply
+  curl -s "<site>/api/v1/admin/config" | grep -o '"initialized":[a-z]*'   # must be true
   ```
+  If it is `false`, anybody who opens the site can sign up as its administrator. Look
+  for `[admin-bootstrap]` in the site's log.
 - **The admin password lives only in Secret Manager.** Retrieve the bootstrapped
   credential with:
   ```bash
@@ -351,10 +350,13 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `infisical` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Infisical` | Human-readable name shown in the Console. |
 | `application_version` | `latest` | Image version tag. `"latest"` maps to a pinned build arg (`v0.162.10`). |
-| `site_url` | `""` | Public URL for `SITE_URL` and the `admin-bootstrap` CLI target. **Passed through unchanged — no automatic URL prediction on GKE.** See [§3](#3-infisical-application-behaviour). |
-| `admin_email` | `admin@techequity.cloud` | Email for the bootstrapped first super-admin account. |
-| `admin_organization` | `Default Organization` | Organization name created for the bootstrapped account. |
+| `site_url` | `""` | Public URL for `SITE_URL`. Empty means the address the platform gives the site. See [§3](#3-infisical-application-behaviour). |
+| `admin_email` | `admin@example.com` | Email for the bootstrapped first super-admin account. Must be a complete address (`name@example.com`). |
+| `admin_organization` | `Default Organization` | Organization name created for the bootstrapped account. Must not be empty, at most 255 characters. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 4 — Runtime & Scaling
 
@@ -366,7 +368,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `min_instance_count` | `0` | Minimum replicas (HPA `minReplicas`). |
 | `max_instance_count` | `3` | Maximum replicas (HPA `maxReplicas`). |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar. |
-| `enable_image_mirroring` | `true` | Mirror the built image into Artifact Registry. |
+| `enable_image_mirroring` | `true` | Mirror the built image into Artifact Registry. Not shown in the form: this setting has no effect; the module decides whether the image is copied. |
 
 ### Group 5 — Environment Variables & Secrets
 
@@ -422,8 +424,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Infisical requires PostgreSQL. |
-| `db_name` | `infisical` | PostgreSQL database name. Do not change after initial deployment. |
-| `db_user` | `infisical` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `infisical` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `infisical` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `postgres_extensions` / `enable_postgres_extensions` | `["vector","uuid-ossp"]` / `true` | **Vestigial — not forwarded to `App_GKE`.** `Infisical_Common` hardcodes `enable_postgres_extensions = false`. Infisical does not use pgvector. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
@@ -431,11 +433,13 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provision a Gateway for custom hostnames + SSL. |
-| `reserve_static_ip` | `true` | Stable external IP across redeploys — important since `site_url` must reference a durable address for `admin-bootstrap` and OAuth/email links. |
+| `reserve_static_ip` | `true` | Stable external IP across redeploys — important since `site_url` must reference a durable address for OAuth/email links. |
 
 All remaining groups (Backup & Maintenance, CI/CD, Custom SQL, IAP, Cloud Armor,
 StatefulSet, Reliability Policies, VPC Service Controls) behave exactly as
 documented in [App_GKE](App_GKE.md).
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_KEY`: every secret stored in Infisical. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -464,6 +468,7 @@ locate and explore the running resources.
 | `cicd_enabled` / `artifact_registry_repository` | CI/CD status and registry. |
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `audit_logging_enabled` | Security posture. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -478,10 +483,10 @@ locate and explore the running resources.
 |---|---|---|---|
 | `ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every previously stored secret permanently undecryptable. |
 | `AUTH_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | Forward `var.enable_redis` unconditionally to `App_GKE` | Critical | Hardcoding it to `false` at the Foundation call leaves `REDIS_URL` completely unset in the common no-auth case — Infisical crashes at boot. |
 | `database_type` | `POSTGRES_15` | Critical | MySQL is not supported; any non-Postgres value breaks the connection entirely. |
-| `site_url` | Set after first deploy, once the LoadBalancer IP/domain is known | High | Left empty, the app's own `SITE_URL` stays `http://localhost:8080`, breaking invite/email links and CORS (`admin-bootstrap` itself still resolves `GKE_SERVICE_URL`). Set to a host that is not actually reachable and the bootstrap job fails every attempt too — no admin account is ever created. |
+| `site_url` | Empty, or the custom domain | Medium | Empty means the address the platform gives the site. A wrong address breaks the links in invitations and emails. The administrator does not depend on it. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity on GKE. |
 | `postgres_extensions` / `enable_postgres_extensions` | N/A | Low | Declared but not forwarded to `App_GKE` — setting them has no effect; Infisical does not need pgvector. |
 | `smtp_host` / `smtp_user` / `smtp_password` / `mail_from` / `cubejs_api_url` / `hub_api_url` | N/A | Low | Declared for convention-mirroring parity but never forwarded to `Infisical_Common` — setting them has no effect. |

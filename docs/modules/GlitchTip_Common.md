@@ -51,7 +51,7 @@ set in plain text:
 - **Superuser password** — a 24-character random string stored as
   `secret-<prefix>-<app>-superuser-password`. It is **not** injected into the running
   service; instead the `glitchtip-migrate` job reads it to create the initial
-  administrator/owner account (`SUPERUSER_EMAIL`, default `admin@techequity.cloud`)
+  administrator/owner account (`SUPERUSER_EMAIL`, default `admin@example.com`)
   so the instance has an owner without opening self-service registration.
 
 Retrieve the secrets after deployment:
@@ -94,15 +94,17 @@ Two one-shot jobs run on the first deployment:
    - Composes `DATABASE_URL` the same way the runtime entrypoint does,
    - Runs `./manage.py migrate --noinput` (Django schema migrations),
    - Runs `createsuperuser --noinput` with `SUPERUSER_EMAIL` and the Secret Manager
-     superuser password (GlitchTip's user model uses email as the username; a duplicate
-     is skipped, so re-runs are safe),
+     superuser password (GlitchTip's user model uses email as the username), only while the
+     site has no active superuser. If that cannot be checked, or the creation fails, the job
+     fails,
    - Signals the Auth Proxy to shut down.
 
 Both jobs run on apply (`execute_on_apply = true`) and are safe to re-run. Inspect the
 database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -127,8 +129,13 @@ the image's own `./bin/start.sh`:
   the task queue, cache, and sessions (an unset value would default to Redis).
 - **Derives `GLITCHTIP_DOMAIN`** — the public scheme+host, from the injected
   `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`; operators can override for a custom domain.
+- **Hands old setting names over under their new ones** — GlitchTip 7 ignores
+  `GLITCHTIP_MAX_EVENT_LIFE_DAYS` and similar names from version 6; see section 5.
+- **Sets `TRUSTED_PROXIES`** — Google's load balancer servers and the address of the site's
+  domain, so sign-in limits and events use the visitor's real address. Set it yourself in
+  `environment_variables` when another proxy, such as a CDN, is in front of the site.
 - **Sets `PORT=8080` and `SERVER_ROLE=all_in_one`**, then `exec`s the image's default
-  command (`./bin/start.sh`), which runs the web server plus the Celery worker and beat
+  command (`./bin/start.sh`), which runs the web server plus the task worker and beat
   in one process.
 
 The `Dockerfile`/`entrypoint.sh` are baked into the image, so edits require a rebuild;
@@ -142,8 +149,8 @@ take effect on the next apply with no rebuild.
 `GlitchTip_Common` establishes the baseline GlitchTip environment so the application
 comes up correctly on first boot:
 
-- **All-in-one role** — `SERVER_ROLE = "all_in_one"` runs the web server, Celery
-  worker, and Celery beat inside one container. Because the worker and beat are
+- **All-in-one role** — `SERVER_ROLE = "all_in_one"` runs the web server, task
+  worker, and task scheduler inside one container. Because the worker and beat are
   in-process, the platform keeps `min_instance_count >= 1` (and, on Cloud Run,
   `cpu_always_allocated = true`) so background event processing keeps running between
   HTTP requests.
@@ -155,7 +162,9 @@ comes up correctly on first boot:
   the superuser created by `glitchtip-migrate`; operators flip these on to allow
   self-service signup.
 - **Event retention** — `GLITCHTIP_MAX_EVENT_LIFE_DAYS = "90"` (from
-  `max_event_life_days`) purges stored error events older than N days.
+  `max_event_life_days`) purges stored error events older than N days. Override it in
+  `environment_variables`. GlitchTip 7 calls it `GLITCHTIP_RETENTION_DAYS`; both names work
+  here, and the new one wins when both are set.
 - **Port** — `container_port = 8080` (Granian).
 
 ---
@@ -188,9 +197,9 @@ platforms identical):
 
 A dedicated **Cloud Storage** data bucket (declared with the `storage` name suffix) is
 declared here and provisioned by the foundation, which also grants the workload service
-account access. It backs GlitchTip's uploaded attachments/source maps when object
-storage is used; the platform variants also mount NFS at `/opt/glitchtip/storage` for
-shared attachment storage. List the bucket with:
+account access. GlitchTip does not use it by itself. Uploaded source maps and debug files go to
+the shared NFS disk at `/opt/glitchtip/storage`: the platform variants set `MEDIA_ROOT` to it.
+With `enable_nfs = false` these files are lost at every restart. List the bucket with:
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"

@@ -91,13 +91,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised LubeLogger and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised LubeLogger and want
+  to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -145,7 +144,7 @@ the default configuration:
 | Database | None (default) | LubeLogger's default mode uses an internal embedded LiteDB database file — no Cloud SQL instance is created |
 | Object storage | Cloud Storage | Two buckets: `storage` (LiteDB database file + uploaded photos/receipts/documents) and `dpkeys` (ASP.NET Core Data Protection keys) |
 | Cache & queue | None | LubeLogger has no Redis usage and no background worker/queue |
-| Secrets | None | No secrets are generated — the first account is created via self-service registration |
+| Secrets | One | The administrator's password, in the secret ending in `-admin-password` |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL (`ingress_settings = "all"`); optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -158,9 +157,8 @@ the default configuration:
 - **Single instance only.** `min_instance_count = 1` and `max_instance_count = 1` —
   LubeLogger's default mode serves one shared database file from one volume; running
   multiple instances against the same file corrupts it.
-- **Secure by default.** `EnableAuth = "true"` overrides LubeLogger's own
-  `appsettings.json` default of fully open access. There is no seeded admin account —
-  the first person to complete the Register form on `/Login` gains access.
+- **Secure by default.** `EnableAuth = "true"` overrides LubeLogger's own `appsettings.json` default
+  of fully open access. The administrator exists from the start.
 - **Persistent Data Protection keys.** A dedicated small `dpkeys` bucket is always
   mounted at `/root/.aspnet/DataProtection-Keys` so login sessions survive container
   restarts; this is separate from the main `storage` bucket.
@@ -169,6 +167,15 @@ the default configuration:
   default) — there is no Dockerfile or Cloud Build involved.
 - **Health probes use `/Login`,** not `/` — the app root is `[Authorize]`-gated and
   would fail an unauthenticated platform probe even on a healthy container.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -245,11 +252,9 @@ with optional uptime checks and alert policies.
   initialises its own LiteDB database file and directory structure (`config/`,
   `documents/`, `images/`, `temp/`, `themes/`, `translations/` under `/App/data`) on
   first boot.
-- **No fixed admin credential.** Open the service, go to `/Login`, and submit the
-  **Register** form — that becomes the usable account. Complete this immediately
-  after first deploy: `EnableAuth = "true"` restricts the rest of the app, but
-  registration itself is open to anyone who can reach the URL until a first account
-  exists.
+- **No fixed admin credential.** Open the service, go to `/Login`, and submit the **Register** form
+  — that becomes the usable account. Complete this immediately after first deploy: The administrator
+  exists from the start.
 - **Health path.** Startup and liveness probes target `/Login` — LubeLogger's public,
   unauthenticated page. The app root `/` is `[Authorize]`-gated and would 401/redirect
   an unauthenticated probe even on a healthy container.
@@ -298,7 +303,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `lubelogger` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `LubeLogger` | Human-readable name shown in the Console. |
 | `description` | _(set)_ | Service description. |
-| `application_version` | `latest` | Image tag on `ghcr.io/hargata/lubelogger`. Since the image is prebuilt (not custom-built), this directly selects the released version. |
+| `application_version` | `latest` | LubeLogger release to run, as an exact tag of its image. `latest` means the tested release `v1.7.5`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -330,6 +335,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
 | `environment_variables` | `{}` | Extra non-secret settings, merged with the module's default `EnableAuth = "true"`. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use this for `POSTGRES_CONNECTION` if wiring the optional external Postgres backend. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
@@ -339,9 +345,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). With no SQL database the job `SERVICE-files-export` archives the site's folder on the shared disk, with a checked copy of every SQLite file, and copies the `storage` and `dpkeys` buckets. |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore the site's files from an archive of its backup job (`backup_source = "gcs"` only) into a **new** site, before the application starts; a site whose folder on the shared disk already holds files is refused. See [App_CloudRun](App_CloudRun.md). Tested live on LubeLogger: a backup taken while records were written was restored into a new site, and every record accepted before the backup started came back. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -373,6 +379,11 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `initialization_jobs` | `[]` | LubeLogger's default mode needs no init job. |
 | `cron_jobs` | `[]` | No platform-scheduled recurring tasks by default. |
+
+**Reminder mails.** LubeLogger sends reminder mails only when something calls its address
+`/api/vehicle/reminders/send` as the root user; it has no timer of its own. If you want them, set up mail in LubeLogger
+and call that address at your interval, for example once a day with a Cloud Scheduler job. The reminders on the page
+itself need none of this.
 
 ### Group 14 — Observability & Health
 
@@ -417,6 +428,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -432,7 +444,7 @@ running resources.
 | `max_instance_count` | `1` | Critical | LubeLogger's default mode serves one shared embedded database file from one volume; more than one instance risks database corruption from concurrent writers. |
 | `storage`/`dpkeys` buckets | Never delete | Critical | Losing `storage` loses every vehicle record; losing `dpkeys` invalidates all existing login sessions (recoverable — forces re-login only). |
 | `EnableAuth` | `true` (default) | Critical | Setting it to `false` reverts to LubeLogger's fully open-access mode — anyone with the URL can view/edit all data with no login at all. |
-| First-run registration | Complete immediately after deploy | High | Until a first account is registered, the Register form is reachable by anyone who can reach the URL. |
+| Administrator password | Change it after the first sign-in | Medium | The generated password stays in Secret Manager. A name and password saved in LubeLogger replace it. A changed password works within about 24 seconds. |
 | `startup_probe`/`liveness_probe` path | `/Login` | Critical | Pointing probes at `/` (or any `[Authorize]`-gated path) fails the probe on an otherwise-healthy container — the revision never becomes Ready. |
 | `database_type` | `NONE` (default) | High | LubeLogger's default mode ignores this setting entirely; changing it does not connect LubeLogger to a Cloud SQL instance — use `POSTGRES_CONNECTION` instead for the optional external Postgres path. |
 | `min_instance_count` | `1` | Medium | Setting to `0` allows cold starts; since `max_instance_count` is fixed at `1` there is no traffic-splitting risk, only added latency on the first request after idle. |

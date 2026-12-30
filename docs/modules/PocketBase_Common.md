@@ -24,31 +24,35 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Area | Provided by PocketBase_Common | Where it surfaces |
 |---|---|---|
 | Container image | Wraps the prebuilt `ghcr.io/muchobien/pocketbase` image via a thin Dockerfile so the foundation can build/mirror it into **Artifact Registry** | `container_image` output of the platform deployment |
-| Image version | Pins `POCKETBASE_VERSION` to `0.22.21` when `application_version = "latest"`, so a non-existent `pocketbase:latest`-derived tag is never requested | `container_build_config.build_args` |
+| Image version | Pins `POCKETBASE_VERSION` to `0.43.3` when `application_version = "latest"`, so a non-existent `pocketbase:latest`-derived tag is never requested | `container_build_config.build_args` |
 | Database engine | Fixes `database_type = "NONE"` — PocketBase ships an **embedded SQLite** database; no Cloud SQL instance is created | §Database behaviour in the platform guides |
 | Database bootstrap | **None** — PocketBase self-creates and migrates its own SQLite schema on first boot, so no `db-init` job is injected | Application behaviour in the platform guides |
 | Persistent storage | Declares a single **Cloud Storage** data bucket (suffix `storage`) and mounts it at `/pb_data` on Cloud Run via GCS FUSE; on GKE a block PVC is mounted at the same path instead | `storage_buckets` output |
-| Secrets | **None** — PocketBase issues and stores all auth in its own SQLite DB; `secret_ids` / `secret_values` are intentionally empty | §Secrets below |
+| Secrets | One: `ADMIN_PASSWORD`, the generated first password of `admin@example.com`. PocketBase issues and stores all other auth in its own SQLite DB | `secret_ids` / `secret_values` and `admin_password_secret_id` outputs |
 | Cache / queue | **None** — PocketBase is a single self-contained backend and does not use Redis | Both variants set `enable_redis = false` |
-| Core settings | Container port `8090`, admin created interactively at `/_/`, no env required for first boot | Application behaviour in the platform guides |
+| Core settings | Container port `8090`, first administrator created at container start | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/health` | §Observability in the platform guides |
 
 ---
 
 ## 2. Secrets in Secret Manager
 
-**PocketBase requires no injected secret.** Unlike most database-backed applications,
-PocketBase has no env-supplied credential:
+PocketBase has one injected secret, the **first administrator password**:
 
-- The **superuser (admin) account** is created interactively on first access at `/_/`.
+- `PocketBase_Common` generates it, keeps it in Secret Manager, and passes it to the
+  container as `ADMIN_PASSWORD` through the `secret_ids` and `secret_values` outputs. The
+  output `admin_password_secret_id` names the secret; the platform guides return it as
+  `admin_password_secret`.
+- `scripts/start.sh` runs at every container start. It starts PocketBase on an address
+  only the container can reach and creates `admin@example.com` if there is no administrator
+  yet; otherwise nothing changes. If the answer is unclear, the container stops before
+  the site is public.
+- PocketBase offers a secret link in its log to create the first administrator. Nobody needs it here: the administrator
+  exists before the public start, and the link of the private start is not shown and does not work later.
+- At the first start of 0.23 or newer on data of 0.22, `start.sh` first copies the database to a folder
+  `before-0.23-<time>` in `/pb_data`. If that fails, PocketBase does not start and the database stays as it was.
 - All API authentication (admin tokens, user records, auth collections) is issued and
   stored **by PocketBase itself** inside its embedded SQLite database under `/pb_data`.
-
-Because of this, `PocketBase_Common` deliberately exports **empty** `secret_ids` and
-`secret_values` maps. The CloudRun and GKE variants still reference these outputs (wiring
-them into `module_secret_env_vars` / `explicit_secret_values`) so the module contract is
-uniform with every other application module — but no Secret Manager secret is created for
-PocketBase's own auth.
 
 If you add your own secrets (for example, an SMTP password or an S3 access key for
 external backups), inject them through the platform's `secret_environment_variables` input
@@ -69,8 +73,11 @@ database in the data bucket / PVC**, which holds every record, admin, and token.
 The image is a **thin wrapper** built from the prebuilt upstream image:
 
 ```dockerfile
-ARG POCKETBASE_VERSION=0.22.21
+ARG POCKETBASE_VERSION=0.43.3
 FROM ghcr.io/muchobien/pocketbase:${POCKETBASE_VERSION}
+
+COPY --chmod=0755 start.sh /usr/local/bin/pocketbase-start.sh
+ENTRYPOINT ["/usr/local/bin/pocketbase-start.sh"]
 ```
 
 - **Base image:** `ghcr.io/muchobien/pocketbase` — a maintained container distribution of
@@ -80,11 +87,11 @@ FROM ghcr.io/muchobien/pocketbase:${POCKETBASE_VERSION}
   default.
 - **App-specific version ARG.** The Dockerfile reads `POCKETBASE_VERSION`, **not** the
   generic `APP_VERSION` the foundation injects (and would otherwise force to `latest`).
-  `PocketBase_Common` sets `POCKETBASE_VERSION = "0.22.21"` whenever
+  `PocketBase_Common` sets `POCKETBASE_VERSION = "0.43.3"` whenever
   `application_version = "latest"`, so the build always resolves to a real, existing tag.
-- **No custom entrypoint.** The upstream image already runs
+- **Entrypoint.** `start.sh` creates the first administrator (§2), then runs
   `serve --http=0.0.0.0:8090` with its data directory at `/pb_data`, matching the
-  container port and the storage mount — so no wrapper entrypoint is needed for first boot.
+  container port and the storage mount.
 
 ---
 
@@ -147,7 +154,7 @@ gcloud storage ls gs://<data-bucket>/          # bucket name is in the platform 
 Both variants default their startup and liveness probes to **`/api/health`** — PocketBase's
 public, unauthenticated health endpoint, which returns HTTP `200` once the server is ready.
 Because there is no external database to wait on, first boot is fast; the default startup
-probe uses a 15-second initial delay with a 10-retry window, which is comfortable for
+probe uses a 15-second initial delay with a 40-retry window, which is comfortable for
 SQLite initialization.
 
 Verify it directly once the service is up:

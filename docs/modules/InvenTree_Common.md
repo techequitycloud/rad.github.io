@@ -68,7 +68,7 @@ jobs run in sequence (both `execute_on_apply = true`):
    present and fails if there are fewer than 10. A `migrate` that silently
    picked up the wrong settings would otherwise exit 0 with an empty schema.
 
-A caller-supplied `initialization_jobs` list replaces both jobs.
+Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one.
 
 **Recovery note.** A database left half-migrated (for example by an in-process
 migration attempt) cannot be repaired by re-running `migrate` — it fails with
@@ -111,9 +111,10 @@ variant passes its value down to this layer.
   and exports `INVENTREE_DB_HOST` (from `DB_IP` — the socket-directory form of
   `DB_HOST` is not a TCP host), `INVENTREE_DB_NAME`, `INVENTREE_DB_USER`,
   `INVENTREE_DB_PASSWORD` and `INVENTREE_DB_PORT` (default 3306).
-- **Static files.** Unless `INVENTREE_COLLECTSTATIC` is `false`, runs
-  `invoke int.collect-static --no-i18n` (falling back to `manage.py
-  collectstatic --noinput`). A failure is a warning, not a fatal error.
+- **Static files.** Unless `INVENTREE_COLLECTSTATIC` is `false`, runs `manage.py
+  collectstatic` and `manage.py collectplugins` once for each InvenTree version, and
+  notes the version in `.collected` in the static folder. A failure is logged with its
+  reason and is not fatal; without the files the web interface is blank.
 - **Hand-off.** `exec /bin/bash ./init.sh "$@"` — the vendor init script then
   runs gunicorn (web container) or `invoke worker` (the `qcluster` sidecar).
 
@@ -142,10 +143,13 @@ Container defaults set here: `container_port = 8000` (gunicorn binds
 `cloudsql_volume_mount_path = /cloudsql`, `image_source = "custom"`, plus the
 resource limits and instance counts forwarded from the variant.
 
-**Inputs declared here but not used.** `admin_username`, `admin_email`,
-`php_memory_limit` and `enable_gcs_storage_volume` are declared (and the last
-three are forwarded by the variant) but nothing in this layer reads them. No
-administrator account is created and no bucket is mounted by them.
+**Inputs declared here but not used.** `admin_username`, `php_memory_limit` and
+`enable_gcs_storage_volume` are declared but nothing in this layer reads them. No
+bucket is mounted by them.
+
+**First administrator.** If the site has no administrator, the `migrate` job creates
+the user `admin` with the address in `admin_email` and a generated password in Secret
+Manager (output `admin_password_secret_id`).
 
 ---
 
@@ -173,7 +177,7 @@ not mounted into the container.
 This layer forwards whatever `startup_probe` / `liveness_probe` the variant
 passes. In `InvenTree_CloudRun` both are **HTTP `GET /`**, matching the vendor
 image's own health check; the startup probe allows a long window
-(`failure_threshold = 60`, `period_seconds = 15`).
+(`failure_threshold = 38`, `period_seconds = 15`: 600 s in total).
 
 ---
 

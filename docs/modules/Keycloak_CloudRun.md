@@ -78,14 +78,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Keycloak's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Keycloak and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Keycloak's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised Keycloak and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -179,7 +178,8 @@ Keycloak stores all application data (realms, clients, users, sessions, and conf
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -275,7 +275,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `application_name` | `keycloak` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Keycloak SSO` | Friendly name shown in the Console. |
-| `application_version` | `26.0` | Keycloak image tag. **Never downgrade** — schema migrations are irreversible. |
+| `application_version` | `26.8.4` | Keycloak image tag. **Never downgrade** — schema migrations are irreversible. Since the 26.8 default, a wrong password at the token address is answered with status 400 (`invalid_grant`), before with 401; check apps that look at the number. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -342,8 +342,8 @@ Keycloak needs no object or file storage — `storage_buckets` and `gcs_volumes`
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Keycloak requires PostgreSQL — do not change. |
-| `db_name` | `keycloak` | Database name (tenant-prefixed at deploy time). Immutable after first deploy. |
-| `db_user` | `keycloak` | Application role (tenant-prefixed at deploy time). Immutable after first deploy. |
+| `db_name` | `keycloak` | Database name (tenant-prefixed at deploy time). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `keycloak` | Application role (tenant-prefixed at deploy time). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -408,6 +408,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -420,7 +421,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Keycloak requires PostgreSQL; any other engine breaks startup. |
 | `enable_cloudsql_volume` | `false` | Critical | JDBC cannot use the Cloud SQL Unix socket. With a socket-only connection and no `DB_IP` fallback, Keycloak cannot reach PostgreSQL. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/role and destroys all realms and users. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_version` | never downgrade | Critical | Keycloak schema migrations are one-way; a downgrade corrupts or refuses the schema. |
 | `container_image_source` | `custom` | High | The upstream image lacks the entrypoint that maps DB credentials, assembles the JDBC URL, and detects `KC_HOSTNAME` — and it is not pre-built for `start --optimized`. |
 | `startup_probe` | TCP on 8080, ≥30 failures | High | An HTTP probe on `8080/health` always 404s (health is on port 9000); the revision never becomes ready even though Keycloak booted fine. |

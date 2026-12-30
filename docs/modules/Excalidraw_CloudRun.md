@@ -269,7 +269,7 @@ specific to or notable for Excalidraw are listed; every other input is inherited
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `excalidraw` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Excalidraw image tag. Unlike some sibling modules, `latest` does **not** resolve to a pinned known-good tag — `Excalidraw_Common`'s `pinned_excalidraw_version` local is itself `"latest"`, so the build tracks Docker Hub's rolling `excalidraw/excalidraw:latest` tag. Pin a specific release (e.g. `v1.11.86`) in production. |
+| `application_version` | `latest` | Excalidraw build to run. Excalidraw publishes no numbered releases of its image, only the moving tag `latest`. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
 | `homeserver_url` / `homeserver_name` | `""` | Legacy Element carry-over, hidden from the form — ignored by the Excalidraw SPA. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -361,7 +361,7 @@ modules but resolve to empty values here.
 | `container_image_source` | `custom` | High | Switching to `prebuilt` without a mirrored image points the service at an unbuilt Artifact Registry path (`Image not found`). |
 | `memory_limit` | `512Mi` | Medium | Gen2 rejects `< 512Mi` at apply; the static bundle needs no more. |
 | `ingress_settings` | `all` | Medium | `internal` makes the whiteboard unreachable from a browser outside the VPC. |
-| `application_version` | pin in production | Medium | `latest` floats — a new upstream tag can change UI/behaviour on the next rebuild. Pin a release. |
+| `application_version` | `latest` (the tested build) or an exact tag | Medium | Excalidraw build to run. Excalidraw publishes no numbered releases of its image, only the moving tag `latest`. `latest` means that tested build, fixed by its digest, so a site does not change on its own. To move to another build or release, take a backup, set its exact tag and apply. |
 | `enable_redis` / database inputs | leave default | Low | Enabling them provisions Redis/Cloud SQL that Excalidraw never uses — wasted cost, no benefit. |
 | `homeserver_url` / `homeserver_name` | leave blank | Low | Vestigial Element inputs; setting them has no effect on the Excalidraw SPA. |
 | `min_instance_count` | `0` | Low | Scale-to-zero is ideal here; forcing `> 0` only adds idle cost with no state to keep warm. |

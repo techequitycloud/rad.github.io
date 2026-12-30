@@ -17,7 +17,8 @@ DocuSeal is an open-source document-signing platform (a self-hosted DocuSign
 alternative) built on **Ruby on Rails** and served by **Puma**. The upstream
 `docuseal/docuseal` image serves the whole application on **port 3000** and runs its
 ActiveRecord migrations on boot, so a single container is sufficient — there is no
-separate worker, queue, or migrate service.
+separate worker or migrate service. The queue for mails and webhooks (Sidekiq) runs
+inside the same container.
 
 For the infrastructure that actually provisions and runs DocuSeal, see the platform
 guides ([Docuseal_GKE](Docuseal_GKE.md), [Docuseal_CloudRun](Docuseal_CloudRun.md))
@@ -96,7 +97,8 @@ migrations automatically on boot as the application role. The `db-init` job is s
 re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=docuseal --database=docuseal --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -121,8 +123,8 @@ verbatim (`/app/bin/bundle exec puma -C /app/config/puma.rb`):
   Credential components are URL-encoded with Ruby before being placed in the URL.
 - **Builds via an app-specific build ARG.** The Dockerfile uses `ARG DOCUSEAL_VERSION`
   (not the generic `APP_VERSION`, which the Foundation injects and would otherwise
-  clobber to `latest`). `docuseal/docuseal:latest` is a valid published tag, so
-  `latest` maps to itself and any explicit version passes through.
+  clobber to `latest`). `latest` maps to the tested release `3.4.4`, and any
+  explicit version passes through.
 - **Prepares the persistent work directory** — `WORKDIR = /data/docuseal` for uploaded
   documents/attachments, created at boot and backed by NFS (Cloud Run) or a PVC (GKE).
 
@@ -140,7 +142,7 @@ comes up correctly on first boot:
 - **Logging** — `RAILS_LOG_TO_STDOUT = "true"` so Cloud Logging captures the Rails log.
 - **Work directory** — `WORKDIR = "/data/docuseal"`, the persistent volume where
   uploaded documents and attachments are written.
-- **No Redis** — DocuSeal uses a PostgreSQL-backed queue/cache (`VALKEY_URL` empty), so
+- **No Redis** — DocuSeal does not need an external Redis (`VALKEY_URL` empty), so
   no Redis endpoint is injected and `enable_redis` defaults to `false`.
 - **Secret env** — `SECRET_KEY_BASE` is injected from Secret Manager (see §2).
 

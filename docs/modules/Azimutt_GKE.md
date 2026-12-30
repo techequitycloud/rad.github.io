@@ -85,11 +85,11 @@ need — far better than running Azimutt continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything Azimutt writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -131,8 +131,8 @@ deployment wires together a focused set of Google Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | Phoenix pods, horizontally autoscaled; bills for requested CPU/memory |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Azimutt does not support MySQL or other engines |
-| File storage | Cloud Filestore (NFS) | Optional, off by default (`enable_nfs = false`): Azimutt writes uploads to its own ephemeral working directory, never to this mount (see below) |
-| Object storage | Cloud Storage | A bucket is provisioned (available for an S3-compatible file adapter) |
+| File storage | Cloud Filestore (NFS) | Optional, off by default (`enable_nfs = false`): Azimutt never writes to this mount (see below) |
+| Object storage | Cloud Storage | The bucket `gcs-<application_name><prefix>-storage` is mounted at `/app/uploads` by default; it holds the content of projects "stored in Azimutt" |
 | Secrets | Secret Manager | Auto-generated Phoenix `SECRET_KEY_BASE`; database password |
 | Image build | Cloud Build + Artifact Registry | Thin wrapper FROM `ghcr.io/azimuttapp/azimutt`, mirrored into Artifact Registry |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
@@ -140,8 +140,10 @@ deployment wires together a focused set of Google Cloud services:
 **Sensible defaults worth knowing up front:**
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
-  application layer; selecting any other engine breaks startup. All Azimutt project
-  data lives in Postgres.
+  application layer; selecting any other engine breaks startup. Postgres holds the
+  users and one row for each project. The content of a project that is "stored in
+  Azimutt" is a file in the storage bucket, not in Postgres (see
+  [Cloud Filestore (NFS) & Cloud Storage](#c-cloud-filestore-nfs--cloud-storage)).
 - **Azimutt connects to Postgres over the Auth Proxy loopback (no SSL).** Ecto cannot
   parse the Cloud SQL socket DSN, so on GKE the entrypoint builds `DATABASE_URL`
   against `127.0.0.1` (the Cloud SQL Auth Proxy sidecar, which terminates TLS) with
@@ -150,9 +152,9 @@ deployment wires together a focused set of Google Cloud services:
   auto-inject `PORT`, so the entrypoint defaults `PORT=4000`; the Service port and
   probes must match or the pod never becomes Ready even though the app is healthy.
 - **NFS is off by default** (`enable_nfs = false`) because nothing in this module
-  writes to it — `FILE_STORAGE_ADAPTER` stays `local`, so uploads land on the pod's
-  ephemeral disk whether or not NFS is mounted. Project data itself
-  (schemas, diagrams, layouts, users) lives in Postgres and is unaffected.
+  writes to it — `FILE_STORAGE_ADAPTER` stays `local`, so project files go to
+  `/app/uploads`, where the storage bucket is mounted, whether or not NFS is
+  mounted. `enable_nfs` has no effect on Azimutt.
 - **`SECRET_KEY_BASE` is generated automatically** and stored in Secret Manager.
   Rotating it after first boot signs out every active session; only rotate in a
   maintenance window.
@@ -160,8 +162,8 @@ deployment wires together a focused set of Google Cloud services:
   support scale-to-zero, keeping Azimutt always reachable.
 - **Migrations run automatically on every boot** (`/app/bin/migrate && /app/bin/server`);
   allow extra time on the first boot.
-- **`application_version = "latest"` maps to Azimutt's `main` tag.** Pin to a specific
-  release in production.
+- **`application_version = "latest"` means the tested build of Azimutt's `main` tag,
+  fixed by digest.** The site does not change version on its own.
 - **Sign-up is open by default.** Restrict access after creating your first account.
 
 ---
@@ -205,7 +207,8 @@ application database and role; Azimutt then runs its own Ecto migrations on boot
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are all surfaced in the
@@ -215,17 +218,29 @@ The instance name, database, user, and password secret are all surfaced in the
 ### C. Cloud Filestore (NFS) & Cloud Storage
 
 NFS is **off by default** (`enable_nfs = false`); if enabled it is mounted at
-`nfs_mount_path`, but it is not wired to Azimutt's storage path — with the default
-`FILE_STORAGE_ADAPTER = local`, Azimutt still writes uploads to its own ephemeral
-working directory rather than this mount. A **Cloud Storage** bucket is also
-provisioned (available if you switch Azimutt to an S3-compatible file adapter).
-Project data itself (schemas, diagrams, layouts, users) lives in Postgres and is
-unaffected either way.
+`nfs_mount_path`, but it is not wired to Azimutt's storage path and has no effect
+on Azimutt.
+
+A **Cloud Storage** bucket, `gcs-<application_name><prefix>-storage`, is provisioned and
+mounted in the pod at `/app/uploads` by default (GCS Fuse CSI). Azimutt keeps the
+content of every project that is "stored in Azimutt" as a file in `./uploads`
+(`FILE_STORAGE_ADAPTER = local`); the entrypoint also links `/app/bin/uploads` to the
+mount. Postgres holds only the project's row, not its content.
+
+- **Stored projects survive a restart.** Tested on a real GKE site on
+  25 December 2026: a new project was still there, identical, after a restart and after
+  a second apply. Without the mount the file is inside the container and is gone after
+  a restart.
+- **Your own `gcs_volumes` are added to this mount.** The mount is left out only when
+  something else already sits at `/app/uploads`: a `gcs_volumes` entry with that `mount_path`, the shared disk (`enable_nfs` with `nfs_mount_path = "/app/uploads"`), or a persistent disk (`stateful_pvc_enabled` with `stateful_pvc_mount_path = "/app/uploads"`).
+  Project files then live on that mount instead. Checked in a plan, not on a running site.
+- **`create_cloud_storage = false`:** the module creates no bucket but still mounts one. Create a bucket named `gcs-<application_name><prefix>-storage` first, or the site does not start (from the code, not tested).
+- **Existing sites:** project files saved before this update are inside the container. They are lost when the update replaces the container. Nothing copies them. Download every stored project from Azimutt before you apply the update.
 
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   kubectl get pvc -n "$NAMESPACE"
   ```
@@ -268,10 +283,14 @@ By default the workload is exposed through an external Cloud Load Balancing IP
 be enabled, and a static IP can be reserved so the address survives redeploys.
 `session_affinity = ClientIP` keeps a client pinned to one pod.
 
+**Sign-in needs HTTPS.** Azimutt's session cookie is only sent over HTTPS. With
+`enable_custom_domain = false` the site has a plain HTTP address and nobody can sign
+in. The default (`enable_custom_domain = true`, HTTPS through the Gateway) works.
+
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -357,7 +376,7 @@ All other inputs follow standard App_GKE behaviour.
 |---|---|---|
 | `application_name` | `azimutt` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Azimutt` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Azimutt image tag; `latest` maps to the `main` tag. Pin to a release in production. |
+| `application_version` | `latest` | Azimutt build to run. Azimutt publishes no numbered releases, only the moving tag `main`. `latest` means the tested build of `main`, fixed by its digest, so a site does not change on its own. To move to a newer build, take a backup, set `main@sha256:<digest of that build>` and apply. Plain `main` follows every new build without a test and is not recommended. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -387,7 +406,7 @@ All other inputs follow standard App_GKE behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Leave unset — Azimutt is NFS-backed and stores project data in Postgres. |
+| `stateful_pvc_enabled` | `null` | Leave unset — Azimutt keeps project files in the mounted storage bucket and everything else in Postgres. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -422,7 +441,7 @@ All other inputs follow standard App_GKE behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Off by default: nothing in this module writes to the NFS mount. Azimutt stores uploads with `FILE_STORAGE_ADAPTER = local` on the ephemeral container disk; durable uploads need Azimutt_Common's `s3` adapter, which enabling NFS never provided. Project data lives in PostgreSQL. |
+| `enable_nfs` | `false` | Off by default: nothing in this module writes to the NFS mount. Azimutt writes project files with `FILE_STORAGE_ADAPTER = local` to `/app/uploads`, where the storage bucket is mounted by default, so they survive a restart without NFS. |
 | `nfs_mount_path` | `/opt/azimutt/storage` | Mount path inside the container. |
 
 All other inputs follow standard App_GKE behaviour.
@@ -450,6 +469,9 @@ All other inputs follow standard App_GKE behaviour.
 Standard App_GKE behaviour — `enable_custom_domain`, `reserve_static_ip`,
 `enable_iap`, `enable_cloud_armor`, `enable_vpc_sc`, `enable_audit_logging`. See
 [App_GKE](App_GKE.md).
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -499,9 +521,9 @@ locate and explore the running resources.
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/role and orphans all Azimutt data. |
 | `container_port` | `4000` | Critical | The entrypoint defaults `PORT=4000` on GKE; a mismatched Service port or probe port hits a dead port and the pod never becomes Ready. |
 | `enable_cloudsql_volume` | `true` | Critical | The Auth Proxy sidecar provides the `127.0.0.1` DB connection; disabling it leaves Azimutt with no database and blocks the `db-init` bootstrap. |
-| `enable_nfs` | `false` | Low | Enabling it provisions Filestore, but has no effect on Azimutt itself — `FILE_STORAGE_ADAPTER` is never pointed at the NFS mount, so uploads still land on the pod's ephemeral disk regardless of this setting (project data itself is safe in Postgres). |
+| `enable_nfs` | `false` | Low | Enabling it provisions Filestore, but has no effect on Azimutt itself — `FILE_STORAGE_ADAPTER` is never pointed at the NFS mount. Project files go to `/app/uploads` (the mounted storage bucket) regardless of this setting. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. |
-| `application_version` | Pin a release | High | `latest` maps to the rolling `main` tag; an unexpected upstream change can break a redeploy. |
+| `application_version` | `latest` (the tested build) | High | Azimutt build to run. Azimutt publishes no numbered releases, only the moving tag `main`. `latest` means the tested build of `main`, fixed by its digest, so a site does not change on its own. To move to a newer build, take a backup, set `main@sha256:<digest of that build>` and apply. Plain `main` follows every new build without a test and is not recommended. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, UI sessions bounce between pods. |
 | `enable_iap` / custom domain | Restrict after first account | High | Sign-up is open by default; leaving the LoadBalancer publicly reachable lets anyone create an account. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |

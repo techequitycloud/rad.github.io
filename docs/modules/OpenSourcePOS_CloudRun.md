@@ -91,13 +91,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenSourcePOS's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenSourcePOS
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenSourcePOS's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have made changes to OpenSourcePOS
+  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete, the same as the redeploy workflow below. For a default installation with nothing
+  irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -146,7 +146,7 @@ Google Cloud services:
 | Compute | Cloud Run v2 | Apache + PHP service, 1 vCPU / 2 GiB by default; scale-to-zero by default |
 | Database | Cloud SQL for MySQL 8.0 | Required — `OpenSourcePOS_Common` fixes the engine. Holds all POS data **and** user sessions |
 | Object storage | Cloud Storage | A `storage` bucket, GCS-Fuse-mounted at `/app/public/uploads` for item pictures and the company logo; plus a generic `data` bucket the app does not use |
-| Secrets | Secret Manager | Database password only — OpenSourcePOS has no application signing secret |
+| Secrets | Secret Manager | Database password, first administrator password, and the key for encrypted settings |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -209,7 +209,8 @@ service connects over the instance's **private IP via TCP**. On first deploy a
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -237,10 +238,15 @@ The Foundation also creates a backups bucket for the scheduled backup job.
 
 ### D. Secret Manager
 
-OpenSourcePOS has no application-level secret: `OpenSourcePOS_Common` returns no
-secrets of its own. The only credential is the database password, which the
-Foundation generates and stores in Secret Manager (its name is the
-`database_password_secret` output).
+There are three secrets in Secret Manager: the database password, which the
+Foundation generates (named by the `database_password_secret` output), the first
+password of the user `admin` (named by the `admin_password_secret` output), and
+`...-encryption-key`. OpenSourcePOS encrypts the passwords of its mail, SMS and
+Mailchimp settings with that key, and its sales page does not open without one.
+A backup does not hold it. After a restore into a new site, the sales page does not
+open while an old mail password is stored: enter the mail password again under
+**Office > Store Config > Email**, and the SMS and Mailchimp settings too if you use
+them.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -310,10 +316,15 @@ empty until configured.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   ```
-- **Administrator account.** The administrator is created by the bundled schema
-  with the username `admin`; the module does not create or change it, and the
-  `admin_email` input is not applied. Change the administrator password after
-  first login.
+- **Administrator account.** The bundled schema creates the user `admin` with a
+  publicly known password. The `secure-admin` setup job replaces it with a
+  generated one before the site is created or updated; read it with
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Only the publicly known password is ever replaced; a password you choose is
+  never changed. If the check is unclear, the deployment stops with an error.
+  The `admin_email` input is not applied.
+  At the very first sign-in the app finishes its own database, which takes some seconds, and then shows the
+  sign-in form once more. Sign in a second time; this happens only once.
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -395,8 +406,11 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
-| `backup_retention_days` | `7` | Lifecycle age applied to the backups bucket. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `backup_retention_days` | `7` | Days the backup job keeps its archives: after a new backup is complete it removes older ones and keeps the newest three. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `OSPOS_ENCRYPTION_KEY`: the passwords for mail and SMS and the Mailchimp key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { OSPOS_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -447,7 +461,7 @@ group also holds `nfs_instance_name` / `nfs_instance_base_name`, relevant only i
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `schema-load` chain. Supplying any job replaces both. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `schema-load` → `secure-admin` chain. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | No scheduled tasks by default; OpenSourcePOS needs none. |
 
 ### Group 14 — Observability & Health
@@ -495,13 +509,14 @@ running resources.
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs (`db-init`, `schema-load`). |
+| `initialization_jobs` | Names of the setup jobs (`db-init`, `schema-load`, `secure-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user admin. |
 
 ---
 
@@ -517,14 +532,14 @@ running resources.
 | `application_version` | An exact release (default `3.4.1`) | **Critical** | `latest` resolves to an image with a different layout; the module's history records it failing to deploy. A floating tag also rebuilds under an unchanged string, so no new revision rolls out and the running container silently keeps the old image. |
 | `container_image_source` | `custom` | **Critical** | `prebuilt` skips the wrapper: no `DB_*` → `MYSQL_*` mapping (OpenSourcePOS then falls back to the baked `localhost` credentials and cannot reach Cloud SQL), and none of the timezone / `CI_ENVIRONMENT` / TLS-rewrite patches. |
 | `db_host_env_var_name` | `DB_IP` | **Critical** | The wrapper entrypoint reads `DB_IP`; it refuses to start if that is empty. |
-| `db_name` / `db_user` | Set once | **Critical** | Immutable after first deploy; renaming recreates the DB/user and loses all sales data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | Leave at `32` after deploy | High | Changing it on a running deployment writes a new password secret while the database keeps the old one; connections fail until the `db-init` job is re-run. |
 | `enable_gcs_storage_volume` | `true` | High | Without the mount, item pictures and the company logo are written to the container's ephemeral filesystem and lost on every cold start or new revision. |
-| `initialization_jobs` | `[]` | High | Supplying any job replaces the whole default chain, including `schema-load`; the app then starts against an empty database. |
+| `initialization_jobs` | `[]` | High | A job of yours named `db-init` or `schema-load` replaces the built-in one; without `schema-load` the app starts against an empty database. |
 | `min_instance_count` | `1` for a till in use | Medium | Scale-to-zero (`0`) makes the first sale after idle wait for a cold start. |
-| Administrator password (bundled schema, user `admin`) | Change after first login | High | The account is created by the upstream schema, not by this module, and is not randomised. |
+| Administrator password (user `admin`) | Generated (`admin_password_secret`) | Medium | A backup restored from an older site can bring back the publicly known password; the next deployment replaces it. |
 | `enable_cloud_armor` / `enable_iap` | Enable for production | Medium | The POS login page is publicly reachable by default. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_redis` / `enable_nfs` | `false` | Low / cost | OpenSourcePOS uses neither; enabling them provisions resources nothing reads. |
 
 ---

@@ -25,6 +25,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Area | Provided by Castopod_Common | Where it surfaces |
 |---|---|---|
 | Cryptographic secret | Generates `CP_ANALYTICS_SALT` (32-char) and stores it in **Secret Manager** | Injected automatically as a container secret env var; retrieve via Secret Manager (see below) |
+| First administrator | Generates the password of the first administrator (`admin_email`), stores it in **Secret Manager** and creates the account before a new site is reachable | `admin_password_secret` output |
 | Container image | Thin custom build **FROM `castopod/castopod`** that grafts a platform wrapper entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** (`database_type = "MYSQL_8_0"`) as the engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
@@ -34,24 +35,28 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ---
 
-## 2. Cryptographic secret in Secret Manager
+## 2. Secrets in Secret Manager
 
-One secret is generated automatically and stored in Secret Manager — it is never set
-in plain text and **must never be changed after the first deployment**:
+Two secrets are generated automatically and stored in Secret Manager — they are never set
+in plain text:
 
 - **`CP_ANALYTICS_SALT`** — a 32-character random string used to anonymise Castopod's
   built-in podcast analytics (listener IPs and identifiers are hashed with this salt).
   It must stay constant across restarts and replicas so that the hashed identifiers
   match over time — that is why it is generated once and stored in Secret Manager
   rather than minted at runtime. Rotating it does not corrupt existing rows but breaks
-  the continuity of analytics de-duplication for previously recorded listeners.
+  the continuity of analytics de-duplication for previously recorded listeners. **Never
+  change it after the first deployment.**
+- **The first administrator's password** — read only while the site has no administrator. A
+  password changed later in Castopod is not written back, and changing the secret does not
+  change Castopod.
 
-The secret is named `secret-<resource-prefix>-<application_name>-analytics-salt`.
-Retrieve it after deployment:
+The secrets are named `secret-<resource-prefix>-<application_name>-analytics-salt` and
+`…-admin-password`. Retrieve them after deployment:
 
 ```bash
-# List the analytics-salt secret for this deployment (name includes the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~analytics-salt"
+# List the secrets for this deployment (names include the resource prefix):
+gcloud secrets list --project "$PROJECT" --filter="name~castopod"
 
 # Read the secret value:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
@@ -101,7 +106,8 @@ first, not the base image, when debugging that symptom.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -138,6 +144,10 @@ only then delegates to the upstream FrankenPHP/Caddy entrypoint, which serves HT
 - **Explicitly runs CodeIgniter migrations** (`php spark migrate --all`) once `.env`/DB
   connectivity is in place — see §3 for why this must be explicit rather than assumed
   automatic.
+- **Creates the first administrator and closes the installation pages.** On a site without
+  an administrator, the entrypoint creates `admin_email` with the generated password before
+  the web server starts. At every start it removes the routes of the install wizard. If one of
+  these steps fails, the container stops and starts again; it does not open the site.
 - **Discovers and delegates to the upstream entrypoint**, exec'ing the FrankenPHP/Caddy
   server (`frankenphp run --config /etc/frankenphp/Caddyfile`).
 

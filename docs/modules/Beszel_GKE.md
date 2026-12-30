@@ -84,11 +84,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -133,8 +134,8 @@ set of Google Cloud services:
 | Database | **None** | Beszel embeds its own PocketBase/SQLite DB — no Cloud SQL is provisioned |
 | Persistent storage | Persistent Disk (PVC) | 20 Gi block PVC at `/beszel_data` for all state (StatefulSet) |
 | Cache & queue | **None** | Beszel does not use Redis; `enable_redis` is forced off |
-| Secrets | Secret Manager | No app secrets injected — the first admin is created in the UI |
-| Ingress | Cloud Load Balancing | `ClusterIP` Service by default; optional custom domain + managed certificate |
+| Secrets | Secret Manager | Generated password of the first administrator |
+| Ingress | Cloud Load Balancing | Public by default through a Gateway with HTTPS on `<reserved-ip>.nip.io`; own domain optional |
 
 **Sensible defaults worth knowing up front:**
 
@@ -153,14 +154,16 @@ set of Google Cloud services:
   StatefulSet replaces the pod rather than running two against the same volume.
 - **Port 8090.** Beszel's hub listens on 8090; the container port and probes are set
   accordingly.
-- **`ClusterIP` by default.** The Service is internal by default; expose the hub
-  through the Gateway/Ingress with a custom domain (and managed certificate), or set
-  a LoadBalancer, so remote agents and browsers can reach it.
+- **Public by default.** `enable_custom_domain = true` creates a public Gateway with HTTPS. Without
+  `application_domains` it uses the address `<reserved-ip>.nip.io`. To keep the site internal, set
+  `enable_custom_domain = false` and `service_type = "ClusterIP"`; `ClusterIP` alone is not enough.
 - **Health path `/api/health`.** Startup and liveness probes hit the hub's public,
   unauthenticated health endpoint (200 when ready).
-- **The initial admin is created in the UI.** No admin password is stored in Secret
-  Manager; open the hub after deploy and complete PocketBase's first-run superuser
-  setup.
+- **The administrator exists before the site is reachable.** A new site starts with an
+  administrator whose sign-in email is `admin_email` (default `admin@example.com`) and
+  a generated password in Secret Manager (output `admin_password_secret`), so no visitor
+  can claim it. A site that was set up earlier keeps its accounts and passwords; for it,
+  that secret is not used.
 
 ---
 
@@ -211,9 +214,11 @@ lives on a block Persistent Volume claimed by the StatefulSet and mounted at
 
 ### C. Secret Manager
 
-Beszel injects **no** application secrets — there is no encryption key, JWT secret,
-or database password to manage (the DB is embedded SQLite, and the admin is created
-in the UI). A secret listing shows only whatever the foundation itself creates.
+The generated password of the first administrator is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the site has no user: a password changed later in Beszel is
+not written back, and changing the secret does not change Beszel. There is no encryption
+key, JWT secret, or database password to manage (the DB is embedded SQLite).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -226,15 +231,15 @@ via `secret_environment_variables`.
 
 ### D. Networking & ingress
 
-By default the workload is exposed as a `ClusterIP` Service (in-cluster only). Enable
-a custom domain with a Google-managed certificate, or a LoadBalancer/Gateway, so
-remote agents and browsers can reach the hub. A static IP can be reserved so the
-address survives redeploys.
+By default a public Gateway with HTTPS on `<reserved-ip>.nip.io` leads to the site
+(`enable_custom_domain = true`); the Service behind it is `ClusterIP`. Set `application_domains`
+for your own domain. To keep the site internal, set `enable_custom_domain = false` and `service_type = "ClusterIP"`. Remote agents must
+be able to reach the hub.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -263,9 +268,10 @@ product — the GCP monitoring here observes the *hub*, not the machines Beszel 
 - **State lives on the block PVC.** Everything under `/beszel_data` — the SQLite
   database, config, and historical metrics — is persisted to the Persistent Volume.
   Pod restarts and version upgrades reattach the same PVC, so history survives.
-- **First-run setup is in the UI.** Reach the service URL and complete PocketBase's
-  first-run superuser (admin) account creation. There is no auto-generated admin
-  credential in Secret Manager. After creating the admin, add the systems to monitor
+- **First sign-in.** Reach the service URL, sign in with `admin_email` and the password
+  from the secret named by the output `admin_password_secret`, and change the password.
+  If the container cannot tell whether the site has an administrator, it stops and is
+  started again instead of opening the site. After signing in, add the systems to monitor
   and install the Beszel agent on each (the hub shows the agent install command and
   public key).
 - **Single writer — do not scale out.** One SQLite file on one PVC means one pod may
@@ -290,7 +296,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `beszel` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Beszel image tag. `latest` resolves the base image to the pinned `0.9.1`; set an explicit tag to control upgrades. |
+| `application_version` | `latest` | Beszel image tag. `latest` resolves the base image to the pinned `0.21.2`; set an explicit tag to control upgrades. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Used only while the site has no user yet. |
 
 ### Group — Runtime & Scaling
 
@@ -338,7 +345,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/health` 15s delay | Startup probe; 10-retry window for first-boot schema creation. |
+| `startup_probe` | HTTP `/api/health` 15s delay | Startup probe; 55-retry window for first-boot schema creation. |
 | `liveness_probe` | HTTP `/api/health` 30s delay | Liveness probe. |
 | `uptime_check_config` | `{ enabled=false, path="/api/health" }` | Optional Cloud Monitoring uptime check against the hub. |
 
@@ -365,6 +372,7 @@ locate and explore the running resources.
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
 | `initialization_jobs` | Names of any setup jobs (none by default). |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `cicd_configuration` | CI/CD status and details (repo, trigger, registry). |
@@ -390,11 +398,12 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Disabling it drops the durable block volume, so SQLite state is lost on pod restart. |
 | `workload_type` | leave `null` (→ StatefulSet) | High | Setting `Deployment` with `stateful_pvc_enabled = true` fails a plan-time guard. |
 | `enable_cloudsql_volume` / `database_type` | `false` / no SQL | High | Beszel has no external DB; enabling Cloud SQL provisions an unused instance and misconfigures startup. |
-| `service_type` / custom domain | expose deliberately | High | Left as `ClusterIP` with no Ingress, remote agents outside the cluster cannot reach the hub. |
+| `enable_custom_domain` | `true` (default) | High | With `false` and `service_type = "ClusterIP"`, remote agents outside the cluster cannot reach the hub. |
 | `enable_iap` | only for the UI, never with off-Google agents | High | IAP blocks all unauthenticated requests, including agent metric reporting. |
 | `quota_memory_requests` / `_limits` | binary units (`1Gi`, `1024Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `container_port` | `8090` | Medium | The hub listens only on 8090; changing it without matching the image breaks the probes and Service. |
-| `application_version` | pin explicitly | Medium | `latest` resolves the base image to the pinned `0.9.1`; pin a real tag to control upgrades and schema migrations. |
+| `application_version` | pin explicitly | Medium | `latest` resolves the base image to the pinned `0.21.2`; pin a real tag to control upgrades and schema migrations. |
+| First administrator | Sign in with `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
 
 ---
 

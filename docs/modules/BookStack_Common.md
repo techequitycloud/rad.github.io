@@ -29,7 +29,7 @@ guides ([BookStack_GKE](BookStack_GKE.md),
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** `bookstack-uploads` bucket | `storage_buckets` output |
-| Persistent files | Declares the **NFS** mount at `/var/lib/bookstack` for uploaded images and attachments | §Storage in the platform guides |
+| Persistent files | Declares the **NFS** mount at `/config/www` for uploaded images and attachments | §Storage in the platform guides |
 | Core settings | Sets `DB_CONNECTION = mysql`, `DB_PORT = 3306`, `APP_URL`, and the Laravel-native DB env var names | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup (TCP) / liveness (HTTP `/status`) probes | §Observability in the platform guides |
 
@@ -84,7 +84,8 @@ job (`db-init`) runs using `mysql:8.0-debian` and idempotently:
 The job is safe to re-run (`max_retries = 3`). Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=bookstack --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -141,8 +142,9 @@ comes up correctly on first boot:
 - **Redis (optional)** — when Redis is enabled via the platform deployment settings,
   `REDIS_HOST` and `REDIS_PORT` are injected so BookStack can use Redis for cache and
   sessions; otherwise BookStack uses its local drivers.
-- **First-run administrator** — the LinuxServer image seeds a default admin account,
-  `admin@admin.com` / `password`. Change it immediately after the first login.
+- **First-run administrator** — the administrator is `admin@admin.com`. Every deployment replaces the publicly known
+  password `password` with a generated one, kept in the secret named by the output
+  `admin_password_secret`. A password you chose yourself is never changed.
 
 ---
 
@@ -169,7 +171,7 @@ Two storage surfaces are declared here and provisioned by the foundation:
 - **Cloud Storage** — a dedicated `bookstack-uploads` bucket (in the deployment
   region, `force_destroy = true`); the workload service account is granted access.
 - **NFS** — enabled by default (`enable_nfs = true`) and mounted at
-  `/var/lib/bookstack`, where BookStack stores uploaded images, attachments, and
+  `/config/www`, where BookStack stores uploaded images, attachments, and
   files so they persist across restarts, redeploys, and scale events.
 
 List the bucket with:

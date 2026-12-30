@@ -36,9 +36,9 @@ platform guides ([AdGuardHome_GKE](AdGuardHome_GKE.md),
 | Container image | Wraps the official `adguard/adguardhome` image with a custom entrypoint script; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | No external database (`database_type = "NONE"`) — configuration is a flat YAML file | §Database in the platform guides |
 | Persistent storage | Declares TWO Cloud Storage buckets (`conf`, `work`) and mounts them via GCS Fuse | `storage_buckets` output; `gcs_volumes` in `config` |
-| Core settings | Fixes `container_port = 3000` (the setup wizard's port) | Application behaviour in the platform guides |
+| Core settings | Fixes `container_port = 3000` (the web admin console's port) | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/` | §Observability in the platform guides |
-| Secrets | None — the admin credential is set through AdGuard Home's own first-run web wizard | `secret_ids` output is `{}` |
+| Secrets | One — the generated password of the administrator `admin`, stored in Secret Manager | `secret_ids` output (`ADGUARD_ADMIN_PASSWORD`); `admin_password_secret` output of the platform deployment |
 
 ---
 
@@ -52,6 +52,13 @@ The custom image (`modules/AdGuardHome_Common/scripts/Dockerfile`) wraps
   loud warning that nothing there survives a restart) if the GCS Fuse mounts
   are somehow unavailable — protects against a silent crash-loop under a
   misconfigured deployment.
+- **Sets up a new site before it can be reached.** At the first start of a
+  new site (no `AdGuardHome.yaml` yet), the script completes AdGuard Home's
+  setup on the container's internal address: administrator name `admin`, the
+  generated password, web port 3000, DNS port 53. Nobody sees a setup wizard.
+  A site that already has an `AdGuardHome.yaml` is never changed. If the
+  configuration folder cannot be read, or the site is new and no password is
+  available, the site does not start.
 - **Logs the DNS-scope limitation** on every container boot, so it is visible
   in Cloud Logging even without reading this documentation.
 - **Builds the full AdGuard Home invocation explicitly**
@@ -64,7 +71,7 @@ The base tag is driven by an app-specific `ADGUARDHOME_VERSION` build ARG, not
 the generic `APP_VERSION` (which the Foundation injects into `build_args` and
 would otherwise win the merge). AdGuard Home publishes plain semver release
 tags (no `latest-<suffix>` combos), so `application_version = "latest"`
-already resolves correctly on Docker Hub — the pinned fallback (`v0.107.63`)
+already resolves correctly on Docker Hub — the pinned fallback (`v1.0.3`)
 exists only so a fresh build never silently depends on a moving tag.
 
 Retrieve the built image:
@@ -85,7 +92,7 @@ Fuse volume:
 
 | Bucket (`name_suffix`) | Mount path | Contents |
 |---|---|---|
-| `conf` | `/opt/adguardhome/conf` | `AdGuardHome.yaml` — all configuration (DNS filters, clients, upstream servers, the admin account), written by the first-run setup wizard |
+| `conf` | `/opt/adguardhome/conf` | `AdGuardHome.yaml` — all configuration (DNS filters, clients, upstream servers, the admin account), created at the first start |
 | `work` | `/opt/adguardhome/work` | Query log and stats database |
 
 Two separate buckets/mounts are used — rather than one mount at
@@ -112,8 +119,8 @@ gcloud storage cat gs://<conf-bucket>/AdGuardHome.yaml
 ## 4. Health probe behaviour
 
 The default probes target `/` — AdGuard Home has no dedicated health
-endpoint, but its admin-console root returns `200` both before initial setup
-(the setup wizard page) and after (the login page or dashboard). Both Cloud
+endpoint, but its admin-console root answers as soon as the site runs (with
+the login page or dashboard). Both Cloud
 Run and GKE variants default to an HTTP `GET /` startup and liveness probe.
 
 ---
@@ -125,10 +132,10 @@ Run and GKE variants default to an HTTP `GET /` startup and liveness probe.
   `Service type=LoadBalancer` for port 53 is possible in principle on GKE
   (unlike Cloud Run, which cannot do this at all) but is out of scope for this
   first cut.
-- **No secrets.** No API token, admin password, or encryption key is
-  generated or injected. The admin username/password are set entirely through
-  AdGuard Home's own first-run web setup wizard and stored in its own YAML
-  config on the persistent `conf` volume.
+- **No other secrets.** The only secret is the generated password of the
+  administrator `admin` (see §2). No API token or encryption key is
+  generated or injected. AdGuard Home keeps the administrator account in its
+  own YAML config on the persistent `conf` volume.
 - **No Redis, no queue, no worker process.** AdGuard Home is a single static
   binary; `enable_redis` has no effect for this application.
 

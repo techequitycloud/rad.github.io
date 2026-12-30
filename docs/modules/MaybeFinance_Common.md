@@ -121,7 +121,8 @@ On the first deployment, two chained jobs run:
 Both jobs are safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment
@@ -136,7 +137,7 @@ ghcr.io/maybe-finance/maybe:${MAYBE_VERSION}` — the base tag is driven by an
 **app-specific** build ARG (`MAYBE_VERSION`), not the Foundation's generic
 `APP_VERSION` (which is injected into `build_args` and would otherwise win
 the merge). `MaybeFinance_Common` maps `application_version == "latest"` to
-the pinned `"stable"` release channel so builds stay reproducible. The build
+the exact release `"0.6.0"` so builds stay reproducible. The build
 switches to `USER root` only long enough to copy in the entrypoint script,
 then restores the image's own unprivileged `rails` user and `WORKDIR /rails`.
 `enable_image_mirroring = true` is fixed, since `ghcr.io/maybe-finance/maybe`
@@ -163,12 +164,22 @@ responsible for:
   `127.0.0.1` on GKE too.
 - **Building `REDIS_URL`** — constructed from `REDIS_HOST`/`REDIS_PORT` (and
   `REDIS_AUTH` if present) when `REDIS_URL` is not already set.
-- **Starting Sidekiq in the background** — if `REDIS_URL` resolves non-empty,
-  `bundle exec sidekiq &` is launched first (trapped so `TERM`/`INT` also
-  stops it), then the Rails web server is `exec`'d in the foreground of the
-  *same* container — Maybe is not deployed with a separate
-  `additional_services` worker. If `REDIS_URL` is empty, Sidekiq is skipped
-  entirely rather than crashing the container.
+- **Setting `APP_DOMAIN`** — the host of the links in e-mails (password reset,
+  invitation, e-mail confirmation). When it is not set, it is taken from the
+  site's address (`CLOUDRUN_SERVICE_URL` or `GKE_SERVICE_URL`). Without it
+  Maybe cannot build such a mail and never sends it. With a custom domain,
+  set `APP_DOMAIN` yourself in `environment_variables`.
+  The links start with `https` when the site's address does
+  (`MAIL_LINK_PROTOCOL`, set by the start script; a value you set wins). With a
+  custom domain served over https, set `MAIL_LINK_PROTOCOL = "https"` too.
+- **Starting Sidekiq beside the web server** — if `REDIS_URL` resolves non-empty,
+  `start-with-worker.sh` runs `bundle exec sidekiq` and the Rails web server in
+  the *same* container — Maybe is not deployed with a separate
+  `additional_services` worker. A worker that ends is started again, with a
+  pause that grows from 5 to 60 seconds, and an `ERROR: the background worker
+  ended` line is logged; the site stays up. A stop signal reaches both
+  processes. If `REDIS_URL` is empty, Sidekiq is skipped entirely rather than
+  crashing the container.
 
 Schema creation/migration is handled entirely by the `maybefinance-migrate`
 initialization job described above; the runtime entrypoint never runs
@@ -183,10 +194,10 @@ application comes up correctly on first boot (merged with, and overridable
 by, `var.environment_variables`):
 
 - **`RAILS_ENV = "production"`.**
-- **`SELF_HOSTED = "true"`** — enables Maybe's self-host UI (first-run admin
-  registration through the web UI) and disables SaaS-only integrations. No
-  admin password secret is auto-generated; the first visitor to reach the
-  deployment claims the initial administrator account.
+- **`SELF_HOSTED = "true"`** — enables Maybe's self-host UI and disables
+  SaaS-only integrations. The `maybefinance-prepare` job creates the first
+  administrator before the site is public, with a generated password in
+  Secret Manager, and requires an invite code for every later account.
 - **`RAILS_LOG_TO_STDOUT = "true"`, `LOG_LEVEL = "info"`** — so Cloud
   Logging / GKE captures application logs.
 - **`RAILS_MAX_THREADS = "5"`** — kept above the platform's default Cloud Run
@@ -265,6 +276,15 @@ platform guides: **[MaybeFinance_GKE](MaybeFinance_GKE.md)** and
 **[MaybeFinance_CloudRun](MaybeFinance_CloudRun.md)**.
 
 <!-- related-guides -->
+
+## The visitor's address
+
+Rails takes the visitor's address from the header `X-Forwarded-For`, whoever sent the request. The image therefore carries a
+small filter, `visitor-address.rb`, that runs before Rails. It believes the header only as far back as every sender is a known
+proxy: Google's load balancers, this site's own load balancer address and, on Cloud Run, the internal address requests come from.
+Behind the application load balancer the app then sees the visitor's real address; behind the plain GKE load balancer it sees a
+cluster machine's address and ignores the header. Set `VISITOR_TRUSTED_PROXIES` (addresses and networks, separated by commas) to
+replace the list, for example when the site stands behind another proxy.
 
 ## Related guides
 

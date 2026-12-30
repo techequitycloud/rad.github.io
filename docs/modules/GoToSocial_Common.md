@@ -116,7 +116,8 @@ automatically every time it starts — `db-init` only ever prepares an empty,
 correctly-collated database and role.
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 -- Verify the collation:
 SELECT datname, datcollate, datctype FROM pg_database WHERE datname = '<db-name>';
 ```
@@ -181,11 +182,15 @@ asymmetry this aliasing runs into).
   from AWS S3, so media is served through GtS itself),
   **`GTS_STORAGE_S3_BUCKET_LOOKUP = "path"`**,
   **`GTS_STORAGE_S3_BUCKET = "gcs-<service_name>-storage"`**.
-- **`GTS_TRUSTED_PROXIES = "0.0.0.0/0,::/0"`** — the container is only ever
-  reached through Cloud Run's/GKE's own ingress (no direct client path
-  exists), so the immediate hop is inherently trusted for
-  `X-Forwarded-For`-based rate-limit IP bucketing, not an authentication
-  decision.
+- **`GTS_TRUSTED_PROXIES`** — set by `scripts/start.sh` when the container
+  starts: Google's load balancer servers and the address that `host` points
+  to. GoToSocial limits requests per visitor (300 in 5 minutes) and takes the
+  visitor's address from `X-Forwarded-For` only from these proxies. If the
+  domain has no address yet, the server restarts once when it has one. After
+  moving the domain to another address, restart the pods. With a CDN or
+  another proxy in front of the site, set `GTS_TRUSTED_PROXIES` yourself in
+  `environment_variables` and include the load balancer's address, Google's
+  `35.191.0.0/16` and `130.211.0.0/22`, and the ranges of that proxy.
 - **`GTS_ACCOUNTS_REGISTRATION_OPEN`** — driven by `var.enable_open_registration`
   (default `false`). The instance owner is the `admin-create`-provisioned
   superuser.
@@ -299,30 +304,18 @@ false`. This is deliberate, not an oversight:
   resource is still created (so the platform can trigger it on demand), but
   an operator must run it manually once the service is confirmed healthy —
   see the CloudRun platform guide for the exact command.
-- **On GKE**, the ordering is looser: `execute_on_apply` on `App_GKE` only
-  controls whether **Terraform waits** for the job
-  (`wait_for_completion = try(execute_on_apply, true)`, confirmed against
-  `App_GKE/jobs.tf`) — the underlying Kubernetes Job pod is still scheduled
-  immediately regardless, racing the main Deployment's first pod.
-  `scripts/admin-create.sh` retries up to 20 times at 15-second intervals
-  specifically to give the main pod a real chance to finish booting first,
-  so it has a genuine chance of succeeding automatically during the same
-  `apply` — but it is not guaranteed to win that race every time. Before its
-  first `create` attempt it waits for schema migrations to settle (probing with
-  the read-only `admin account list`), because a `create` interrupted by a
-  concurrent migration can leave a half-created account that `create` then
-  reports as "already in use" and `promote` cannot find — a state retries cannot
-  repair.
+- **On GKE** the job starts beside the server. It waits until a server of its own
+  version answers, because every `gotosocial` command changes the database schema
+  when it opens the database and takes no lock; two at once stop the server and can
+  leave the account half-created. Then it creates the account and checks that it is a
+  confirmed administrator. `GoToSocial_GKE` sets `wait_after_deployment = true` for
+  it, so the deployment waits for the result once the site is up. `execute_on_apply`
+  must stay `false`: the server starts only after jobs that have it.
 
-A partially-failed `admin-create` attempt can leave an **orphaned account
-row**: GoToSocial's `NewSignup` flow inserts the account row first, then
-looks up the instance application ID for the corresponding `users` row,
-panicking between those two steps if the server's bootstrap hadn't finished
-yet. The orphaned row makes `IsUsernameAvailable` report "already in use" on
-retry, while lookups used by a later `create`/`promote` attempt find nothing
-— a confusing `sql: no rows in result set` panic that looks like an
-unrelated bug. See the GKE platform guide's Pitfalls table and lab Task 5
-for the exact SQL recovery steps.
+A half-created account (a row in `accounts`, none in `users`) from an earlier release
+blocks its own name: `create` says "already in use" and `promote` finds nothing.
+`db-init.sh` removes it at the next deployment, only for the configured name and only
+on a site without any user and without a post of that account.
 
 ---
 

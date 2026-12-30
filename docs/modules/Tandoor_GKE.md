@@ -68,7 +68,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have recipes and meal plans you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have recipes and meal plans you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -98,7 +98,7 @@ focused set of Google Cloud services:
 | Compute | GKE Autopilot | Single-container pods (nginx + gunicorn), 1 vCPU / 512Mi by default, horizontally autoscaled |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Tandoor has no supported production fallback engine |
 | Object storage | Cloud Storage | A dedicated `data` bucket provisioned automatically and mounted at `/opt/recipes/mediafiles` (for recipe images) |
-| Cache | Redis (optional) | Genuinely optional — Django falls back to local-memory cache when unset; no Celery/background worker |
+| Cache | Redis (optional) | Genuinely optional — Django falls back to local-memory cache when unset; no Celery worker |
 | Secrets | Secret Manager | Auto-generated Django `SECRET_KEY` and initial superuser password; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
@@ -170,7 +170,8 @@ user, and a second job bootstraps the superuser account.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding
@@ -196,13 +197,14 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### D. Redis (optional cache)
 
-Redis is **disabled by default**. Tandoor has no Celery worker or background
-queue — enabling Redis only switches Django's cache backend from
+Redis is **disabled by default**. Tandoor has no Celery worker, and its
+own short background work does not use Redis — enabling Redis only switches Django's cache backend from
 local-memory to a shared Redis instance.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm REDIS_HOST injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS_HOST
@@ -232,7 +234,7 @@ certificate can be enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -419,8 +421,11 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `db_name_env_var_name` | `POSTGRES_DB` | Tandoor's Postgres database env var name. |
 | `db_port_env_var_name` | `POSTGRES_PORT` | Tandoor's Postgres port env var name. |
 | `admin_username` | `admin` | Initial superuser username. |
-| `admin_email` | `admin@techequity.cloud` | Initial superuser email. |
+| `admin_email` | `admin@example.com` | Initial superuser email. |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 17 — Backup Import
 
@@ -483,6 +488,7 @@ to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 ---
 

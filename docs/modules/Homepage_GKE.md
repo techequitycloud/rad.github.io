@@ -80,11 +80,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Homepage and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Homepage and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -143,9 +143,9 @@ additionally offers a real block-storage PVC as an explicit opt-in.
   deployed directly. `enable_image_mirroring = true` still copies it into
   Artifact Registry (avoids GHCR rate limits), but that is a mirror, not a
   build.
-- **Port 3000, health path `/api/healthcheck`.** Confirmed via a live
-  deployment: `GET /api/healthcheck` returns an unauthenticated `200 "up"`
-  once the app is ready (backed by the image's own `HEALTHCHECK` directive).
+- **Port 3000, health path `/robots.txt`.** `/api/healthcheck` also answers
+  `200 "up"`, but it refuses the check as soon as `homepage_allowed_hosts`
+  names your own hosts.
   `GET /` returns the real dashboard HTML (confirmed: `<title>Homepage</title>`).
 - **Two storage layouts, chosen by `stateful_pvc_enabled`.** The default
   (`false`) runs a stateless `Deployment` with the `storage` GCS bucket
@@ -268,7 +268,7 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
   configuring `docker.yaml`/label-based discovery if you connect it to a
   Docker/Kubernetes API.
 - **Health path.** Startup and liveness probes both target
-  `GET /api/healthcheck` — an unauthenticated `200 "up"`, confirmed live.
+  `GET /robots.txt`, which answers 200 whatever `homepage_allowed_hosts` says.
 
 ### Verified live: StatefulSet + block PVC
 
@@ -329,7 +329,7 @@ input is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `workload_type` | `null` (resolves to `Deployment`) | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
-| `service_type` | `LoadBalancer` | Homepage is a browser-facing dashboard; use `ClusterIP` for internal-only access or quota-constrained projects (this module's own live verification used `ClusterIP`). |
+| `service_type` | `LoadBalancer` | Homepage is a browser-facing dashboard; use `ClusterIP` and `enable_custom_domain = false` for internal-only access or quota-constrained projects (this module's own live verification used `ClusterIP`). |
 
 ### Group 7 — StatefulSet
 
@@ -362,7 +362,7 @@ input is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/api/healthcheck` | Unauthenticated `200 "up"` — an accurate default matching the image's own `HEALTHCHECK` directive, forwarded unchanged from `Homepage_Common`. |
+| `startup_probe` / `liveness_probe` | HTTP `/robots.txt` | Uses `/robots.txt`, the one path that answers 200 whatever `homepage_allowed_hosts` says (`/api/healthcheck` then refuses the check). |
 
 ---
 
@@ -393,7 +393,7 @@ input is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 | `max_instance_count` with `stateful_pvc_enabled = true` | Keep at `1` | High | Each StatefulSet pod ordinal gets its own separate PVC (not shared storage) — scaling beyond one replica in block-PVC mode gives each pod an independently diverging dashboard config, not a consistent shared one. |
 | `stateful_pvc_mount_path` / `gcs_volumes` at `/app/config` | Leave the automatic mount in place, whichever mode you use | **Critical** | Removing or misconfiguring this volume loses every YAML config file on the next cold start or pod reschedule — Homepage has no other source of truth. |
 | `HOMEPAGE_ALLOWED_HOSTS` | Leave `*` unless you know the final hostname, then tighten it | Medium | A too-narrow value 400s every API-backed widget (page shell still loads) if the actual request hostname doesn't match; treating it as a real auth boundary is a false sense of security either way. |
-| Probe path | Leave at `/api/healthcheck` | High | An authenticated or nonexistent probe path would leave the pod permanently `Ready=False` even though the app booted fine. |
+| Probe path | Leave at `/robots.txt` | High | An authenticated or nonexistent probe path would leave the pod permanently `Ready=False` even though the app booted fine. |
 | `enable_redis` | Leave the hardcoded `false` alone (do not attempt to force it via `environment_variables`) | Low | Homepage has nothing to cache; enabling Redis wastes a Memorystore/NFS-Redis dependency for no benefit. |
 | `workload_type = "Deployment"` with `stateful_pvc_enabled = true` | Leave `workload_type` unset (`null`) | Low | A plan-time validation guard rejects this combination outright — a PVC template requires a StatefulSet. |
 | `service_type` | `LoadBalancer` unless quota-constrained | Medium | `ClusterIP` requires `kubectl port-forward` for access — fine for internal use or quota-limited projects (as used in this module's own live verification), but not reachable from a browser without it. |

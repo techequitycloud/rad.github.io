@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Gokapi and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Gokapi and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -127,7 +128,7 @@ services:
 | Database | **None (SQLite, on mounted storage)** | No Cloud SQL — `database_type` is fixed to `NONE` by `Gokapi_Common`; Gokapi writes its own SQLite DB under `GOKAPI_CONFIG_DIR` |
 | File & DB persistence | Cloud Storage bucket mounted via **GCS Fuse** at `/data` | The only persistence path available on Cloud Run — there is no PVC/block-storage concept here, unlike the StatefulSet PVC used by `Gokapi_GKE` |
 | Object storage | Cloud Storage | The `storage`-suffixed bucket is auto-provisioned and, on Cloud Run, is always mounted (not idle, unlike the GKE variant) |
-| Secrets | Secret Manager | Only an **optional** operator API key (`GOKAPI_API_KEY`); no mandatory generated secret |
+| Secrets | Secret Manager | Generated password of the first administrator `admin`, and an **optional** operator API key (`GOKAPI_API_KEY`) |
 | Ingress | Cloud Run URL / Cloud Load Balancing | `ingress_settings = "all"` by default, so the service is publicly reachable out of the box |
 
 **Sensible defaults worth knowing up front:**
@@ -155,25 +156,22 @@ services:
 - **Single instance by design.** `min_instance_count = 1`, `max_instance_count =
   1`. Gokapi's SQLite database is single-writer with no clustering/replication
   story, so do not scale beyond 1 instance.
-- **No admin password is auto-generated.** Gokapi has no mandatory secret — the
-  administrator account is created interactively through Gokapi's own first-run
-  setup wizard at **`/setup`** (the `setup_url` output). Until it is completed,
-  every other page — `/` included — answers "Server is in maintenance mode,
-  please try again in a few minutes".
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. A site that was set up earlier
+  keeps its accounts, passwords and settings; for it, that secret is not used.
 - **Optional operator API key, required by default.** `enable_api_key` (default
   `true` on `Gokapi_CloudRun`) generates a 32-character random token, stores it
   in Secret Manager, and injects it as `GOKAPI_API_KEY` via the module's
   `module_secret_env_vars` mechanism. This is a convenience token only —
-  Gokapi's own upload/download API keys are normally minted from the admin UI
-  after setup. It defaults `true` here (unlike `Gokapi_Common`'s own `false`
+  Gokapi's own upload/download API keys are normally minted from the admin UI. It defaults `true` here (unlike `Gokapi_Common`'s own `false`
   default) because of the plan-time guard below.
 - **Redis is force-disabled.** `main.tf` hardcodes `enable_redis = false` to the
   foundation regardless of any variable value — Gokapi has no use for Redis.
 - **Public ingress is on by default, and it's plan-time-gated on the API key.**
   `ingress_settings = "all"` matches Gokapi's purpose of generating shareable
   download links reachable from outside the VPC — but it also means the
-  unauthenticated first-run setup wizard is publicly reachable until an
-  administrator account is claimed. `validation.tf`'s
+  sign-in page is publicly reachable. `validation.tf`'s
   `validate_gokapi_configuration` guard hard-fails the plan whenever
   `ingress_settings = "all"` is combined with `enable_api_key = false`, so the
   module default pairing (`"all"` + `enable_api_key = true`) is the only
@@ -181,10 +179,19 @@ services:
   `false` requires also restricting `ingress_settings` to `"internal"` (or
   `"internal-and-cloud-load-balancing"`).
 - **Built as a thin custom image, pinned against the `latest`-tag trap.** The
-  image is a one-line `FROM f0rc3/gokapi:${GOKAPI_VERSION}` wrapper so the
-  foundation can mirror it into Artifact Registry. `GOKAPI_VERSION` (an
+  image is `FROM f0rc3/gokapi:${GOKAPI_VERSION}` plus an entrypoint that creates the
+  first administrator; the foundation builds it into Artifact Registry. `GOKAPI_VERSION` (an
   app-specific build arg the Foundation's generic `APP_VERSION` injection does
-  not touch) resolves to a pinned `v1.9.6` when `application_version = "latest"`.
+  not touch) resolves to a pinned `v2.2.4` when `application_version = "latest"`.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -234,18 +241,22 @@ performance caveat for database-like workloads, and
 [Section 6](#6-configuration-pitfalls--sensible-defaults) below for why this
 matters specifically for Gokapi's SQLite database.
 
-### C. Secret Manager — the optional API key
+### C. Secret Manager — administrator password and optional API key
 
-Gokapi creates **no mandatory secret**. The only secret this module can create is
-the optional `GOKAPI_API_KEY` operator convenience token, gated by `enable_api_key`
-(default `false`). This secret is **not** surfaced in this module's
+The generated password of the administrator `admin` is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the site has no administrator: a password changed later in
+Gokapi is not written back, and changing the secret does not change Gokapi.
+
+The optional `GOKAPI_API_KEY` operator convenience token is gated by `enable_api_key`
+(default `true` on this module). That secret is **not** surfaced in this module's
 [Outputs](#5-outputs) — look it up directly by name.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~api-key"
-  gcloud secrets versions access latest --secret=<api-key-secret-name> --project "$PROJECT"
+  gcloud secrets list --project "$PROJECT" --filter="name~gokapi"
+  gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
 See [App_CloudRun](App_CloudRun.md) for secret injection and rotation details.
@@ -285,11 +296,12 @@ with optional uptime checks and alert policies (both disabled by default).
   `initialization_jobs` entry — Gokapi manages its own storage and needs no
   database to bootstrap. Only user-supplied jobs (custom data loading or
   migration) appear under Cloud Run Jobs.
-- **First-boot setup is entirely interactive.** There is no auto-install flag and
-  no generated admin password. The first person to open **`/setup`** on the
-  service's public URL (the `setup_url` output) creates the administrator account
-  through Gokapi's own wizard — whoever gets there first. `/` itself shows only
-  "Server is in maintenance mode" until then.
+- **Setup is done by the container.** On a new site the entrypoint completes Gokapi's own
+  setup before the site is reachable: local storage, no encryption, one administrator
+  `admin`. Sign in at `/admin` with the password from the secret named by the output
+  `admin_password_secret`, and change it. The setup wizard is not needed. If the container
+  cannot tell whether the site has an administrator, it stops and is started again instead
+  of opening the site.
 - **Where data physically persists.** `GOKAPI_CONFIG_DIR=/data/config` (the
   SQLite metadata DB and app config) and `GOKAPI_DATA_DIR=/data/data` (uploaded
   files) both sit on the GCS Fuse mount of the `storage` bucket at `/data`. There
@@ -301,8 +313,8 @@ with optional uptime checks and alert policies (both disabled by default).
   clustering/replication story, so do not raise `max_instance_count` above 1.
 - **Health probes hit the public root, no auth required.** Both the startup probe
   and the liveness probe are **HTTP GET `/`** (Gokapi's public root, 200,
-  unauthenticated — before setup it is the maintenance notice, still 200) — startup: `initial_delay=15s, timeout=5s, period=10s,
-  failure_threshold=10`; liveness: `initial_delay=30s, timeout=5s, period=30s,
+  unauthenticated) — startup: `initial_delay=15s, timeout=5s, period=10s,
+  failure_threshold=55`; liveness: `initial_delay=30s, timeout=5s, period=30s,
   failure_threshold=3`.
 - **Container port is functionally fixed at `53842`, even though the variable is
   forwarded.** Unlike `Gokapi_GKE` (where the equivalent `container_port`
@@ -350,7 +362,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `gokapi` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Gokapi File Sharing` | Human-readable name shown in the Console. |
 | `description` | `Gokapi self-hosted file sharing` | Service description. |
-| `application_version` | `latest` | Gokapi image tag; resolves to a pinned `v1.9.6` when `latest` via the app-specific `GOKAPI_VERSION` build arg. |
+| `application_version` | `latest` | Gokapi image tag; resolves to a pinned `v2.2.4` when `latest` via the app-specific `GOKAPI_VERSION` build arg. `latest` builds v2.2.4. A site with data of v1.9.6 is converted at its first start with version 2; the old database and `config.json` stay in `/data/config/before-version-2`. Do not go back to version 1 with the converted data. |
 | `enable_api_key` | `true` | Generates a random operator API key in Secret Manager, injected as `GOKAPI_API_KEY`. A convenience token only — Gokapi mints its own real API keys from the admin UI. Defaults `true` because the plan-time guard in `validation.tf` rejects the module's default `ingress_settings = "all"` when this is `false`. |
 
 ### Group 4 — Runtime & Scaling
@@ -392,11 +404,17 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 ### Group 7 — Backup & Restore
 
 Standard `App_CloudRun` backup/import job variables (`backup_schedule`,
-`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`,
-`backup_format`) are declared and forwarded, but **inert for Gokapi** — the
-foundation's backup and import machinery only operates when `database_type` is
-not `NONE`, and Gokapi's is fixed to `NONE`. There is no automated backup of the
-SQLite DB or uploaded files; back up the `storage` GCS bucket directly if needed.
+`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_file`,
+`backup_format`) are declared. Gokapi's `database_type` is fixed to `NONE`, so
+there is no `SERVICE-db-export` job; the foundation creates the job
+`SERVICE-files-export` instead, started by `backup_schedule`. It archives
+Gokapi's folder on the shared disk (`/data`: configuration, SQLite DB, uploaded
+files) to `backups/backup-<time>.tar.gz` in the backups bucket, with a checked
+copy of the SQLite DB, and copies the `storage` bucket to `files/storage/`
+there. `enable_backup_import` restores such an archive (named by `backup_file`,
+`backup_source = "gcs"`) into a **new** site whose folder holds no files — see
+[App_CloudRun](App_CloudRun.md). *Read from the foundation's code; not run on
+Gokapi.*
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -411,7 +429,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off / `""` | Inert — Gokapi has no SQL database to run scripts against. |
 | `nfs_instance_name` | `""` | Name of an existing NFS GCE VM to use instead of auto-discovery. Only relevant if you manually re-point Gokapi's storage at NFS (see Group 11). |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM, if one is created. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM, if one is created. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 | `nfs_volume_name` | `nfs-data-volume` | Cloud Run volume name for the NFS mount. |
 
 ### Group 10 — Load Balancer, CDN & Image Retention
@@ -453,13 +471,13 @@ database.
 |---|---|---|
 | `initialization_jobs` | `[]` | No default job is injected; only use this for custom data-loading or migration jobs. |
 | `cron_jobs` | `[]` | Recurring Cloud Run Jobs; Gokapi has no built-in scheduled maintenance task. |
-| `backup_file` | `backup.sql` | Inert — see Group 7; no database to restore into. |
+| `backup_file` | `backup.sql` | The archive `enable_backup_import` restores, for example `backups/backup-<time>.tar.gz` — see Group 7. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` , 15s delay, 10 retries | Startup probe — Gokapi's public public root (its UI, or before first-run setup the maintenance notice), no auth. |
+| `startup_probe` | HTTP `/` , 15s delay, 55 retries | Startup probe — Gokapi's public root (its UI), no auth. |
 | `liveness_probe` | HTTP `/` , 30s delay, 3 retries | Liveness probe. |
 | `startup_probe_config` | HTTP `/` (alternative form) | Alternative structured probe. |
 | `health_check_config` | HTTP `/` (alternative form) | Alternative structured liveness probe. |
@@ -499,6 +517,7 @@ running resources.
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
 | `initialization_jobs` | Names of any user-supplied setup jobs (none by default). |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
@@ -508,7 +527,7 @@ running resources.
 
 Note the absence of any `database_*` output (there is no database) and of a
 secret-id output for the optional API key — retrieve that one directly with
-`gcloud secrets list --filter="name~api-key"` (see [Section 2C](#c-secret-manager--the-optional-api-key)).
+`gcloud secrets list --filter="name~api-key"` (see [Section 2C](#c-secret-manager--administrator-password-and-optional-api-key)).
 
 ---
 
@@ -522,15 +541,15 @@ secret-id output for the optional API key — retrieve that one directly with
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | GCS Fuse mount at `/data` (unconditional, no toggle on this module) | Accept it for light use; move to `Gokapi_GKE` for heavier workloads | Critical | GCS Fuse does not provide real POSIX file locking, which SQLite depends on for safe concurrent access. There is no way to swap this module to a genuine block volume — the toggle only exists on `Gokapi_GKE`'s StatefulSet PVC. |
-| `ingress_settings` | `all` (default) with prompt admin claim | High | Because the admin account is created via an open, unauthenticated first-run wizard, a public URL means **anyone** who reaches it first claims the administrator account. Claim it immediately after deploy, or set `enable_iap = true` until you have. |
+| First administrator | Sign in as `admin` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
 | `max_instance_count` | `1` | Critical | Gokapi's SQLite database is single-writer with no clustering; running >1 instance risks database corruption and inconsistent uploads. |
 | `container_port` | `53842` (leave default) | High | `GOKAPI_PORT` is hardcoded to `53842` in `Gokapi_Common`'s environment variables independently of this variable; changing `container_port` routes Cloud Run traffic to a port the container isn't listening on. |
 | `create_cloud_storage` | `true` | Critical | Setting `false` removes Gokapi's only persistence bucket — the SQLite DB and every upload live there. |
 | `enable_api_key` (auto-generated secret) | Leave at the default `true` while `ingress_settings = "all"` | High | A plan-time guard (`validation.tf`'s `validate_gokapi_configuration`) hard-fails the plan if `ingress_settings = "all"` (the module default) is combined with `enable_api_key = false` — public access with no API-key protection is rejected outright. You'll hit this immediately if you flip `enable_api_key` to `false` without also restricting `ingress_settings` to `"internal"` or `"internal-and-cloud-load-balancing"`. The token itself is only a convenience secret — Gokapi's real upload/download API keys are minted from the admin UI regardless of this setting — but the *guard* is not optional. |
 | `enable_nfs` | `false` unless you also repoint `GOKAPI_CONFIG_DIR`/`GOKAPI_DATA_DIR` | Medium | Enabling NFS alone provisions an unused Filestore/NFS VM — Gokapi's data still lives at `/data` on GCS Fuse unless you manually override the environment variables to use the NFS mount path instead. |
-| `enable_backup_import` / `backup_schedule` / etc. | Leave at defaults | Low | These variables are inert for Gokapi (`database_type = NONE`); no automated backup of the SQLite DB or uploads exists. Back up the `storage` bucket directly if you need one. |
+| `enable_backup_import` / `backup_schedule` / etc. | Leave at defaults | Low | The default `backup_schedule` runs the nightly files backup (Group 7). `enable_backup_import` restores only into a new site: on a site whose folder already holds files the import job stops with an error and the update fails. |
 | `min_instance_count` | `1` (default) | Low | Keeping 1 instance warm avoids cold starts on shared download links; this is cheap for a lightweight Go binary. |
-| `enable_cloud_armor` | enable for production | Medium | A publicly reachable file-sharing app with unauthenticated upload/admin surfaces benefits from WAF protection. |
+| `enable_cloud_armor` | enable for production | Medium | A publicly reachable file-sharing app with a public sign-in page benefits from WAF protection. |
 
 ---
 

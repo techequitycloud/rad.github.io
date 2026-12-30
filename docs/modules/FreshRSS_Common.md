@@ -28,7 +28,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Container image | Thin custom build layered on the official `freshrss/freshrss` image with a `platform-entrypoint.sh` wrapper; built via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the supported engine (the entrypoint hardcodes `--db-type pgsql`) | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
-| First-run install | The entrypoint drives FreshRSS's own `cli/do-install.php` + `cli/create-user.php` on first boot | Application behaviour in the platform guides |
+| Install and repair | `rad-setup.php` installs a new site and repairs or refuses an existing one at every start (see section 4) | Application behaviour in the platform guides |
 | Persistent storage | Declares **no GCS bucket**; per-user state and config live in the FreshRSS data directory, persisted via NFS (or a block PVC on GKE) | `storage_buckets` output (empty) |
 | Core settings | Sets the FreshRSS baseline: admin user, language, timezone, feed-refresh cron cadence, base URL | Application behaviour in the platform guides |
 | Health checks | Supplies default startup (TCP) and liveness (HTTP) probes; FreshRSS also serves an unauthenticated `/status` JSON endpoint | §Observability in the platform guides |
@@ -58,10 +58,8 @@ gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-The default login user is `admin`. Because the first-install CLI is guarded on the
-presence of `data/config.php`, changing this secret **after** the initial install
-does not automatically re-set the admin login — rotate the password from inside the
-FreshRSS UI (or re-run `create-user.php`) instead.
+The default login user is `admin`. The secret is used only when the account is created. Changing it
+later does not change the sign-in: use **Profile** in FreshRSS instead.
 
 The database password is generated and managed separately by the foundation; its
 secret name is reported in the platform deployment outputs
@@ -92,7 +90,8 @@ supported engine. On the first deployment a one-shot job (`db-init`) runs using
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -108,26 +107,49 @@ The custom image is a thin build `FROM freshrss/freshrss:<version>` (Apache, por
 80) with a small `platform-entrypoint.sh` layered on top. The base-image tag is
 driven by an **app-specific `FRESHRSS_VERSION` build ARG** (never the generic
 `APP_VERSION`, which the foundation injects and would clobber to `latest`); when the
-deployment requests `latest`, the module pins a known-good tag (`1.26.3`) for
+deployment requests `latest`, the module pins a known-good tag (`1.31.1`) for
 deterministic rebuilds.
 
-The entrypoint runs before the upstream FreshRSS entrypoint and:
+At every start, before the web server:
 
-- **Resolves the database host** — prefers the Cloud SQL Unix socket directory when
-  the volume is mounted (Cloud Run), falls back to the `127.0.0.1` proxy loopback
-  (GKE) or a private-IP TCP host. It never feeds a socket path to a TCP connection.
-- **Builds the install/user CLI arguments** — assembles `FRESHRSS_INSTALL`
-  (`--db-type pgsql`, host, user, password, base, `--auth-type form`,
-  `--api-enabled`, `--language`, `--base-url`) and `FRESHRSS_USER` (admin user +
-  password + API password) from the platform-injected `DB_*` variables and the
-  `FRESHRSS_ADMIN_PASSWORD` secret. FreshRSS's `do-install.php` does **not** accept
-  a `--db-port` flag, so no explicit port is passed.
-- **Derives the public base URL** — from `BASE_URL`, falling back to
-  `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`.
-- **Chains the upstream FreshRSS entrypoint** — which idempotently runs the install
-  (guarded on `data/config.php`), sets up the feed-refresh cron, and execs the
-  Apache CMD. A direct-CLI fallback runs the install if the upstream entrypoint is
-  absent.
+- **The database is found:** the Cloud SQL socket folder (Cloud Run), the proxy on `127.0.0.1` (GKE)
+  or the private address.
+- **`rad-setup.php` checks the site.** It waits up to 5 minutes for the database and stops if it
+  cannot be reached; it never treats that as an empty site.
+
+  | What it finds | What it does |
+  |---|---|
+  | Neither articles nor accounts | Installs FreshRSS and creates the administrator |
+  | An existing site | Writes the current database address and password to `config.php`; changes nothing else |
+  | `config.php` from a backup of another site | Writes this site's own database and address into it |
+  | `config.php` missing or damaged | Restores FreshRSS's own copy `config.php.bak.php`. Without it, writes default system settings; accounts, feeds and articles stay |
+  | Articles in the database, but an empty shared disk | **Stops and changes nothing** (see below) |
+  | Accounts on the shared disk, but no tables in the database | **Stops and changes nothing.** Restore the database |
+
+- **The web installer stays closed.** FreshRSS shows it to every visitor when
+  `data/applied_migrations.txt` is missing. The site answers 503 instead, and the next start writes
+  the file again.
+- **PHP limits** are set from `php_memory_limit`, `upload_max_filesize` and `post_max_size`.
+- **Visitor address:** Apache believes `X-Forwarded-For` only from Google's front ends. To use your
+  own list, set `TRUSTED_PROXY` in `environment_variables`.
+- **The official start script takes over:** feed refresh, access rights, Apache.
+
+### If the files on the shared disk are lost
+
+FreshRSS keeps accounts and settings on the shared disk, and feeds and articles in PostgreSQL. **Back
+up both.** With an empty shared disk FreshRSS does not start, and the log names the accounts it found
+in the database. Restore the shared disk from its backup.
+
+This also applies to a site with `enable_nfs = false`: its accounts and settings are lost with every
+new container, so keep the shared disk switched on.
+
+If there is no backup:
+
+1. Set `rebuild_lost_accounts = true` and update. The administrator is created again with the
+   password from Secret Manager and finds the old feeds and articles.
+2. Create the other accounts again under **Manage users**, with exactly the names from the log. Their
+   feeds and articles are still there too.
+3. Enter your settings again, and set `rebuild_lost_accounts` back to `false`.
 
 The `Dockerfile` also restores the upstream default CMD verbatim (source Apache
 envvars → start `cron` → `exec apache2 -D FOREGROUND`), because setting a custom

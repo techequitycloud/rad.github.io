@@ -92,13 +92,13 @@ continuously.
   purchased credit balance must still clear the tier's floor (100 credits for the
   sandbox tier most study and demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** OpenEMR's backups are written
-  to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's
-  soft-delete, so it is very likely gone as soon as you delete the project — even though
-  the project itself is recoverable for 30 days. If you have made changes to OpenEMR
-  you want to keep, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete, the same as the redeploy workflow below. For a default installation
-  with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** OpenEMR's backups are written to a
+  bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud
+  Storage soft delete, as the module sets it), so do not count on it once you delete the
+  project — even though the project itself is recoverable for 30 days. If you have made
+  changes to OpenEMR you want to keep, copy a backup out (to Google Drive, or a bucket
+  outside the project) before you delete, the same as the redeploy workflow below. For a
+  default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -165,7 +165,7 @@ together a focused set of Google Cloud services:
 - **First-boot installation is automated and slow.** On first deploy, three
   initialization jobs run in sequence: `nfs-init` (NFS directory setup), `db-init`
   (MySQL user and database creation), and `openemr-install` (schema installation via
-  `auto_configure.php`). The startup probe allows up to 120 seconds for the
+  `auto_configure.php`). The startup probe allows up to 240 seconds for the
   application to become ready after jobs complete.
 - The OpenEMR **admin password** is generated automatically and stored in Secret
   Manager; you never set it in plain text.
@@ -214,8 +214,8 @@ job runs the OpenEMR schema installer.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -234,7 +234,7 @@ mount. A general-purpose **Cloud Storage** bucket is also provisioned.
   the data bucket.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   # Confirm the NFS share is mounted and sites directory exists:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -252,7 +252,8 @@ multi-replica deployments, a shared session store is required to prevent session
 - **Console:** Memorystore → Redis (if using a managed Memorystore instance).
 - **CLI:**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm REDIS_SERVER is set inside the pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS
@@ -286,7 +287,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   # Test the login page from within the cluster:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -327,19 +328,30 @@ Monitoring. Optional uptime checks and alert policies are available.
   Inspect the jobs:
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/nfs-init
-  kubectl logs -n "$NAMESPACE" job/openemr-install
+  kubectl logs -n "$NAMESPACE" job/<service-name>-nfs-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-openemr-install
   ```
 
 - **Startup can take 5–20 minutes on first boot.** The `openemr-install` job runs the
-  full PHP schema installer, which is slow. The startup probe (TCP on port 80, 12
-  failure threshold) allows 120 seconds for the pod to become ready after jobs
+  full PHP schema installer, which is slow. The startup probe (TCP on port 80, 24
+  failure threshold) allows 240 seconds for the pod to become ready after jobs
   complete. On a truly fresh install consider raising `failure_threshold` in the
   startup probe.
 
-- **Version-aware upgrades.** On subsequent deployments the startup script compares
-  the image version against the NFS-stored version and runs the appropriate upgrade
-  scripts (`fsupgrade-N.sh`) automatically.
+- **Versions and upgrades.** `application_version` chooses the OpenEMR release. A new version
+  first runs the `openemr-install` job, which upgrades the database; only then does the new
+  version start to serve. The app refuses to start on a database that is newer than its code.
+  See *Upgrading from OpenEMR 7* below before moving a site from 7 to 8.
+
+- **Database password.** Every start writes the current credentials to `sqlconf.php`, so a
+  rotated password keeps working.
+
+- **Files in `sites/default`.** Files that OpenEMR ships there are updated with OpenEMR, except
+  the ones you changed. If you changed `config.php` or `statement.inc.php`, the start log asks
+  you to compare your copy with the new one.
+
+- **Visitor address.** The sign-in limits and the audit log use the address added by Google's
+  load balancer. An address that a visitor puts in the `X-Forwarded-For` header is not trusted.
 
 - **Temporary health probe server.** During the installation phase `openemr.sh` starts
   a PHP built-in web server on port 80 that returns HTTP 200 on the health probe path,
@@ -358,6 +370,24 @@ Monitoring. Optional uptime checks and alert policies are available.
   which instructs `openemr.sh` to use the Kubernetes-aware startup path (skipping
   slow recursive `chown` operations that would cause timeout failures).
 
+### Upgrading from OpenEMR 7
+
+The old module installed OpenEMR 7.0.4, whatever `application_version` said. The next update
+does not move such a site to OpenEMR 8: the update stops before anything changes, the site keeps
+running, and the log of the `openemr-install` job explains what to do.
+
+- **To stay on 7:** set `application_version = "7.0.4"`.
+- **To upgrade:**
+  1. Back up the database and the files (`sites/` on the shared disk). The upgrade changes the
+     database, and only a backup can undo it.
+  2. Check your own additions: custom modules, forms, and changed files in `sites/default`.
+  3. Set `application_version = "latest"` and `allow_openemr_8_upgrade = true`, and update.
+- **To go back:** restore the database and the files from the backup, then set
+  `application_version = "7.0.4"`.
+
+The old version still answers while the job upgrades the database, so do this when nobody is
+entering data.
+
 ---
 
 ## 4. Configuration Variables
@@ -373,7 +403,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `module_description` / `module_documentation` / `module_dependency` / `module_services` | _(set)_ | Platform catalogue metadata. |
 | `credit_cost` | `300` | Platform credits consumed per deployment. |
 | `require_credit_purchases` | `false` | When `true`, the module fee can be paid only from purchased credits (subscription or top-up), not from free awarded or event credits. |
-| `enable_purge` | `true` | Allow full resource deletion on destroy. |
+| `enable_purge` | `true` | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. |
 | `public_access` | `true` | Make the module visible in the public catalogue. |
 | `require_services_gcp_module` | `true` | Fail at plan time if no `Services_GCP`-managed VPC is detected in the project. |
 | `shared_users` / `technical_support_users` | `[]` | Users granted access / routed support requests, regardless of `public_access`. |
@@ -404,7 +434,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `openemr` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` / `application_description` | _(Foundation defaults)_ | Foundation-mirrored fields. **Not referenced** — use `display_name` / `description` instead. |
-| `application_version` | `7.0.4` | OpenEMR image version tag; increment to roll out a new version. |
+| `application_version` | `latest` | OpenEMR release: `latest` (8.6.0), `7.0.4`, or an exact 8.x release. |
+| `allow_openemr_8_upgrade` | `false` | Allows an update to move a site from OpenEMR 7 to 8. Back up first. |
 | `display_name` | `OpenEMR` | Friendly name shown in the Console and dashboards. |
 | `description` | _(set)_ | Workload description annotation. |
 
@@ -456,7 +487,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 | `termination_grace_period_seconds` | `30` | Seconds Kubernetes waits after SIGTERM before SIGKILL. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Required for NFS connectivity via VPC firewall rules. Do not remove. |
+| `network_tags` | `['nfsserver']` | Required for NFS connectivity via VPC firewall rules. Do not remove. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -492,7 +523,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe_config` / `health_check_config` | _(Foundation defaults)_ | Foundation-mirrored probe objects. **Not referenced** — use `startup_probe` / `liveness_probe` instead. |
-| `startup_probe` | TCP on port 80, 12 failures × 10s | TCP probe; allows up to 120 seconds for startup. Increase `failure_threshold` for first-time deploys with large databases. |
+| `startup_probe` | TCP on port 80, 24 failures × 10s | TCP probe; allows up to 240 seconds for startup. Increase `failure_threshold` for first-time deploys with large databases. |
 | `liveness_probe` | HTTP `GET /interface/login/login.php`, 10 failures × 30s | Login page returns HTTP 200 only when Apache, PHP-FPM, and the database connection are all operational. |
 | `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
@@ -524,7 +555,7 @@ the policy).
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Mount path inside the container. Must match the OpenEMR sites directory path. |
 | `nfs_volume_name` | `nfs-data-volume` | Kubernetes volume name for the NFS mount. |
 | `nfs_instance_name` | `""` | Existing NFS GCE VM to target directly. Leave empty for auto-discovery. |
-| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. |
+| `nfs_instance_base_name` | `app-nfs` | Base name for an inline NFS GCE VM when none exists. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -554,8 +585,8 @@ the policy).
 | `database_type` | `MYSQL_8_0` | Foundation-mirrored DB engine selector. **Not referenced** — `OpenEMR_Common` always sets `MYSQL_8_0`. |
 | `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Foundation-mirrored Cloud SQL instance targeting. **Not referenced.** |
 | `application_database_name` / `application_database_user` | `gkeappdb` / `gkeappuser` | Foundation-mirrored DB name/user. **Not referenced** — use `db_name` / `db_user` instead. |
-| `db_name` | `openemr` | MySQL database name. Immutable after first deploy. |
-| `db_user` | `openemr` | Application user. Immutable after first deploy. |
+| `db_name` | `openemr` | MySQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `openemr` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Foundation-mirrored PostgreSQL extension installer. **Not referenced** — OpenEMR uses MySQL. |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Foundation-mirrored MySQL plugin installer. **Not referenced** by this module. |
@@ -571,9 +602,9 @@ the policy).
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). **Do not disable for HIPAA-regulated deployments.** |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
 | `enable_backup_import` | `false` | Restore from a backup on deploy. |
-| `backup_source` | `gcs` | Import source: `gcs` or `gdrive`. |
-| `backup_file` | `backup.sql` | Foundation-mirrored backup filename. **Not referenced** — use `backup_uri` instead. |
-| `backup_uri` | `""` | GCS URI (`gs://bucket/path`) or Google Drive file ID. When set, injected into `nfs-init` as `BACKUP_FILEID`. |
+| `backup_source` | `gcs` | Leave at `gcs`: on GKE the import reads the backups bucket only, and `gdrive` is refused at plan time. |
+| `backup_file` | `backup.sql` | Name of the file to import, in the backups bucket. An archive made by this module's backup job brings back the database and the files (set `backup_format = "auto"`). Read only when `enable_backup_import = true`. |
+| `backup_uri` | `""` | The files half when you move an OpenEMR from elsewhere into a **new** site: a `gs://` address or Google Drive file ID of a zip file with the **content** of its `sites` folder: the folder `default` must be at the top of the zip, not inside a folder `sites`, or OpenEMR does not start. For a `gs://` address outside this project, give the site's service account the right to read it. The database half is a dump named in `backup_file`, with `enable_backup_import = true`; give both. Leave it empty for a backup made by this module, which holds both. `nfs-init` unpacks it once, into a folder without a site. It never deletes or replaces files: an installed site is skipped, and other files stop the job with a message. |
 | `backup_format` | `sql` | Backup file format: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, or `zip`. |
 
 ### Group 18 — Custom SQL Scripts
@@ -600,7 +631,10 @@ the policy).
 | `enable_iap` | `false` | Require Google sign-in in front of OpenEMR. Recommended for restricting access to clinical staff. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -670,8 +704,8 @@ locate and explore the running resources.
 | `enable_nfs` | `true` | Critical | OpenEMR cannot function without NFS. The `sites/` directory, `sqlconf.php`, and patient documents all live on NFS. Disabling causes immediate startup failure. |
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Critical | Must match the OpenEMR sites directory path. A mismatch means `openemr-install` writes `sqlconf.php` to a location the main pod never checks — the pod waits indefinitely for setup completion. |
 | `database_type` (via OpenEMR_Common) | `MYSQL_8_0` | Critical | OpenEMR requires MySQL; PostgreSQL or `NONE` breaks the installer and all PHP database calls. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all patient data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job and can corrupt the NFS sites directory. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. A `backup_uri` that cannot be read fails the `nfs-init` job. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`) | Critical | Bare integers are bytes and block all pod scheduling. |
 | `backup_schedule` | `0 2 * * *` | Critical | Disabling backups for an EHR containing PHI is a HIPAA compliance violation. |
 | `ephemeral_storage_limit` | `8Gi` | Critical | OpenEMR writes PHP opcache, Apache logs, and temp files to the container layer. GKE Autopilot's default 1 GiB is insufficient — the pod is evicted during startup. |

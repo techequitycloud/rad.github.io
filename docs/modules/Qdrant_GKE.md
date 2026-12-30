@@ -74,11 +74,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -165,10 +165,10 @@ actually requests. Horizontal Pod Autoscaling is configured, though the default
 - **CLI:**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   # Or for StatefulSet:
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload
@@ -238,7 +238,7 @@ Kubernetes Gateway API.
 - **CLI:**
   ```bash
   kubectl get svc -n "$NAMESPACE"
-  kubectl get ingress -n "$NAMESPACE"
+  kubectl get gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -344,7 +344,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `gke_cluster_name` | `""` | Target cluster name. Auto-discovered when empty. |
-| `gke_cluster_selection_mode` | `primary` | Cluster selection strategy: `explicit`, `round-robin`, or `primary`. |
+| `gke_cluster_selection_mode` | `primary` | Cluster selection strategy: `explicit`, `round-robin`, or `primary`. Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
 | `namespace_name` | `""` | Kubernetes namespace. Auto-generated when empty. |
 | `workload_type` | `null` | `Deployment` or `StatefulSet`. Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
 | `service_type` | `ClusterIP` | How the Service is exposed. `ClusterIP` (recommended), `LoadBalancer`, or `NodePort`. |
@@ -410,7 +410,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_nfs` | `false` | Qdrant uses GCS or a PVC for storage — enable NFS only for custom init jobs that need a shared filesystem. |
 | `nfs_mount_path` | `/mnt/nfs` | Mount path inside the container. |
-| `network_tags` | `["nfsserver"]` | GKE node/pod network tags; `nfsserver` is required when NFS is enabled. |
+| `network_tags` | `["nfsserver"]` | GKE node/pod network tags; `nfsserver` is required when NFS is enabled. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 14 — Cloud Storage & Artifact Registry
 
@@ -425,17 +425,17 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the files backup: with no SQL database the CronJob `<service>-files-export` archives a snapshot of the data disk into the backups bucket. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | restore options | Restore a files backup of the data disk into a new site (see [App_GKE](App_GKE.md), Group 17). `backup_uri` is not passed to the foundation. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provision Kubernetes Gateway API with SSL certificates (a Gateway with a static IP is provisioned automatically). |
+| `enable_custom_domain` | `false` | Provision Kubernetes Gateway API with SSL certificates (a Gateway with a static IP is provisioned automatically). |
 | `application_domains` | `[]` | Hostnames to serve. |
-| `reserve_static_ip` | `true` | Reserve a stable external IP. |
+| `reserve_static_ip` | `false` | Reserve a stable external IP. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -444,6 +444,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in via Kubernetes Gateway. Requires `enable_custom_domain`. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 

@@ -82,7 +82,7 @@ If Flarum runs in **a project RAD manages for you**, you have an option beyond s
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$201 a month of keeping it running.** Deploy Flarum, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -138,6 +138,8 @@ set of Google Cloud services:
 - **NFS is enabled by default** (`enable_nfs = true`, mounted at
   `/flarum/app/public/assets`) so user avatars and attachments persist and
   are shared across instances.
+- **Back up the shared folder together with the database.** If the folder is lost, the
+  forum starts again with everything that is in the database, but uploaded files are gone.
 - **`FORUM_URL` is auto-wired on Cloud Run — unlike the GKE variant.**
   `main.tf` computes the deterministic predicted `run.app` service URL and
   passes it into `Flarum_Common` as `service_url`, which sets `FORUM_URL`
@@ -146,26 +148,26 @@ set of Google Cloud services:
   `environment_variables` to match the actual public hostname.
 - **`FLARUM_ADMIN_PASS` is generated automatically** and stored in Secret
   Manager. The admin username and email are **fixed by `Flarum_Common`'s
-  defaults** (`admin` / `admin@techequity.cloud`) — they are not exposed as
+  defaults** (`admin` / `admin@example.com`) — they are not exposed as
   Application Module variables on this variant, so retrieve the generated
   password before first login rather than expecting to configure the
   username/email.
-- **`php_memory_limit`, `upload_max_filesize`, and `post_max_size` have no
-  effect.** These three variables are declared and forwarded to
-  `Flarum_Common`, but `Flarum_Common`'s configuration never references
-  them — they are inert leftovers from the WordPress-derived template this
-  module was cloned from. Changing them changes nothing in the deployed
-  container.
+- `php_memory_limit`, `upload_max_filesize` and `post_max_size` set PHP's limits in the
+  container. The plan refuses an `upload_max_filesize` larger than `post_max_size`. On Cloud Run,
+  Google refuses every request over 32 MiB, whatever these say.
 - **The image is a thin custom build, not a prebuilt image.**
   `container_image_source = "custom"` builds `FROM mondedie/flarum` via
   Cloud Build, re-tagging the base image through the app-specific
   `FLARUM_VERSION` build ARG (because the Foundation's own `APP_VERSION`
   build arg would otherwise win the merge and force a moving tag).
-  `application_version = "latest"` maps to the image's own
-  production-recommended `stable` tag.
+  `application_version = "latest"` maps to the tested release
+  `1.3.0`.
 - **No separate migration job.** The `mondedie/flarum` image's own
   s6-overlay entrypoint runs the Flarum installer on first container start,
   once the `db-init` job has created the database and user.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -209,7 +211,8 @@ on first container boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -230,7 +233,7 @@ Filestore (NFS)** at `/flarum/app/public/assets`, mounted because
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~flarum"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse, CMEK options, and NFS
@@ -241,7 +244,7 @@ discovery behaviour.
 One Flarum-specific secret is generated automatically and stored in Secret
 Manager: `FLARUM_ADMIN_PASS` (the first-run administrator password,
 24 characters). The admin username and email are fixed at `admin` /
-`admin@techequity.cloud` and are not stored as secrets. The database
+`admin@example.com` and are not stored as secrets. The database
 password is managed separately by the foundation.
 
 - **Console:** Security → Secret Manager.
@@ -265,6 +268,7 @@ working Redis endpoint reaches the container either way.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the resolved host in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -317,7 +321,7 @@ to Cloud Monitoring, with optional uptime checks and alert policies.
   Dockerfile is an unmodified thin wrapper over the base image — it neither
   overrides `ENTRYPOINT` nor adds a migrate step.
 - **Admin account.** The installer creates a first-run administrator whose
-  username is `admin` and email is `admin@techequity.cloud` (fixed
+  username is `admin` and email is `admin@example.com` (fixed
   `Flarum_Common` defaults, not exposed as module variables) and whose
   password is the generated `FLARUM_ADMIN_PASS` secret. This is generated
   once and never rotated by the module — changing the secret after install
@@ -387,11 +391,11 @@ behaviour and defaults.
 |---|---|---|
 | `application_name` | `flarum` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Flarum` | Human-readable name shown in the Console. |
-| `description` | `Flarum wiki on Cloud Run` | Service description text. Cosmetic only — despite the wording, Flarum is a forum, not a wiki; this has no functional effect. |
-| `application_version` | `latest` | Maps to the `mondedie/flarum` `stable` tag via the `FLARUM_VERSION` build ARG; any other value is used verbatim. |
-| `php_memory_limit` | `512M` | **Inert** — declared and forwarded to `Flarum_Common`, but never consumed. Has no effect on the deployed container. |
-| `upload_max_filesize` | `64M` | **Inert** — same as above. |
-| `post_max_size` | `64M` | **Inert** — same as above. |
+| `description` | `Flarum wiki on Cloud Run` | Service description text. Cosmetic only — despite the wording, Flarum is a forum, not a wiki; this has no functional effect. Not shown in the form: this setting has no effect; it is not shown anywhere. |
+| `application_version` | `latest` | Flarum release to run, as an exact tag of its image. `latest` means the tested release `1.3.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
+| `php_memory_limit` | `512M` | Most memory one page request of Flarum may use. Must be less than the container's memory (memory_limit). (e.g., '256M', '512M', '1G') |
+| `upload_max_filesize` | `64M` | Largest single picture or file that can be uploaded to Flarum. Must not be larger than post_max_size. On Cloud Run, Google refuses every request over 32 MiB, so a larger value has no effect there. (e.g., '64M', '100M') |
+| `post_max_size` | `64M` | Largest upload request as a whole, with all its files. Must not be smaller than upload_max_filesize. On Cloud Run, Google refuses every request over 32 MiB, so a larger value has no effect there. (e.g., '64M', '100M') |
 
 ### Group 4 — Runtime & Scaling
 
@@ -437,7 +441,7 @@ behaviour and defaults.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -480,8 +484,8 @@ auto-discovery. See [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed by `Flarum_Common`; only matters if explicitly overridden. |
-| `db_name` | `flarum` | Database name. Immutable after first deploy. |
-| `db_user` | `flarum` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `flarum` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `flarum` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off / `90` | DB password rotation. |
 
@@ -562,6 +566,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -575,16 +580,16 @@ the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | Selecting a non-MySQL engine breaks the installer and every query. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `container_image_source` | `custom` | Critical | Switching to `prebuilt` bypasses the `FLARUM_VERSION` build-arg mechanism this module relies on to pin the mondedie base-image tag. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `FORUM_URL` (auto-injected) | Actual public URL | High | If you add a custom domain or load balancer, an unmatched `FORUM_URL` breaks absolute links, asset URLs, and redirects. |
 | `enable_cloudsql_volume` | `false` (TCP) or `true` (socket) — pick one deliberately | High | Left at its default with restrictive `vpc_egress_setting`/firewall changes, direct private-IP TCP to Cloud SQL can be blocked; switching to `true` requires the socket path to actually mount. |
-| `enable_nfs` | `true` | High | Disabling it makes uploaded avatars/attachments ephemeral — lost on container restart or scale-to-zero. |
+| `enable_nfs` | `true` | High | Disabling it makes uploaded avatars/attachments ephemeral — lost on container restart or scale-to-zero. Users, discussions and posts are in the database and stay. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-storage/lock behaviour risks split sessions and NFS/DB lock contention. |
 | `enable_iap` | only when public access not needed | High | IAP blocks all unauthenticated requests, including anonymous forum visitors. |
 | `FLARUM_ADMIN_PASS` (auto-generated) | Retrieve before first login | Medium | Not knowing it locks you out of the first administrator account until reset via the database. |
-| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | N/A | Medium | These variables are inert — changing them does not change PHP behaviour or upload limits in the deployed container. |
+| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | At least the size of your largest file | Low | A larger file is refused. On Cloud Run at most 32 MiB per request. |
 | `gcs_volumes` (empty by default) | Add an entry to actually use a bucket | Medium | The `flarum-assets` and `data` buckets are billed and created but do nothing unless explicitly mounted. |
 | `min_instance_count` | `1` for an always-reachable forum | Medium | Scale-to-zero (`0`, the default) adds cold-start delay on the first request after idle. |
 | `memory_limit` | `2Gi` | Medium | Undersizing PHP-FPM under load risks OOM kills. |

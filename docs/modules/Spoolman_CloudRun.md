@@ -67,7 +67,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Spoolman's data and want to keep it, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Spoolman's data and want to keep it, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -98,7 +98,7 @@ process. The deployment wires together a minimal set of Google Cloud services:
 | Object storage | None | Spoolman keeps all state in Postgres; no GCS bucket is provisioned |
 | Cache | None | Spoolman has no Redis/cache integration |
 | Secrets | Secret Manager | Only the auto-generated database password — Spoolman has no admin/API-key bootstrap secret of its own |
-| Ingress | Cloud Run URL | Default `run.app` URL, public by default (`ingress_settings = "all"`) |
+| Ingress | Cloud Run URL | `run.app` URL, reachable only from the project's own network by default (`ingress_settings = "internal"`) |
 
 **Sensible defaults worth knowing up front:**
 
@@ -115,8 +115,15 @@ process. The deployment wires together a minimal set of Google Cloud services:
 - **No application secrets.** Spoolman ships with **no authentication at all** —
   whoever can reach the URL has full read/write access to the inventory. There
   is no login gate to bootstrap and nothing generated in Secret Manager beyond
-  the database password. If that is not acceptable for your deployment, put the
-  service behind IAP (`enable_iap = true`) or a Cloud Armor IP allowlist.
+  the database password. So the site is **closed to the internet by default**
+  (`ingress_settings = "internal"`).
+- **To use it from the internet**, set `ingress_settings = "all"`,
+  `enable_iap = true` and `iap_authorized_users` in one update: people then sign
+  in with Google first. IAP needs an OAuth consent screen, which a person has to
+  create once per project. Printers and scripts that call the API cannot pass
+  IAP; run them inside the project's network.
+- **A site installed before this default** closes at its next update, unless
+  `ingress_settings` was set. Its data stays.
 - **Scale-to-zero is the default** (`min_instance_count = 0`,
   `cpu_always_allocated` inherits the Foundation's request-based default).
   Spoolman does no background work — no scheduler, no queue, no WebSocket — so
@@ -163,7 +170,8 @@ migrations on every boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -217,8 +225,8 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   automatically on every container start (including the very first boot).
 - **No authentication.** There is no login page, no admin account, and no API
   key gate. Anyone who can reach the service URL can view and modify the entire
-  inventory. Decide your access-control approach (IAP, Cloud Armor allowlist, or
-  accept public read/write) before sharing the URL.
+  inventory. By default only the project's own network can; keep it so, or open it
+  together with IAP.
 - **Health path.** `/api/health` is public and unauthenticated, returning a
   200/OK JSON status once the server (and its DB connection) is up. Both the
   startup and liveness probes target this path.
@@ -298,7 +306,7 @@ none of them by default.
 | Output | Description |
 |---|---|
 | `service_name` | Cloud Run service name. |
-| `service_url` | Default `run.app` URL of the service. |
+| `service_url` | `run.app` URL of the service. From the internet it answers 404 while `ingress_settings` is `internal`. |
 | `service_location` | Region the service runs in. |
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
@@ -322,13 +330,14 @@ none of them by default.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| No authentication (built-in) | Front with IAP or Cloud Armor if needed | Critical | Anyone with the URL can read and modify the entire filament inventory — there is no login gate to disable. |
+| `ingress_settings` | `internal` (default), or `all` together with `enable_iap = true` | Critical | Spoolman has no login. With `all` alone, anyone with the URL can read and modify the entire filament inventory. |
 | `SPOOLMAN_DB_TYPE` (auto-injected `postgres`) | Never unset via `environment_variables` | Critical | Unsetting it silently falls back to a throwaway container-local SQLite file — no error, and all data is lost on every restart. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
 | `container_image_source` | `prebuilt` (do not override to `custom`) | Critical | Setting `"custom"` triggers a Kaniko/Cloud Build attempt against a module with no Dockerfile — the build fails outright. |
 | `enable_cloudsql_volume` | `true` | High | Disabling it removes the Unix socket Spoolman's `SPOOLMAN_DB_HOST` depends on for the documented no-TLS connection path. |
 | `SPOOLMAN_DB_QUERY` | Leave empty unless troubleshooting | Medium | This is an escape hatch for a TCP + `sslmode` fallback — only needed if the socket-based connection path is ever found to be unreliable on a live deployment; not required for normal operation. |
-| `ingress_settings` | `all` (default) | Medium | Restricting to `internal` makes the service unreachable from a browser unless fronted by a load balancer. |
+| `ingress_settings` | `internal` (default) | Medium | A browser outside the VPC cannot open the site. Use `all` only together with `enable_iap = true`. |
+
 | `min_instance_count` | `0` (default) | Low | Spoolman has no background work, so scale-to-zero is safe; raise only to avoid cold-start latency for interactive use. |
 
 ---

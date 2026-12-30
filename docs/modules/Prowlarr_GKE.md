@@ -82,11 +82,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -131,7 +131,7 @@ services:
 | Database | none | Prowlarr manages indexer/app-sync config in an embedded SQLite database (WAL mode) — no Cloud SQL instance is created |
 | Object storage | a block PVC (default), or Cloud Storage | `stateful_pvc_enabled = true` by default — a real block PVC mounted at `/config`; a `storage` GCS bucket exists but is unused as a mount unless the PVC is disabled |
 | Cache & queue | none | Prowlarr has no Redis or queue dependency (`enable_redis` hardcoded `false`) |
-| Secrets | Secret Manager | **None generated** — Prowlarr has no built-in admin account and no encryption key to protect |
+| Secrets | Secret Manager | The first administrator password — Prowlarr has no encryption key to protect |
 | Ingress | Cloud Load Balancing | External LoadBalancer once `service_type = "LoadBalancer"` is set; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -148,18 +148,29 @@ services:
   POSIX file locking, which GCS FUSE does not reliably provide, and this
   catalogue has a documented history of GCS FUSE corrupting other WAL-mode
   SQLite apps (see UptimeKuma). `stateful_pvc_storage_class` defaults to
-  `standard` (HDD `pd-standard`), **not** SSD — Prowlarr's config state is
+  `rad-hdd-rwo` (HDD `pd-standard`), **not** SSD — Prowlarr's config state is
   tiny with no high-IOPS need, so it draws from the much larger
   `DISKS_TOTAL_GB` regional quota instead of the tight `SSD_TOTAL_GB` quota.
+- **Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not
+  used: it belongs to the older in-tree disk driver, and a disk made with it
+  cannot take a snapshot, so the files backup cannot work. `rad-hdd-rwo` is a
+  class the foundation makes: still a hard disk (`pd-standard`), one per
+  cluster, shared by all sites, and it stays when a site is removed. A site made
+  before this change keeps its `standard` disk: the class of a disk cannot be
+  changed, and the module ignores a change of this setting on an existing site.
+  Its backup job fails within about half a minute with a message that names the
+  cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new site,
+  with the data moved by the application's own export and import. (Proven on
+  Radicale; not run on Prowlarr.)
 - **Single instance, non-negotiable.** `min_instance_count = 1` and
   `max_instance_count = 1` — the embedded SQLite database is a single
   writer.
 - **`service_type` needs an explicit override.** The variable's inherited
   Foundation default is `"ClusterIP"`; Prowlarr has a real web UI operators
   need to reach, so set `service_type = "LoadBalancer"` at deploy time.
-- **No default login.** There is no generated secret and no built-in admin
-  account — configure authentication (if wanted) from the web UI's
-  **Settings → General → Security** after first deploy.
+- **Generated administrator password.** The container sets the user name and password at its
+  start, before the site is public. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin`.
 
 ---
 
@@ -192,9 +203,9 @@ and that `PROJECT`, `REGION`, and `NAMESPACE` are set.
 
 ### C. Secret Manager
 
-Prowlarr creates no secrets of its own, but the workload's Secret Manager
-footprint (shared platform secrets, Workload Identity bindings) is still
-worth checking if you add custom `secret_environment_variables`:
+Prowlarr has one secret of its own, the first administrator password (output
+`admin_password_secret`). Secrets you add via `secret_environment_variables`
+also appear here:
 
 - **CLI:**
   ```bash
@@ -226,11 +237,13 @@ worth checking if you add custom `secret_environment_variables`:
 - **No first-deploy database setup.** There is no `db-init` job — Prowlarr
   creates and migrates its own SQLite schema (`prowlarr.db`, WAL mode) at
   `/config` on first boot.
-- **No default admin account.** Authentication is off until you enable it in
-  the web UI (**Settings → General → Security**); there is no "admin/admin"
-  or well-known first-login credential to change.
-- **Health path.** Both the startup and liveness probes target `GET /ping`,
-  which returns `200 {"status":"OK"}` unauthenticated. This is a real fix
+- **First administrator.** Sign in as `admin` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The container switches on Prowlarr's forms login at its start, before the site
+  is public. A site that already has a sign-in is not changed. A site that had
+  none gets this one at its next start.
+- **Health path.** Both the startup and liveness probes check the port (TCP),
+  because `/ping` stops answering 200 once "URL Base" or "Allowed Hosts" is set. This is a real fix
   over this module's original clone source, which pointed both probes at
   `/api/health` (a path that does not exist on Prowlarr).
 - **Inspect job execution** (only relevant if you supply custom
@@ -297,7 +310,7 @@ input is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `prowlarr` | Base name for resources. |
 | `application_display_name` | `Prowlarr` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Passed straight through as the official image's tag — no custom build, so no version-pin build ARG exists. |
+| `application_version` | `latest` | Prowlarr release to run, as an exact tag of its image. `latest` means the tested release `3.2.1.5871-ls174`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -321,14 +334,14 @@ input is inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | **Deliberate default** — gives the embedded WAL-mode SQLite database real POSIX file locking, which GCS FUSE does not reliably provide. |
 | `stateful_pvc_mount_path` | `/config` | Where Prowlarr keeps `prowlarr.db` and all other app state. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, not SSD — Prowlarr's config/SQLite state is small with no high-IOPS need; avoids the tight `SSD_TOTAL_GB` quota in favor of the much larger `DISKS_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard`, not SSD — Prowlarr's config/SQLite state is small with no high-IOPS need; avoids the tight `SSD_TOTAL_GB` quota in favor of the much larger `DISKS_TOTAL_GB` quota. |
 | `stateful_fs_group` | `3000` | Makes the PVC group-writable; Prowlarr runs as UID 1000 / GID 2000. |
 
 ### Group 10 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/ping` | The probes actually applied to the Pod (forwarded through `Prowlarr_Common`). Confirmed live: `200 {"status":"OK"}`, unauthenticated. |
+| `startup_probe` / `liveness_probe` | TCP | TCP on the port. `/ping` is not used: with "URL Base" or "Allowed Hosts" set in Prowlarr it no longer answers 200. |
 | `startup_probe_config` / `health_check_config` | HTTP `/api/health` (stale) | **Inert for Prowlarr** — `App_GKE` always prefers the per-app `startup_probe`/`liveness_probe` above when a module supplies one, so these top-level variables never reach the Pod spec despite their stale-looking default. |
 | `uptime_check_config` | `{ enabled = false, path = "/api/health" }` | **Not inert.** Disabled by default, but if you enable the Cloud Monitoring uptime check, override `path = "/ping"` — this variable is applied as-is, unlike the two above. |
 
@@ -359,6 +372,7 @@ All other inputs follow standard App_GKE behaviour.
 | Output | Description |
 |---|---|
 | `service_name` / `service_url` / `service_external_ip` | Kubernetes Service identity and address. |
+| `admin_password_secret` | Secret Manager secret holding the first password of the user `admin`. |
 | `storage_buckets` | The `storage` bucket (unused as a mount while `stateful_pvc_enabled = true`). |
 | `statefulset_name` | Name of the StatefulSet (the default workload type). |
 | `kubernetes_ready` | Whether the workload reached Ready state. |
@@ -381,10 +395,10 @@ or unsafe default worth knowing before you deploy.
 | `service_type` | `LoadBalancer` | High | The inherited default is `ClusterIP` — Prowlarr's web UI is unreachable from outside the cluster until this is set explicitly. |
 | Deploying on Cloud Run | Don't — use `Prowlarr_GKE` (the only supported variant) | Critical | The image's s6-overlay init process cannot exec inside Cloud Run's gVisor sandbox — confirmed via 3 diagnostic deploys, all failing identically with zero container output. There is no configuration fix; a `Prowlarr_CloudRun` module was built, tested, and removed for exactly this reason. |
 | `stateful_pvc_enabled` | `true` (the default) | High | Disabling it falls back to a GCS FUSE mount at `/config`, which does not reliably support the POSIX file locking Prowlarr's WAL-mode SQLite database needs — this catalogue has a documented history of GCS FUSE corrupting other WAL-mode SQLite apps. |
-| `stateful_pvc_storage_class` | Leave at `standard` (HDD) | Low–Medium | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the far tighter `SSD_TOTAL_GB` quota for no real benefit — Prowlarr's config-file I/O pattern doesn't need SSD IOPS. |
+| `stateful_pvc_storage_class` | Leave at `rad-hdd-rwo` (HDD); do not set `standard` | Low–Medium | Switching to `standard-rwo`/`premium-rwo` (SSD) draws from the far tighter `SSD_TOTAL_GB` quota for no real benefit — Prowlarr's config-file I/O pattern doesn't need SSD IOPS. |
 | `max_instance_count` | Leave at `1` | Critical | The embedded SQLite database is a single writer; raising this risks database corruption. |
 | `uptime_check_config.path` | Override to `/ping` if enabling uptime checks | Medium | The variable's default `path` is a stale `/api/health` left over from this module's clone source — unlike `startup_probe`/`liveness_probe`, this one is *not* overridden elsewhere, so an uptime check enabled with the default path will fail against a path that doesn't exist. |
-| Authentication | Enable it from the web UI's Settings → General → Security after first deploy | High | Prowlarr ships with no built-in admin account and no generated secret — an internet-reachable, unauthenticated instance is exposed by default until you configure it. |
+| First administrator password (`admin`) | Generated (`admin_password_secret`) | Medium | The secret keeps the first password only; it does not follow a password you choose in Prowlarr. |
 
 ---
 

@@ -156,7 +156,7 @@ deliberately small set of Google Cloud services:
   defaults to the public `matrix.org`.
 - **Custom build with a pinned version.** `container_image_source = "custom"` builds
   a thin image over `vectorim/element-web`. `application_version = "latest"` resolves
-  to the pinned known-good tag `v1.11.86` via an app-specific `ELEMENT_VERSION` build
+  to the pinned known-good tag `v1.12.38` via an app-specific `ELEMENT_VERSION` build
   ARG. `App_GKE` sets `imagePullPolicy=Always` for the reused custom tag so rebuilds
   are actually pulled.
 - **Minimum 1 replica is maintained** (GKE does not scale to zero) so the client UI
@@ -194,7 +194,7 @@ See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
 
 The Element image is built by Cloud Build from a thin Dockerfile that layers a
 `config.json`-generating entrypoint on top of `vectorim/element-web`, then pushed to
-Artifact Registry. `application_version = "latest"` builds the pinned `v1.11.86`.
+Artifact Registry. `application_version = "latest"` builds the pinned `v1.12.38`.
 
 - **Console:** Cloud Build → History; Artifact Registry → Repositories.
 - **CLI:**
@@ -215,7 +215,7 @@ be enabled, and a static IP is reserved by default so the address survives redep
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -234,6 +234,9 @@ who can even load the client UI to your Google identities, enable IAP
   ```
 
 See [App_GKE](App_GKE.md) for the IAP + BackendConfig wiring.
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### E. Cloud Logging & Monitoring
 
@@ -301,7 +304,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `element` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Element image tag; `latest` builds the pinned `v1.11.86`. Pin a specific `element-web` tag in production. |
+| `application_version` | `latest` | Element image tag; `latest` builds the pinned `v1.12.38`. Pin a specific `element-web` tag in production. |
 | `homeserver_url` | `""` | Matrix homeserver base URL written into `config.json`. Blank → `matrix.org`. |
 | `homeserver_name` | `""` | Matrix server name (delegation identity) advertised by Element. Blank → `matrix.org`. |
 
@@ -413,9 +416,10 @@ Inherited from [App_GKE](App_GKE.md) and **inert** — `Element_Common` sets
 
 ### Group 17 — Backup & Maintenance
 
-Inherited and **no-ops for Element** (nothing to back up). `backup_schedule`,
-`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`,
-`backup_format`.
+Inherited and **no-ops for Element** (nothing to back up, so no backup job is
+created): `backup_schedule`, `backup_retention_days`, `backup_source`,
+`backup_file`, `backup_format`. `enable_backup_import = true` is refused at plan,
+because there is nothing to restore into.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -429,7 +433,7 @@ Inherited; not used by Element. `enable_custom_sql_scripts`, `custom_sql_scripts
 | `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
 | `application_domains` | `[]` | Hostnames to serve. |
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
-| `static_ip_name` / `network_tags` / `network_name` | _(set)_ | IP name, node tags, VPC network. |
+| `static_ip_name` / `network_tags` / `network_name` | _(set)_ | IP name, node tags, VPC network. Of these, `network_tags` has no effect and is not shown in the form. |
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
@@ -501,7 +505,7 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `homeserver_url` / `homeserver_name` | Your real homeserver, or blank for matrix.org | High | A wrong or unreachable homeserver leaves users unable to log in — the UI loads but authentication fails. |
-| `application_version` | Pin a real `element-web` tag | High | `latest` is not a valid `element-web` tag; the module pins `v1.11.86`, but a hand-set raw `latest` build ARG would fail with `MANIFEST_UNKNOWN`. |
+| `application_version` | Pin a real `element-web` tag | High | `latest` is not a valid `element-web` tag; the module pins `v1.12.38`, but a hand-set raw `latest` build ARG would fail with `MANIFEST_UNKNOWN`. |
 | `container_image_source` | `custom` | High | `prebuilt` with an image lacking the `config.json` entrypoint ships Element pointed at the wrong homeserver. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. Keeping 1 ensures the UI is always reachable. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |

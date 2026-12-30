@@ -40,38 +40,15 @@ stored in Secret Manager by this layer:
 | Secret suffix | Content | Auto-generated? |
 |---|---|---|
 | `-jwt-secret` | 32-char JWT signing secret | Yes — random if `jwt_secret` is empty |
-| `-anon-key` | Public anonymous JWT | No — placeholder; **must be replaced** |
-| `-service-role-key` | Service role JWT | No — placeholder; **must be replaced** |
+| `-anon-key` | Public anonymous JWT | Yes — signed with the secret if the input is empty |
+| `-service-role-key` | Service role JWT | Yes — signed with the secret if the input is empty |
 | `-publishable-key` | Publishable (anon) opaque API key | No — placeholder if empty |
 | `-secret-key` | Server-side opaque API key | No — placeholder if empty |
 | `-key-base` | 64-char `secret_key_base` for Realtime/Supavisor | Yes — random if `secret_key_base` is empty |
 
-The anon key and service role key are placeholders on first deploy. Replace them with
-valid JWTs signed by the `jwt_secret`:
-
-```bash
-# 1. Retrieve the auto-generated JWT signing secret:
-gcloud secrets versions access latest --secret="<prefix>-jwt-secret" --project "$PROJECT"
-
-# 2. Generate JWTs at https://jwt.io or https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys
-#    Anon payload:         { "role": "anon",         "iss": "supabase" }
-#    Service role payload: { "role": "service_role", "iss": "supabase" }
-
-# 3. Upload the anon JWT:
-echo -n "<anon-jwt>" | gcloud secrets versions add "<prefix>-anon-key" \
-  --data-file=- --project "$PROJECT"
-
-# 4. Upload the service role JWT:
-echo -n "<service-role-jwt>" | gcloud secrets versions add "<prefix>-service-role-key" \
-  --data-file=- --project "$PROJECT"
-
-# 5. Restart the Kong pod to pick up the updated secrets:
-kubectl rollout restart deploy/<kong-workload> -n "<namespace>"
-```
-
-The database password is generated and managed separately by the foundation; its
-secret name is reported in the platform deployment outputs (`database_password_secret`).
-See [App_Common](App_Common.md) for the shared secret and Workload Identity model.
+The anon key and the service role key are JWTs signed with `jwt_secret` (`scripts/api_keys.py`). The services and
+Secret Manager get the same values. To use keys of your own, set all three inputs together. Never paste the signing
+secret into a website.
 
 ---
 
@@ -131,11 +108,8 @@ Kong routes requests to microservices by path prefix as defined in `kong.yml`:
 | `/realtime/v1/*` | Realtime (WebSocket) | 4000 |
 | `/storage/v1/*` | Storage API | 5000 |
 
-URL configuration variables (`site_url`, `api_external_url`, `supabase_public_url`,
-`jwt_expiry`, `pgrst_db_schemas`) are injected into the Kong container environment
-so that GoTrue and PostgREST receive the correct external addresses. Update these to
-real public URLs before production use — the localhost defaults prevent OAuth flows
-from functioning outside the cluster.
+`Supabase_GKE` gives the sign-in service and Studio the site's own address, unless `site_url`, `api_external_url` or
+`supabase_public_url` is set. The two other settings, `jwt_expiry` and `pgrst_db_schemas`, are handed on as they are.
 
 ---
 

@@ -87,11 +87,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Woodpecker CI and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Woodpecker CI and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -157,7 +157,7 @@ agent** in one container, backed by Cloud SQL PostgreSQL:
   `docker run woodpeckerci/woodpecker-server:latest` just prints a
   tag-schema notice and exits — a deliberate anti-accidental-major-upgrade
   measure. `application_version = "latest"` resolves internally to a pinned
-  `v3.16.0`.
+  `v3.21.0`.
 - **Both upstream images are genuinely distroless.** Confirmed via `docker
   export`: the entire rootfs is the single binary plus `/etc/passwd,group,
   hosts` — no shell at all. The custom image grafts a static `busybox:musl`
@@ -290,6 +290,16 @@ An `uptime_check_config` is available, disabled by default, targeting
   block (`Woodpecker_GKE/provider-auth.tf`) — `App_GKE`'s own internal
   Kubernetes provider configuration is private to that module and isn't
   inherited by the calling Application module.
+- **One disk per pipeline, one machine per pipeline.** The steps of a pipeline share a
+  10 GB disk that only one machine can use at a time, so the module keeps steps that run together
+  on the same machine (`WOODPECKER_BACKEND_K8S_STORAGE_RWX=false` and
+  `WOODPECKER_BACKEND_K8S_POD_AFFINITY`). On sites deployed before 2026-12-28 every pipeline
+  waited forever at its first step: update such a site and start the pipeline again.
+- **Services and parallel steps need room on one machine.** A step that names no resources
+  reserves 100m CPU and 512 MB and may use more when the machine has it. If a pipeline with
+  services stays at "pending", its machine is full: lower the figures of its steps with
+  `backend_options.kubernetes.resources.requests`, or start it again. Steps that run one after
+  another are not affected. Give a heavy build its own, higher figures.
 - **Pipeline pods run in the agent's own namespace.**
   `WOODPECKER_BACKEND_K8S_NAMESPACE` is set to the pod's actual app-scoped
   namespace, so the RBAC grant is a namespaced `Role`, not a cluster-wide
@@ -343,9 +353,14 @@ group-by-group input reference.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `woodpecker` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Resolves internally to a pinned `v3.16.0` — Woodpecker publishes no `latest` tag. |
+| `application_version` | `latest` | Resolves internally to a pinned `v3.21.0` — Woodpecker publishes no `latest` tag. |
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `display_name` / `description` | (stale, see §7) | Left over from this module's Immich clone source — do not trust the shipped text; the values describe photo/video management, not Woodpecker CI. |
+
+> **Before the update to v3.21.0.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version v3.16.0 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "v3.16.0"` and restore
+> that backup into it. This way back has not been tried.
 
 ### Group 4 — Runtime & Scaling
 
@@ -412,8 +427,8 @@ there is no per-pod filesystem state to persist via a PVC.
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `woodpecker_db` | |
-| `db_user` | `woodpecker_user` | |
+| `db_name` | `woodpecker_db` Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. | |
+| `db_user` | `woodpecker_user` Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. | |
 | `database_type` | fixed `POSTGRES_15` by `Woodpecker_Common` | Inert mirror on this module's own `database_type` variable. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
@@ -428,6 +443,9 @@ there is no per-pod filesystem state to persist via a PVC.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Requires custom domain and both OAuth credentials, validated at plan time. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Redis & Cloud Armor
 

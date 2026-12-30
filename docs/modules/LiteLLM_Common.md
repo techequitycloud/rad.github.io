@@ -72,7 +72,8 @@ connects to Cloud SQL through the Auth Proxy to idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=litellm_db --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -102,7 +103,8 @@ comes up correctly on first boot:
 ## 5. Container image and build
 
 LiteLLM uses `image_source = "custom"` with a Cloud Build Dockerfile. The custom
-image extends the official `ghcr.io/berriai/litellm-database:main-stable` image
+image extends the official `ghcr.io/berriai/litellm-database:<application_version>`
+image (default `main-stable`)
 and embeds an `entrypoint.sh` script that assembles `DATABASE_URL` at container
 startup from the `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD`, and `DB_PORT` environment
 variables injected by the foundation. This is necessary because the Cloud SQL Auth

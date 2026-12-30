@@ -87,11 +87,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -136,9 +137,9 @@ deployment wires together a focused set of Google Cloud services:
 | Workload type | Kubernetes **StatefulSet** | Auto-selected because `stateful_pvc_enabled = true` by default |
 | Config/library persistence | GKE **block Persistent Volume** (`standard-rwo`, SSD-backed) | Mounted at `/config`; holds `app.db`, Calibre's `metadata.db`, config, cache, logs |
 | Object storage | Cloud Storage | A `storage`-suffixed bucket is always provisioned, but is **not mounted** while the StatefulSet PVC is in use (see §2.C) |
-| Secrets | Secret Manager | Auto-generated `CALIBRE_ADMIN_PASSWORD` — provisioned but **not** the credential Calibre-Web actually authenticates with on first login (see §3) |
+| Secrets | Secret Manager | Auto-generated `CALIBRE_ADMIN_PASSWORD`: the first password of `admin` (see §3) |
 | Database | None | `database_type = "NONE"`; no Cloud SQL instance, user, or `db-init` job |
-| Ingress | Kubernetes Gateway API (when custom domain configured) or in-cluster `ClusterIP` | `service_type` defaults to `ClusterIP`, **not** `LoadBalancer` (see §2.E) |
+| Ingress | Plain load balancer, or Kubernetes Gateway API when a custom domain is configured | `service_type` defaults to `LoadBalancer` (see §2.E) |
 
 **Sensible defaults worth knowing up front:**
 
@@ -150,7 +151,7 @@ deployment wires together a focused set of Google Cloud services:
 - **The PVC storage class defaults to SSD (`standard-rwo`).** This draws from the
   regional `SSD_TOTAL_GB` quota, which is small on quota-constrained projects.
   Calibre-Web doesn't need SSD IOPS for its SQLite workload — consider overriding
-  `stateful_pvc_storage_class = "standard"` (HDD `pd-standard`) to preserve SSD
+  `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD `pd-standard`) to preserve SSD
   quota for other apps while keeping the block-device write-locking integrity
   SQLite needs.
 - **Single replica by default.** `min_instance_count = 1`, `max_instance_count = 1`.
@@ -164,16 +165,16 @@ deployment wires together a focused set of Google Cloud services:
 - **No Redis.** `enable_redis` is declared for foundation-variable mirroring but is
   **not forwarded** — `main.tf` hardcodes `enable_redis = false` to the Foundation
   call regardless of the variable's value.
-- **`service_type` defaults to `ClusterIP`, not `LoadBalancer`.** Combined with the
-  default `application_domains = []`, the deployment has **no external access
-  configured out of the box** even though `enable_custom_domain = true` by default
-  — the Gateway is provisioned but has no hostname to route until you supply
-  `application_domains` or switch `service_type` to `LoadBalancer`.
-- **The generated admin password is not the working login.** The upstream
-  LinuxServer image ships a built-in default login (`admin` / `admin123`); the
-  `CALIBRE_ADMIN_PASSWORD` Secret Manager secret is provisioned for a stronger
-  credential but is not wired into the container automatically. Change the
-  password in the Calibre-Web UI on first sign-in.
+- **`service_type` defaults to `LoadBalancer`.** The site has a public address after the first
+  deployment. For an address of your own, set `application_domains`.
+- **`preserve_client_ip` defaults to `true` here** (other modules: `false`). Calibre-Web ties each
+  session to the visitor's address. Behind a plain load balancer without this setting, the address
+  changes from one connection to the next and sign-in does not hold.
+- **The first administrator is `admin`, with a generated password.** The upstream image starts
+  with the publicly known password `admin123`. Before the web server starts, this module replaces
+  it with `CALIBRE_ADMIN_PASSWORD` from Secret Manager, on a new site and on an existing one that
+  still uses the known password. If this step fails, Calibre-Web does not start. A password you
+  set yourself is never changed, so changing the secret later does not change the login.
 - **A Cloud Storage bucket is created but unused by default.** `create_cloud_storage
   = true` always provisions the `storage`-suffixed bucket, but it is only mounted
   at `/config` when `stateful_pvc_enabled = false` (Deployment mode). With the
@@ -205,7 +206,7 @@ so it gets a stable pod identity and an ordered restart sequence
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and workload type selection
@@ -224,7 +225,7 @@ cache, and logs live on a per-pod block PVC mounted at `/config`
 - **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
-  kubectl describe pvc -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pvc -n "$NAMESPACE" -l app=<application-name>
   gcloud compute disks list --project "$PROJECT" --filter="name~<service-name>"
   ```
 
@@ -271,14 +272,14 @@ Secret Store CSI integration and rotation.
 
 ### E. Networking & ingress
 
-`service_type` defaults to **`ClusterIP`** (internal-only), and
-`enable_custom_domain = true` by default provisions a Kubernetes Gateway API
-resource — but with the default empty `application_domains = []` there is no
-hostname for the Gateway to route, so the deployment has **no external access
-configured out of the box**. To expose Calibre-Web externally, either set
-`application_domains` to a real hostname, or switch `service_type` to
-`LoadBalancer` (which additionally picks up the App_GKE default `<reserved-ip>.nip.io`
-hostname when `reserve_static_ip = true`).
+`service_type` defaults to **`LoadBalancer`**, so the site has a public address after the first
+deployment. `enable_custom_domain = true` also provisions a Kubernetes Gateway API resource; it routes
+nothing until you set `application_domains` to a real hostname. Set `service_type = "ClusterIP"` for a
+site that only the cluster can reach.
+
+Keep `preserve_client_ip = true` (the default of this module) while the site is reached through the
+plain load balancer. Switching it on interrupts an existing site for about two minutes, and later
+updates for up to about 15 seconds.
 
 - **Console:** Network services → Load balancing / Gateways; VPC network → IP
   addresses.
@@ -317,15 +318,13 @@ Uptime checks are disabled by default (`uptime_check_config.enabled = false`).
   image into Artifact Registry.
 - **First-boot storage layout.** The LinuxServer image drops privileges to
   `PUID=1000`/`PGID=1000` and keeps all state under `/config`
-  (`app.db`, Calibre's `metadata.db`, config, cache, logs); the ebook library
-  itself lives under `/books` (empty on first run — the in-app setup wizard points
-  Calibre-Web at it). `stateful_fs_group` defaults to `3000` (the CalibreWeb Helm
+  (`app.db`, Calibre's `metadata.db`, config, cache, logs). The books lie in `/config/books`, on the
+  same disk; `/books` is a link to it. A new site starts with an empty library there, so there is no
+  wizard to fill in. `stateful_fs_group` defaults to `3000` (the CalibreWeb Helm
   chart convention) so the PVC is group-writable.
-- **Login credentials.** The upstream image's built-in first-login credentials are
-  `admin` / `admin123`. The Secret-Manager-generated `CALIBRE_ADMIN_PASSWORD` is
-  **not** applied automatically — it exists so a strong password is available in
-  Secret Manager and so a future image/entrypoint can consume it. Change the admin
-  password in the Calibre-Web UI immediately after first sign-in.
+- **Login credentials.** The user is `admin`, the first password is `CALIBRE_ADMIN_PASSWORD` from
+  Secret Manager. A start step of the image sets it before the web server starts; the log then says
+  `Now with the password from Secret Manager`.
 - **Health probes.** Both the startup and liveness probes issue an **HTTP GET `/`**
   (Calibre-Web's login page), which returns `200` with no authentication required —
   so probes pass as soon as the server is serving, independent of any login state.
@@ -374,8 +373,9 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Externally reachable by default. Set `ClusterIP` for internal-only — see §2.E for the ingress gotcha that creates in combination with `application_domains = []`. |
+| `service_type` | `LoadBalancer` | Externally reachable by default. Set `ClusterIP` and `enable_custom_domain = false` for internal-only — see §2.E for the ingress gotcha that creates in combination with `application_domains = []`. |
 | `workload_type` | `null` → `StatefulSet` | Auto-resolved because `stateful_pvc_enabled = true`. |
+| `preserve_client_ip` | `true` | Shows Calibre-Web the visitor's own address; sign-in depends on it behind the plain load balancer. |
 | `session_affinity` | `None` | No sticky routing by default (single replica makes this moot at default scale). |
 
 ### Group 7 — StatefulSet Configuration
@@ -385,7 +385,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Provisions a block PVC per pod — required because gcsfuse would corrupt Calibre-Web's SQLite files. |
 | `stateful_pvc_size` | `20Gi` | Size for `/config` plus the Calibre library. |
 | `stateful_pvc_mount_path` | `/config` | Where Calibre-Web stores its SQLite databases, config, cache, and logs. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Draws the regional `SSD_TOTAL_GB` quota. Calibre-Web's SQLite workload does not need SSD IOPS — consider `standard` (HDD `pd-standard`) to conserve SSD quota. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Draws the regional `SSD_TOTAL_GB` quota. Calibre-Web's SQLite workload does not need SSD IOPS — consider `rad-hdd-rwo` (HDD `pd-standard`) to conserve SSD quota. |
 | `stateful_fs_group` | `3000` | Matches the CalibreWeb Helm chart convention so the PVC is group-writable by `PUID:PGID=1000:1000`. |
 
 ### Group 9 — PodDisruptionBudget
@@ -399,7 +399,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` (from `CalibreWeb_Common`) | HTTP `/` | Login page, `200`, no auth required — passes as soon as the server is serving. |
+| `startup_probe` / `liveness_probe` (from `CalibreWeb_Common`) | HTTP `/` | `/` redirects to the login page, which Kubernetes accepts. The load balancer asks `/login`, because it accepts only a `200`. |
 | `uptime_check_config.enabled` | `false` | Uptime checks are off by default. |
 
 ### Group 13 — Filesystem (NFS)
@@ -407,7 +407,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `false` | NFS is **not** used by Calibre-Web — persistence is via the StatefulSet PVC (or GCS FUSE in Deployment mode) instead. |
-| `network_tags` | `["nfsserver"]` | Defaults to including the `nfsserver` tag even though NFS is disabled by default; harmless but only relevant if you separately enable NFS. |
+| `network_tags` | `["nfsserver"]` | Defaults to including the `nfsserver` tag even though NFS is disabled by default; harmless but only relevant if you separately enable NFS. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 14 — Cloud Storage
 
@@ -433,8 +433,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisions the Gateway API resource, but does nothing externally useful without `application_domains` set (see §2.E). |
-| `application_domains` | `[]` | Empty by default — set this to get a working external hostname while `service_type = ClusterIP`. |
-| `reserve_static_ip` | `true` | Ties into the App_GKE default `<reserved-ip>.nip.io` hostname only when `service_type = LoadBalancer`; behaviour when combined with the default `ClusterIP` is not explicitly documented by the Foundation. {/* TODO: confirm whether reserve_static_ip provisions/attaches an address when service_type stays ClusterIP with enable_custom_domain=true */} |
+| `application_domains` | `[]` | Empty by default. Set it to serve the site under your own hostname. |
+| `reserve_static_ip` | `true` | Keeps the address of the site the same, and gives it the App_GKE default `<reserved-ip>.nip.io` hostname with `service_type = LoadBalancer`. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
@@ -453,7 +453,7 @@ locate and explore the running resources.
 | `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
 | `service_external_ip` | External LoadBalancer IP (when a static IP is reserved and `service_type = LoadBalancer`). |
 | `service_url` | URL to reach Calibre-Web. |
-| `calibreweb_admin_password_secret_id` | Secret Manager secret ID holding the generated `CALIBRE_ADMIN_PASSWORD` (see §3 for why this is not the initial login). |
+| `calibreweb_admin_password_secret_id` | Secret Manager secret ID holding the generated `CALIBRE_ADMIN_PASSWORD` (the first password of `admin`). |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
@@ -482,9 +482,10 @@ locate and explore the running resources.
 |---|---|---|---|
 | `max_instance_count` | `1` | Critical | Each StatefulSet replica gets its own PVC (`volumeClaimTemplates`) — scaling up forks `/config` into independent, unsynchronised copies per pod, not a shared library. |
 | `stateful_pvc_enabled` | `true` (keep) | Critical | Switching to `false`/`Deployment` mode moves `/config` onto GCS FUSE, which can corrupt Calibre-Web's SQLite files (`app.db`, `metadata.db`) under its access patterns. |
-| `service_type` + `application_domains` | Set `application_domains`, or use `LoadBalancer` | High | With the defaults (`ClusterIP` + empty `application_domains`), the deployment has **no external access configured** despite `enable_custom_domain = true`. |
-| `stateful_pvc_storage_class` | `standard` (HDD) for quota-constrained projects | Medium | The default `standard-rwo` (SSD) draws the tight `SSD_TOTAL_GB` quota; a campaign of stateful GKE apps can exhaust it around app #8. Scaling to zero does **not** free the PVC — only deleting it does. |
-| `CALIBRE_ADMIN_PASSWORD` (auto-generated) | Change the login in the UI on first sign-in | High | The generated secret is not applied automatically; the working first-login credential is the upstream default `admin`/`admin123` until changed manually. |
+| `preserve_client_ip` | `true` (keep) | High | With `false` behind the plain load balancer, sign-in does not hold: the next page asks for the password again. |
+| `service_type` + `application_domains` | `LoadBalancer`, or set `application_domains` | High | `ClusterIP` with empty `application_domains` gives the site no address outside the cluster. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) for quota-constrained projects | Medium | The default `standard-rwo` (SSD) draws the tight `SSD_TOTAL_GB` quota; a campaign of stateful GKE apps can exhaust it around app #8. Scaling to zero does **not** free the PVC — only deleting it does. |
+| `CALIBRE_ADMIN_PASSWORD` (auto-generated) | Read it from Secret Manager for the first sign-in | High | It is the password of `admin` until you change it in the UI. Changing the secret later does not change the login. |
 | `enable_resource_quota` | Understand before enabling | Medium | This module's `quota_cpu_*`/`quota_memory_*`/`quota_max_*` variables are declared but **not forwarded** to App_GKE — enabling the quota uses the Foundation's own defaults (4 CPU / 4Gi–8Gi memory / 20 pods), not any value set on this module. |
 | `enable_redis` | Ignore — inert | Low | `main.tf` hardcodes `enable_redis = false` regardless of this variable; Calibre-Web has no Redis dependency. |
 | `create_cloud_storage` | `false` if you don't need the fallback bucket | Low | With the default StatefulSet path the `storage` bucket is provisioned but never mounted — a small, avoidable cost if you don't plan to switch to Deployment mode. |

@@ -91,8 +91,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Jellyfin's own nightly export covers its configuration, not your media files, which live on the NFS share and are not individually destroyed by this path — but copy out anything irreplaceable before deleting all the same.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -137,8 +136,8 @@ deployment wires together a focused set of Google Cloud services:
 | Persistence | Persistent Disk (block PVC) | `/config` on a per-pod PVC — the recommended store for SQLite + transcode cache |
 | Database | Internal SQLite (embedded) | No Cloud SQL — Jellyfin keeps all state in SQLite files under `/config` |
 | Object / file storage | Cloud Storage (GCS FUSE) / Filestore (NFS) | Optional, for large media libraries |
-| Secrets | Secret Manager | Optional auto-generated API key; no mandatory cryptographic secrets |
-| Ingress | Cloud Load Balancing | ClusterIP by default; optional custom domain + managed certificate |
+| Secrets | Secret Manager | Generated password of the first administrator, `admin`; optional API key |
+| Ingress | Cloud Load Balancing | Public by default through a Gateway with HTTPS on `<reserved-ip>.nip.io`; own domain optional |
 
 **Sensible defaults worth knowing up front:**
 
@@ -153,10 +152,12 @@ deployment wires together a focused set of Google Cloud services:
   storage gives the correct filesystem semantics SQLite and the transcode cache
   need — the recommended configuration for a media server.
 - **The container listens on port 8096.** Jellyfin's web/API port is set by
-  Jellyfin_Common. The web UI and first-run setup wizard are served at `/web` (and
+  Jellyfin_Common. The web UI is served at `/web` (and
   `/`); `GET /health` returns `Healthy` (200, unauthenticated).
-- **There are no default credentials.** On first access the setup wizard creates the
-  administrator account and adds media libraries. Nothing is usable until then.
+- **The administrator exists before the site is reachable.** A new site starts with the
+  administrator `admin` and a generated password in Secret Manager (output
+  `admin_password_secret`), so no visitor can claim it. An existing site keeps its
+  accounts and passwords; for it, that secret is not used.
 - **Single replica.** `min_instance_count = 1` / `max_instance_count = 1` — one
   shared SQLite library on one volume. **Do not run multiple replicas**; concurrent
   writers against one SQLite file corrupt the library.
@@ -164,7 +165,7 @@ deployment wires together a focused set of Google Cloud services:
   it to mount a shared Filestore volume for a large media collection that outgrows
   a single PVC.
 - **API-key auth is optional and off by default.** `enable_api_key = false`. Primary
-  authentication is the wizard-created admin account; per-application API keys are
+  authentication is by user account and password; per-application API keys are
   created in-app under **Dashboard → API Keys**.
 
 > **GKE vs Cloud Run — GKE is the production media server.**
@@ -237,32 +238,34 @@ volume.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_GKE](App_GKE.md) for CMEK options and the GCS FUSE CSI driver.
 
-### D. First-run setup & the media library
+### D. First sign-in & the media library
 
-On first access Jellyfin serves an interactive **setup wizard** at `/web` (and `/`)
-that creates the administrator account, sets the preferred language, and lets you
-add media libraries (Movies, TV, Music, Photos). Nothing is authenticated or usable
-until you complete the wizard — there are no default credentials.
+The setup wizard is already complete when Jellyfin opens. Sign in at `/web` (or `/`) as
+`admin` with the password from the secret named in the output `admin_password_secret`, change it, and add
+the media libraries (Movies, TV, Music, Photos) in the **Dashboard**.
 
 Media libraries point at paths inside the container: the block PVC at `/config`, an
 optional NFS mount for large collections, or additional GCS FUSE volumes.
 
-- **Reach the wizard / web UI:**
+- **Reach the web UI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"      # external IP / hostname
+  kubectl get svc,gateway -n "$NAMESPACE"      # external IP / hostname
   kubectl port-forward -n "$NAMESPACE" statefulset/<service-name> 8096:8096
   # then open http://localhost:8096/web
   ```
 
 ### E. Secret Manager & the optional API key
 
-Jellyfin requires **no mandatory cryptographic secrets** — there is no encryption
-key, JWT, or master password to manage. When `enable_api_key = true`, the module
+The module always generates one secret: the password of the first administrator
+(`secret-<prefix>-<app>-admin-password`, output `admin_password_secret`). It is read
+only while the site has no administrator: changing the secret does not change the
+password in Jellyfin, and a password changed in Jellyfin is not written back. There is no
+encryption key or JWT to manage. When `enable_api_key = true`, the module
 generates a 32-character random value and stores it in Secret Manager as
 `secret-<prefix>-<app>-api-key` (surfaced as the `jellyfin_api_key_secret_id`
 output). **Known bug:** the value is delivered via `explicit_secret_values` under
@@ -273,7 +276,7 @@ in the Jellyfin container reads that (or any) environment variable for API-key
 auth, so today `enable_api_key = true` only materialises an unused Kubernetes
 Secret — it does **not** let external callers authenticate. The only way to get a
 usable API key is in-app under **Dashboard → API Keys**; primary auth remains the
-wizard admin account.
+user accounts.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -286,15 +289,14 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### F. Networking & ingress
 
-By default `service_type = ClusterIP`, keeping the media server in-cluster. Set
-`service_type = LoadBalancer` for an external IP, or enable a custom domain with a
-Google-managed certificate via the Kubernetes Gateway API. A static IP can be
-reserved so the address survives redeploys.
+By default a public Gateway with HTTPS on `<reserved-ip>.nip.io` leads to the site
+(`enable_custom_domain = true`); the Service behind it is `ClusterIP`. Set `application_domains`
+for your own domain. To keep the site internal, set `enable_custom_domain = false` and `service_type = "ClusterIP"`.
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -319,17 +321,17 @@ Optional uptime checks and alert policies are available.
 - **No initialization Job.** Jellyfin needs no `db-init` step — it creates and
   migrates its own SQLite databases under `/config` the first time it starts. Leave
   `initialization_jobs` empty unless you have custom data-loading tasks.
-- **First-run wizard creates the admin.** The `/web` setup wizard walks you through
-  creating the administrator account and adding libraries. Until it is completed the
-  server has no users and no content.
+- **First sign-in.** Sign in as `admin` with the generated password, change it, and add
+  the libraries. If the container cannot tell whether there is an administrator, it stops
+  and starts again instead of opening the site.
 - **`/config` is the single source of truth — persist it.** All library state is on
   the block PVC. Deleting the PVC wipes the library, plugins, and users. The
   StatefulSet keeps the PVC bound to the pod identity across restarts.
 - **Custom image is a thin wrapper.** The Dockerfile is
-  `ARG JELLYFIN_VERSION=10.10.3` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, so
+  `ARG JELLYFIN_VERSION=10.10.7` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, so
   the Foundation mirrors it into Artifact Registry (`enable_image_mirroring = true`)
   and sets `imagePullPolicy = Always` for the mirrored image.
-  `application_version = "latest"` resolves to the pinned `10.10.3` via the
+  `application_version = "latest"` resolves to the pinned `10.10.7` via the
   app-specific `JELLYFIN_VERSION` build arg — it is **not** overwritten by the
   Foundation's generic `APP_VERSION` injection.
 - **fsGroup for a group-writable PVC.** Jellyfin runs as UID 1000 / GID 2000;
@@ -372,8 +374,14 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 |---|---|---|
 | `application_name` | `jellyfin` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Jellyfin Media Server` | Human-readable name shown in the platform UI. |
-| `application_version` | `latest` | Jellyfin image tag; `latest` pins to `10.10.3` via the `JELLYFIN_VERSION` build arg. |
+| `application_version` | `latest` | Jellyfin image tag; `latest` pins to `10.10.7` via the `JELLYFIN_VERSION` build arg. |
 | `enable_api_key` | `false` | Generate a random API key in Secret Manager. Recommended when reachable outside the namespace. |
+
+> **Before the update to 10.10.7.** With `application_version = "latest"` a site takes this step at its next
+> update. Make a backup first: the new version changes the site's data, and version 10.10.3 may not be able
+> to read it afterwards. To go back, install a new site with `application_version = "10.10.3"` and restore
+> that backup into it. This way back has not been tried.
+> The update of an old site was tested on Cloud Run, not on GKE.
 
 ### Group 4 — Runtime & Scaling
 
@@ -407,7 +415,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `workload_type` | `null` → `StatefulSet` | Resolves to StatefulSet when `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Session affinity mode for the Service. |
 | `namespace_name` | `""` | Auto-generated from `application_name` + `tenant_id` when empty. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds after SIGTERM before SIGKILL — allows in-flight writes to flush. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -418,11 +426,21 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `stateful_pvc_enabled` | `true` | Enable the PVC template. **Recommended `true` for Jellyfin** — auto-resolves to StatefulSet. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size; size to hold `/config` (SQLite, metadata, transcode cache). |
 | `stateful_pvc_mount_path` | `/config` | Container mount path for the PVC (Jellyfin's config/persistence dir). |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, which keeps the volume off the tight `SSD_TOTAL_GB` quota; use `standard-rwo` (Balanced PD, SSD) or `premium-rwo` for higher IOPS — see the pitfalls table below. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard`, which keeps the volume off the tight `SSD_TOTAL_GB` quota; use `standard-rwo` (Balanced PD, SSD) or `premium-rwo` for higher IOPS — see the pitfalls table below. |
 | `stateful_headless_service` | `null` | Headless Service for stable pod DNS names. |
 | `stateful_pod_management_policy` | `null` → `OrderedReady` | Safe ordered restarts for Jellyfin. |
 | `stateful_update_strategy` | `null` → `RollingUpdate` | Update strategy. |
 | `stateful_fs_group` | `3000` | Pod fsGroup so the PVC is group-writable (Jellyfin UID 1000 / GID 2000). |
+
+**Why `rad-hdd-rwo` and not `standard`.** GKE's own class `standard` is not used: it belongs to the
+older in-tree disk driver, and a disk made with it cannot take a snapshot, so the files backup
+cannot work. `rad-hdd-rwo` is a class the foundation makes: still a hard disk (`pd-standard`), one
+per cluster, shared by all sites, and it stays when a site is removed. A site made before this
+change keeps its `standard` disk: the class of a disk cannot be changed, and the module ignores a
+change of this setting on an existing site. Its backup job fails within about half a minute with a
+message that names the cause and the cure and ends "THIS SITE HAS NO BACKUP". The cure is a new
+site, with the data moved by the application's own export and import. (Proven on Radicale; not run
+on Jellyfin.)
 
 ### Group 8 — Resource Quota
 
@@ -502,7 +520,7 @@ compatibility; leave at defaults.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC) of the `/config` volume. |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore a `/config` snapshot on deploy (`tar` default). |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | restore options | Restore a files backup of the `/config` disk into a new site (see [App_GKE](App_GKE.md), Group 17). `backup_uri` is not passed to the foundation. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -523,6 +541,9 @@ compatibility; leave at defaults.
 | `enable_iap` | `false` | Require Google sign-in in front of Jellyfin. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -571,6 +592,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin`). |
 
 ---
 
@@ -587,7 +609,7 @@ locate and explore the running resources.
 | `stateful_pvc_enabled` | `true` | Critical | Without a persistent PVC, `/config` is ephemeral and the library is lost on every pod restart. |
 | `max_instance_count` | `1` | Critical | Multiple replicas write to one SQLite library and corrupt it. |
 | `workload_type` vs `stateful_pvc_enabled` | Leave `workload_type` unset | Critical | `Deployment` + `stateful_pvc_enabled = true` fails at plan time; leave unset to auto-resolve to StatefulSet. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | On a site in use the restore step finds files on the disk and stops with an error, and the pod does not start. Use it only to restore into a new site. |
 | `stateful_pvc_size` | Size to library | High | An undersized PVC fills up during metadata/transcode caching and stalls the server. |
 | `stateful_fs_group` | `3000` | High | A wrong fsGroup leaves the PVC non-writable by Jellyfin (UID 1000 / GID 2000) — startup fails. |
 | `memory_limit` | `1Gi` (raise for large libraries) | High | Too little memory OOM-kills the pod while scanning or transcoding a large library. |
@@ -597,7 +619,7 @@ locate and explore the running resources.
 | `enable_api_key` | Leave `false`; not currently functional | Medium | The generated secret is delivered as `QDRANT__SERVICE__API_KEY` (a Qdrant_GKE copy-paste leftover) — Jellyfin never reads it, so it only materialises an unused Kubernetes Secret. Create API keys in-app under Dashboard → API Keys instead. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict the single pod during maintenance, interrupting streams. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short to recover an older library snapshot. |
-| `stateful_pvc_storage_class` | `standard` (HDD, the default) | Medium | Jellyfin is a media/SQLite app — SSD-backed `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota, and scale-to-zero does NOT release the PVC. Keep HDD unless you need SSD IOPS. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD, the default) | Medium | Jellyfin is a media/SQLite app — SSD-backed `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota, and scale-to-zero does NOT release the PVC. Keep HDD unless you need SSD IOPS. |
 
 ---
 

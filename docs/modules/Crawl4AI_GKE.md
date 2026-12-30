@@ -63,14 +63,14 @@ If Crawl4AI runs in **a project RAD manages for you**, you have a second option 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$375 a month of keeping it running.** Deploy Crawl4AI, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Crawl4AI and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **There is no backup.** A default site keeps no database, shared folder or bucket of its own, so no backup job is created. Save the results you want to keep where you use them, and note your settings before you delete.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
 GKE Autopilot keeps at least one pod running, so it never scales to zero on its own. The option above only applies to a RAD-managed project; **in your own project, or once the 30-day window has passed, the way to stop paying is to delete the deployment and deploy it again when you need it.**
 
 - **What a redeploy costs.** The module fee again (builds are included): 175 credits (US$17.50) in your own project. Deleting saves money only once Crawl4AI would otherwise sit unused for about 4 days or more in your own project (US$5.49 a day), or about 2 days or more in a RAD-managed one (125 credits a day).
-- **Keep your data first.** Nightly backups are written to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
+- **Keep your data first.** This app has no nightly backup: save the results you want to keep before deleting.
 - **Note your settings.** RAD does not recreate a deleted deployment for you; you enter the settings again when you deploy.
 
 ### Lab sessions and Managed Environments
@@ -89,7 +89,7 @@ wires together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | GKE Autopilot | Python pods, 4 vCPU / 8 GiB by default, horizontally autoscaled |
+| Compute | GKE Autopilot | Python pods, 4 vCPU / 8 GiB by default, one pod by default |
 | Task queue | Embedded Redis (in-pod) | Supervisord starts Redis inside the container; ephemeral per pod |
 | ASGI server | Embedded Gunicorn (in-pod) | Port 11235, managed by supervisord alongside Redis |
 | Object storage | Cloud Storage | Optional buckets for crawl result caching (none by default) |
@@ -127,8 +127,11 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 ### A. GKE Autopilot — the Crawl4AI workload
 
 Crawl4AI pods run on Autopilot, which bills for the CPU/memory the pods
-actually request. Horizontal Pod Autoscaling sizes the deployment between the
-minimum and maximum replica counts. Each pod runs its own supervisord tree:
+actually request. The Horizontal Pod Autoscaler keeps the deployment between the
+minimum and maximum replica counts, which are both 1 by default. The job queue
+(Redis) lives inside each container, so with more than one pod a job started on
+one cannot be found on another; raise `max_instance_count` only if you accept
+that. Each pod runs its own supervisord tree:
 Redis (priority 10) starts first, then Gunicorn (priority 20).
 
 - **Console:** Kubernetes Engine → Workloads → select the Crawl4AI workload to
@@ -206,7 +209,7 @@ IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -242,7 +245,7 @@ are available.
   | `/task/{id}` | GET | Poll status and retrieve results for a task |
   | `/crawl/sync` | POST | Synchronous crawl (blocks until complete) |
   | `/health` | GET | Health check — returns `{"status":"ok"}` when ready |
-  | `/playground` | GET | Interactive browser-based crawl UI |
+  | `/playground` | GET | Interactive browser-based crawl UI. The page opens without a sign-in; the crawls it starts need the API token |
 
 - **Task result lifecycle.** Async crawl results are stored in the embedded
   Redis with a TTL of `redis_task_ttl_seconds` (default 1 hour). After the TTL
@@ -301,10 +304,10 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `workload_type` | `null` | `"Deployment"` (default, stateless) or `"StatefulSet"` for PVC-backed caching. |
 | `container_resources` | `{ cpu_limit="4", memory_limit="8Gi", cpu_request="2", mem_request="4Gi" }` | Container CPU and memory. Minimum 4 GiB memory for stable Chromium operation. |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 so a warm Chromium pool is always available. |
-| `max_instance_count` | `5` | Maximum replicas (autoscaler ceiling). |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: the job queue (Redis) lives inside each container, so with more than one a job started on one cannot be found on another. |
 | `timeout_seconds` | `1800` | Pod termination grace period; set ≥ 1800 to allow long batch crawls to drain. |
 | `termination_grace_period_seconds` | `60` | Seconds Kubernetes waits after SIGTERM before force-killing. |
-| `service_type` | `LoadBalancer` | How the Service is exposed. Use `ClusterIP` for cluster-internal access only. |
+| `service_type` | `LoadBalancer` | How the Service is exposed. Use `ClusterIP` and `enable_custom_domain = false` for cluster-internal access only. |
 | `session_affinity` | `None` | No sticky routing — task IDs are pod-local; use `/crawl/sync` for cross-pod reliability. |
 | `container_image_source` | `prebuilt` | `"prebuilt"` uses `unclecode/crawl4ai` directly; `"custom"` builds via Cloud Build. |
 | `container_image` | `unclecode/crawl4ai` | Image URI when `container_image_source = "prebuilt"`. |
@@ -323,17 +326,19 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `gke_cluster_name` | `""` | Target cluster name. Leave empty to auto-discover. |
-| `gke_cluster_selection_mode` | `primary` | Cluster selection strategy. |
+| `gke_cluster_selection_mode` | `primary` | Cluster selection strategy. Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
 | `namespace_name` | `""` | Kubernetes namespace. Generated from resource prefix when empty. |
-| `enable_multi_cluster_service` | `false` | Enable Multi-Cluster Services ServiceExport. |
+| `enable_multi_cluster_service` | `false` | Enable Multi-Cluster Services ServiceExport. Not shown in the form: this setting has no effect; the app runs in one cluster. |
 | `reserve_static_ip` | `true` | Reserve a static external IP for the load balancer so the address survives redeploys (fleet-wide default per the GKE campaign — an ephemeral IP can otherwise leave `GKE_SERVICE_URL`/self-referencing config pointed at unreachable internal DNS). |
 | `static_ip_name` | `""` | Name of an existing static IP to use. Leave empty to auto-create. |
 
 ### Group 7 — Backup & Maintenance
 
 Not applicable for Crawl4AI — the service is stateless and carries no database.
-`backup_schedule`, `backup_retention_days`, and `enable_backup_import` are
-present for interface compatibility but have no effect.
+`backup_schedule` and `backup_retention_days` are present for interface
+compatibility but have no effect: a site with no database, disk or bucket gets
+no backup job. `enable_backup_import = true` is refused at plan, because there
+is nothing to restore into.
 
 ### Group 8 — Resource Quota
 
@@ -391,7 +396,7 @@ etc.) are present for interface compatibility and have no effect.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. Skipped automatically when `max_instance_count ≤ 1`. |
+| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. Skipped automatically when `max_instance_count ≤ 1`, which is the default. |
 | `pdb_min_available` | `1` | Raise `min_instance_count` above 1 if you need eviction headroom. |
 | `enable_topology_spread` | `false` | Spread pods across zones. |
 | `enable_network_segmentation` | `false` | Apply Kubernetes NetworkPolicies to isolate the namespace. |
@@ -454,11 +459,11 @@ to locate and explore the running resources.
 | `database_type` | `NONE` | Critical | Crawl4AI has no database; changing this causes unnecessary Cloud SQL provisioning and a startup failure. |
 | `min_instance_count` | `1` | High | Scale-to-zero (`0`) causes 30–60 s cold starts (supervisord must boot Redis then Gunicorn); the first request typically times out. |
 | `cpu_limit` (in `container_resources`) | `4` | High | Below 2 vCPU, Chromium JavaScript rendering triggers internal timeouts on complex pages, slowing crawl throughput significantly. |
-| `enable_iap` / `enable_cloud_armor` | enable for production | High | Without IAP or a crawl API token, the LoadBalancer IP is publicly accessible and anyone can submit crawl jobs. |
+| `enable_iap` / `enable_cloud_armor` | enable for production | High | The LoadBalancer IP is publicly accessible. Crawls need the generated API token, but the health check and the playground page are open to everybody. |
 | `LLM_API_KEY` / provider API keys | via `secret_environment_variables` | High | Missing or expired keys cause LLM-based extraction to fail silently (empty `extracted_content`). Inject as secrets, not plain-text env vars. |
 | `redis_task_ttl_seconds` | `3600` | Medium | Too short (< 300 s) causes results to expire before async clients poll; too long causes unbounded Redis memory growth. |
 | `session_affinity` | `None` | Medium | Setting to `ClientIP` pins clients to one pod and breaks load distribution without helping task routing (task IDs are already pod-local). |
-| `application_version` | pinned tag | Medium | Using `"latest"` is non-reproducible; a rebuild may pull a breaking Crawl4AI API change. |
+| `application_version` | pinned tag | Medium | A specific release, 0.9.0 or later. `"latest"` is refused: it could bring a breaking change, and releases before 0.9.0 ignore the access key. |
 | `enable_image_mirroring` | `true` | Low | Crawl4AI images are large; without mirroring, every pod start pulls from Docker Hub and risks rate-limit failures. |
 
 ---

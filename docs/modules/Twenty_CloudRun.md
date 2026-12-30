@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Twenty and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Twenty and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -99,6 +99,8 @@ redeploy cost against its own running cost — about 4 days or more in your own 
 
 Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it,
 so copy the latest backup out before deleting if you want to keep it.
+Uploaded files are in the bucket `gcs-<application_name><prefix>-storage`, which is also deleted
+with the deployment. Copy them out too if you want to keep them.
 
 ### Lab sessions and Managed Environments
 
@@ -126,9 +128,9 @@ focused set of Google Cloud services:
 |---|---|---|
 | Compute | Cloud Run v2 | Node.js service, 2 vCPU / 2 GiB by default, request-based autoscaling |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Twenty does not support MySQL |
-| Object storage | Cloud Storage | Optional; a dedicated bucket when `enable_gcs_storage = true` |
+| Object storage | Cloud Storage | A dedicated bucket, always created and mounted by default for uploaded files |
 | Background jobs | Redis (optional) | bull-mq when enabled; pg-boss (PostgreSQL-backed) by default with no extra infra |
-| Secrets | Secret Manager | Auto-generated app secret (`APP_SECRET` / `ENCRYPTION_KEY`) and database password |
+| Secrets | Secret Manager | Auto-generated app secret (`APP_SECRET` / `ENCRYPTION_KEY`), first administrator password, and database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -140,18 +142,24 @@ focused set of Google Cloud services:
   explicit `redis_host`).
 - **pg-boss is the job queue when Redis is disabled.** It requires no additional
   infrastructure and uses the PostgreSQL database directly.
-- **File attachments default to ephemeral local storage.** Enable `enable_gcs_storage`
-  for persistent object storage using GCS.
-- **Three init jobs run before the server starts.** `db-init` creates the database and
+- **Uploaded files are kept in a Cloud Storage bucket.** The bucket
+  `gcs-<application_name><prefix>-storage` is mounted at
+  `/app/packages/twenty-server/.local-storage` by default, so profile pictures and
+  attachments survive a restart.
+- **Four init jobs run before the server starts.** `db-init` creates the database and
   user; `twenty-migrate` runs TypeORM schema migrations; `twenty-verify` is a guard job
   that fails the apply if the `core` schema has no tables, catching a raced/failed
-  migration loudly instead of shipping a healthy service against an empty database.
+  migration loudly instead of shipping a healthy service against an empty database;
+  `create-admin` creates the first administrator.
   Database migrations are disabled in the main container
   (`DISABLE_DB_MIGRATIONS=true`) to keep cold starts fast after the first boot.
 - **`SERVER_URL` and `FRONT_BASE_URL` must be set manually.** Without them, API links,
   CORS, and email invitations are broken.
 - The **APP_SECRET / ENCRYPTION_KEY** is generated automatically and stored in Secret
   Manager; you never set it in plain text.
+- **Generated administrator password.** The `create-admin` setup job creates the account
+  before the site is created or updated. The `admin_password_secret` output names the Secret
+  Manager secret that holds the password of `admin@example.com`.
 
 ---
 
@@ -182,30 +190,55 @@ environment, and traffic splitting.
 
 Twenty stores all application data (contacts, pipelines, custom objects) in a managed
 Cloud SQL for PostgreSQL 15 instance. The service connects privately through the
-**Cloud SQL Auth Proxy** over a Unix socket (no public IP). On first deploy three
+**Cloud SQL Auth Proxy** over a Unix socket (no public IP). On first deploy four
 initialization Jobs run in sequence: `db-init` creates the database and user,
-`twenty-migrate` runs schema migrations using Twenty's own entrypoint, and
+`twenty-migrate` runs schema migrations using Twenty's own entrypoint,
 `twenty-verify` guards against an empty schema by failing the apply if migrations
-did not actually create any tables.
+did not actually create any tables, and `create-admin` creates the first administrator.
 
 - **Console:** SQL → select the instance for connections, backups, flags, metrics.
 - **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
 [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the
 connection model, backups, and password rotation.
 
-### C. Cloud Storage (optional file storage)
+### C. Cloud Storage (file storage)
 
-When `enable_gcs_storage = true`, a dedicated **Cloud Storage** bucket is provisioned
-and Twenty is configured to use the GCS S3-compatible API (`STORAGE_TYPE=s3`). Without
-it, file attachments are stored in the container's ephemeral filesystem and are lost
-on new revision deployments.
+The **Cloud Storage** bucket `gcs-<application_name><prefix>-storage` is always created. By default
+it is mounted into the container at `/app/packages/twenty-server/.local-storage` with GCS Fuse.
+Twenty keeps `STORAGE_TYPE=local` and writes uploaded files (profile pictures,
+attachments) to that path, so they are stored in the bucket and survive a restart.
+Tested on a real site on 25 December 2026: with the old code an uploaded file was gone
+after a restart (HTTP 404); with the mount it was still there, identical, after a restart
+and after a second apply.
+
+Your own `gcs_volumes` are added to the default mount. The default mount is left out only
+in these cases:
+
+- `enable_gcs_storage = true`. Twenty then uses the GCS S3-compatible API
+  (`STORAGE_TYPE=s3`) on the same bucket. This needs HMAC keys (see the note below).
+- One of your `gcs_volumes` entries has the same `mount_path`.
+- The shared disk: `enable_nfs = true` with `nfs_mount_path` at that path.
+
+In the last two cases uploaded files live on that mount instead. These rules were
+checked in a plan, not on a running site.
+
+With `create_cloud_storage = false` the module creates no bucket but still mounts
+`gcs-<application_name><prefix>-storage`. Create a bucket with that name first, or the
+site does not start (from the code, not tested).
+On Cloud Run the mount needs `execution_environment = "gen2"`, which is the default (from the
+code, not tested).
+
+**Updating an existing deployment:** files uploaded before the update are inside the
+container, not in the bucket. The update replaces the container and those files are lost.
+Nothing copies them. Download them from Twenty before you apply the update.
 
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
@@ -226,19 +259,21 @@ background processing to **bull-mq**. Without Redis, Twenty uses **pg-boss** (a
 PostgreSQL-backed job queue) with no additional infrastructure. When `redis_host` is
 empty and `enable_nfs = true`, the NFS VM IP is used as the Redis host.
 
-When `enable_redis = true`, a dedicated worker Cloud Run service must be deployed via
-`additional_services` to consume the bull-mq queue.
+The background worker runs beside the server in the same container and consumes the bull-mq queue;
+no extra service is needed.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
 ### E. Secret Manager
 
-The Twenty app secret (`APP_SECRET` / `ENCRYPTION_KEY`) and the database password are
+The Twenty app secret (`APP_SECRET` / `ENCRYPTION_KEY`), the first administrator password
+(used only by the `create-admin` job) and the database password are
 stored in Secret Manager and injected into the service at runtime; plaintext never
 appears in configuration.
 
@@ -281,14 +316,13 @@ Monitoring, with optional uptime checks and alert policies.
 
 ## 3. Twenty Application Behaviour
 
-- **First-deploy database setup.** Three initialization Jobs run sequentially before
+- **First-deploy database setup.** Four initialization Jobs run sequentially before
   the service starts:
   1. `db-init` — connects to Cloud SQL via the Auth Proxy Unix socket, creates the
      PostgreSQL database and user, grants privileges, and installs the `uuid-ossp`
      extension. It is idempotent and safe to re-run.
   2. `twenty-migrate` — runs Twenty's own entrypoint (`twenty-entrypoint.sh`) with
-     `DISABLE_DB_MIGRATIONS=false`, executing TypeORM schema migrations and registering
-     background cron jobs. `max_retries = 3` because a fresh tenant's Cloud SQL instance
+     `DISABLE_DB_MIGRATIONS=false`, executing TypeORM schema migrations. `max_retries = 3` because a fresh tenant's Cloud SQL instance
      can still be settling when this job races in.
   3. `twenty-verify` — a guard job (`depends_on_jobs = ["twenty-migrate"]`) that checks
      the `core` schema actually has tables and **fails the apply** if it doesn't. This
@@ -297,18 +331,28 @@ Monitoring, with optional uptime checks and alert policies.
      service pointed at an EMPTY database (every backend query then dies with
      `relation "core.keyValuePair" does not exist"`, and the UI shows "Unable to Reach
      Back-end").
+  4. `create-admin` — runs after `twenty-verify`. If Twenty has no user, it creates
+     `admin@example.com` and a workspace named "Twenty", which you can rename.
+     The workspace is only finished when that owner signs in for the first time and
+     confirms its name. Until then every record call of the API answers 500
+     "No data sources found", so sign in once before you connect anything to the API.
   Inspect them after deploy:
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `create-admin` setup job creates the account before the site is created or updated. A
+  site that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
 - **Migrations disabled on normal boot.** The main container runs with
   `DISABLE_DB_MIGRATIONS=true` so migrations only run via the `twenty-migrate` job.
   This reduces cold-start time from several minutes to seconds on subsequent boots.
 - **Background jobs.** When Redis is disabled (pg-boss mode), background jobs — email
   sending, webhook delivery, data sync — are processed by the main service. When Redis
-  is enabled (bull-mq mode), a separate worker service must be deployed via
-  `additional_services` pointing to the same image with the worker command.
+  The background worker runs beside the server in the same container and is
+  restarted if it stops.
   Inspect jobs:
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -366,9 +410,9 @@ specific to or notable for Twenty are listed; every other input is inherited fro
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `1000m` | CPU per instance. 2 vCPU recommended for production. |
 | `memory_limit` | `2Gi` | Memory per instance. Raise to `4Gi` for large datasets. |
-| `min_instance_count` | `0` | Minimum instances. Keep ≥ 1 to avoid cold-start on webhook/job workloads. |
+| `min_instance_count` | `0` | Minimum instances. With `0`, background jobs wait until somebody uses the site. |
 | `max_instance_count` | `3` | Maximum instances. |
-| `cpu_always_allocated` | `false` | Request-based billing by default: this service runs only Twenty's server (`node dist/main`) — no worker process is deployed and cron registration is disabled, so there's no in-process background work to throttle. Set `true` only if a Twenty worker or other background job is deployed in this container. |
+| `cpu_always_allocated` | `false` | The background worker runs in this container. Set `true` with `min_instance_count = 1` to keep workflows, webhooks and mail sync running between visits. |
 | `container_port` | `3000` | Twenty listens on port 3000. Do not change unless using a custom image. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for Unix socket connections. |
 | `execution_environment` | `gen2` | Gen2 required for VPC networking. |
@@ -401,7 +445,10 @@ specific to or notable for Twenty are listed; every other input is inherited fro
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_KEY`: the credentials of the accounts connected to Twenty (mail and calendar) and other values it keeps encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -429,8 +476,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_gcs_storage` | `false` | Provision a GCS bucket for persistent file storage using the S3-compatible API. |
-| `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Additional buckets / GCS Fuse mounts. |
+| `enable_gcs_storage` | `false` | Switch Twenty to the S3-compatible API (`STORAGE_TYPE=s3`) on the storage bucket. Needs HMAC keys. The default uploads mount is then not added. |
+| `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Additional buckets / GCS Fuse mounts. Your own `gcs_volumes` are added to the default uploads mount. |
 | `enable_nfs` | `false` | NFS (Filestore) volume. Not required for Twenty; enable only when using NFS IP as the Redis host. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
@@ -439,8 +486,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — do not change. Options: `POSTGRES_15`, `POSTGRES_14`, `POSTGRES_13`. |
-| `db_name` | `twenty` | Database name. Immutable after first deploy. |
-| `db_user` | `twenty` | Application user. Immutable after first deploy. |
+| `db_name` | `twenty` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `twenty` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Optional additional env var names under which connection details are injected. |
 
@@ -448,15 +495,15 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init`, `twenty-migrate`, and `twenty-verify` jobs. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init`, `twenty-migrate`, `twenty-verify`, and `create-admin` jobs. Jobs you add run alongside them; a job with the same name replaces the built-in one. |
 | `cron_jobs` | `[]` | Additional recurring Cloud Run jobs triggered by Cloud Scheduler. |
-| `additional_services` | `[]` | Additional Cloud Run services. Required for a dedicated bull-mq worker when `enable_redis = true`. |
+| `additional_services` | `[]` | Additional Cloud Run services. Not needed for background jobs. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `startup_probe_config` | HTTP `/healthz`, 120s delay, 40 failures | Probes `/healthz`; allows up to ~10 minutes for first-boot migrations. |
+| `startup_probe` / `startup_probe_config` | HTTP `/healthz`, 120s delay, 40 failures | Probes `/healthz`; allows up to 12 minutes in total, of which the first 120s are a fixed wait at every start. The migrations run before the start in the `twenty-migrate` job. |
 | `liveness_probe` / `health_check_config` | HTTP `/healthz`, 30s delay | Liveness probe. |
 | `uptime_check_config` | disabled, path `/healthz` | Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -495,6 +542,7 @@ running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
@@ -520,21 +568,20 @@ running resources.
 |---|---|---|---|
 | `SERVER_URL` / `FRONT_BASE_URL` (in `environment_variables`) | public URL of deployment | Critical | API links are broken, CORS errors block all requests, email invitations fail. Set before first use. |
 | `database_type` | `POSTGRES_15` | Critical | Twenty requires PostgreSQL; MySQL or `NONE` breaks schema migrations and startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `true` | Critical | Twenty connects via the Auth Proxy Unix socket; disabling removes the socket and breaks all DB connections. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job; re-enabling on a live deployment overwrites data. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job; re-enabling on a live deployment overwrites data. |
 | `APP_SECRET` / `ENCRYPTION_KEY` (auto-generated) | do not rotate manually | Critical | Rotating the secret invalidates all active JWT sessions, immediately logging out every user. |
 | `enable_redis` | `true` (required in v0.4+) | High | Without Redis, Twenty v0.4+ fails to start; session and cache storage are hardcoded to Redis. |
 | `redis_host` | explicit host or `enable_nfs = true` | High | When `enable_redis = true` and `redis_host` is empty with no NFS VM, the Redis URL is empty and Twenty fails to connect. |
-| `additional_services` (worker) | configured when using Redis | High | When `enable_redis = true`, bull-mq is active but no worker processes the queue; background jobs (email, webhooks) never run. |
-| `enable_gcs_storage` | `true` for production | High | Without GCS storage, file attachments are stored in ephemeral container storage and lost on new revision deployment. |
+| `create_cloud_storage` | `true` | High | With `false` the module creates no bucket but still mounts `gcs-<application_name><prefix>-storage` for uploaded files. Without a bucket of that name the site does not start (from the code, not tested). |
 | `STORAGE_S3_ACCESS_KEY_ID` / `SECRET_ACCESS_KEY` | via `secret_environment_variables` | High | When GCS storage is enabled, HMAC keys are not auto-generated; all file operations fail without them. |
 | `memory_limit` | `2Gi` | High | Below 1 GiB the Node.js process is OOM-killed under load. |
 | `application_version` | pinned version (e.g., `0.50.0`) | High | `latest` resolves to a different image on each Cloud Build run, making rollbacks unpredictable. |
 | `container_port` | `3000` | High | Twenty's server listens on port 3000; any other value causes health checks to fail permanently. |
-| `startup_probe` | HTTP `/healthz`, generous timeout | High | Too short a window causes the service to be killed during first-boot migrations (which take 8–10 minutes on a fresh schema). |
-| `min_instance_count` | `1` | Medium | `0` adds cold-start latency and risks missing incoming webhooks while the instance scales up. |
-| `cpu_always_allocated` | `false` unless a worker is deployed | Medium | Setting `true` with no worker/cron running in this container pays for idle CPU with nothing to throttle; only needed if background work is added to this service. |
+| `startup_probe` | HTTP `/healthz`, generous timeout | High | Too short a window stops the server before it is ready. The migrations run in the `twenty-migrate` job before that. |
+| `min_instance_count` | `1` | High | `0` stops background jobs while nobody uses the site, and adds cold starts. |
+| `cpu_always_allocated` | `true` if you rely on workflows or mail sync | High | With the default `false`, workflows, webhooks and mail sync stop between page visits. |
 | `enable_iap` / `enable_cloud_armor` | enable for non-public deployments | Medium | The CRM interface is otherwise publicly reachable. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Medium | When Memorystore Redis is used, its private IP may require `ALL_TRAFFIC` for routing. |
 | `organization_id` | set explicitly for VPC-SC | Medium | VPC-SC perimeter is not activated without this — `enable_vpc_sc = true` has no effect. |

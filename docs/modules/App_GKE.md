@@ -48,6 +48,61 @@ Before deploying App GKE:
 
 ---
 
+## Finding Your Site's Names
+
+Every site gets its own names, so several can live in one project. The guides of the
+individual apps write them as `<service-name>`, `SERVICE_NAME` and so on. All of them
+are in the deployment's [Outputs](#outputs); from the command line:
+
+```bash
+kubectl get pods -A -l app=APPLICATION_NAME      # its namespace and pods
+kubectl get deploy,sts,svc,cronjob,job -n NAMESPACE
+gcloud secrets list --project=PROJECT_ID --filter="name~APPLICATION_NAME"
+```
+
+| Name | What it is | Example (`vikunja`, tenant `demo`) |
+|---|---|---|
+| Service name | `application_name` + `tenant_id` + a short code (output `service_name`) | `vikunjademo1a2b3c4d` |
+| Namespace | the service name, unless `namespace_name` is set (output `namespace`) | `vikunjademo1a2b3c4d` |
+| Workload | a Deployment or a StatefulSet with the service name. An app that keeps its data on its own disk is a StatefulSet: write `statefulset/` instead of `deploy/` | `statefulset/vikunjademo1a2b3c4d` |
+| Container | `application_name`; next to it `cloud-sql-proxy` when the site reaches its database through the proxy (`enable_cloudsql_volume`) | `vikunja` |
+| Label `app` | `application_name`, **not** the service name | `app=vikunja` |
+| Additional services | service name + `-` + their name; label `component=` their name | `…-redis`, `component=redis` |
+| Jobs and CronJobs | service name + `-` + the job's name (output `initialization_jobs`) | `vikunjademo1a2b3c4d-db-init` |
+| Database and its user | normally the service name (outputs `database_name`, `database_user`, where the app lists them) | `vikunjademo1a2b3c4d` |
+| Database password | a secret (output `database_password_secret`, or the list above) | `secret-cloudsql-…-vikunjademo1a2b3c4d` |
+| Other secrets | `secret-` + output `resource_prefix` + `-` + `application_name` + `-` + the purpose | `secret-demo1a2b3c4d-vikunja-jwt-secret` |
+| Buckets | `gcs-` + service name + `-` + the purpose (output `storage_buckets`) | `gcs-…-data` |
+
+- **Web address.** App GKE makes a Gateway with routes, or without one a Service of type LoadBalancer; never an Ingress: `kubectl get gateway,httproute,svc -n NAMESPACE`.
+- **File server.** By default a virtual machine: `gcloud compute instances list --filter="name~nfs"`. `gcloud filestore instances list` shows something only when Filestore was chosen.
+- **Redis.** By default it runs on that same machine, is reachable only inside the network, and asks for a password; `gcloud redis instances list` is then empty. To see whether it answers (`NOAUTH` or `PONG` both mean yes; the address is `REDIS_HOST` in the pod):
+
+  ```bash
+  kubectl run redis-check --rm -i --restart=Never --image=redis:8 -n NAMESPACE -- redis-cli -h REDIS_HOST ping
+  ```
+
+- **Running SQL.** The database has only a private address, so `gcloud sql connect` cannot reach it. Use **Cloud SQL → your instance → Cloud SQL Studio** in the console, or a temporary pod. Studio needs the role Cloud SQL Studio User (`roles/cloudsql.studioUser`) or equal rights; on MySQL `root` cannot sign in there, so use the site's own user. The pod, for PostgreSQL:
+
+  ```bash
+  gcloud sql instances describe INSTANCE_NAME --format="value(ipAddresses[0].ipAddress)"   # DB_ADDRESS
+  kubectl run sql --rm -it --restart=Never --image=postgres:17 -n NAMESPACE -- bash
+  # in the pod; it asks for the password from the secret above:
+  psql "host=DB_ADDRESS user=DATABASE_USER dbname=DATABASE_NAME sslmode=require"
+  ```
+
+  For MySQL:
+
+  ```bash
+  kubectl run sql --rm -it --restart=Never --image=mysql:8.4 -n NAMESPACE -- bash
+  # in the pod:
+  mysql -h DB_ADDRESS -u DATABASE_USER -p DATABASE_NAME
+  ```
+
+  Everything shown in such a session is also written to the pod's log. Look before you change: this is the live database.
+
+---
+
 ## Group 0 — Module Metadata & Platform Wiring
 
 These variables are consumed by the deployment platform rather than by the Terraform resources themselves. `explicit_secret_values` and `scripts_dir` are populated by an Application (wrapper) module — such as `Ghost_GKE` — that calls `App_GKE` as a child module; they should be left at their empty defaults when deploying `App_GKE` standalone.
@@ -60,13 +115,13 @@ These variables are consumed by the deployment platform rather than by the Terra
 | `module_services` | `list(string)` | `["GKE Autopilot", …]` | GCP services enabled or consumed by this module. Used for documentation and platform service visibility. Metadata only. |
 | `credit_cost` | `number` | `0` | Platform credits consumed when this module is deployed. Used by the platform billing system. Metadata only. |
 | `require_credit_purchases` | `bool` | `false` | When `true`, the module fee can be paid only from purchased credits (subscription or top-up), not from free awarded or event credits. |
-| `enable_purge` | `bool` | `true` | Permits full deletion of all module-managed resources on destroy. Set `false` to retain resources after the module is removed, protecting against accidental data loss. Metadata only. |
+| `enable_purge` | `bool` | `true` | Has no effect. Destroying a deployment always deletes its resources, including the database and files. Take a backup first. Set `false` to retain resources after the module is removed, protecting against accidental data loss. Metadata only. |
 | `public_access` | `bool` | `true` | Controls whether this module is publicly listed in the platform catalogue. Metadata only. |
-| `require_services_gcp_module` | `bool` | `true` | When `true`, the deployment fails at plan time with a clear error if no `Services_GCP`-managed VPC network is detected in the project. Set `false` to allow a standalone deployment with inline prerequisite resources. |
+| `require_services_gcp_module` | `bool` | `true` | When `true`, the deployment fails at plan time with a clear error if no `Services_GCP`-managed VPC network is detected in the project. `false` allows a standalone deployment with inline prerequisite resources. It works only where this foundation is deployed directly: of the application modules only `DataAnalyst_CloudRun` passes it on, all others need `Services GCP`. |
 | `shared_users` | `list(string)` | `[]` | Users who can view and deploy this module regardless of the `public_access` setting. |
 | `technical_support_users` | `list(string)` | `[]` | Users responsible for providing technical support for this module. The deployment portal routes support requests to these addresses. Metadata only. |
-| `resource_creator_identity` | `string` | `"rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com"` | Service account used by Terraform to create and manage resources. Override with a project-specific service account for production deployments. |
-| `impersonation_service_account` | `string` | `""` | Service account to impersonate when shell scripts (discovery, image mirroring, NFS setup) call GCP APIs. Required for cross-project deployments; leave empty to use the runner's own credentials. |
+| `resource_creator_identity` | `string` | `"rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com"` | Service account used by Terraform to create and manage resources. Override with a project-specific service account for production deployments. Only the `App_GKE` foundation signs in as this account. The application's own resources and lookups use the account that runs the deployment, so that account needs the same rights in the project; naming another account here does not replace them. |
+| `impersonation_service_account` | `string` | `""` | Service account to impersonate when shell scripts (discovery, image mirroring, NFS setup) call GCP APIs. Leave empty to use the account that runs the deployment. That account needs rights in the project in either case. |
 | `job_execution_wait_timeout` | `number` | `900` | Maximum seconds a deployment waits for the database setup (`db-create`) job to complete before aborting, so a stuck job fails the apply quickly instead of hanging until the build's outer timeout. |
 | `explicit_secret_values` | `map(string)` | `{}` | Raw secret values provided directly by a wrapper module. Keys must match entries in `secret_environment_variables`. When provided, the plan-time Secret Manager data source lookup is skipped for these keys, allowing the first apply to succeed before the secrets exist. |
 | `scripts_dir` | `string` | `""` | Directory containing initialisation and utility scripts. Defaults to the module's built-in scripts directory when left blank. Override when a wrapper module supplies custom scripts. |
@@ -114,7 +169,7 @@ These variables define the deployment environment suffix and shared notification
 ### Exploring in GCP — Group 2
 
 **Google Cloud Console:**
-- **Kubernetes namespace:** Navigate to **Kubernetes Engine → Workloads** and filter by namespace to confirm the namespace name matches `APPLICATION_NAME-TENANT_ID`.
+- **Kubernetes namespace:** Navigate to **Kubernetes Engine → Workloads** and filter by namespace to find the namespace (by default it has the same name as the service, output `namespace`).
 - **Labels:** Navigate to any resource (e.g. **Cloud Storage → Buckets → *your bucket*** → **Configuration**) to verify labels.
 - **Monitoring notification channels:** Navigate to **Monitoring → Alerting → Notification channels** to confirm support user email addresses are registered.
 
@@ -139,7 +194,7 @@ These variables define the identity of the application being deployed. They cont
 | `application_name` | `string` | `"gkeapp"` | Internal identifier for the application. Used as the base name for the Kubernetes Deployment, namespace, Artifact Registry repository, and Secret Manager secrets. Must start with a lowercase letter, 1–20 characters. **Never change after initial deployment.** |
 | `application_display_name` | `string` | `"App_GKE Application"` | Human-readable name shown in the platform UI and monitoring dashboards. Can be updated freely at any time without affecting resource names. |
 | `application_description` | `string` | `"App_GKE Custom Application…"` | Brief description of the application's purpose. Populated into Kubernetes deployment annotations and platform documentation. |
-| `application_version` | `string` | `"1.0.0"` | Version tag applied to the container image and used for deployment tracking. Incrementing this value triggers a new image build and rollout when `container_image_source` is `custom`. |
+| `application_version` | `string` | `"1.0.0"` | Version tag applied to the container image and used for deployment tracking. Incrementing this value triggers a new image build and rollout when `container_image_source` is `custom`. For images that are built or mirrored, the pods name the image by its digest (`…@sha256:…`), not by this tag, so a restart after a rejected or failed update starts the version that was running before. With `enable_cicd_trigger = true` the pipeline sets the image and the tag is used. If the image is no longer in Artifact Registry, the plan stops with a message; choose another version to build it again. |
 
 ### Exploring in GCP — Group 3
 
@@ -184,7 +239,7 @@ These variables control how the application container is sourced, built, deploye
 | `max_instance_count` | `number` | `3` | Maximum number of pod replicas allowed to run concurrently (HPA `maxReplicas`). Acts as a cost ceiling. Ensure `max × connections_per_pod` does not exceed Cloud SQL `max_connections`. |
 | `container_port` | `number` | `8080` | TCP port the application listens on inside the container. The Kubernetes Service routes all traffic to this port. Must exactly match the port your application server binds to. |
 | `container_protocol` | `string` | `"http1"` | HTTP protocol version for the Kubernetes Service backend. `http1` is standard HTTP/1.1; `h2c` is HTTP/2 cleartext (required for gRPC). When `h2c` is set, the Service port advertises `appProtocol: kubernetes.io/h2c`. |
-| `container_resources` | `object` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | CPU and memory resource requests and limits for the container. GKE Autopilot bills by requested resources — set accurate requests. Accepts Kubernetes quantity notation (`1000m`, `512Mi`, `1Gi`). Optional fields: `cpu_request`, `mem_request`, `ephemeral_storage_limit`, `ephemeral_storage_request`. |
+| `container_resources` | `object` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | CPU and memory resource requests and limits for the container. GKE Autopilot bills by requested resources — set accurate requests. Accepts Kubernetes quantity notation (`1000m`, `512Mi`, `1Gi`). Optional fields: `cpu_request`, `mem_request`, `ephemeral_storage_limit`, `ephemeral_storage_request`. A changed size is applied at the next update and restarts the app. Autopilot may round it up. |
 | `timeout_seconds` | `number` | `300` | Maximum duration in seconds the load balancer waits for a backend pod response before returning a 504 timeout. Valid range: 0–3600. |
 | `enable_vertical_pod_autoscaling` | `bool` | `false` | Enables Vertical Pod Autoscaling (VPA), which automatically adjusts CPU and memory requests based on observed usage. Recommended for GKE Autopilot where accurate requests reduce cost. Do not combine with HPA on the same CPU/memory metric. |
 | `enable_cloudsql_volume` | `bool` | `true` | Injects a Cloud SQL Auth Proxy sidecar container into the GKE pod, exposing the database on `127.0.0.1` via a Unix socket. The secure recommended path for Cloud SQL connectivity. |
@@ -230,6 +285,20 @@ gcloud artifacts docker images list \
 
 ## Group 5 — Environment Variables & Secrets
 
+**Which secrets the running application gets.** The containers of the application get the application's own secrets and its
+database password. They do not get the root password of the database server, and not the secrets that only a setup job needs
+(for example the first administrator's password): those go to the jobs that create the database, back it up, restore it and
+rotate passwords. An application that needs such a secret while it runs must name it among its own secrets.
+
+Before this change every GKE deployment with a database had the root password of the shared database server in its container,
+as a variable and as a file. If you think one of your GKE applications was broken into before you updated it, change the root
+password of the database server (Cloud SQL console, user `postgres` or `root`) and store the new value as a new version of the
+secret `secret-<instance>-root-password`. There is no automatic rotation of the root password.
+
+The jobs of the app run as an account of their own (`jobs-sa-<tenant>`, Kubernetes account `<prefix>-jobs`), and only that account
+may read the root password in Secret Manager. Update the apps before `Services_GCP`: see
+[Services_GCP](Services_GCP.md), "Upgrading: jobs have an account of their own".
+
 These variables control how configuration and sensitive credentials are delivered to running pods.
 
 | Variable | Type | Default | Description |
@@ -238,6 +307,8 @@ These variables control how configuration and sensitive credentials are delivere
 | `secret_environment_variables` | `map(string)` | `{}` | Secret Manager secret references injected as environment variables into the pod via Kubernetes `valueFrom`. Map key is the environment variable name; map value is the Secret Manager secret name. The plaintext value is never stored in configuration or state. |
 | `secret_rotation_period` | `string` | `"2592000s"` | How frequently Secret Manager publishes a rotation notification via Pub/Sub. Specified in seconds with an `s` suffix (e.g. `"2592000s"` for 30 days). Does not automatically rotate the secret — a rotation handler must be implemented separately. |
 | `secret_propagation_delay` | `number` | `30` | Seconds to wait after a secret is created or updated before proceeding. Allows Secret Manager global replication to complete before pods attempt to read the secret value. Increase if deployments fail with secret-not-found errors. |
+
+> **Which visitor is it?** Behind Google's front ends every request reaches the app from a Google address; the visitor's own address stands in `X-Forwarded-For`. An app that counts wrong passwords per address must know this, or one person locks the sign-in for everybody. Write one of these placeholders into the setting that the app has for it: `$(VISITOR_PROXIES)` (the addresses whose headers count, as a list with commas), `$(VISITOR_HOPS)` (how many entries at the end of the header Google wrote: 2 with the Gateway, 0 without), or `$(VISITOR_HOPS_PLUS_ONE)` for an image with a web server of its own in front. The module fills them in and includes the load balancer's own address. Never let an app trust every proxy (`*`, `true`): a visitor could then make an address up.
 
 ### Exploring in GCP — Group 5
 
@@ -278,18 +349,19 @@ These variables control how the application is exposed within the Kubernetes clu
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `gke_cluster_name` | `string` | `""` | Name of the GKE cluster to deploy into. Leave empty to auto-discover a Services GCP-managed cluster using `gke_cluster_selection_mode`. |
-| `gke_cluster_selection_mode` | `string` | `"primary"` | Strategy for selecting the target GKE cluster when `gke_cluster_name` is not set. `primary` targets the first discovered Services GCP-managed cluster; `round-robin` distributes across multiple clusters; `explicit` requires `gke_cluster_name` to be set. |
+| `gke_cluster_selection_mode` | `string` | `"primary"` | Strategy for selecting the target GKE cluster when `gke_cluster_name` is not set. `primary` targets the first discovered Services GCP-managed cluster; `round-robin` distributes across multiple clusters; `explicit` requires `gke_cluster_name` to be set. Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
 | `namespace_name` | `string` | `""` | Kubernetes namespace in which to deploy the application resources. Leave empty to auto-generate from `application_name` and `tenant_id`. |
 | `workload_type` | `string` | `null` | Kubernetes workload controller. `Deployment` for stateless applications; `StatefulSet` for applications requiring stable network identities or persistent per-pod storage. Defaults to `Deployment` when null. Setting `stateful_pvc_enabled = true` automatically resolves to `StatefulSet`. |
 | `service_type` | `string` | `"LoadBalancer"` | Kubernetes Service type. `LoadBalancer` provisions a GCP load balancer with an external IP; `ClusterIP` for internal-only access; `NodePort` exposes on a static port across all nodes. While a Gateway is in use (custom domain, CDN or Cloud Armor), `LoadBalancer` is created as `ClusterIP` so the Gateway — with any IAP or Cloud Armor on it — is the only public entry. |
 | `service_port` | `number` | `80` | Port exposed on the Kubernetes Service (the port clients connect to). Set to match the application's native port when clients must connect on that specific port. |
 | `extra_service_ports` | `list(object)` | `[]` | Additional ports to expose on the Kubernetes Service, for a workload that speaks more than one protocol on the same pod (for example ClickHouse, which serves HTTP on `8123` while its native protocol is on `9000`). Each entry defines `name`, `port`, optional `target_port` (defaults to `port`), and optional `protocol` (defaults to `TCP`). Names must be unique — Kubernetes requires a distinct name for every port in a multi-port Service, and this is enforced at plan time. Purely additive: the empty default renders exactly the same Service as before. |
 | `session_affinity` | `string` | `"ClientIP"` | Session affinity mode for the Kubernetes Service. `ClientIP` routes all requests from the same client IP to the same pod (useful for stateful applications). `None` distributes requests across all pods. |
+| `preserve_client_ip` | `bool` | `false` | Shows the application the visitor's own address when it is reached through a plain `LoadBalancer`. With `false` it sees the address of a cluster machine, so all visitors share a few addresses and one person's wrong passwords can block sign-in for everybody. Switching it on interrupted a test site for 132 seconds, once; after that an update that moves the pod to another machine interrupted it for 11 to 16 seconds. While a Gateway is in use (custom domain, CDN or Cloud Armor) the application has the visitor's address without this setting. |
 | `enable_network_segmentation` | `bool` | `false` | Creates Kubernetes NetworkPolicy resources to restrict pod-to-pod ingress and egress. Limits blast radius for compromised workloads. Requires GKE cluster to have network policy enforcement enabled. Enable only after mapping all inter-namespace traffic flows. |
 | `configure_service_mesh` | `bool` | `false` | Enables Istio service mesh injection for the application namespace by adding the `istio-injection: enabled` label. Requires Cloud Service Mesh or Anthos Service Mesh to be installed on the cluster. |
 | `enable_multi_cluster_service` | `bool` | `false` | Intended to enable GKE Multi-Cluster Services (MCS) for cross-cluster service discovery within a GKE Fleet. Note: the ServiceExport resource is not currently created by this module — this variable has no effect on deployment in the current version. |
-| `termination_grace_period_seconds` | `number` | `60` | Seconds Kubernetes waits after sending SIGTERM before forcibly terminating the container with SIGKILL. Increase for applications that need time to finish in-flight requests or flush data. Valid range: 0–3600. |
-| `prereq_gke_subnet_cidr` | `string` | `"10.201.0.0/24"` | CIDR range for the inline GKE subnet created when a Services GCP VPC exists but no GKE cluster is present. Must not overlap with other subnets. Each App GKE deployment in the same VPC must use a distinct CIDR. **Never change after the inline GKE cluster is created.** |
+| `termination_grace_period_seconds` | `number` | `60` | Seconds Kubernetes waits after sending SIGTERM before forcibly terminating the container with SIGKILL. Increase for applications that need time to finish in-flight requests or flush data. Valid range: 0–3600. An app behind the Gateway whose new pod starts before the old one stops (`RollingUpdate`) gets two more times, so that a restart does not interrupt it: the new pod must be up for 120 seconds, until the load balancer has accepted it, before the old one stops, and the old pod then keeps answering for 30 seconds. An update takes that much longer. The 30 seconds need the `sleep` command in the image. They are added to this value. |
+| `prereq_gke_subnet_cidr` | `string` | `"10.201.0.0/24"` | CIDR range for the inline GKE subnet created when a Services GCP VPC exists but no GKE cluster is present. Must not overlap with other subnets. For more than one GKE application in a network, first create the shared cluster with Services_GCP: most applications cannot set this range, so a second own cluster would fail on it. **Never change after the inline GKE cluster is created.** |
 | `prereq_subnet_cidr_override` | `string` | `""` | Override for the inline VPC primary subnet CIDR. When empty, a unique `/24` is derived per deployment. Pin to the previously-applied value on existing deployments to avoid subnet replacement. |
 | `prereq_gke_pod_cidr_override` | `string` | `""` | Override for the inline GKE cluster's pod secondary range CIDR. Pin to the previously-applied value on existing deployments to avoid GKE cluster replacement. |
 | `prereq_gke_service_cidr_override` | `string` | `""` | Override for the inline GKE cluster's service secondary range CIDR. Pin to the previously-applied value on existing deployments to avoid GKE cluster replacement. |
@@ -343,7 +415,7 @@ These variables configure persistent storage for StatefulSet workloads. Each pod
 | `stateful_pvc_enabled` | `bool` | `null` | Enables PersistentVolumeClaim templates in the StatefulSet spec so each pod replica receives its own isolated PVC. Setting this to `true` automatically resolves `workload_type` to `StatefulSet`. Setting `workload_type = "Deployment"` alongside this fails at plan time. |
 | `stateful_pvc_size` | `string` | `null` | Storage size for each PVC provisioned by the StatefulSet. Each pod receives a PVC of this size. Example: `"20Gi"`. |
 | `stateful_pvc_mount_path` | `string` | `null` | Filesystem path inside each pod container where the per-pod PVC is mounted. The application reads and writes persistent data to this path. Example: `"/var/lib/data"`. |
-| `stateful_pvc_storage_class` | `string` | `null` | Kubernetes StorageClass for StatefulSet PVCs. Leave null to use the cluster's default StorageClass. For GKE Autopilot, `standard-rwo` (Balanced PD, ReadWriteOnce) is the default. |
+| `stateful_pvc_storage_class` | `string` | `null` | Kubernetes StorageClass for StatefulSet PVCs. Leave null to use the cluster's default StorageClass. For GKE Autopilot, `standard-rwo` (Balanced PD, ReadWriteOnce) is the default. Fixed when the site is made: a later change is ignored for an existing site. Do not use `standard` (no snapshot, so no backup); for a hard disk use `rad-hdd-rwo`, which the module makes. |
 | `stateful_headless_service` | `bool` | `null` | Creates a headless Kubernetes Service (`clusterIP: None`) alongside the StatefulSet, giving each pod a stable DNS entry (e.g. `pod-0.service.namespace.svc.cluster.local`). Required for leader-follower or peer-discovery applications. |
 | `stateful_pod_management_policy` | `string` | `null` | Controls pod creation and deletion order. `OrderedReady` starts/stops pods sequentially (required for leader-follower). `Parallel` starts all pods simultaneously for faster scaling. Defaults to `OrderedReady`. |
 | `stateful_update_strategy` | `string` | `null` | Update strategy for the StatefulSet. `RollingUpdate` replaces pods one at a time when the template changes. `OnDelete` updates pods only when they are manually deleted. Defaults to `RollingUpdate`. |
@@ -359,7 +431,7 @@ These variables configure persistent storage for StatefulSet workloads. Each pod
 **kubectl:**
 ```bash
 # View the StatefulSet configuration
-kubectl describe statefulset APPLICATION_NAME -n NAMESPACE
+kubectl describe statefulset SERVICE_NAME -n NAMESPACE
 
 # List PersistentVolumeClaims created by the StatefulSet
 kubectl get pvc -n NAMESPACE
@@ -368,11 +440,11 @@ kubectl get pvc -n NAMESPACE
 kubectl describe pvc PVC_NAME -n NAMESPACE
 
 # Verify headless Service exists (clusterIP should be None)
-kubectl get service APPLICATION_NAME-headless -n NAMESPACE \
+kubectl get service SERVICE_NAME-headless -n NAMESPACE \
   -o jsonpath='{.spec.clusterIP}'
 
 # Check pod ordinal DNS resolution (from within the cluster)
-# nslookup pod-0.APPLICATION_NAME-headless.NAMESPACE.svc.cluster.local
+# nslookup pod-0.SERVICE_NAME-headless.NAMESPACE.svc.cluster.local
 ```
 
 ---
@@ -456,7 +528,7 @@ These variables configure Kubernetes health probes, Cloud Monitoring uptime chec
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `startup_probe_config` | `object` | `{ enabled = true, path = "/healthz" }` | Kubernetes startup probe — Kubernetes will not route requests to the pod until this probe succeeds. Sub-fields: `enabled`, `type` (`HTTP` / `TCP`), `path`, `initial_delay_seconds` (default: 10), `timeout_seconds` (default: 5), `period_seconds` (default: 10), `failure_threshold` (default: 3). For slow-starting applications, increase `failure_threshold` or `period_seconds`. |
-| `health_check_config` | `object` | `{ enabled = true, path = "/healthz" }` | Kubernetes liveness **and** readiness probes — a single configuration renders both, on Deployment **and** StatefulSet workloads. (StatefulSets originally rendered no readinessProbe and so hit the Gateway `GET /` fallback described below; `statefulset.tf` now emits an identical readinessProbe on both of its container specs, so that fallback no longer applies. Note this does not retroactively change an already-created Backend Service's health check.) The liveness probe periodically checks whether the running container is healthy; if it fails `failure_threshold` consecutive times, Kubernetes restarts the container. The readiness probe additionally determines whether the pod receives traffic, and GKE's Gateway API (Container-Native Load Balancing) derives its GCP-level Backend Service health check from it — with no readiness probe, the Gateway silently falls back to an unconfigurable `GET /` expecting `200`, which permanently marks the backend `UNHEALTHY` for any application whose root path is not a `200`. Sub-fields mirror `startup_probe_config` (`initial_delay_seconds` default: 15, `timeout_seconds` default: 5, `period_seconds` default: 30, `failure_threshold` default: 3). The health endpoint must respond quickly and not perform expensive operations. |
+| `health_check_config` | `object` | `{ enabled = true, path = "/healthz" }` | Kubernetes liveness **and** readiness probes — a single configuration renders both, on Deployment **and** StatefulSet workloads. The liveness probe periodically checks whether the running container is healthy; if it fails `failure_threshold` consecutive times, Kubernetes restarts the container. The readiness probe additionally determines whether the pod receives traffic. The load balancer has its own check. It asks the same path and accepts only a `200`, not a redirect; an application module whose path redirects sets `load_balancer_check` in its `application_config` entry to another path, or to `TCP`. Kubernetes asks the container over plain HTTP, so an application that is told to force HTTPS answers with a redirect to a port where nothing listens, and is restarted again and again; for such an application the module sets `container_check_as_https = true` in the same entry, and the check then carries `X-Forwarded-Proto: https`, as every visitor's request does. Sub-fields mirror `startup_probe_config` (`initial_delay_seconds` default: 15, `timeout_seconds` default: 5, `period_seconds` default: 30, `failure_threshold` default: 3). The health endpoint must respond quickly and not perform expensive operations. |
 | `uptime_check_config` | `object` | `{ enabled = false, path = "/" }` | Google Cloud Monitoring uptime check that sends HTTP requests to the application from multiple global locations. Triggers an alert to `support_users` if the endpoint becomes unreachable. Disabled by default — set `enabled = true` to provision the check. Sub-fields: `enabled`, `path`, `check_interval` (default: `"60s"`), `timeout` (default: `"10s"`). Only active when the application endpoint has a stable, resolvable host. For a `LoadBalancer` service with a reserved static IP (the default — see `reserve_static_ip`), the check probes a **default `<reserved-ip>.nip.io` hostname** automatically; set `application_domains` to probe your own domain instead. A plain ephemeral-IP `LoadBalancer` (i.e. `reserve_static_ip = false` with no `application_domains`) has no stable host, so the check is skipped. |
 | `alert_policies` | `list(object)` | `[]` | Cloud Monitoring alert policies that trigger notifications to `support_users` when Kubernetes metrics exceed defined thresholds. Each policy requires: `name`, `metric_type`, `comparison` (`COMPARISON_GT` / `COMPARISON_LT`), `threshold_value`, `duration_seconds`, `aggregation_period` (default: `"60s"`). Common GKE metric types: `kubernetes.io/container/cpu/usage_time`, `kubernetes.io/container/memory/used_bytes`. |
 
@@ -495,7 +567,7 @@ These variables define initialization jobs, recurring scheduled tasks, and suppl
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `initialization_jobs` | `list(object)` | `[{ name = "db-init", … }]` | Kubernetes Jobs executed once during or after deployment to initialise the application. Common uses: database schema migrations, seed data loading, NFS directory setup. Key sub-fields: `name`, `description`, `image`, `command`, `args`, `script_path`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `needs_db`, `needs_secrets`. On GKE, `execute_on_apply` controls only whether Terraform **waits** for the job to complete before continuing — the Kubernetes Job is created and scheduled either way, so a job whose correctness depends on the main workload having finished booting can still race it. |
+| `initialization_jobs` | `list(object)` | `[{ name = "db-init", … }]` | Kubernetes Jobs executed during or after deployment to initialise the application. Common uses: database schema migrations, seed data loading, NFS directory setup. Key sub-fields: `name`, `description`, `image`, `command`, `args`, `script_path`, `env_vars`, `secret_env_vars`, `cpu_limit`, `memory_limit`, `timeout_seconds`, `max_retries`, `task_count`, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `needs_db`, `needs_secrets`. On GKE, `execute_on_apply` controls only whether Terraform **waits** for the job to complete before continuing — the Kubernetes Job is created and scheduled either way, so a job whose correctness depends on the main workload having finished booting can still race it. A job runs again when its settings or its script change, also when a script given with a full path lies in another folder. A job without its own `image` uses the application's image and also runs again when that image changes, so it must be safe to repeat. |
 | `cron_jobs` | `list(object)` | `[]` | Recurring scheduled tasks deployed as Kubernetes CronJobs. Each entry defines: `name`, `schedule` (cron expression in UTC), `image`, `command`, `args`, `env_vars`, `cpu_limit`, `memory_limit`, `restart_policy`, `concurrency_policy`, `failed_jobs_history_limit`, `successful_jobs_history_limit`, `starting_deadline_seconds`, `suspend`, `mount_nfs`, `mount_gcs_volumes`, `script_path`. |
 | `additional_services` | `list(object)` | `[]` | Supplementary Kubernetes Deployments deployed alongside the main application in the same namespace. Use for sidecar-style patterns: dedicated workers, proxy services, background queue consumers. Each creates its own Deployment, Service, and optional HPA. Key sub-fields: `name`, `image`, `port`, `command`, `args`, `env_vars`, `secret_env_vars` (maps an environment variable name to a key in the materialised app Secret, so a sidecar can read the same secrets as the main container), `cpu_limit`, `memory_limit`, `ephemeral_storage_limit`, `ephemeral_storage_request`, `min_instance_count`, `max_instance_count`, `ingress`, `service_port`, `loadbalancer_ip` (pins a `LoadBalancer` additional service to a reserved static external IP, giving a stable plan-time-known URL), `extra_ports` (further Service ports for a container listening on more than one port under a single Service name), `output_env_var_name` (auto-injects the service URL into the main app as an environment variable), `volume_mounts`, `persistent_volume` (a dedicated block-storage PVC — `size`, `mount_path`, `storage_class`, default `standard-rwo` — for a stateful sidecar; `ReadWriteOnce`, so the service must stay at a single replica, and the PVC is **not** deleted with the Deployment), `wait_for_rollout` (default `true`; set `false` only when the service cannot become healthy until a later step runs, which would otherwise deadlock the apply — it converts an apply-time failure into a silent one), `startup_probe`, `liveness_probe`. |
 
@@ -517,9 +589,8 @@ kubectl logs -n NAMESPACE job/JOB_NAME
 # List all CronJobs and their schedules
 kubectl get cronjobs -n NAMESPACE
 
-# View the last few runs of a CronJob
+# View the last few runs of the CronJobs (a run is a Job named after its CronJob)
 kubectl get jobs -n NAMESPACE \
-  --selector=app=CRONJOB_NAME \
   --sort-by=.metadata.creationTimestamp
 
 # Check pod logs for a CronJob execution
@@ -591,11 +662,11 @@ These variables configure Cloud Filestore (NFS) shared storage mounted into the 
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `enable_nfs` | `bool` | `true` | When `true`, an NFS volume is mounted into the GKE pod at `nfs_mount_path`. The module auto-discovers an existing Filestore instance or NFS GCE VM in the project, or provisions an inline NFS GCE VM when none is found. Essential for applications that handle shared file uploads or data that must persist beyond pod restarts. |
+| `enable_nfs` | `bool` | `true` | When `true`, an NFS volume is mounted into the GKE pod at `nfs_mount_path`. The module auto-discovers an existing Filestore instance or NFS GCE VM in the project. It provisions an inline NFS GCE VM only when no `Services GCP` network exists at all; with a `Services GCP` network but neither its NFS VM (`create_network_filesystem`) nor a Filestore (`create_filestore_nfs`), the plan fails with "This application needs a network file system, but none exists in this project. Update Services_GCP with create_network_filesystem = true, then deploy again." Essential for applications that handle shared file uploads or data that must persist beyond pod restarts. |
 | `nfs_mount_path` | `string` | `"/mnt/nfs"` | Filesystem path inside the container where the NFS volume is mounted. Only used when `enable_nfs` is `true`. Files written outside this path in the container filesystem are ephemeral and lost on pod restart. |
 | `nfs_volume_name` | `string` | `"nfs-data-volume"` | Kubernetes volume name for the NFS mount. Change only when mounting a second NFS share with a distinct volume name. |
 | `nfs_instance_name` | `string` | `""` | Name of an existing NFS GCE VM to connect to directly. Leave empty to auto-discover a Services GCP-managed instance or to provision an inline NFS VM. |
-| `nfs_instance_base_name` | `string` | `"app-nfs"` | Base name for the inline NFS GCE VM created when no existing NFS server is found. The deployment ID is appended automatically for uniqueness. |
+| `nfs_instance_base_name` | `string` | `"app-nfs"` | Base name for the inline NFS GCE VM created when no existing NFS server is found. The deployment ID is appended automatically for uniqueness. Not shown in the form: this setting has no effect; the file server is found or created by the platform. |
 
 ### Exploring in GCP — Group 13
 
@@ -639,6 +710,24 @@ These variables configure Google Cloud Storage (GCS) buckets and GCS Fuse mounts
 | `max_images_to_retain` | `number` | `7` | Maximum number of recent container images to keep in Artifact Registry. Acts as a retention guard. Set to `0` to disable. |
 | `delete_untagged_images` | `bool` | `true` | Automatically deletes untagged container images (dangling layers) from the Artifact Registry repository. Only affects images scoped to this deployment's application name. |
 | `image_retention_days` | `number` | `30` | Number of days after which container images are eligible for deletion. Images within `max_images_to_retain` are always preserved. Set to `0` to disable age-based deletion. |
+
+**What a bucket keeps after a change or a deletion.** Every bucket of an application keeps the old version of a replaced or
+deleted file for 30 days, and Cloud Storage keeps deleted objects, and a deleted bucket, for 7 more days (soft delete). The
+backups bucket has soft delete only, because the backup job removes old backups itself. This costs storage for what was replaced
+or deleted during that time; an app that rewrites large files often pays more. To read an old version:
+`gcloud storage ls --all-versions gs://BUCKET/PATH`, then `gcloud storage cp "gs://BUCKET/PATH#GENERATION" .`. To bring back a
+deleted bucket within the week, with its files:
+
+```bash
+gcloud storage ls --soft-deleted --buckets          # the names
+curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  "https://storage.googleapis.com/storage/v1/b?project=PROJECT_ID&softDeleted=true&fields=items(name,generation)"
+gcloud storage restore "gs://BUCKET#GENERATION"     # the bucket, empty at first
+gcloud storage restore "gs://BUCKET/**"             # its files
+```
+
+Destroying the deployment still deletes its buckets; this week is the only way back. The files of a deleted deployment are billed for these 7 more days. A new deployment under the same name
+makes new, empty buckets; bring the old ones back before that, or copy the files out of them first.
 
 ### Exploring in GCP — Group 14
 
@@ -687,6 +776,21 @@ These variables configure Redis connectivity for the application by injecting co
 | `redis_port` | `string` | `"6379"` | TCP port of the Redis server injected as `REDIS_PORT`. Standard Redis port is `6379`. |
 | `redis_auth` | `string` | `""` | Authentication password for the Redis server. Stored in Secret Manager and injected securely — never stored in plaintext. Leave empty if the Redis instance does not require authentication. For Memorystore with AUTH enabled, set this to the instance's auth string. |
 
+**The tenant's shared Redis and its password.** When `redis_host` and `redis_auth` are both empty, the application uses the Redis on the tenant's file server. `Services_GCP` keeps one password for that Redis in Secret Manager (`redis-on-nfs-auth-<tenant prefix>`). When that secret exists, the deployment gets:
+
+| Name | Kind | Value |
+|---|---|---|
+| `REDIS_URL` | secret reference | `redis://default:<password>@<host>:<port>/<own database>`, kept in the deployment's own secret `secret-<service>-redis-url` |
+| `RAD_REDIS_PASSWORD` | secret reference | the password by itself (the tenant's secret) |
+| `RAD_REDIS_USERNAME` | plain | `default` |
+| `RAD_REDIS_AUTH_REQUIRED` | plain | `true` once the server asks for the password, else `false` |
+
+The password is not in the deployment's Terraform state, not in a plan and not in the settings of a revision or pod: a local command reads the tenant's secret and writes the deployment's address secret. The user name `default` is always sent, because a Redis without a password accepts `default` with any password, and refuses a password that comes without a name. So the same deployment works before and after the server starts to ask for the password.
+
+**When the deployment is removed, its own Redis databases are emptied.** The destroy does this last, after the application is gone, and only for the block of ten databases that belongs to this deployment (and to each of its Cloud Deploy stages). Two deployments can get the same block, so the destroy first makes sure that nobody else uses it: no other Cloud Run service or GKE workload of the project, and no open connection. If somebody does, or if this cannot be told, the keys stay and the destroy log says why. It never empties database 0 to 9, a Redis given with `redis_host`, or anything during an update, and it never stops a destroy.
+
+What the password does **not** give: the deployments of one tenant share it, so it is no wall between them; the connection is not encrypted; and the password is not rotated. If the tenant's secret is changed by hand, an apply does not renew a deployment's address secret: remove `secret-<service>-redis-url` (or taint `null_resource.redis_url_version`) and apply again.
+
 ### Exploring in GCP — Group 15
 
 **Google Cloud Console:**
@@ -712,7 +816,7 @@ gcloud redis instances describe INSTANCE_NAME \
 
 ## Group 16 — Database Configuration
 
-> **Choosing the database backend.** First decide *whether* you need one: `database_type = "NONE"` skips all DB provisioning (and the dependent features — backup import, custom SQL, auto-rotation, the Cloud SQL volume — each rejected at plan time if left on with `NONE`). If you need one, pick the engine your app requires (`POSTGRES`/`MYSQL`, or a pinned variant like `POSTGRES_15`/`MYSQL_8_0`). **Pin the version for production** — `database_type` is effectively immutable: changing it after first deploy replaces the Cloud SQL instance and destroys its data. With a `Services_GCP` foundation the module creates only a database + user in the shared instance (no per-deploy instance cost); standalone, it provisions a dedicated instance. The app reaches the DB over the Cloud SQL Auth Proxy (`enable_cloudsql_volume`) — keep it on for socket connections. Engine-family toggles (`enable_postgres_extensions`, `enable_mysql_plugins`) must match the engine (enforced).
+> **Choosing the database backend.** First decide *whether* you need one: `database_type = "NONE"` skips all DB provisioning (and the dependent features — custom SQL, auto-rotation, the Cloud SQL volume — each rejected at plan time if left on with `NONE`; backup and restore then work on the site's files, see Group 17). If you need one, pick the engine your app requires (`POSTGRES`/`MYSQL`, or a pinned variant like `POSTGRES_15`/`MYSQL_8_0`). **Pin the version for production** — `database_type` is effectively immutable: changing it after first deploy replaces the Cloud SQL instance and destroys its data. With a `Services_GCP` foundation the module creates only a database + user in the shared instance (no per-deploy instance cost); standalone, it provisions a dedicated instance. The app reaches the DB over the Cloud SQL Auth Proxy (`enable_cloudsql_volume`) — keep it on for socket connections. Engine-family toggles (`enable_postgres_extensions`, `enable_mysql_plugins`) must match the engine (enforced).
 
 These variables configure the Cloud SQL database backend. The module supports PostgreSQL, MySQL, and SQL Server, and can provision a new instance, connect to an existing one, or skip database provisioning entirely.
 
@@ -774,12 +878,230 @@ These variables configure automated database backup scheduling and one-time back
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `backup_schedule` | `string` | `"0 2 * * *"` | Cron expression defining when the automated database backup Kubernetes Job runs. Uses standard Unix cron format in UTC. Example: `"0 2 * * *"` for daily at 02:00 UTC. Only applies when `database_type` is not `NONE`. |
+| `backup_schedule` | `string` | `"0 2 * * *"` | Cron expression defining when the automated backup runs. Uses standard Unix cron format in UTC. Example: `"0 2 * * *"` for daily at 02:00 UTC. With a database it is the job `SERVICE-db-export`; a site without one (`database_type = "NONE"`) gets `SERVICE-files-export` for its files (see below). |
 | `backup_retention_days` | `number` | `7` | Number of days to retain backup files in the GCS backup bucket before automatic deletion. Use 7 for dev, 30–90 for production depending on compliance requirements. |
-| `enable_backup_import` | `bool` | `false` | Triggers a one-time database import Kubernetes Job during deployment, restoring the backup file specified by `backup_file`. **Set back to `false` immediately after a successful restore** — leaving it `true` will overwrite the live database with the stale backup on every subsequent deployment. |
-| `backup_source` | `string` | `"gcs"` | Source from which the backup file is retrieved. `gcs` imports from the module's provisioned GCS backup bucket; `gdrive` imports from Google Drive. |
+| `backup_include_buckets` | `bool` | `true` | Also backs up the files the application keeps in its Cloud Storage buckets: one copy in `files/` of the backups bucket, kept up to date by every backup and copied back by a restore into an empty bucket. About doubles the storage cost of those files. |
+| `enable_backup_import` | `bool` | `false` | Restores the backup named in `backup_file` once, during deployment: after the database is created, and before the setup jobs and the app start. An archive made by this module's own backup job also brings back the files on the NFS share (`enable_nfs`); without a share the job log warns that they were not restored. **PostgreSQL:** a backup is restored only into an empty database; if tables already exist, the job stops without changing anything and says so. The backups bucket is created by the module, so restore in two steps: deploy under a new `application_name` with `deploy_application = false`, copy the backup into the new backups bucket, then set `enable_backup_import = true`, `deploy_application = true` and, for an archive this module's backup job made, `backup_format = "auto"`. **MySQL:** a `mysqldump` file replaces the tables it contains, so the current data in them is lost. Server settings and the old database user's name (`DEFINER`) in the file are skipped. A dump with triggers or stored functions also needs the Cloud SQL flag `log_bin_trust_function_creators`. A restored site keeps the passwords of the site the backup came from. **Set back to `false` after a successful restore.** |
+| `backup_source` | `string` | `"gcs"` | Leave at `gcs`: on GKE the import reads the backups bucket only. `gdrive` is refused at plan time. |
 | `backup_file` | `string` | `"backup.sql"` | Filename of the backup to import. Must exist in the configured source before deployment. Example: `"backup-2024-01-15.sql.gz"`. |
-| `backup_format` | `string` | `"sql"` | Backup file format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. Use `auto` to detect from file extension. |
+| `backup_format` | `string` | `"sql"` | Backup file format. Options: `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. Use `auto` to detect from file extension. With `sql`, a file from the bucket whose name ends in `.tar.gz`, `.tgz`, `.tar` or `.zip` is still read as the archive it is. Up to release 13.16 that is not so: the restore of a backup of this module then stops with a database error unless you set `auto`, which is right in every version. |
+
+**Files in buckets are part of the backup (`backup_include_buckets`, on by default).** After the database backup the job copies
+the files the application keeps in its buckets into the folder `files/<bucket>/` of the backups bucket, from bucket to bucket.
+It is one copy that is kept up to date, not one per backup: a file changed in the application is changed there at the next
+backup, and a file deleted in the application stays there. The job says `files copied: x of y` for each bucket. If the copy does
+not finish, the database backup is still complete and the next backup goes on with the copy.
+
+- **Cost:** the files are stored twice. Set `backup_include_buckets = false` if the buckets are large and you keep them safe in another way.
+- **Secrets:** whatever an application keeps in its bucket is then in the backups bucket too, for example Dify's signing key (`privkeys/`). Give access to the backups bucket as carefully as to the application's own.
+- **Restore into a new site:** copy the folder `files/` into the new site's backups bucket together with the backup file
+  (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`). The restore copies the files back only into a bucket
+  that is empty, and says so if it is not; restore before the application is deployed (`deploy_application = false`), as for the database.
+- The copy is as old as the last backup that finished it, not as old as the backup file you restore.
+
+**The password of the database is not in the backup.** Many applications write it into a settings file on the shared disk or on
+their own disk. Such a file goes into the archive with `NOT-IN-THE-BACKUP` in the place of the password; the application's own
+file is not changed, and the job log names each file. A restore into a new site needs nothing more: that site has a password of
+its own, which the application takes over at its start. In a restore onto a site that is already
+running (MySQL only; PostgreSQL needs an empty database), the restore job puts the site's own password into these files and names each.
+It leaves a file as it is, and says so, when the file names another database user (a backup of another site) or when the
+password holds a special character. **Then restart the site once**
+(`kubectl rollout restart deployment,statefulset -n <namespace>`): until then it answers
+with database errors. If you ever copy a settings file out of an archive by hand, put the current
+password in; it is in Secret Manager. The job knows a settings file by its ending (such as `.php`, `.ini`, `.env`, `.json`), or, where it has
+none, by its name (`config`, `settings`, `env` and the like) or by a folder above it called `config`, `conf` or `etc`. Not covered: a
+settings file with any other name, files over 1 MB, a password the application stores encrypted or in its database, and files in
+buckets. Backups made before this change still hold the password of their time; for FreeScout that is every backup made before
+its file `config/config` was included.
+
+**SQLite files beside the SQL database.** An application with a SQL database can keep a SQLite file on the shared disk as
+well (Open WebUI's vector index). It is read while the application writes, so the copy in `nfs_files/` may not open. The
+archive therefore also holds `sqlite_copies/`: a copy that SQLite made and checked, which the restore puts in place of the
+file. If no sound copy can be made, or the files are larger than 512 MB in all, the log says so with a WARNING and the
+backup of the database is made as always.
+
+**A site without a SQL database (`database_type = "NONE"`) has a backup of its files.** An application that keeps everything
+in files has the CronJob `SERVICE-files-export` in place of `SERVICE-db-export`, on the same schedule. What it does depends on
+where the application keeps its files:
+
+- **A disk of its own** (a StatefulSet with `stateful_pvc_enabled`, the usual case). That disk is mounted by the application's
+  pod and by nothing else, so the backup does not read it. The scheduled pod asks the cluster for a **snapshot** of the disk
+  (one moment, taken while the application runs), makes a temporary disk from the snapshot, starts the job
+  `SERVICE-files-archive` with that disk mounted read-only, and afterwards removes the job, the temporary disk and the
+  snapshot again, also when a step failed. Before it starts it removes what an earlier run that was broken off may have
+  left. Nothing touches the running application. Measured on a 20 GiB disk with little on it: 2 to 3.5 minutes in all
+  (snapshot 40 to 75 seconds, temporary disk and archive about 1 minute).
+  - The archive `backups/backup-<time>.tar.gz` holds every file of the disk as it was at that moment (`nfs_files/`), and for
+    every SQLite database a copy that was opened and checked (`sqlite_copies/`). A copy that is not sound fails the backup.
+  - With more than one replica each pod has a disk of its own; the backup is of the first pod's disk (`data-SERVICE-0`).
+  - Cost: the snapshot and the temporary disk exist for the minutes of a run. A run that cannot remove them fails and says
+    so; the next run removes them first.
+  - The scheduled pod has an account of its own in the cluster. It may create a snapshot, a claim and a job in the site's
+    namespace and read and delete only the three it makes (they have fixed names). The snapshot class `rad-files-backup`
+    is one for the whole cluster; the first site that needs it makes it, and it stays when a site is removed.
+  - The disk must be of the CSI disk driver: the classes `standard-rwo` (the default), `premium-rwo` and
+    `rad-hdd-rwo`. `rad-hdd-rwo` is a hard-disk class (`pd-standard`) that the module makes itself, once
+    per cluster, for the applications that want a hard disk; it stays when a site is removed. GKE's own
+    hard-disk class `standard` belongs to the older driver: such a disk cannot take a snapshot, so do not
+    set it.
+  - **A site that already has a disk of the class `standard`** keeps it: the class of a disk cannot be
+    changed, and the module leaves it alone on an update (a new value of `stateful_pvc_storage_class`
+    holds for new sites only). Its backup fails within a minute and says why, ending "THIS SITE HAS NO
+    BACKUP". The cure is a new site: deploy one, and move the data with the application's own export and
+    import.
+  - **A site with a disk of its own that is released through Cloud Deploy** (`enable_cloud_deploy`): the pipeline's
+    manifest names the class of the disk, and Kubernetes refuses a manifest that names another class than the site has.
+    If a later version of the module has a new default, every release is refused from then on, with these words:
+
+    ```text
+    spec: Forbidden: updates to statefulset spec for fields other than 'replicas', 'ordinals', 'template', 'updateStrategy', 'revisionHistoryLimit', 'persistentVolumeClaimRetentionPolicy' and 'minReadySeconds' are forbidden
+    ```
+
+    The running version goes on meanwhile. Set `stateful_pvc_storage_class` to the class the disk has
+    (`kubectl get pvc -n NAMESPACE`, column STORAGECLASS) and update; the next release goes through and the disk is
+    not touched.
+- **The shared disk** (`enable_nfs`): the scheduled pod mounts the site's folder read-only and archives it while the
+  application runs, with the same checked copies of SQLite databases. Other files are in the archive as they were read: as
+  after a power cut.
+- **Buckets** are copied as described above. A site that has only buckets has no archive, only this copy.
+
+A failed backup is a failed run and stores no archive. A site with neither a disk, a shared disk nor a bucket has nothing to
+back up and gets no job. Sites with Cloud Deploy stages (`enable_cloud_deploy`) get no files backup.
+
+```bash
+kubectl -n NAMESPACE get jobs -l job-type=files-export --sort-by=.metadata.creationTimestamp; \
+gcloud storage ls --long "gs://gcs-SERVICE-backups/backups/**" | grep gs:// | sort -k2 | tail -n 1
+```
+
+**Restore of a site without a SQL database** is into a NEW site, in three steps:
+
+1. Deploy the new site with `deploy_application = false`. It gets its buckets, and no application.
+   If other applications use this site (Elasticsearch, MongoDB or ClickHouse), connect them after step 3: with a reserved
+   address the outputs already show an address before anything answers on it.
+2. Copy the archive, and the folder `files/` if the old site has buckets, into the new site's backups bucket.
+3. Set `deploy_application = true`, `enable_backup_import = true` and `backup_file = "backups/backup-<time>.tar.gz"`, and
+   update. The application's pod gets a first step (`files-import`) that runs before the application starts: it unpacks
+   the archive onto the new disk (or the site's folder on the shared disk), puts the checked database copies in place and
+   copies the buckets back.
+
+**A site that has only buckets** (Loki and Technitium DNS, for example) has no archive, so there is nothing to name in
+`backup_file`: leave it as it is. Do steps 1 and 3 as above, and in step 2 copy only the folder `files/`. The step copies
+each bucket back from `files/<bucket>/`.
+
+The step never unpacks over files: a disk that already holds a file stops it with an error and nothing is changed, and the
+pod does not start. It does its work once: a note in the backups bucket makes every later start of the pod skip it. If a
+restore breaks off halfway, the pod stays in `Init:Error` and the update fails after its waiting time (`deployment_timeout`);
+the log of the container `files-import` says why. Remove that site and restore into a new one. When the restore is done you
+can set `enable_backup_import = false` at the next update; until then every start of the pod reads the note from the
+backups bucket first. Restore from Google Drive is not available on GKE.
+
+**A database with PostGIS** (Directus, Medusa, Twenty, Cyclos) comes back completely, with one exception: if somebody added
+own coordinate systems to PostGIS's table `spatial_ref_sys`, the restore job stops, because only the database administrator
+may write to that table. The log then says `permission denied for table spatial_ref_sys`. No standard installation adds any.
+
+**Does my backup work?** Look at the last runs and at the newest archive. `0/1` or `Failed` means that the run failed; "matched no objects" means that there is no backup at all.
+
+```bash
+kubectl -n NAMESPACE get jobs -l job-type=db-export --sort-by=.metadata.creationTimestamp; \
+gcloud storage ls --long "gs://gcs-SERVICE-backups/backups/**" | grep gs:// | sort -k2 | tail -n 1
+```
+
+**Size of a backup.** The backup job streams the database dump and the files of the shared disk into the bucket, so the size of a site is not limited by the job's memory or disk. Measured: a 1 GB database with 3 GB of files takes about 7 minutes. While a backup is being made, its parts lie in the folder `unfinished-backups/` of the bucket; only a complete archive that was read back once appears in `backups/`. The job removes leftovers of killed runs after a day. Files that change during the backup are counted in the job's log.
+
+**Restore of a large backup.** The import job reads the archive straight from the bucket, so its size does not matter for memory or disk. The update waits up to 2 hours for it. A 3 GB archive with a 1 GB database took 9 minutes. Only `zip` is unpacked in the job first and must fit there. The archive is read to its end before anything is changed, so a damaged one leaves the site as it was.
+
+**Accounts after a restore.** A restore brings the accounts of the backup with it. People sign in with the passwords of the old site, and so does the administrator: the password in the new site's administrator secret does not work, because the restored data holds the old one. Some applications set the administrator's password again from the secret at each start (seen with Radicale and Tolgee): there the new site's password counts. If one is refused, try the other. **Before you remove the old site, copy its administrator password or set a new one in the restored site:** the removal deletes the old site's secret. Sign in with the old password and change it in the application. To keep Secret Manager right, add the password you now use as a new version of that secret.
+
+**Applications with a second database.** Two applications keep data in a second SQL database beside their
+own: Dify (which plugins are installed) and ToolJet (the tables people build in ToolJet Database). Each
+backup holds both databases in the same archive (`database.sql` and `databases/<label>.sql`), and a
+restore loads both. In a new site the restore makes the second database itself. If either database of the
+site already has tables, the restore stops before it changes anything. If the second database cannot be
+read, the backup fails; it does not leave it out silently.
+
+- A backup made before this holds the first database only. It is restored as before, with a WARNING that
+  names the database that stays empty.
+- A restore from a `.sql`, `.gz` or `.zip` file brings back the first database
+  only and says so. For both, copy the archive into the backups bucket and use `backup_source = "gcs"`.
+
+**Protect the backups like the site itself.** The backup jobs do not add the keys of Secret Manager to an archive. An archive can still hold keys, in two ways.
+Many applications make keys of their own and keep them among their data: in the database, or in a file on the shared disk or on a
+disk of their own. Such a key is in the backup, because without it the restored site could not use what the key
+protects. And some applications write a key they got from Secret Manager into a settings file among their data; where such a file
+also holds settings or keys that exist nowhere else, it stays in the backup. So treat an archive as you treat the running site: whoever can read it can read the accounts and
+records in it, and with such a key also what the application stored encrypted, or can act as the site. Give read access to the backups bucket only
+to people who may administer the site, and protect every copy you make of an archive in the same way.
+
+**Keys after a restore.** Some applications encrypt part of what they store (saved credentials, two-factor secrets, encrypted fields) with a key that the module generates and keeps in a secret of the site. The key is **not** in a backup, and a new site makes a key of its own: after a restore into it the accounts and records are there, but what was stored under the old key cannot be read, and most applications do not say so. For the applications whose module declares such keys (their guides name them, and the output `data_key_secrets` names the secrets), the platform does three things:
+
+- **Every backup notes a fingerprint of each key** (the first 8 characters of its SHA-256, never the key) as the label `rad-data-keys` of the backup object, and the backup job's log names the secrets to keep. Keep the values of those secrets where the copies of your backups are kept: `gcloud secrets versions access latest --secret=NAME`. A copy from bucket to bucket keeps the label; a download and upload does not.
+- **A restore compares** the keys of its site with the fingerprints on the backup before it changes anything. If they differ it stops with an error that names each key, what is stored under it, both fingerprints and the ways on. A backup without the label (made before this existed, or uploaded by hand) is restored with a WARNING that names the keys that could not be checked. A restore from Google Drive cannot compare and warns.
+- **A new site can be given the old keys**: set `restore_data_keys = { NAME = "the old key" }` at the **first** deployment of the site you restore into. A key is taken only when the site's secret is made: on a site that exists the setting changes nothing, so a site that already holds data under its key keeps it. The value is kept in the deployment's state, as the generated one is; the plan shows it as `(sensitive value)` and no job prints it.
+
+If the site exists already, add the old key as a new version of the site's secret (`gcloud secrets versions add SECRET --data-file=-`, the value on standard input). The site's Kubernetes secret follows Secret Manager within a few minutes; the application reads the key when its pod next starts, so update the site again and restart the workload (`kubectl -n NAMESPACE rollout restart deployment/SERVICE`, or `statefulset/SERVICE`). To restore **without** the old keys on purpose, put an empty object beside the backup, as the error says (`echo -n | gsutil cp - gs://BUCKET/backups/backup-TIME.tar.gz.other-keys`), and update again: the restore goes on and says what cannot be read.
+
+A value that a person chose (not generated) is named in these messages and not compared: a short fingerprint of a chosen password would help to guess it. The same goes for a key that the application itself compares at its start (Grafana), and for one that little depends on, such as API tokens that have to be made again: a restore does not stop for those.
+
+**A site with a SQL database and a disk of its own has both in its backup.** Some applications keep
+records in the database and files on a disk of their own (`stateful_pvc_enabled`): attachments, uploads,
+keys. `db-export` takes the database, the shared disk and the buckets, not that disk. For such a site:
+
+- There is one schedule: the CronJob `SERVICE-files-export`. Its pod first runs the database backup (a job
+  `SERVICE-files-database`, made from the `db-export` CronJob's own template), and only when that ended
+  well it takes a snapshot of the disk and archives it, as described above. The database is backed up
+  first so that the disk is never older than the database: a file that no record points to is harmless, a
+  record that points to a missing file is not.
+- The two archives of one run have the same name: `backups/backup-TIME.tar.gz` (database, shared disk) and
+  `disk-backups/backup-TIME.tar.gz` (the disk). They are a pair. Old archives are removed together: a disk
+  archive goes when its database archive has gone.
+- The CronJob `SERVICE-db-export` stays, suspended, so that no database backup is made without its disk.
+  To make a backup now, start the scheduled job by hand:
+  `kubectl -n NAMESPACE create job manual-1 --from=cronjob/SERVICE-files-export`. A job made from
+  `SERVICE-db-export` backs up the database only.
+- If the disk part fails (for example a disk of the class `standard`, which cannot take a snapshot), the
+  database archive of that run stays and can be restored, and the run ends failed with "THE DISK IS NOT
+  IN IT". The site then has what it had before this existed: a backup of its database.
+- **Restore** as for every site: a new site with `deploy_application = false`, the archives copied into its
+  backups bucket (`backups/` and `disk-backups/`, and `files/` if there are bucket copies), then
+  `deploy_application = true`, `enable_backup_import = true`, `backup_file = "backups/backup-TIME.tar.gz"` and
+  `backup_format = "auto"`.
+  The job `db-import` restores the database; the first step of the application's pod restores the disk from
+  the archive of the same name, and from no other. If that archive is not in the bucket, the pod does not
+  start and its step `files-import` says so. To restore a database backup that has no disk archive on
+  purpose (one made before this existed), put an empty object `disk-backups/backup-TIME.none` into the
+  bucket and update the site again: the step then goes on and says that the disk is not restored.
+  The step prints the exact command, with the name of the bucket and of the backup:
+  `echo -n | gsutil cp - gs://BUCKET/disk-backups/backup-TIME.none`. The object speaks for the one backup
+  whose name it carries: another backup of the same bucket is still refused without its disk archive.
+- The import reads the backups bucket only; `backup_source = "gdrive"` is refused at plan time. Copy a file from Google Drive into that bucket first.
+
+**A disk of an additional service is in the backup too.** Some applications run a second service that keeps data on a disk of
+its own (`persistent_volume` of an entry in `additional_services`): RAGFlow's document store, Jitsi's sign-in accounts,
+Supabase's uploaded files, PostHog's built-in ClickHouse. For such a site:
+
+- The one schedule is the CronJob `SERVICE-files-export`. It first runs the backup of the rest of the site (the database, or
+  without one the shared disk and the buckets) as the job `SERVICE-files-database`, then takes a snapshot of each disk, one
+  after the other, and archives it. All archives of a run carry the same time.
+- The archive of a service's disk is `disk-backups/<service>/backup-TIME.tar.gz`; it belongs to `backups/backup-TIME.*` and is
+  removed with it. A site that has nothing but such a disk, and buckets, has the first one's archive in `backups/` itself.
+- If one disk fails, the others are still archived and the run ends failed and names the disk that is not in it.
+- **Restore** as above: copy `backups/`, `disk-backups/` and `files/` into the new site's backups bucket. The disk is restored by a
+  step `disk-import` in the service's own pod, before the service starts, from the archive of the same run and from no other.
+  A backup made before this existed has none: the step stops and prints the command that lets it go on without the disk
+  (an empty object `disk-backups/<service>/backup-TIME.none`).
+- The class of the disk must be able to make snapshots: `rad-hdd-rwo`, `standard-rwo` and `premium-rwo` can, GKE's own
+  `standard` cannot. A disk that exists keeps its class, also when the setting is changed; the run then says that this disk is
+  in no backup. The cure is a new site and the application's own export and import.
+
+**A site with a database server of its own beside the application has a checked dump in its backup.** Some applications run
+their own database server as a workload beside the application, with its files in the site's folder on the shared disk
+(LibreChat's MongoDB). Those files cannot be archived as they are read while the server writes them. A module can therefore
+give the backup job a second container, `helper`, with the server's own image: it copies the server's files, starts a server
+of its own on the copy, checks it and makes a dump. The archive then holds the dump under `helper_files/` and the
+application's own files, not the live database files; the running server and the application are not touched. A restore is
+a job `SERVICE-files-import` that runs before the database server and the application are created: it unpacks the files,
+loads the dump, compares it with the backup, and only when it has ended well are the two created. It runs once per backup.
+An archive made before this is restored as files, and the job says so. See [LibreChat_GKE](LibreChat_GKE.md), Group 17.
 
 ### Exploring in GCP — Group 17
 
@@ -794,7 +1116,7 @@ These variables configure automated database backup scheduling and one-time back
 kubectl get cronjobs -n NAMESPACE
 
 # View recent backup job runs
-kubectl get jobs -n NAMESPACE --selector=app=BACKUP_JOB_NAME \
+kubectl get jobs -n NAMESPACE --selector="job-type in (db-export,files-export)" \
   --sort-by=.metadata.creationTimestamp
 
 # Check backup job logs
@@ -815,9 +1137,11 @@ gcloud storage buckets describe gs://BACKUP_BUCKET_NAME \
 
 These variables enable execution of custom SQL scripts against the application database during deployment.
 
+> **On a new site, install the application first and switch custom SQL on afterwards.** The scripts run before the application's first start. A script that creates a table then stops applications that expect an empty database: Umami, for example, ends with "The database schema is not empty" (P3005) and never becomes ready. So leave `enable_custom_sql_scripts` at `false` for the first deployment, check that the site opens, then set it to `true` and update. If a new site is already stuck this way, delete it and deploy it again without custom SQL.
+
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `enable_custom_sql_scripts` | `bool` | `false` | When `true`, retrieves SQL script files from the configured GCS bucket and path and executes them against the application database in lexicographic order. Intended for schema migrations, stored procedure installation, or seed data loading that cannot be handled by the application's migration framework. Design scripts to be idempotent (safe to run multiple times). |
+| `enable_custom_sql_scripts` | `bool` | `false` | When `true`, retrieves SQL script files from the configured GCS bucket and path and executes them against the application database in lexicographic order. Intended for schema migrations, stored procedure installation, or seed data loading that cannot be handled by the application's migration framework. Design scripts to be idempotent (safe to run multiple times). A statement that fails stops the script and the update; what ran before it stays. On a new site the scripts run before the first start of the app: a script that creates tables can stop an app that expects an empty database, so install first and switch this on afterwards. |
 | `custom_sql_scripts_bucket` | `string` | `""` | Name of the GCS bucket containing the SQL scripts. The GKE workload service account must have read access to this bucket. Required when `enable_custom_sql_scripts` is `true`. |
 | `custom_sql_scripts_path` | `string` | `""` | Path prefix within the GCS bucket from which SQL scripts are retrieved. All `.sql` files under this prefix are executed in lexicographic order. Use a naming convention like `001_create_tables.sql` to control execution order. |
 | `custom_sql_scripts_use_root` | `bool` | `false` | Executes the custom SQL scripts as the root database user instead of the application database user. Enable only when scripts require elevated privileges (e.g. `CREATE EXTENSION`, `CREATE ROLE`). |
@@ -853,6 +1177,8 @@ gcloud storage buckets get-iam-policy gs://BUCKET_NAME \
 These variables control custom domain configuration, static IP reservation, network tags, and VPC network selection.
 
 > **Default `nip.io` hostname.** With the default `LoadBalancer` `service_type` and `reserve_static_ip = true`, the deployment derives a default `<reserved-ip>.nip.io` hostname (nip.io is wildcard DNS that resolves `<ip>.nip.io` → that IP). This gives every default GKE deploy a working hostname out of the box — used as the Cloud Monitoring uptime-check host and a convenient browser URL — with no DNS setup. Supply `application_domains` (with `enable_custom_domain = true` for Gateway SSL) to use your own domain instead; the uptime check then probes that domain.
+>
+> **The Gateway answers only to the site's own names**: the domains in `application_domains`, or the `nip.io` name when there are none. Any other name gets a 404, and an `X-Forwarded-Host` header from outside is dropped. Many apps build the link in a password mail from these headers, so a stranger could otherwise have the owner of an account sent to another site. If you put a proxy of your own in front, let it keep the site's name in the `Host` header.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -861,7 +1187,9 @@ These variables control custom domain configuration, static IP reservation, netw
 | `reserve_static_ip` | `bool` | `true` | Provisions a static external IP address for the load balancer. Strongly recommended for production — ensures a stable IP that DNS records can reliably point to. When `false`, the load balancer receives an ephemeral IP that may change on redeploy. |
 | `static_ip_name` | `string` | `""` | Custom name for the static IP address resource. Leave empty to auto-generate. |
 | `network_name` | `string` | `""` | Name of the VPC network to use for this deployment. Leave empty to auto-discover a single Services GCP-managed network. Required when more than one Services GCP-managed network exists in the project. |
-| `network_tags` | `list(string)` | `["nfsserver"]` | Network tags applied to GKE nodes and pods. Used to target VPC firewall rules. The default `nfsserver` tag is required for NFS connectivity when `enable_nfs` is `true`. |
+| `network_tags` | `list(string)` | `["nfsserver"]` | Network tags applied to GKE nodes and pods. Used to target VPC firewall rules. The default `nfsserver` tag is required for NFS connectivity when `enable_nfs` is `true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
+
+> **Switching an existing http site to https interrupts it.** When `enable_custom_domain` goes from `false` to `true`, the site's own http address is deleted. An app with one service has no other address, so it cannot be reached until the certificate of the new address is ready, usually 10 to 60 minutes. Choose a quiet time, and tell the people and programs that use the old address. (Measured once on a live Changedetection site, 27 December 2026: 9 minutes.)
 
 ### Exploring in GCP — Group 19
 
@@ -906,7 +1234,14 @@ These variables configure Identity-Aware Proxy (IAP) in front of the application
 | `iap_authorized_groups` | `list(string)` | `[]` | Google Groups granted access through IAP. Format: `"group:name@example.com"`. Preferred over individual users for team-level access management. Only active when `enable_iap` is `true`. |
 | `iap_oauth_client_id` | `string` | `""` | OAuth 2.0 Client ID for the IAP backend service. Must be pre-created in the GCP Console. Required when `enable_iap` is `true`. |
 | `iap_oauth_client_secret` | `string` | `""` | OAuth 2.0 Client Secret corresponding to `iap_oauth_client_id`. Required when `enable_iap` is `true`. Treated as sensitive. |
-| `iap_support_email` | `string` | `""` | Support email address displayed on the OAuth consent screen. Required when `enable_iap` is `true`. Must be a valid email or Google Group address. |
+| `iap_support_email` | `string` | `""` | Support email address displayed on the OAuth consent screen. Required when `enable_iap` is `true`. Must be a valid email or Google Group address. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> **Several apps with IAP in one project share their access list.** Access is granted for the whole project, not for one
+> app: a person allowed into one GKE app with IAP also passes the Google sign-in of every other app with IAP in that project,
+> on GKE and on Cloud Run. (Cloud Run apps give access to themselves only, from release 12 on.)
+> The app's own sign-in, where it has one, still applies. So have only one app with IAP per project, or allow the same
+> people into all of them. Removing one of these apps, or a person from its list, can also shut people out of the others;
+> updating the other app gives them access again, usually after a few minutes.
 
 ### Exploring in GCP — Group 20
 
@@ -941,6 +1276,8 @@ These variables configure a Cloud Armor WAF security policy attached to the GKE 
 > **Note:** On GKE only **Cloud CDN** is mutually exclusive with IAP on the same Gateway backend (`iap.tf` requires `enable_cdn = false`). Cloud Armor is *not* — it is in fact the recommended way to satisfy IAP's HTTPS-Gateway requirement without owning a domain, because it activates the Gateway and gets a zero-config `nip.io` certificate.
 
 > **Note on CDN:** The `GCPBackendPolicy` CRD does not expose a CDN configuration field. After deployment with `enable_cdn = true`, Cloud CDN must be enabled on the backend service out-of-band via `gcloud compute backend-services update --enable-cdn` or by attaching a `GCPHTTPFilter` on supported GKE versions.
+
+> **What the rules block.** They stop common SQL injection, script, file path and command attacks, and let ordinary sign-ins, texts and uploads through. They do not replace updates of the application itself, and long texts full of shell commands can be rejected.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -1038,7 +1375,7 @@ These configurations will prevent deployment from succeeding, or prevent the GKE
 |---|---|---|
 | **Secret Manager references** | `secret_environment_variables` | Every secret named in the map must exist in Secret Manager before deployment. Create the secret first, then deploy. |
 | **Custom SQL scripts** | `enable_custom_sql_scripts = true` | The GCS bucket in `custom_sql_scripts_bucket` must exist and all `.sql` files must be uploaded to `custom_sql_scripts_path` before deployment. |
-| **Database backup import** | `enable_backup_import = true` | The backup file named in `backup_file` must exist at the configured source (GCS backup bucket or Google Drive) before deployment. A missing file causes the import Kubernetes Job to fail immediately. |
+| **Database backup import** | `enable_backup_import = true` | The backup file named in `backup_file` must exist in the backups bucket before deployment. A missing file causes the import Kubernetes Job to fail immediately. |
 | **CI/CD pipeline** | `enable_cicd_trigger = true` | A GitHub repository must be accessible and either a GitHub Personal Access Token (scopes: `repo`, `admin:repo_hook`) or a GitHub App installation ID must be provided. |
 | **Custom container build** | `container_image_source = "custom"` | Requires the same GitHub repository connection and credentials as `enable_cicd_trigger`. Cloud Build fails if the repository is unreachable. |
 | **IAP** | `enable_iap = true` | Pre-created OAuth 2.0 client ID and secret from **APIs & Services → Credentials**. Unlike Cloud Run, these cannot be auto-generated. An OAuth consent screen must exist before the GCPBackendPolicy can be created. |
@@ -1068,7 +1405,7 @@ These features deploy successfully but require a manual step before they become 
 |---|---|---|
 | **Custom domain** | `application_domains` (with `enable_custom_domain = true`) | After deployment, create **DNS A records** for each domain pointing to the load balancer's external IP (shown in deployment outputs). Google-managed SSL certificate provisioning begins automatically after DNS propagation and typically completes within 10–60 minutes. |
 | **Cloud CDN** | `enable_cdn = true` | After deployment, enable Cloud CDN on the Gateway's backend service out-of-band: `gcloud compute backend-services update BACKEND_NAME --global --enable-cdn`. The module cannot enable CDN itself due to a limitation in the `GCPBackendPolicy` CRD. |
-| **Backup file staging** | `enable_backup_import = true` | The backup file must be uploaded to the GCS backup bucket (or Google Drive) before the deployment that enables this flag. |
+| **Backup file staging** | `enable_backup_import = true` | The backup file must be uploaded to the backups bucket before the deployment that enables this flag. |
 
 ---
 
@@ -1086,14 +1423,33 @@ These features deploy successfully but require a manual step before they become 
 
 Services GCP is declared as a module dependency but is **not required** for a standalone deployment. The module self-provisions all necessary infrastructure inline when Services GCP has not been deployed. However, deploying Services GCP first is strongly recommended when multiple application modules share the same GCP project.
 
+Two standalone deployments cannot share one tenant: the inline network is named after the tenant, so the second deployment stops because that network already exists. Give it another `tenant_id`, or deploy Services GCP. A second deployment that already runs on the network of the first one stops the same way at its next update, and nothing is removed.
+
 | Resource | Without Services GCP | With Services GCP |
 |---|---|---|
 | **VPC network** | Module auto-provisions an inline VPC, subnet, Cloud NAT, and Cloud Router. | Module attaches to the shared centrally-managed VPC. Simplifies firewall management and avoids per-project VPC quota consumption. |
-| **GKE cluster** | Module auto-provisions an inline GKE Autopilot cluster using `prereq_gke_subnet_cidr`. A second deployment run is required to deploy application resources after the cluster is ready. | Module auto-discovers and targets the shared GKE cluster. No cluster creation or second-run requirement. |
+| **GKE cluster** | Module auto-provisions an inline GKE Autopilot cluster using `prereq_gke_subnet_cidr`. A second deployment run is required to deploy application resources after the cluster is ready. For more than one GKE application in a network, first create the shared cluster with Services_GCP: most applications cannot set that range, so a second own cluster would fail on it. | Module auto-discovers and targets the shared GKE cluster. No cluster creation or second-run requirement. |
 | **Cloud SQL instance** | Module auto-provisions a dedicated Cloud SQL instance per deployment. Each deployment incurs the full instance cost. | Module auto-discovers and connects to the shared Cloud SQL instance, provisioning only a separate database and user within it. Eliminates per-deployment instance cost. |
 | **NFS / Filestore** | Module auto-provisions an inline NFS GCE VM. Single point of failure with no managed backups. | Module auto-discovers the centrally managed Filestore instance. Enterprise-grade NFS with guaranteed throughput and managed snapshots. |
-| **Redis / Memorystore** | `enable_redis = true` with a blank `redis_host` falls back to the NFS VM's IP. Requires a Redis-compatible service running on that VM. | Module auto-discovers the shared Memorystore instance. `redis_host` can be left blank. |
+| **Redis / Memorystore** | `enable_redis = true` with a blank `redis_host` falls back to the NFS VM's IP. Requires a Redis-compatible service running on that VM. | A blank `redis_host` uses the `Services GCP` NFS VM (`create_network_filesystem`), which also runs Redis. A Memorystore (`create_redis`) is **not** auto-discovered: set `redis_host` to its IP. With neither, the plan fails (see below). |
 | **Artifact Registry** | Module auto-creates a per-deployment Artifact Registry repository. | Module auto-discovers and uses the shared registry, enabling image reuse and consistent vulnerability scanning across deployments. |
+
+> **What a site made for itself stays.** A site without `Services GCP` has its own database instance, file server or cluster. An update never removes them because of what else is found in the project: the plan stops with a message, before anything changes, when `network_name`, `sql_instance_name` or another of these names points elsewhere, when `Services GCP` was added later or while `deploy_application` is switched off on a site with its own cluster. Naming the site's own database instance is harmless. To move such a site to `Services GCP`, make a backup, deploy the site again under another `tenant_id` with that backup, and remove the old site.
+
+> **Removing an application with a network of its own** from a project that also holds a `Services GCP` tenant can block later updates of
+> that tenant (`Error 403: Required 'compute.networks.get' permission`). One command cures it, best run right after the removal: see
+> [After one of two tenants in the same project was removed](Services_GCP.md#after-one-of-two-tenants-in-the-same-project-was-removed).
+
+> **A resource this application needs but `Services GCP` does not provide fails the plan.** Once a `Services GCP` network is found, a missing PostgreSQL, MySQL, network file system or Redis is never created inline and never silently skipped; the **plan** fails before anything is created, naming the `Services GCP` setting to switch on:
+>
+> | Needed when | Counts as present | Plan error |
+> |---|---|---|
+> | `database_type` is PostgreSQL | a Services GCP PostgreSQL instance (or `sql_instance_name`) | "This application needs a PostgreSQL database, but none exists in this project. Update Services_GCP with create_postgres = true, then deploy again." |
+> | `database_type` is MySQL | a Services GCP MySQL instance (or `sql_instance_name`) | "This application needs a MySQL database, but none exists in this project. Update Services_GCP with create_mysql = true, then deploy again." |
+> | `enable_nfs` (or the application's own default) | the Services GCP NFS VM (`create_network_filesystem`) **or** a Services GCP Filestore (`create_filestore_nfs`), or `nfs_instance_name` | "This application needs a network file system, but none exists in this project. Update Services_GCP with create_network_filesystem = true, then deploy again." |
+> | `enable_redis` with a blank `redis_host` | the Services GCP NFS VM, which also runs Redis. A Filestore runs no Redis and a Memorystore is not discovered: with Memorystore, set `redis_host` | "This application needs Redis, but none exists in this project. Update Services_GCP with create_network_filesystem = true (its file server also runs Redis), or set redis_host to a Redis you already have (such as a Memorystore from create_redis = true), then deploy again." |
+>
+> Only a **definite** "none" gives these messages. When the lookup itself fails (a gcloud error or timeout), the plan fails with a different message saying the project *could not be checked* and to deploy again; it never claims the resource is missing. (The Compute Engine NFS lookup already fails the plan with gcloud's own error; a disabled Cloud SQL or Filestore API counts as a definite none.) An application that needs none of these is unaffected, and standalone mode (no `Services GCP` network) still builds its own copies exactly as before. The checks are preconditions on `terraform_data.validate_configuration`: an update of a deployment whose resource has since been removed fails the same way, while `tofu destroy` (and the destroy pipeline's `apply -refresh-only`) is not blocked, since preconditions are not evaluated for a resource being destroyed (refresh-only reports them as warnings).
 
 ---
 
@@ -1101,7 +1457,7 @@ Services GCP is declared as a module dependency but is **not required** for a st
 
 > Risk levels: **Critical** (data loss, full outage, or security breach) — **High** (service unavailable or significant degradation) — **Medium** (degraded function or increased cost) — **Low** (minor impact).
 
-> **Many invalid combinations are caught at plan time.** The module carries 34 cross-variable preconditions in `validation.tf`, plus per-variable `validation` blocks and 3 further preconditions that live next to the resources they guard (`deployment.tf`, `iap.tf`, `prerequisites.tf`). So a large class of misconfiguration fails the **plan** with a clear, named error before any resource is created. Rows below marked **🛡 plan-time** are rejected up front — you never reach the consequence. Unmarked rows are *runtime* or *operational* hazards (a wrong port, a CIDR change, a destructive rename) the module cannot decide for you. A clean plan confirms the value/combination rules passed; it does not validate that a port matches your app or that a rename is intentional.
+> **Many invalid combinations are caught at plan time.** The module carries 37 cross-variable preconditions in `validation.tf`, plus per-variable `validation` blocks and 3 further preconditions that live next to the resources they guard (`deployment.tf`, `iap.tf`, `prerequisites.tf`). So a large class of misconfiguration fails the **plan** with a clear, named error before any resource is created. Rows below marked **🛡 plan-time** are rejected up front — you never reach the consequence. Unmarked rows are *runtime* or *operational* hazards (a wrong port, a CIDR change, a destructive rename) the module cannot decide for you. A clean plan confirms the value/combination rules passed; it does not validate that a port matches your app or that a rename is intentional.
 
 | Variable | Sensible Default | Risk | Consequence of Incorrect Value |
 |---|---|---|---|
@@ -1121,7 +1477,7 @@ Services GCP is declared as a module dependency but is **not required** for a st
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` until CI pipeline produces valid attestations; then `"REQUIRE_ATTESTATION"` | **Critical** | `"REQUIRE_ATTESTATION"` before attestations: **all pod deployments are blocked** with `Image is not attested` in pod events. Emergency rollbacks are also blocked. `"ALWAYS_DENY"` blocks all deployments including hotfixes. |
 | `enable_vpc_sc` + `vpc_sc_dry_run` | Always enable with `vpc_sc_dry_run = true` first; review audit logs before enforcing | **Critical** | `vpc_sc_dry_run = false` on first enable without validating: GKE node pulls from Artifact Registry, Cloud SQL Auth Proxy calls, and Secret Manager reads can all fail simultaneously. |
 | `cloud_deploy_stages` prod stage | `require_approval = true` on the production stage | **Critical** | `require_approval = false` with `auto_promote = true` on prod: a successful staging deployment automatically promotes to production without human review. A broken migration or bad image reaches production automatically. |
-| `enable_backup_import` | `false` (default) — set `true` only for the one deployment where you want to restore | **Critical** | Leaving `enable_backup_import = true` after a successful restore: the import Kubernetes Job re-runs on every deployment, overwriting the live database with the stale backup file. **Set back to `false` immediately after a successful restore.** |
+| `enable_backup_import` | `false` (default) — set `true` only for the one deployment where you want to restore | **Critical** | The job runs again when `backup_file` or `backup_format` changes, or when `enable_cloudsql_volume` is switched off. A backup with a restore note is left alone. Without a note (restored before notes existed) MySQL overwrites the live tables; on PostgreSQL the job refuses and the deployment fails. **Set back to `false` immediately after a successful restore.** |
 | `session_affinity` | `"ClientIP"` for stateful applications requiring sticky sessions | **High** | `"None"` for a stateful app: requests are distributed across pods randomly, causing session loss — users are logged out or experience broken multi-step workflows. |
 | `enable_pod_disruption_budget` | `true` — always keep enabled in production | **High** | `false`: during GKE Autopilot node upgrades, all pods may be evicted simultaneously. With `min_instance_count = 1`, the single pod is evicted and the application is fully unavailable during the upgrade. |
 | `pdb_min_available` | `"1"` for multi-replica; `"0"` for single-replica workloads | **High** | `"1"` with a single-replica deployment: GKE cannot drain the node for upgrades — the budget is never satisfiable with one pod. Node upgrades are permanently blocked and the cluster falls behind on security patches. |
@@ -1139,6 +1495,17 @@ Services GCP is declared as a module dependency but is **not required** for a st
 | `configure_service_mesh` | `false` until ASM is confirmed operational on the cluster | **Medium** | Enabling without required Fleet/ASM APIs enabled: the deployment fails with `API not enabled`. Enabling on a shared cluster without a running ASM control plane: pods start but sidecar containers remain in `ContainerCreating` indefinitely. |
 
 ---
+
+### "already exists" at a first installation: the name is in use
+
+Every name (service, namespace, secrets, buckets, database) comes from the project, `application_name` and `tenant_id`. The same application can therefore be deployed **once per tenant**, on Cloud Run **or** on GKE. A first installation checks this before it changes anything and stops with, for example, `ERROR: the secret ... already exists and holds a value` or `ERROR: the bucket ... already exists and may belong to a working site`. Nothing was deleted, and the first deployment goes on working.
+
+- **You want a second one:** remove the refused deployment (this leaves the first one alone, with the exception below) and deploy again with another `application_name` or `tenant_id`.
+- **The first one no longer exists** and these are its remains: save what you still need, above all the backups bucket, delete the named secrets and buckets by hand and deploy again. A database that is still there is used again, with its data.
+- **The log of the portal says `Imported ... it already existed live`:** do **not** remove the refused deployment. The portal's repair step has added buckets of the first one to it, and removing it would empty them. Take them out of its state first (`tofu state rm`), or ask support.
+- **You are updating a site that works:** delete nothing; no data was changed. The site was installed before 8 June 2026 and never updated since, so the check runs for the first time and finds the site's own secrets. Update once with the environment variable `RAD_NAMES_ARE_MINE=true` set for `tofu apply`: the check then leaves everything as it is. The portal has no field for this; ask support there.
+
+Versions before December 2026 deleted the secrets and the backups bucket of the first deployment here and reported success. With such a version, never deploy an application a second time for the same tenant.
 
 ## Outputs
 
@@ -1251,6 +1618,31 @@ The module exposes the following outputs after a successful deployment.
 
 ---
 
+## When an Update Fails to Start the Site
+
+After every change the update waits until the newest version serves, for at most `deployment_timeout` (30 minutes by default). If it does not, the update ends with an error and says why the pod is not ready. The new settings are saved by then. Remove the cause and update again: as long as the newest version does not serve, every further update looks again and ends with the error, also an update without changes.
+
+**When a setup job fails,** the update ends with `Error: job: NAMESPACE/JOB is in failed state`, and that line does not give the reason. The site that was running stays. Kubernetes removes the job's pod, so read its log in Cloud Logging, with the two names from the error. The command looks back one hour; for an older update make `--freshness` longer, for example `2d`. Lines from the database proxy appear in between; the reason is in the job's own lines.
+
+```bash
+gcloud logging read 'resource.labels.namespace_name="NAMESPACE" resource.labels.pod_name:"JOB-"' \
+  --project "$PROJECT" --freshness=1h --order=asc --format='value(textPayload)'
+```
+
+**A site with the shared disk pauses while its pod is replaced.** With `enable_nfs = true` the old pod stops before the new one starts, because two pods must not work on the same files (`deployment_strategy`, by default `Recreate` for these sites). Until the new pod is ready, visitors get an error 502 or 503: 86 and 99 seconds on test sites with n8n and LimeSurvey, longer for an app that starts slowly or updates its database. This happens only when an update changes the pod, for example a new version of the app, not at every update. Choose a quiet time. A site with a disk of its own pauses in the same way. A site with neither disk starts the new pod before the old one stops, unless you set `deployment_strategy` to `Recreate`.
+
+**A site with a disk of its own** (`stateful_pvc_enabled = true`) runs as a StatefulSet. Kubernetes waits for the old pod to become ready before it replaces it, and a pod that cannot start never does. So the update removes such a pod itself, and Kubernetes starts it again with the corrected setting. It does this only while the pod does nothing (`CrashLoopBackOff`, for example), never while it runs, because the application may be in the middle of a database upgrade. A pod that runs but never becomes ready is therefore yours to look at:
+
+```bash
+kubectl get pods -n <namespace>
+kubectl logs <service name>-0 -n <namespace> --all-containers --tail=50
+kubectl delete pod <service name>-0 -n <namespace>   # only when it is not at work
+```
+
+The disk is a separate resource (a PersistentVolumeClaim). Deleting the pod does not delete it, and the new pod uses the same disk. Applications that run as a Deployment do not need this: there Kubernetes starts the corrected pod beside the old one.
+
+---
+
 ## Destroying Resources
 
 When removing an App GKE deployment, the platform triggers a full resource teardown of all Kubernetes resources, GCP infrastructure, and service account bindings managed by this module.
@@ -1262,6 +1654,7 @@ When removing an App GKE deployment, the platform triggers a full resource teard
 3. **DNS records** — if custom domains are configured, remove the DNS A records pointing to the load balancer IP after the deployment is removed to avoid stale DNS entries.
 4. **Orphaned PVCs** — for StatefulSet workloads, Kubernetes does not automatically delete PersistentVolumeClaims when a StatefulSet is deleted. The platform handles PVC deletion as part of teardown, but verify in **Kubernetes Engine → Storage → PersistentVolumeClaims** that no PVCs remain after destruction.
 5. **Inline GKE cluster** — if an inline cluster was provisioned by this deployment (no Services GCP dependency), the cluster, its VPC, and all subnet resources are removed. All other namespaces and workloads on that cluster will also be destroyed. Ensure no other workloads share the inline cluster before initiating removal.
+6. **Files on the shared NFS volume** — destroying the deployment deletes the application's own directory, `/share/<service name>`, from the NFS server. Copy anything you want to keep first. Other applications' directories are not touched. The files stay, and the log shows a `WARNING` with the path, when the application is still running, when the cluster cannot be reached, when the NFS server has changed since the first deployment, or when the deletion does not finish. Turning `enable_nfs` off on a running application does not delete its files. Do not combine that with a change that replaces the workload, such as a new workload type: the application is then briefly gone and its files may be deleted. With Cloud Deploy, the per-stage directories (`/share/<service name><stage>`) are not deleted.
 
 **Known delay — static IP release:**
 After the Kubernetes LoadBalancer Service is removed, GCP may retain the external IP address on the VPC subnet for 20–30 minutes. If this occurs during cleanup, wait 20–30 minutes and retry. The second attempt will succeed once GCP releases the reserved address.

@@ -92,13 +92,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised Mautic and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised Mautic and want to
+  keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -142,7 +141,7 @@ a focused set of Google Cloud services:
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | Cloud Run v2 | PHP/Apache service, 2 vCPU / 4 GiB by default, request-based autoscaling (scale-to-zero) |
-| Database | Cloud SQL for MySQL 8.0 | Required — Mautic does not support PostgreSQL |
+| Database | Cloud SQL for MySQL 8.4 | Required — Mautic does not support PostgreSQL |
 | Shared files | Filestore (NFS) | Uploaded media shared across all instances (mounted into the service) |
 | Object storage | Cloud Storage | A dedicated media bucket |
 | Cache & sessions | Redis | Enabled by default |
@@ -151,11 +150,11 @@ a focused set of Google Cloud services:
 
 **Sensible defaults worth knowing up front:**
 
-- **MySQL 8.0 is mandatory.** Selecting PostgreSQL or `NONE` breaks startup.
+- **MySQL 8.4 is mandatory.** Selecting PostgreSQL or `NONE` breaks startup.
 - **Probes are overridden away from the login page.** Apache issues an HTTP→HTTPS
   301 redirect once `HTTPS=on`/`MAUTIC_SITE_URL` are set, which breaks an HTTP-type
   probe against `/index.php/s/login`. The module overrides the startup probe to
-  **TCP** (port-open check, 60s initial delay) and the liveness probe to **HTTP
+  **TCP** (port-open check every 5s) and the liveness probe to **HTTP
   `/healthz`** (a static file Apache serves without a redirect, 120s initial delay).
 - **`HTTPS=on` and a predicted service URL are injected** so Mautic generates correct
   absolute links and avoids the HTTP→HTTPS redirect loops behind the Cloud Run front
@@ -168,6 +167,32 @@ a focused set of Google Cloud services:
 - **Database migrations run on each instance start** (idempotent), so version upgrades
   apply automatically.
 - The Mautic **admin password** is generated and stored in Secret Manager.
+
+### Upgrading from Mautic 5 or 6
+
+- **Mautic 7 needs MySQL 8.4 or later.** On an older server the update stops in the
+  install job, before the running site is replaced, and the job's log says what to do.
+  The old version keeps serving, but its scheduled jobs stay paused until you act.
+- To move the server to 8.4, set `mysql_database_version` in `Services_GCP`. It is
+  shared by every MySQL app of the tenant and cannot be downgraded, so back it up and
+  check those apps first. This module never upgrades the server for you.
+- To stay on Mautic 5 or 6, set `application_version` to the version you have.
+- Mautic 5 can go straight to 7. Take a database backup first: there is no way back
+  except restoring it.
+- Emails and pages made with the old "legacy builder" must be rebuilt: Mautic 6
+  removed it. Mautic 7 also removed updates from the browser; use
+  `application_version`.
+
+### Restoring a backup
+
+Follow the two steps under `enable_backup_import` in the [App_CloudRun guide](App_CloudRun.md). A restored
+Mautic keeps the old site's users and passwords, contacts, settings and uploaded files.
+**Enter the credentials of plugins again** (for example Twilio): they are encrypted with
+a key that belongs to each deployment, and the install job's log names the ones it could
+not read.
+
+After three wrong passwords, Mautic 7 blocks that user name for 30 minutes, but only for the
+visitor's own address: Apache takes it from `X-Forwarded-For`, trusting only Google's proxies.
 
 ---
 
@@ -194,9 +219,9 @@ traffic can be split across revisions for safe rollouts.
 See [App_CloudRun](App_CloudRun.md) for scaling, concurrency, execution
 environment, and traffic splitting.
 
-### B. Cloud SQL for MySQL 8.0
+### B. Cloud SQL for MySQL 8.4
 
-Mautic stores all application data in a managed Cloud SQL for MySQL 8.0 instance.
+Mautic stores all application data in a managed Cloud SQL for MySQL 8.4 instance.
 The service connects privately through the **Cloud SQL Auth Proxy** over a Unix
 socket (no public IP). On first deploy an initialization Job creates the application
 database and user.
@@ -206,7 +231,8 @@ database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -223,7 +249,7 @@ from an existing deployment trips a Terraform dependency cycle.
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/        # bucket name is in the Outputs
   ```
@@ -237,14 +263,17 @@ Redis backs Mautic's caching and session consistency across instances.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
+Each deployment's keys start with its database name, so several can share one Redis.
+
 ### E. Secret Manager
 
-The Mautic admin password and the database password are stored in Secret Manager and
-injected into the service at runtime.
+The Mautic admin password, Mautic's secret key and the database password are stored in
+Secret Manager and injected into the service at runtime.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -254,6 +283,9 @@ injected into the service at runtime.
   ```
 
 See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
+
+Do not change the secret key (`…-secret-key`): Mautic encrypts plugin credentials with
+it, and a new key makes the saved ones unreadable.
 
 ### F. Networking & ingress
 
@@ -289,8 +321,19 @@ Monitoring, with optional uptime checks and alert policies.
   and user before the service starts. It is idempotent.
 - **Migrations on start.** Each instance runs Mautic's migrations on startup, so
   upgrading the version applies schema changes automatically.
-- **Scheduled commands (essential).** Mautic's campaigns, email queue, and segment
-  updates are driven by scheduled commands; without them campaigns never fire and no
+- **Settings saved in the admin pages.** Mautic writes them to one file, which the
+  module keeps on the shared NFS volume (`.mautic-settings/`, never served to
+  visitors). They survive restarts and updates, and every instance and scheduled
+  command reads the same file. Database, site URL, key and Redis values come from
+  the platform and always win over that file. With `enable_nfs = false` saved
+  settings are lost at each restart.
+- **Updating from a version of this module before December 2026.** Settings saved
+  in the admin pages since the last restart were only on the instance's own disk and
+  are lost by the update, as by any restart. Note them down from **Settings → Configuration** first. Everyone signs in once more, and saved
+  plugin credentials are re-encrypted with the new key; the `mautic-install` job's
+  log names any that must be entered again.
+- **Scheduled commands (essential).** Mautic's campaigns, segments, segment emails,
+  reports and imports are driven by scheduled commands; without them campaigns never fire and no
   email is sent. Mautic has no in-process scheduler, so they run as scheduled Cloud Run
   Jobs:
 
@@ -300,12 +343,32 @@ Monitoring, with optional uptime checks and alert policies.
   | `mautic:campaigns:update` | Rebuild campaign membership | every 15 min (`:05`, `:20`, …) |
   | `mautic:campaigns:trigger` | Fire scheduled campaign events | every 15 min (`:10`, `:25`, …) |
 
-  These three are scheduled by the module itself, staggered so they never overlap,
-  and run through `mautic-cron.sh` (which maps the database settings the way the web
-  container does and waits for the Cloud SQL proxy). Anything else Mautic offers —
-  for example `mautic:queue:process` if you queue email, or
-  `mautic:maintenance:cleanup` — is added through `cron_jobs`, which is appended to
-  the built-in three.
+  These three are staggered so they do not start together.
+
+  Mautic's other timed work runs in a fourth job, `timed-commands` (`scheduler_schedule`, every 15 minutes at `:13`,
+  `:28`, …). It does these one after another, and a run that finds the one before it still at work ends at once:
+
+  | Command | Purpose |
+  |---|---|
+  | `mautic:messages:send` | Emails held back by a contact's frequency rule |
+  | `mautic:broadcasts:send` | Segment emails with a publish date |
+  | `mautic:reports:scheduler` | Reports sent by schedule |
+  | `mautic:import` | Contact imports "in background" (needs `enable_nfs`, because the job reads the file from the shared disk) |
+
+  A run bills at least one minute; all runs of a month cost about US$4 (list price).
+
+  One run does all waiting imports, the oldest first; after ten minutes it starts no further one, and the next run goes on.
+
+  **Updating an existing site.** None of this ran before. So that no old mailing goes out by surprise, the first run leaves
+  alone every segment email whose publish date has passed and every message already held back; its log names them. To
+  send such an email after all, give it a new publish date. Reports and background imports that are waiting do run. An
+  import queued before the update may have lost its file: that run of the job ends as failed, once, and the import is marked
+  as failed. Upload the file again. Set `scheduler_schedule = ""` to switch
+  this job off.
+
+  All jobs run through `mautic-cron.sh`, which maps the database settings the way the web container does and waits for the Cloud SQL proxy.
+  Not included, add them through `cron_jobs` if you use them: `mautic:email:sendwinner` (A/B tests),
+  `mautic:email:fetch` (a monitored mailbox), `mautic:maintenance:cleanup`.
 
   Inspect the jobs and their executions:
   ```bash
@@ -346,8 +409,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `mautic` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Mautic` | Friendly name shown in the Console. |
-| `application_description` | `Mautic - Open-source marketing automation platform` | Service description. |
-| `application_version` | `5` | Mautic image version tag. |
+| `application_description` | `Mautic - Open-source marketing automation platform`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Service description. |
+| `application_version` | `7.2.4` | Mautic image version tag. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -389,7 +452,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `MAUTIC_SECRET_KEY`: the credentials of plugins and integrations saved in Mautic. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { MAUTIC_SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -402,7 +468,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Existing NFS instance / base name for an inline one. Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Run SQL from a GCS bucket after provisioning. |
 
 ### Group 10 — Domain, CDN, Cloud Armor & Image Retention
@@ -427,7 +493,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `database_type` | `MYSQL_8_0` | Fixed — do not change. |
+| `database_type` | `MYSQL_8_4` | Fixed — do not change. |
 | `application_database_name` | `mautic` | Database name. Immutable after first deploy. |
 | `application_database_user` | `mautic` | Application user. Immutable after first deploy. |
 | `database_password_length` | `32` | Generated password length (16–64). |
@@ -439,13 +505,14 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Leave empty to use the built-in database setup job. |
-| `cron_jobs` | `[]` | Extra scheduled jobs, appended to the three Mautic commands the module schedules itself (§3). |
+| `scheduler_schedule` | `13,28,43,58 * * * *` | When the job for segment emails, held-back messages, reports and background imports runs (§3). Empty switches it off; the three other jobs go on. |
+| `cron_jobs` | `[]` | Extra scheduled jobs, appended to the ones the module schedules itself (§3). |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` / `startup_probe_config` | Overridden to TCP (port-open check), 60s initial delay | Startup probe — TCP avoids the Apache HTTP→HTTPS 301 that breaks an HTTP probe. |
+| `startup_probe` / `startup_probe_config` | Overridden to TCP (port-open check), checked every 5s for up to 10 minutes | Startup probe — TCP avoids the Apache HTTP→HTTPS 301 that breaks an HTTP probe. |
 | `liveness_probe` / `health_check_config` | Overridden to HTTP `/healthz`, 120s initial delay | Liveness probe — `/healthz` is a static file served without a redirect. |
 | `uptime_check_config` | disabled (`enabled = false`, path `/`) | Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -457,7 +524,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | `enable_redis` | `true` | Use Redis for caching/sessions. |
 | `redis_host` | `""` | Redis endpoint. |
 | `redis_port` | `6379` | Redis port. |
-| `redis_auth` | `""` | Optional Redis auth password (sensitive). |
+| `redis_auth` | `""` | Optional Redis auth password (sensitive). Mautic 7 cannot use one that contains `%`. |
 
 ### Group 22 — VPC Service Controls & Audit Logging
 
@@ -473,7 +540,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `mautic_admin_username` | `admin` | Initial administrator login. |
 | `mautic_admin_email` | `admin@example.com` | Admin email — **set to a real address**. |
-| `mailer_from_name` | `Mautic` | Display name on outbound campaign email. |
+| `mailer_from_name` | `Mautic` | Display name on outbound campaign email. The value to start with; a later change in the admin pages wins, and so does a later change here. |
 | `mailer_from_email` | `mautic@example.com` | From address — **use a domain with valid SPF/DKIM**. |
 
 ---
@@ -505,6 +572,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: mautic_admin_username, default admin). |
 
 ---
 
@@ -515,11 +583,11 @@ running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `database_type` | `MYSQL_8_0` | Critical | Mautic requires MySQL; PostgreSQL/`NONE` breaks startup. |
-| Built-in scheduled commands (§3) | leave in place | Critical | No campaigns fire without them; add email-queue processing via `cron_jobs` if you queue email. |
+| `database_type` | `MYSQL_8_4` | Critical | Mautic requires MySQL; PostgreSQL/`NONE` breaks startup. |
+| Built-in scheduled commands (§3) | leave in place | Critical | No campaigns fire without them. Email is sent at once, not queued, unless you configure a queue yourself. |
 | `enable_nfs` | `true` | Critical | Without shared storage, uploads are lost between instances/restarts. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `startup_probe` | TCP, not HTTP (module default) | High | An HTTP probe against `/index.php/s/login` fails: Apache 301-redirects Cloud Run's plain-HTTP health checks once `HTTPS=on` is set, so the probe never sees a 200. The module overrides `startup_probe` to TCP and `liveness_probe` to HTTP `/healthz` to avoid this. |
 | `enable_redis` | `true` | High | Multiple instances with isolated caches cause inconsistency. |
 | `memory_limit` | ≥ `2Gi` | High | Too little memory causes PHP OOM during imports/sends. |

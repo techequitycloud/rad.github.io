@@ -56,7 +56,7 @@ If Coder runs in **a project RAD manages for you**, you have a second option tha
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$321 a month of keeping it running.** Deploy Coder, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Coder and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Coder and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -86,7 +86,7 @@ Coder runs as a single Go binary (`coder server`) in a container on Cloud Run v2
 | Database | Cloud SQL for PostgreSQL 15 | Required — Coder needs PostgreSQL 13+; MySQL is rejected at plan time |
 | Object storage | Cloud Storage | A `storage` bucket provisioned automatically (available for operator use) |
 | Image build | Cloud Build + Artifact Registry | Thin custom wrapper built FROM `ghcr.io/coder/coder` |
-| Secrets | Secret Manager | Database password managed automatically — Coder needs no app secret of its own |
+| Secrets | Secret Manager | Database password and the first owner's generated password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -132,7 +132,8 @@ Coder stores everything — users, organizations, templates, workspace state, pr
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -161,7 +162,7 @@ A dedicated **Cloud Storage** bucket (suffix `storage`) is provisioned automatic
 
 ### E. Secret Manager
 
-The database password is the only secret in the deployment — stored in Secret Manager and injected at runtime as `DB_PASSWORD`, then URL-encoded into the connection URL by the entrypoint. Coder self-generates its signing keys and persists them in PostgreSQL, so no session/app secret exists to manage.
+The deployment has two secrets: the first owner's generated password (output `admin_password_secret`) and the database password — stored in Secret Manager and injected at runtime as `DB_PASSWORD`, then URL-encoded into the connection URL by the entrypoint. Coder self-generates its signing keys and persists them in PostgreSQL, so no session/app secret exists to manage.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -203,9 +204,11 @@ Container logs (structured, to STDOUT) flow to Cloud Logging; Cloud Run and Clou
 - **Migrations run on boot.** Coder applies its own schema migrations every time `coder server` starts — version upgrades need no manual migrate step. First boot against a fresh database takes longer; the startup probe allows up to ~8 minutes before giving up.
 - **Runtime DSN assembly.** The cloud entrypoint builds `CODER_PG_CONNECTION_URL` from `DB_HOST`/`DB_IP`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`: on Cloud Run it prefers the private IP with `sslmode=require` (the Cloud SQL socket path cannot live in a URL authority); the password is percent-encoded so special characters never break the URL. An explicitly provided `CODER_PG_CONNECTION_URL` wins.
 - **Access URL.** `CODER_ACCESS_URL` is set from the injected `CLOUDRUN_SERVICE_URL`. Coder builds workspace/agent connection URLs and OAuth redirect URIs from it — if you front the service with a custom domain, set `CODER_ACCESS_URL` in `environment_variables` to that domain.
-- **No app secrets.** Coder generates and persists its signing keys in PostgreSQL. Container recreation, scaling, and redeploys are safe; nothing desyncs.
-- **First-run setup.** The first visit to the service URL prompts you to create the initial admin (owner) account — complete it promptly, as the endpoint is publicly reachable until then (`ingress_settings = "all"` by default).
+- **No key to manage.** Coder generates and persists its signing keys in PostgreSQL. Container recreation, scaling, and redeploys are safe; nothing desyncs.
+- **The administrator exists before the site is reachable.** On a new site the container first starts Coder on `127.0.0.1` only, creates the owner account `admin_email` with a generated password, and then starts it for everybody. The output `admin_password_secret` names the secret with that password. If any account exists already, nothing is changed. The check runs at each start and makes it a little longer; without a clear answer from Coder the container restarts instead of opening an unclaimed site.
 - **Workspace provisioning is a day-2 step.** The control plane alone runs no workspaces. Create a template (Terraform) pointing at a compute target — e.g. a GKE cluster or GCE VMs — and ensure the provisioner has credentials for it.
+- **A workspace image needs `curl` on Cloud Run.** Each workspace downloads Coder's agent (47 MB) from the site. Cloud Run refuses an answer of more than 32 MiB, and only `curl` asks for the compressed one (17 MB). With an image that has only `wget`, and in a Windows workspace, the download fails with a 500 and the workspace never connects. The limit is Cloud Run's own; the GKE module does not run there (not tested).
+- **After an update, open workspaces can be out of reach for up to `timeout_seconds`** (300, five minutes). Their connection stays with the old copy of Coder until Cloud Run ends it, although the page already says "connected". Raising the limit makes this wait longer; lowering it ends terminals more often.
 - **Health path.** Startup, liveness, and readiness probes target `/healthz`, which Coder serves unauthenticated with HTTP 200 once the server is up.
 
 Verification:
@@ -246,6 +249,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | `application_name` | `coder` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Coder` | Friendly name shown in the Console. |
 | `application_version` | `latest` | Coder release tag; `latest` maps to the pinned `v2.24.1` via the `CODER_VERSION` build ARG. Increment to trigger a new image build and revision. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator, created before a new site is public. No effect on a site that already has users. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -301,8 +305,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Coder requires PostgreSQL 13+ — MySQL is rejected by a plan-time validation. |
-| `db_name` | `coder` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `coder` | Application user. Immutable after first deploy. |
+| `db_name` | `coder` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `coder` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64); special characters are safe — the entrypoint URL-encodes the password. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -347,6 +351,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 | `database_host` / `database_port` | DB endpoint / port. |
 | `storage_buckets` | Created Cloud Storage buckets (includes the `storage` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
@@ -372,7 +377,7 @@ Plan-time validations in `validation.tf` catch the worst combinations early: min
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Coder requires PostgreSQL 13+; MySQL is rejected at plan time. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all templates, workspaces, users, and signing keys. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `container_image_source` | `custom` | Critical | The upstream image cannot assemble `CODER_PG_CONNECTION_URL` from the Foundation `DB_*` vars — the server never connects to PostgreSQL. |
 | `container_port` | `3000` | Critical | Must match `CODER_HTTP_ADDRESS = 0.0.0.0:3000`; a mismatch fails every health probe. |
 | `cpu_always_allocated` | `true` | High | Under request-based billing the in-process provisioner daemons are throttled to ~0 between requests — workspace builds silently stall. |
@@ -383,7 +388,7 @@ Plan-time validations in `validation.tf` catch the worst combinations early: min
 | `CODER_ACCESS_URL` (via `environment_variables`) | service URL (auto) or custom domain | High | A wrong access URL breaks workspace agent connections and OAuth redirect URIs — set it explicitly when fronting with a custom domain. |
 | `enable_nfs` / `nfs_mount_path` | `false` / real directory | High | NFS is unnecessary; if enabled, a mount under `/opt/coder` shadows the coder binary and the container cannot start. |
 | `enable_redis` | `false` | Medium | Coder never reads Redis; enabling it provisions an endpoint nothing uses. |
-| `enable_iap` / `enable_cloud_armor` | enable for private teams | Medium | Until the first admin account is created, the setup page is publicly reachable at the `run.app` URL. |
+| `enable_iap` / `enable_cloud_armor` | enable for private teams | Medium | Coder's own sign-in is what protects the site; these add a second barrier. IAP also keeps workspaces and the `coder` command out. |
 | `enable_backup_import` | `false` unless restoring | Medium | Enabling without a valid `backup_file` fails the import job. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 

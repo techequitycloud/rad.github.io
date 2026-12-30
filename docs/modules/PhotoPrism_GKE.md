@@ -76,11 +76,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -161,7 +161,7 @@ services:
   upstream `photoprism/photoprism` image (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`)
   so the Foundation can mirror it into Artifact Registry; the app-specific
   build arg is `PHOTOPRISM_VERSION` (not the generic `APP_VERSION`), pinned to
-  `240915` when `application_version = "latest"`.
+  `261223` when `application_version = "latest"`.
 
 ---
 
@@ -185,7 +185,7 @@ PVC. Autopilot bills for the CPU/memory the pod actually requests.
   ```bash
   kubectl get pods,svc,statefulset -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -246,7 +246,7 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 By default the workload is exposed through a `LoadBalancer` Service
 (`service_type = "LoadBalancer"`) — PhotoPrism is a public-facing web UI, not
-a database workload; switch to `ClusterIP` for internal-only access, or
+a database workload; switch to `ClusterIP` and `enable_custom_domain = false` for internal-only access, or
 enable a custom domain (`enable_custom_domain = true` by default) via
 the Kubernetes Gateway API with a Google-managed certificate.
 
@@ -329,7 +329,7 @@ defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `photoprism` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `photoprism/photoprism` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`240915`) at build time. |
+| `application_version` | `latest` | `photoprism/photoprism` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`261223`) at build time. |
 | `admin_username` | `admin` | Initial admin account username (`PHOTOPRISM_ADMIN_USER`); the password is generated separately. |
 | `site_url` | `""` | Public site URL (`PHOTOPRISM_SITE_URL`). Empty falls back to the request host; set once the external URL is known for correct absolute links. |
 
@@ -443,7 +443,7 @@ to locate and explore the running resources.
 |---|---|---|---|
 | `stateful_pvc_enabled` | `true` | Critical | Disabling it falls back to GCS FUSE, which cannot safely host SQLite or the media index — corruption risk. |
 | `max_instance_count` | `1` | Critical | Scaling beyond 1 gives two pods a single writable SQLite DB and PVC — corruption/lock contention. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) — consider `standard` (HDD) | Medium–High | `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota (500GB on Qwiklabs); a campaign of stateful apps can exhaust it around app #8. PhotoPrism does not need SSD IOPS for correctness, only for indexing/thumbnailing throughput — override to HDD (`-var stateful_pvc_storage_class=standard`) on quota-constrained projects. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) — consider `rad-hdd-rwo` (HDD) | Medium–High | `standard-rwo` draws the tight regional `SSD_TOTAL_GB` quota (500GB on Qwiklabs); a campaign of stateful apps can exhaust it around app #8. PhotoPrism does not need SSD IOPS for correctness, only for indexing/thumbnailing throughput — override to HDD (`-var stateful_pvc_storage_class=rad-hdd-rwo`) on quota-constrained projects. |
 | `enable_redis` | Forced `false` in `main.tf` | Low | No action needed — the override is intentional and cannot be defeated by setting the variable `true`. |
 | `create_cloud_storage` | `true` | Low | The `storage` bucket is created but unused while the block PVC is active; harmless, minor idle storage cost. |
 | `PHOTOPRISM_ADMIN_PASSWORD` (auto-generated) | Retrieve before first login | Medium | Not knowing it locks you out of the first admin account until reset via the database. |

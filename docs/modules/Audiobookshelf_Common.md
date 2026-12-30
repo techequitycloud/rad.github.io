@@ -29,29 +29,26 @@ platform guides ([Audiobookshelf_GKE](Audiobookshelf_GKE.md),
 | Persistent storage | Declares a single **Cloud Storage** data bucket and mounts it at `/data` (covering both `CONFIG_PATH` and `METADATA_PATH`) | `storage_buckets` output |
 | Core settings | Sets the baseline environment: `CONFIG_PATH`, `METADATA_PATH`, container port `80` (no `PORT` env var — it's a Cloud Run reserved name) | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/healthcheck` | §Observability in the platform guides |
-| Secrets | **None** — the first admin ("root") user is created interactively in the first-run web UI; `secret_ids` and `secret_values` are empty | — |
+| Secrets | The generated password of the first administrator (`admin`), created before the site is reachable | `admin_password_secret` output |
 
 ---
 
-## 2. No service secrets
+## 2. One secret: the first administrator's password
 
-Unlike database-backed apps, Audiobookshelf has **no env-based admin or API
-bootstrap**. There are no cryptographic keys, no JWT secret, and no database password
-to generate:
+There are no cryptographic keys, no JWT secret, and no database password to generate.
+The only secret is the password of the first administrator:
 
-- The initial **root** user is created interactively on first access to `/` in the
-  web UI.
+- On a new site, the container's entrypoint starts Audiobookshelf on localhost only, creates
+  the **root** user `admin` with the generated password, and then opens the site.
+- The secret is read only while the site has no administrator. An existing site keeps its
+  accounts, and a password changed in the web UI is not written back to Secret Manager.
 - API tokens are minted in the web UI afterwards (Settings → Users), not injected at
   deploy time.
 
-Accordingly, `Audiobookshelf_Common` exposes **empty** `secret_ids` and
-`secret_values` outputs. Both variant wrappers still wire these uniformly (through
-`module_secret_env_vars` / `explicit_secret_values`) so the foundation call is
-identical across platforms — there is simply nothing to inject.
-
-There are therefore no application secrets to retrieve from Secret Manager for this
-module. (The foundation may still create platform-level secrets unrelated to the
-application; see [App_Common](App_Common.md).)
+`Audiobookshelf_Common` forwards the password as `RAD_ADMIN_PASSWORD` through its
+`secret_ids` and `secret_values` outputs, which both variant wrappers wire to the foundation
+(`module_secret_env_vars` / `explicit_secret_values`). See [App_Common](App_Common.md) for the
+shared secret model.
 
 ---
 
@@ -115,7 +112,7 @@ foundation can mirror it into Artifact Registry:
 - The build runs through **Cloud Build with Kaniko** and honours the app-specific
   build ARG **`AUDIOBOOKSHELF_VERSION`** — deliberately *not* the generic `APP_VERSION`
   the foundation injects (which it would force to `latest`). When
-  `application_version = "latest"`, the ARG resolves to the pinned default `2.17.0`;
+  `application_version = "latest"`, the ARG resolves to the pinned default `2.39.0`;
   otherwise it uses the requested tag.
 - `enable_image_mirroring = true` by default, so the image is pulled once into the
   tenant's Artifact Registry and served from there.
@@ -157,7 +154,7 @@ probe path is public, it succeeds as soon as the HTTP server binds and does not
 require authentication.
 
 - **Startup probe** — HTTP `/healthcheck`, 15-second initial delay, 10-second period,
-  10 failures allowed (≈115 seconds of first-boot grace).
+  55 failures allowed (≈565 seconds of first-boot grace).
 - **Liveness probe** — HTTP `/healthcheck`, 30-second initial delay, 30-second period,
   3 failures allowed.
 

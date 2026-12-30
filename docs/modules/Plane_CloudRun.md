@@ -61,11 +61,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -109,8 +109,8 @@ Plane's upstream self-host stack is multi-service: `web` / `space` / `admin` (fr
 | Database | Cloud SQL for PostgreSQL 15 | Plain PostgreSQL, no extensions required |
 | Cache / task queue backend | Redis | Enabled by default; co-hosted on the NFS server VM when no external host is given |
 | Shared files | Filestore / self-managed NFS | Required for the Redis co-location (gen2 execution environment) |
-| Object storage | Cloud Storage | A dedicated `storage` bucket is provisioned — S3 upload wiring is a documented TODO |
-| Secrets | Secret Manager | `SECRET_KEY`, `LIVE_SERVER_SECRET_KEY`, and the DB password managed automatically |
+| Object storage | Cloud Storage | A dedicated `storage` bucket for uploaded files; uploads are off until `enable_file_uploads = true` |
+| Secrets | Secret Manager | `SECRET_KEY`, `LIVE_SERVER_SECRET_KEY`, the RabbitMQ password, the first administrator password, and the DB password managed automatically |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -118,11 +118,12 @@ Plane's upstream self-host stack is multi-service: `web` / `space` / `admin` (fr
 - **PostgreSQL 15 is the fixed engine.** Plane is a Django application; `database_type = "POSTGRES_15"` and no other engine works.
 - **RabbitMQ is mandatory and runs as an in-pod sidecar.** Plane's `start.sh` exits non-zero if `AMQP_URL` is empty. AMQP (TCP 5672) is a non-HTTP protocol that Cloud Run service-to-service networking cannot carry, so the broker shares the pod at `127.0.0.1:5672`. Broker state is **ephemeral** (queue durability is a documented TODO).
 - **Custom build.** A thin wrapper Dockerfile layers a platform entrypoint on the AIO image; the entrypoint composes the `DATABASE_URL` / `REDIS_URL` / `AMQP_URL` connection strings Plane expects from the discrete `DB_*` / `REDIS_*` / `RABBITMQ_*` values the foundation injects.
-- **`application_version` defaults to `stable`.** The upstream image has no `latest` tag — a `latest` input is automatically mapped to `stable` at build time.
+- **`application_version` defaults to `v1.5.3`.** The upstream image has no `latest` tag — a `latest` input is automatically mapped to `v1.5.3` at build time.
 - **One instance kept alive, CPU on request.** `min_instance_count = 1` by default, because the instance also runs Plane's Celery worker and beat — at `0` it is reaped about 15 minutes after the last request and every periodic task stops. `cpu_always_allocated = false` (request-based billing) still throttles that instance's CPU between requests, so set `cpu_always_allocated = true` for continuous background processing.
-- **Two application secrets are auto-generated** in Secret Manager: Django `SECRET_KEY` (50 chars) and `LIVE_SERVER_SECRET_KEY` (40 chars, real-time collaboration auth).
-- **A `db-init` job runs on every apply** to idempotently create the Plane database and user; schema migrations are run by the AIO image's own `migrator` step on startup.
-- **File uploads are a TODO.** Plane needs an S3-compatible endpoint; the GCS `storage` bucket exists but GCS S3-interop HMAC keys are not yet wired. Issues, projects, and cycles work without it — attachments and avatars do not.
+- **Application secrets are auto-generated** in Secret Manager: Django `SECRET_KEY` (50 chars), `LIVE_SERVER_SECRET_KEY` (40 chars, real-time collaboration auth) and the RabbitMQ password.
+- **Generated administrator password.** The `migrate` setup job creates the account before the site is created or updated. The `admin_password_secret` output names the Secret Manager secret that holds the password of `admin@example.com`.
+- **Two jobs run on every apply, before the service is updated:** `db-init` idempotently creates the Plane database and user; `migrate` runs the schema migrations and creates the first administrator.
+- **File uploads are off by default.** `enable_file_uploads = true` makes a storage key that does not expire, limited to Plane's own bucket. Without it, attachments and pictures are refused; everything else works. See [Cloud Storage](#d-cloud-storage).
 - **Health probes target `/health`** through the internal Caddy proxy on port 80.
 
 ---
@@ -154,7 +155,8 @@ Plane stores workspaces, projects, issues, cycles, and users in a managed Cloud 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
@@ -166,13 +168,20 @@ Redis backs Plane's cache and Celery result store. When no external `redis_host`
 - **Console:** Memorystore → Redis (if using a managed instance); Compute Engine → VM instances (NFS/Redis VM).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50 | grep "Composed REDIS_URL"
   ```
 
 ### D. Cloud Storage
 
-A dedicated `storage` bucket (`gcs-<service-name>-storage`) is provisioned for Plane file uploads. **Upload wiring is a TODO**: Plane requires an S3-compatible endpoint, and while `AWS_S3_ENDPOINT_URL` points at `https://storage.googleapis.com`, the GCS S3-interoperability **HMAC keys are not provisioned** — supply `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` via `environment_variables` (or use an external S3 bucket) to enable attachments.
+Uploaded files (attachments, pictures) go to the `storage` bucket (`gcs-<service-name>-storage`) over the S3 protocol, which needs a storage key. **Uploads are off by default** and are then refused. With `enable_file_uploads = true` the module makes one service account and one key, which can use this bucket and nothing else.
+
+- **The key does not expire.** It stands in Secret Manager (`…-files-access-key`, `…-files-secret-key`) and in the deployment's state; protect both.
+- **Replace it:** switch the setting off, update, switch it on, update. Files cannot be sent or opened in between.
+- **Switching off, or deleting the site,** deletes the account and the key. After switching off the files stay in the bucket and open again when the setting is back on.
+- An organization that forbids such keys (`iam.disableServiceAccountKeyCreation`) makes the deployment fail with the setting on.
+- A storage of your own works too: leave the setting off and supply `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME` and `AWS_S3_ENDPOINT_URL` through `environment_variables`.
 
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
@@ -183,7 +192,7 @@ A dedicated `storage` bucket (`gcs-<service-name>-storage`) is provisioned for P
 
 ### E. Secret Manager
 
-Three secrets are managed automatically: the Django `SECRET_KEY`, the `LIVE_SERVER_SECRET_KEY` (real-time collaboration auth), and the Cloud SQL password. All are injected at runtime; plaintext never appears in configuration.
+These secrets are managed automatically: the Django `SECRET_KEY`, the `LIVE_SERVER_SECRET_KEY` (real-time collaboration auth), the RabbitMQ password, the first administrator password, and the Cloud SQL password. Plaintext never appears in configuration.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -222,11 +231,16 @@ Container logs (including supervisord output from every bundled sub-service and 
 ## 3. Plane Application Behaviour
 
 - **First-deploy database setup.** A `db-init` Job (`postgres:15-alpine`) idempotently creates the Plane database and user, grants privileges (including `GRANT <user> TO postgres` so ownership can be set), and shuts down its Cloud SQL Proxy sidecar cleanly. It runs on every apply and is safe to re-run.
-- **Migrations run on startup, not in an init job.** The AIO image's supervisord runs a `migrator` program (`manage.py migrate`) before the api and frontends come up. The startup probe allows up to ~5 minutes (30 s initial delay + 30 × 10 s failures) for a cold first boot.
+- **Migrations run in the `migrate` job.** It runs Plane's own migrator to completion before the service starts, then creates the first administrator if there is none. The AIO image's supervisord also runs a `migrator` program at every start. The startup probe allows up to ~5 minutes (30 s initial delay + 30 × 10 s failures) for a cold first boot.
 - **Connection URLs are composed by the entrypoint.** The platform entrypoint builds `DATABASE_URL` (private-IP TCP, `sslmode=require`; loopback with `sslmode=disable` on GKE), `REDIS_URL` (resolving `$(NFS_SERVER_IP)`), and `AMQP_URL` (from the sidecar's injected host), then execs Plane's bundled `/app/start.sh`. Look for the `Composed DATABASE_URL / REDIS_URL / AMQP_URL` log lines when debugging.
 - **RabbitMQ is mandatory.** Plane's `start.sh` validates `AMQP_URL` and exits if it is empty. The sidecar's broker state is ephemeral — queued Celery tasks are lost on instance recycle (documented hardening TODO).
-- **First-run setup — God Mode.** Open `<web_url>/god-mode/` to create the instance admin and configure the instance (the entrypoint patches the internal Caddyfile with a 308 redirect from `/god-mode` to `/god-mode/`, working around a Remix SPA basename issue). Then sign up at the root URL and create your first workspace.
-- **File uploads fail until S3 storage is wired.** Everything else (issues, projects, cycles, modules) works; attachments and avatars need real S3 credentials (see §2D).
+- **First administrator.** Sign in as `admin@example.com` with the password read by
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  The `migrate` setup job creates the account before the site is created or updated. A site
+  that already has users is not changed: on an existing site, check the user list for
+  accounts you do not know.
+- **God Mode.** The account is Plane's instance administrator: it signs in at `<web_url>/god-mode/` to configure the instance (the entrypoint patches the internal Caddyfile with a 308 redirect from `/god-mode` to `/god-mode/`, working around a Remix SPA basename issue). Sign in at the root URL to create your first workspace.
+- **File uploads are refused until `enable_file_uploads = true`.** Everything else (issues, projects, cycles, modules) works (see §2D).
 - **Background-work trade-off.** Under the default `cpu_always_allocated = false` + `min = 1`, the instance stays alive but its CPU is throttled between requests, so background Celery work (notifications, webhooks, exports) may lag. For teams relying on timely notifications, set `cpu_always_allocated = true`; never lower `min_instance_count` to `0`.
 - **Health path.** Startup and liveness probes and the uptime check target `/health` on port 80 (the internal Caddy proxy).
 - **Verification:**
@@ -265,7 +279,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `application_name` | `plane` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Plane - Project Management` | Friendly name shown in the Console. |
-| `application_version` | `stable` | AIO image tag. The upstream image has no `latest` tag — `latest` is mapped to `stable` at build time. |
+| `application_version` | `v1.5.3` | Plane release to run, as an exact tag of its image. `latest` means the tested release `v1.5.3`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -277,7 +291,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | `memory_limit` | `4Gi` | 4 GiB recommended — raise if the migrator or worker OOMs. |
 | `cpu_always_allocated` | `false` | Request-based billing: CPU is throttled between requests, so Celery notifications, webhooks, and exports may lag; set `true` for continuous background processing. |
 | `min_instance_count` | `1` | Keep `1`: the instance hosts Celery worker and beat, so at `0` periodic tasks stop once it is reaped. |
-| `max_instance_count` | `3` | Cost ceiling. |
+| `max_instance_count` | `1` | Cost ceiling. Default 1: every container runs Plane's task scheduler (beat), so with more than one each periodic task runs once per container. Raise it only if you accept that. |
 | `container_port` | `80` | The internal Caddy proxy port — the only port the AIO container exposes. |
 | `enable_cloudsql_volume` | `true` | Mounts the Cloud SQL socket volume (the entrypoint still connects over private-IP TCP). |
 | `execution_environment` | `gen2` | Required for NFS mounts. |
@@ -298,7 +312,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Override or extend Plane's environment. Use this to supply real S3 credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`) once object storage is wired. |
+| `environment_variables` | `{}` | Override or extend Plane's environment. Use this to supply a storage of your own (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`) once object storage is wired. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
 
 All other inputs follow standard App_CloudRun behaviour.
@@ -321,8 +335,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Plane requires PostgreSQL — do not change to MySQL. |
-| `db_name` | `plane_db` | Database name. Immutable after first deploy. |
-| `db_user` | `plane_user` | Application user. Immutable after first deploy. |
+| `db_name` | `plane_db` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `plane_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -330,7 +344,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job (`postgres:15-alpine`). Schema migrations are handled by the AIO image's own migrator on startup. |
+| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` and `migrate` jobs. Jobs you add run alongside the built-in ones; a job with the same name replaces the built-in one. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -358,6 +372,8 @@ All other inputs follow standard App_CloudRun behaviour.
 
 Standard App_CloudRun behaviour (`enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`, `enable_audit_logging`) — see [App_CloudRun](App_CloudRun.md).
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY`: the instance settings Plane keeps encrypted (mail password, keys of sign-in providers and AI models). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -375,6 +391,7 @@ Returned on a successful deployment — the quickest way to locate and explore t
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the first password of `admin@example.com`. |
 | `database_host` / `database_port` | DB endpoint (sensitive) / port. |
 | `storage_buckets` | Created Cloud Storage buckets (includes the `storage` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
@@ -400,15 +417,15 @@ Plan-time validations catch several of these; the rest surface only at runtime.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Plane is a Django/PostgreSQL app; MySQL or `NONE` breaks the migrator and startup. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | RabbitMQ sidecar | leave wired | Critical | Plane's `start.sh` exits if `AMQP_URL` is empty — the broker is mandatory, and it must be in-pod (Cloud Run cannot route AMQP between services). |
 | `container_port` | `80` | Critical | The AIO container only exposes the internal Caddy proxy on :80; any other port fails all probes. |
-| `application_version` | `stable` or a real tag | High | The upstream image has no `latest` tag; the module maps `latest`→`stable`, but an invalid explicit tag 404s the build (MANIFEST_UNKNOWN). |
+| `application_version` | `v1.5.3` or another exact tag | High | Plane release to run, as an exact tag of its image. `latest` means the tested release `v1.5.3`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 | `enable_redis` | `true` | High | Without Redis, Celery and caching have no backend; workers fail to start. |
 | `enable_nfs` | `true` (when `redis_host` empty) | High | The default Redis lives on the NFS VM; disabling NFS with no external `redis_host` leaves Plane without a Redis endpoint. |
 | `startup_probe` failure window | ≥ 30 × 10 s | High | The first-boot migrator can take minutes; a tight probe kills the instance mid-migration. |
 | `cpu_always_allocated` / `min_instance_count` | `true` / `1` for notification-critical teams | Medium | Under the default (`false` / `1`), the instance's CPU is throttled between requests, so Celery notifications/webhooks/exports may lag. |
-| Object storage (`AWS_*`) | real S3 credentials before relying on uploads | Medium | File uploads (attachments, avatars) fail until HMAC keys or an external S3 endpoint are supplied — the rest of Plane works. |
+| `enable_file_uploads` | `true` if people attach files | Medium | Off: attachments and pictures are refused, the rest of Plane works. On: a storage key that does not expire is made; protect Secret Manager and the state. |
 | `application_domains` + URL env vars | keep in sync | Medium | A custom domain that doesn't match `WEB_URL`/`CORS_ALLOWED_ORIGINS`/`DOMAIN_NAME` breaks sign-in redirects and email links. |
 | `memory_limit` | `4Gi` | Medium | The AIO image runs many processes; undersizing OOMs the migrator or Celery worker. |
 | RabbitMQ durability | accept ephemeral or externalize | Low | Sidecar broker state is ephemeral; queued tasks are lost on instance recycle. |

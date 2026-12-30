@@ -48,7 +48,7 @@ Two secrets are generated automatically and stored in Secret Manager under
   encrypted fields (stored credentials, tokens) unreadable.
 - **`AUTHENTIK_BOOTSTRAP_PASSWORD`** (`...-bootstrap-password`) — the initial password
   for the built-in `akadmin` admin user. authentik applies it on the **first start
-  only** (together with `AUTHENTIK_BOOTSTRAP_EMAIL`, default `admin@techequity.cloud`);
+  only** (together with `AUTHENTIK_BOOTSTRAP_EMAIL`, default `admin@example.com`);
   later password changes happen in the application. Supplying an explicit
   `bootstrap_password` input overrides the auto-generated value.
 
@@ -116,7 +116,7 @@ application code is modified:
   advisory-lock-guarded migrations on every startup (see below).
 
 Baseline environment set by this layer (overridable via `environment_variables`):
-`AUTHENTIK_BOOTSTRAP_EMAIL` (default `admin@techequity.cloud`),
+`AUTHENTIK_BOOTSTRAP_EMAIL` (default `admin@example.com`),
 `AUTHENTIK_ERROR_REPORTING__ENABLED = "false"`,
 `AUTHENTIK_DISABLE_UPDATE_CHECK = "true"`, and `AUTHENTIK_LOG_LEVEL = "info"`.
 The container listens on **port 9000**.
@@ -154,7 +154,8 @@ the startup probe's generous threshold keeps the rollout waiting.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs

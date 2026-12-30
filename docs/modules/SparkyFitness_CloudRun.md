@@ -76,12 +76,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -132,8 +132,8 @@ which cannot reach a *separate* Cloud Run service's HTTPS-only public URL. So:
 
 - **PostgreSQL 15 is mandatory.** No other engine is supported.
 - **Two database roles, one Terraform-managed.** `db_user` (default `sparky`) is the
-  admin/migration role created by the `db-init` job; `app_db_user` (default
-  `sparky_app`) is a limited-privilege role the **backend creates and maintains
+  admin/migration role created by the `db-init` job; `app_db_user` (default:
+  the name of the database user with `_app`) is a limited-privilege role the **backend creates and maintains
   itself** at every boot, using `db_user`'s credentials — there is no Terraform
   resource for it.
 - **No separate migrate job.** Unlike many apps in this catalogue, SparkyFitness's
@@ -144,8 +144,11 @@ which cannot reach a *separate* Cloud Run service's HTTPS-only public URL. So:
   `SparkyFitness_Common/scripts/Dockerfile` and pushes
   `sparkyfitness-backend:<content-hash>` to the discovered Artifact Registry repo),
   because Cloud Run sidecars get no build pipeline from the Foundation.
-- **Scale-to-zero by default** (`cpu_always_allocated = false`, `min_instance_count = 0`)
-  — a plain request/response app with no background scheduler.
+- **Scale-to-zero by default** (`cpu_always_allocated = false`, `min_instance_count = 0`).
+  SparkyFitness runs timed jobs inside the container; with the defaults they pause
+  between requests and run late or not at all. For work on time, set
+  `cpu_always_allocated = true` and `min_instance_count = 1`; that costs an
+  always-running container.
 - **Health probes are real, not guessed.** `GET /api/health` on port 3010 is confirmed
   via the backend's own Dockerfile `HEALTHCHECK` directive.
 
@@ -188,7 +191,8 @@ the Foundation's standard `DB_*` names).
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -239,15 +243,17 @@ container name — filter on `resource.labels.container_name="backend"` to isola
 - **Migrations run on every boot.** The backend applies its own schema migrations at
   startup using the admin `db_user` credentials — there is no separate migrate job to
   monitor.
-- **`app_db_user` is self-healing.** The backend creates or updates this
-  limited-privilege role at every start, so it survives a full container recreation
-  with no manual intervention.
-- **First-run account creation.** Sign up via the web UI to create the first user
-  account. Set `admin_email` to that user's email and redeploy to grant admin
-  privileges — `SPARKY_FITNESS_ADMIN_EMAIL` only elevates an **existing** account, it
-  does not create one.
-- **Disable signup after first use.** Set `disable_signup = true` once the admin
-  account exists, to prevent unauthenticated users from self-registering.
+- **Each site has its own limited database role.** Leave `app_db_user` empty: the role is named after
+  the site's database user. Roles belong to the whole database server; with the earlier default
+  `sparky_app`, a second site on the same server never started. A site that already uses
+  `sparky_app` keeps it. The backend creates the role and its rights at every start.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin_email` (`admin@example.com` if empty) as administrator, with the
+  generated password from the Secret Manager secret ending in `-admin-password`. Change it after the
+  first sign-in. If the accounts cannot be read, nothing is changed and the site does not start.
+- **Registration is closed on a new site.** An existing site keeps its setting: set
+  `registration = "closed"` there, and check its accounts for strangers. To let people register, set
+  `registration = "open"`. `disable_signup = true` always closes it.
 - **Health path.** `GET /api/health` on port 3010 (backend) — confirmed via the
   upstream Dockerfile's own `HEALTHCHECK` directive, not guessed.
 - **Immutable secrets.** `BETTER_AUTH_SECRET` must never change after users enable
@@ -265,7 +271,7 @@ container name — filter on `resource.labels.container_name="backend"` to isola
 - **Inspect job execution:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
-  gcloud run jobs executions list --job db-init --project "$PROJECT" --region "$REGION"
+  gcloud run jobs executions list --job <service-name>-db-init --project "$PROJECT" --region "$REGION"
   ```
 
 ---
@@ -281,7 +287,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `sparkyfitness` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Tags BOTH the frontend and backend images identically. Use `latest` or a `v`-prefixed tag exactly as published upstream (e.g. `v0.17.3` — a bare `0.17.3` does not exist). |
+| `application_version` | `latest` | SparkyFitness release to run, as an exact tag of its image. `latest` means the tested release `v1.14.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The same tag is used for the frontend and the backend image; tags start with `v`. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -290,16 +296,17 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Resource limits for the **backend sidecar**. |
 | `min_instance_count` / `max_instance_count` | `0` / `2` | Instance scaling bounds. |
 | `container_port` | `3010` | Backend's listening port inside its sidecar. |
-| `cpu_always_allocated` | `false` | Request-based billing — no background work needed at steady state. |
+| `cpu_always_allocated` | `false` | Request-based billing. Timed jobs pause between requests and run late or not at all; set `true`, with `min_instance_count = 1`, to run them on time. |
 | `enable_cloudsql_volume` | `true` | See the Cloud SQL TLS note in §3 — the backend sidecar always gets the raw private IP regardless of this flag on Cloud Run. |
 
 ### Group 5 — SparkyFitness Application Config
 
 | Variable | Default | Description |
 |---|---|---|
-| `app_db_user` | `sparky_app` | Limited-privilege runtime role name, self-created by the backend. |
-| `disable_signup` | `false` | Disable new self-registration. |
-| `admin_email` | `""` | Grants admin to an EXISTING user on startup; does not create the account. |
+| `app_db_user` | `""` | Limited database role of the site. Empty: named after its database user; an existing site keeps `sparky_app`. |
+| `registration` | `auto` | `auto`: closed on a new site, unchanged on an existing one; `closed`; `open`. |
+| `disable_signup` | `false` | `true` closes the registration whatever `registration` says. |
+| `admin_email` | `""` | First administrator of a new site. On an existing site: the account that becomes administrator at each start. |
 | `public_api_docs` | `false` | Expose Swagger docs publicly. |
 | `allow_private_network_cors` | `false` | Only enable on a private network. |
 | `log_level` | `ERROR` | Backend log verbosity. |
@@ -317,8 +324,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — no other engine supported. |
-| `db_name` | `sparkyfitness_db` | Database name. Immutable after first deploy. |
-| `db_user` | `sparky` | Admin/migration role — the backend runs its own migrations with this role. |
+| `db_name` | `sparkyfitness_db` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `sparky` | Admin/migration role — the backend runs its own migrations with this role. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 15 — Jobs & Scheduled Tasks
 
@@ -338,6 +345,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `enable_redis` | `false` | SparkyFitness does not use Redis; left available as a generic Foundation capability. |
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SPARKY_FITNESS_API_ENCRYPTION_KEY`: the credentials of connected services that SparkyFitness stores (AI and food data providers, device accounts). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SPARKY_FITNESS_API_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -352,6 +361,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `storage_buckets` | Created Cloud Storage buckets (none by default). |
 | `container_image` | Deployed frontend image. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, or admin@example.com when that is empty). |
 
 ---
 
@@ -362,13 +372,14 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
+| `enable_nfs` | leave at `true` | Critical | Photos and the backups made inside the app are on the shared disk. With `false` they are kept inside the container and lost at every restart. |
 | `BETTER_AUTH_SECRET` (auto-generated) | Never rotate after users enable 2FA | Critical | Rotating it locks out every user with 2FA enabled. |
 | `SPARKY_FITNESS_API_ENCRYPTION_KEY` (auto-generated) | Never rotate after first connection | Critical | Rotating it invalidates all stored external-data-source credentials. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; changing recreates the DB and destroys all data. |
-| `application_version` | Use upstream's exact tag (`v0.17.3`) | High | A bare `0.17.3` (no `v` prefix) does not exist upstream — pull fails. |
-| `admin_email` | Set only after the account exists | Medium | Setting it before signup has no effect — it elevates an existing account, never creates one. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `application_version` | `latest` (`v1.14.1`) or upstream's exact tag | High | SparkyFitness release to run, as an exact tag of its image. `latest` means the tested release `v1.14.1`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. The same tag is used for the frontend and the backend image; tags start with `v`. |
+| `admin_email` (existing site) | Set only after that account exists | Medium | A stranger who registers that address first would become administrator. |
 | `enable_cloudsql_volume` | leave at `true` | High | The Cloud Run backend sidecar always receives the raw Cloud SQL private IP (not the socket) regardless of this flag; the SSL-patched backend image is what makes that connection work. |
-| `disable_signup` | `true` after first admin | Medium | Leaving signup open lets anyone with the URL create an account. |
+| `registration` | `closed` on an existing site | High | On an existing site it stays open until you close it: anyone with the URL can create an account. |
 | `smtp_enabled` | Set ALL smtp_* fields together | Medium | A partially-configured SMTP block can leave password-reset email non-functional. |
 
 ---

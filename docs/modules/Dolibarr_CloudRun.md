@@ -92,13 +92,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -144,7 +144,7 @@ together a focused set of Google Cloud services:
 |---|---|---|
 | Compute | Cloud Run v2 | PHP/Apache service on port 80, 1 vCPU / 2 GiB by default, serverless autoscaling; scale-to-zero supported |
 | Database | Cloud SQL for MySQL 8.0 | Required — the engine is fixed at `MYSQL_8_0` |
-| File persistence | Cloud Filestore (NFS) | Uploaded documents/PDFs persist under `/var/lib/dolibarr` across restarts |
+| File persistence | Cloud Filestore (NFS) | Uploaded documents/PDFs persist under `/var/www/documents` across restarts |
 | Object storage | Cloud Storage | A `dolibarr-documents` bucket provisioned automatically |
 | Secrets | Secret Manager | Auto-generated `DOLI_ADMIN_PASSWORD` and `DOLI_INSTANCE_UNIQUE_ID`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
@@ -163,10 +163,10 @@ together a focused set of Google Cloud services:
 - **Scale-to-zero is enabled** (`min_instance_count = 0`). Cold starts add a few
   seconds plus the PHP/Apache boot on the first request after idle; set
   `min_instance_count = 1` for an always-warm service.
-- **NFS is enabled by default** (`enable_nfs = true`, mounted at `/var/lib/dolibarr`)
+- **NFS is enabled by default** (`enable_nfs = true`, mounted at `/var/www/documents`)
   so uploaded documents and generated PDFs survive container recreation.
-- **First-boot auto-install.** `DOLI_INSTALL_AUTO = 1` makes the Dolibarr installer
-  create the schema on first start; there is no separate migration job.
+- **The `dolibarr-install` setup job** creates the schema, and upgrades it when
+  `application_version` moves to a newer release.
 - **`DOLI_ADMIN_PASSWORD` and `DOLI_INSTANCE_UNIQUE_ID` are generated automatically**
   and stored in Secret Manager. The admin password is used to create the first-run
   super-admin account (username `DOLI_ADMIN_LOGIN`, default `admin`).
@@ -213,7 +213,8 @@ installer then creates the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -225,13 +226,13 @@ backups, and password rotation.
 A dedicated **Cloud Storage** bucket (suffix `dolibarr-documents`, injected by the
 Common layer) is provisioned automatically, alongside the standard `data`-suffix
 bucket from `storage_buckets`. Separately, Dolibarr's document tree lives on **NFS**
-at `/var/lib/dolibarr` so uploads and generated PDFs survive container recreation.
+at `/var/www/documents` so uploads and generated PDFs survive container recreation.
 
 - **Console:** Cloud Storage → Buckets; Filestore → Instances.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~dolibarr-documents"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse, NFS, and CMEK options.
@@ -287,10 +288,14 @@ Monitoring, with optional uptime checks and alert policies.
   idempotently creates the application database, user, and grants, verifies the app
   user can connect, then shuts down the Auth Proxy sidecar. The job is safe to re-run
   (`execute_on_apply = true`, `max_retries = 3`).
-- **First-boot auto-install (no separate migration job).** With
-  `DOLI_INSTALL_AUTO = 1`, the Dolibarr image runs its own installer on first
-  container start, creating the schema in the empty database. On version upgrades the
-  image applies its own upgrade steps at boot.
+- **Install and upgrade job.** The `dolibarr-install` job runs after `db-init` on every
+  apply, before the site is replaced. It installs an empty database, does nothing when
+  the version is unchanged, and upgrades an older database. Before an upgrade it saves a
+  copy as `backup-before-upgrade.sql` with the documents; if a step fails, it puts the
+  database back and the old site keeps running. It refuses to go back to an older release.
+  Plan upgrades for a quiet moment: changes made while the job runs can be lost.
+- **Adding Dolibarr modules.** `/var/www/html/custom` is read-only here, so the admin pages cannot
+  install extra modules. Add them to a custom image.
 - **Admin account.** The installer creates a super-admin whose username is
   `DOLI_ADMIN_LOGIN` (default `admin`) and whose password is the generated
   `DOLI_ADMIN_PASSWORD` secret. Retrieve it before first login.
@@ -299,8 +304,7 @@ Monitoring, with optional uptime checks and alert policies.
   prefers the injected `DB_*` values over the image's baked `mysql`/`dolidb`
   defaults — otherwise the container waits forever for a non-existent host.
 - **Health path.** Startup probe is **TCP** on port 80; liveness probe is **HTTP**
-  `GET /` (the login page returns 200 with no auth). Allow several minutes on first
-  boot for the installer before the login page is served.
+  `GET /` (the login page returns 200 with no auth).
 - **`DOLI_INSTANCE_UNIQUE_ID` is a stable salt.** Keep it constant across the life of
   the deployment; it is used for cron URLs and token signing.
 - **Inspect the init job and running config:**
@@ -310,6 +314,12 @@ Monitoring, with optional uptime checks and alert policies.
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
   ```
+
+**Scheduled jobs.** Dolibarr's optional module *Scheduled jobs* (mail reminders, automatic exports and so on) is off
+after the installation, and nothing on the platform calls it. If you switch it on, something must call
+`https://<your site>/public/cron/cron_run_jobs_by_url.php?securitykey=<key>&userlogin=<login>` at your interval, for
+example a Cloud Scheduler job. The key is on the set-up page of that Dolibarr module. The address holds the key, so
+treat it as a password.
 
 ---
 
@@ -353,8 +363,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed engine — Dolibarr requires MySQL. |
-| `db_name` | `dolibarr` | Database name. Immutable after first deploy. |
-| `db_user` | `dolibarr` | Application database user; password auto-generated in Secret Manager. |
+| `db_name` | `dolibarr` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `dolibarr` | Application database user; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 14 — Observability & Health
 
@@ -402,6 +412,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -415,17 +426,20 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critical | Selecting a non-MySQL engine breaks the installer and every query. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `DOLI_INSTANCE_UNIQUE_ID` (auto-generated) | Never change | Critical | Changing the salt after first boot invalidates signed tokens and cron URLs. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded documents/PDFs ephemeral — lost on every container recreation. |
 | `max_instance_count` | `1` | High | Raising it without shared storage + sticky routing risks split sessions, lock contention, and inconsistent document state. |
-| `enable_backup_import` | `false` unless restoring | High | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | High | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
 | `DOLI_URL_ROOT` (auto-set) | Actual service URL | High | A wrong root URL breaks absolute links and the login redirect. |
 | `memory_limit` | `2Gi` | High | Below 512Mi the PHP/Apache container OOMs under load; gen2 has a 512Mi floor. |
 | `DOLI_ADMIN_PASSWORD` (auto-generated) | Retrieve before first login | Medium | Not knowing it locks you out of the first super-admin account until reset via the DB. |
 | `ingress_settings` | `all` | Medium | `internal` blocks public access to the Dolibarr UI. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start latency on the first request after idle. |
 | `enable_cloud_armor` | enable for production | Medium | The UI is publicly reachable without WAF protection. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `DOLI_INSTANCE_UNIQUE_ID`: the values Dolibarr stores encrypted (passwords and keys in its settings). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { DOLI_INSTANCE_UNIQUE_ID = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 

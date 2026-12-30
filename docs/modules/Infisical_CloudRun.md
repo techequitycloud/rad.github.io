@@ -92,8 +92,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Infisical's own nightly export of secrets and configuration is kept in that bucket, so copy it out first if you want a restorable snapshot beyond the project's own 30 days.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -165,10 +164,9 @@ focused set of Google Cloud services:
   the Foundation's `storage_buckets` variable, but `gcs_volumes` is empty by
   default — Infisical keeps all persistent state in PostgreSQL and needs no
   bucket mount.
-- **The admin account is bootstrapped headlessly, not via the web UI.** An
-  `admin-bootstrap` init job runs the `infisical` CLI's `bootstrap` command against
-  the running server, avoiding the "open until the first visitor claims it"
-  signup window. On Cloud Run this job does **not** run automatically on apply —
+- **The admin account is created by the server itself, not via the web UI.** The start
+  script runs the `infisical` CLI's `bootstrap` command as soon as the server answers.
+  The `admin-bootstrap` job can repeat this by hand —
   see [§3](#3-infisical-application-behaviour).
 
 ---
@@ -209,7 +207,8 @@ initialization job creates the application database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -225,6 +224,7 @@ instead of relying on the Foundation's plain-env injection.
 
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm which Redis path is active in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -235,8 +235,8 @@ instead of relying on the Foundation's plain-env injection.
 
 Three cryptographic secrets are generated automatically and stored in Secret
 Manager: `ENCRYPTION_KEY` (encrypts every secret Infisical stores),
-`AUTH_SECRET` (signs JWT session tokens), and `ADMIN_PASSWORD` (consumed only
-by the `admin-bootstrap` job, never injected into the running server). A
+`AUTH_SECRET` (signs JWT session tokens), and `ADMIN_PASSWORD` (the first
+administrator's password; the start script uses it and removes it before Infisical starts). A
 `REDIS_URL` secret is created conditionally. The database password is managed
 separately by the foundation.
 
@@ -285,27 +285,26 @@ Cloud Monitoring, with optional uptime checks and alert policies.
   `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` values, branching
   `sslmode` on `DB_HOST`'s shape (Unix socket path → `disable`; loopback →
   `disable`; raw private IP → `require`).
-- **The admin account is bootstrapped headlessly — but not automatically on Cloud
-  Run.** The `admin-bootstrap` init job (image `infisical/cli:latest`, depends on
-  `db-init`) runs `infisical bootstrap --ignore-if-bootstrapped` against the
-  running server's HTTP API to create the first super-admin, organization, and
-  instance-admin machine identity. Because Cloud Run init jobs run strictly
-  *before* the Service exists, this job can't reach a live server at apply time —
-  `execute_on_apply = false`. **Trigger it manually** after confirming the service
-  is healthy:
+- **The server creates the first administrator itself.** While it starts, it runs
+  `infisical bootstrap --ignore-if-bootstrapped` with `admin_email`, `admin_organization`
+  and the generated password, and tries for 10 minutes until the server says that it has an
+  administrator. Check it before you share the address:
   ```bash
-  curl -s "$SERVICE_URL/api/status"   # expect HTTP 200 with a JSON body
+  curl -s "$SERVICE_URL/api/v1/admin/config" | grep -o '"initialized":[a-z]*'   # must be true
+  ```
+  If it is `false`, look for `[admin-bootstrap]` in the service's log and start the
+  `admin-bootstrap` job. It does the same from outside and is safe to repeat. It does not run
+  on apply, because Cloud Run init jobs run *before* the service exists:
+  ```bash
   gcloud run jobs execute <service>-admin-bootstrap --region "$REGION" --project "$PROJECT" --wait
   ```
-  The job retries up to 20 times (15s apart) and is idempotent
-  (`--ignore-if-bootstrapped`), so re-running it after a redeploy is harmless.
 - **The admin password lives only in Secret Manager.** Retrieve the bootstrapped
   credential with:
   ```bash
   gcloud secrets versions access latest --secret=<prefix>-infisical-admin-password --project "$PROJECT"
   ```
-  It is never injected into the running server container — only into the
-  `admin-bootstrap` job.
+  The start script of the container and the `admin-bootstrap` job read it. The start script
+  removes it from the environment before Infisical itself starts.
 - **Health endpoint.** `/api/status` returns HTTP 200 with a JSON body once
   Infisical, its database connection, and (if enabled) Redis are all healthy —
   but the platform's startup/liveness probes deliberately do **not** poll it
@@ -348,8 +347,11 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `description` | `Infisical - Open Source Secrets Management` | Service description. |
 | `application_version` | `latest` | Image version tag. `"latest"` maps to a pinned build arg (`v0.162.10`) — Infisical's own docs recommend never running bare `latest` in production. |
 | `site_url` | `""` | Public URL for `SITE_URL` (invite/email links, CORS) and the `admin-bootstrap` CLI target. Defaults to this service's own computed `run.app` URL when empty. |
-| `admin_email` | `admin@techequity.cloud` | Email for the bootstrapped first super-admin account. |
-| `admin_organization` | `Default Organization` | Organization name created for the bootstrapped account. |
+| `admin_email` | `admin@example.com` | Email for the bootstrapped first super-admin account. Must be a complete address (`name@example.com`). |
+| `admin_organization` | `Default Organization` | Organization name created for the bootstrapped account. Must not be empty, at most 255 characters. |
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ### Group 4 — Runtime & Scaling
 
@@ -419,8 +421,8 @@ see [App_CloudRun](App_CloudRun.md).
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Infisical requires PostgreSQL. |
-| `db_name` | `infisical` | PostgreSQL database name. Do not change after initial deployment. |
-| `db_user` | `infisical` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `infisical` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `infisical` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
 ### Group 13 — Jobs & Scheduled Tasks
@@ -452,6 +454,8 @@ see [App_CloudRun](App_CloudRun.md).
 
 Standard inputs — see [App_CloudRun](App_CloudRun.md).
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `ENCRYPTION_KEY`: every secret stored in Infisical. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -478,6 +482,7 @@ running resources.
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `artifact_registry_repository` | CI/CD status and registry. |
 | `vpc_sc_enabled` / `audit_logging_enabled` | Security posture. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -492,11 +497,11 @@ running resources.
 |---|---|---|---|
 | `ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it makes every previously stored secret permanently undecryptable. |
 | `AUTH_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_redis` | Forward `var.enable_redis` unconditionally to `App_CloudRun` | Critical | Hardcoding it to `false` at the Foundation call leaves `REDIS_URL` completely unset in the common no-auth case — Infisical crashes at boot with "Either REDIS_URL, REDIS_SENTINEL_HOSTS or REDIS_CLUSTER_HOSTS must be defined". |
 | `database_type` | `POSTGRES_15` | Critical | Any non-Postgres value is rejected by validation, or (if it were somehow set) Infisical would fail to connect entirely — MySQL is not supported. |
 | `startup_probe` / `liveness_probe` | Keep the module defaults (TCP startup, disabled liveness) | High | Pointing either at HTTP `/api/status` makes the Cloud Run revision never become Ready — that endpoint only returns 2xx after full readiness (DB + Redis + deps), and Cloud Run won't route traffic to a service still waiting on its own startup probe. |
-| `admin-bootstrap` job | Trigger manually after first healthy deploy | High | Without triggering it, no admin account exists and the instance is unusable from the UI/API until the job is run. |
+| First administrator | Check after the first deploy that `/api/v1/admin/config` says `"initialized":true` | High | The server creates the administrator while it starts. If that failed, run the `admin-bootstrap` job before you share the address. |
 | `site_url` | Leave empty for the auto-computed `run.app` URL, or set explicitly for a custom domain | Medium | An incorrect value breaks invite/email links, CORS, and the `admin-bootstrap` job's target. |
 | `smtp_host` / `smtp_user` / `smtp_password` / `mail_from` / `cubejs_api_url` / `hub_api_url` | N/A | Low | These variables are declared for convention-mirroring parity but are never forwarded to `Infisical_Common` — setting them has no effect. |
 | `memory_limit` | `2Gi` (default) or higher | Medium | Lower values risk OOM under concurrent secret-fetch load. |

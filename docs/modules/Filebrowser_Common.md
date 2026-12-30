@@ -31,8 +31,8 @@ platform guide ([Filebrowser_GKE](Filebrowser_GKE.md)) and the foundation guides
 
 | Area | Provided by Filebrowser_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | **None.** Filebrowser stores its users and the initial admin credential inside its own embedded SQLite database; no Secret Manager env vars are generated | `secret_ids` / `secret_values` outputs are intentionally empty |
-| Container image | Thin-wraps the official `filebrowser/filebrowser` image via a two-line Dockerfile; built with Cloud Build (Kaniko) and mirrored into Artifact Registry | `container_image` output of the platform deployment |
+| Secrets | One: `ADMIN_PASSWORD`, the generated first password of the user `admin`. No encryption key or signing secret | `secret_ids` / `secret_values` outputs and `admin_password_secret_id` |
+| Container image | Thin-wraps the official `filebrowser/filebrowser` image via a thin Dockerfile that adds `start.sh`; built with Cloud Build (Kaniko) and mirrored into Artifact Registry | `container_image` output of the platform deployment |
 | Database engine | Fixes `database_type = "NONE"` — Filebrowser uses an **embedded SQLite** file, not Cloud SQL | §Persistence in the platform guides |
 | Database bootstrap | **None.** No `db-init` job is injected; `initialization_jobs` is empty unless the operator supplies custom jobs | `initialization_jobs` output |
 | Object storage | Declares one **Cloud Storage** bucket (suffix `storage`) that holds the persistent `/database` mount (the SQLite DB) | `storage_buckets` output |
@@ -41,17 +41,21 @@ platform guide ([Filebrowser_GKE](Filebrowser_GKE.md)) and the foundation guides
 
 ---
 
-## 2. Secrets — none
+## 2. Secrets — the first administrator password
 
-Filebrowser needs **no secret environment variables**. Unlike database-backed
-applications, it keeps its user table, settings, and share links inside its own
-embedded SQLite database (`/database/filebrowser.db`). The initial credential is the
-well-known **`admin` / `admin`** login, which the operator must change through the web
-UI on first access.
+File Browser keeps its user table, settings, and share links inside its own
+embedded SQLite database (`/database/filebrowser.db`). It creates the user `admin`
+with a publicly known password.
 
-Consequently the Common layer's `secret_ids` and `secret_values` outputs are
-intentionally empty maps, and both variants wire them through unchanged
-(`module_secret_env_vars = secret_ids`, `module_explicit_secret_values = secret_values`).
+`Filebrowser_Common` generates a password, keeps it in Secret Manager, and passes
+it to the container as `ADMIN_PASSWORD` (`secret_ids` and `secret_values`; both
+variants wire them through as `module_secret_env_vars = secret_ids` and
+`module_explicit_secret_values = secret_values`). `scripts/start.sh` replaces the
+publicly known password before File Browser listens publicly, on every container
+start. A password chosen by the owner is never changed. If the check is unclear,
+the container stops with an error. A backup restored from an older site can bring
+back the known password; the next container start replaces it.
+
 There is no encryption key or JWT secret to preserve across redeploys — the only
 durable state is the SQLite file on the `/database` volume (see §5).
 
@@ -59,24 +63,32 @@ durable state is the SQLite file on the `/database` volume (see §5).
 
 ## 3. Container image and build
 
-The custom image is a **two-line thin wrapper** over the upstream Filebrowser
-release so the Foundation can mirror it into Artifact Registry:
+The custom image takes the program from the makers' image and puts it on Alpine, because
+their image has no `curl` and `jq` since v2.33. It adds `start.sh` as the entrypoint, and the Foundation mirrors it into Artifact
+Registry:
 
 ```dockerfile
-ARG FILEBROWSER_VERSION=v2.32.0
-FROM filebrowser/filebrowser:${FILEBROWSER_VERSION}
+ARG FILEBROWSER_VERSION=v2.63.23
+FROM filebrowser/filebrowser:${FILEBROWSER_VERSION} AS makers
+# ... finds the program, which moved in v2.33
+
+FROM alpine:3.23
+RUN apk add --no-cache ca-certificates curl jq mailcap
+COPY --from=makers /filebrowser-program /filebrowser
+COPY start.sh /start.sh
+ENTRYPOINT ["/bin/sh", "/start.sh"]
 ```
 
 - **App-specific build ARG.** The Dockerfile reads `FILEBROWSER_VERSION`, **not** the
   generic `APP_VERSION` the Foundation injects (which would force `latest`). When
   `application_version = "latest"`, Common resolves the build arg to the pinned
-  `v2.32.0`; otherwise it passes the requested tag through. This keeps a `latest`
+  `v2.63.23`; otherwise it passes the requested tag through. This keeps a `latest`
   deployment reproducible instead of chasing a moving upstream tag.
 - **Cloud Build (Kaniko).** The image is built via `cloudbuild.yaml` using the Kaniko
   executor and pushed to the deployment's shared Artifact Registry repository, then
   used by the Cloud Run service / GKE workload.
-- **No custom entrypoint.** The upstream image's own entrypoint launches the
-  Filebrowser Go server directly; there is no wrapper script to remap variables.
+- **Entrypoint.** `start.sh` replaces the first administrator password
+  (§2), then starts the Filebrowser Go server. It remaps no variables.
 
 ---
 
@@ -89,7 +101,7 @@ Filebrowser manages its own storage and requires **no database initialization**.
 
 On first start the Filebrowser binary creates its SQLite database at
 `FB_DATABASE = /database/filebrowser.db` if the file does not yet exist, seeds the
-default `admin`/`admin` user, and begins serving the file tree rooted at
+`admin` user (whose publicly known password `start.sh` replaces), and begins serving the file tree rooted at
 `FB_ROOT = /srv`.
 
 ---
@@ -131,7 +143,7 @@ up correctly on first boot:
 - **`FB_ROOT = /srv`** — the file tree Filebrowser serves and manages.
 - **Container port 80** — Filebrowser's default HTTP/1.1 listener (matches
   `container_port`).
-- **First login** — `admin` / `admin`; change it in the web UI immediately.
+- **First login** — `admin`, with the password from the `admin_password_secret` output.
 
 Additional non-secret variables supplied via `environment_variables` are merged on
 top of these defaults.
@@ -143,7 +155,7 @@ top of these defaults.
 The default startup and liveness probes target **`/health`** — Filebrowser's
 unauthenticated health endpoint, which returns `200` once the server is listening.
 Because there is no database migration or first-run schema step, the server becomes
-ready quickly; the startup probe uses a 15-second initial delay with a 10-retry
+ready quickly; the startup probe uses a 15-second initial delay with a 40-retry
 window, and the liveness probe uses a 30-second delay.
 
 ---

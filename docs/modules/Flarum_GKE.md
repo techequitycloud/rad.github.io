@@ -85,7 +85,7 @@ If Flarum runs in **a project RAD manages for you**, you have an option beyond s
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$387 a month of keeping it running.** Deploy Flarum, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -139,6 +139,8 @@ set of Google Cloud services:
 - **NFS is enabled by default** (`enable_nfs = true`, mounted at
   `/flarum/app/public/assets`) so user avatars and attachments persist and
   are shared across pods.
+- **Back up the shared folder together with the database.** If the folder is lost, the
+  forum starts again with everything that is in the database, but uploaded files are gone.
 - **A `flarum-assets` GCS bucket is created but not mounted anywhere by
   default.** `Flarum_Common` provisions a Cloud Storage bucket
   (`storage_buckets` output, suffix `flarum-assets`), but no default
@@ -155,17 +157,16 @@ set of Google Cloud services:
   `mondedie/flarum` (only `EXPOSE 8888` and a build-arg-selected base tag).
 - **`FLARUM_ADMIN_PASS` is generated automatically** and stored in Secret
   Manager. The admin username and email are **fixed by `Flarum_Common`'s
-  defaults** (`admin` / `admin@techequity.cloud`) — they are not exposed as
+  defaults** (`admin` / `admin@example.com`) — they are not exposed as
   Application Module variables on this variant, so retrieve the generated
   password before first login rather than expecting to configure the
   username/email.
-- **`FORUM_URL` is NOT wired on GKE — a known gap.** `Flarum_Common` only
-  sets the `FORUM_URL` environment variable when its `service_url` input is
-  non-empty, but `Flarum_GKE`'s wiring never passes `service_url` into the
-  Common module call. As a result `FORUM_URL` is absent by default on this
-  variant and must be set manually via `environment_variables` after the
-  external IP or custom domain is known — otherwise Flarum generates
-  incorrect absolute links, asset URLs, and forum redirects.
+- **`FORUM_URL` is set when the container starts.** The start script takes it from the address the
+  platform gives the service. Set `FORUM_URL` in `environment_variables` when the forum has its own
+  domain; your value always wins.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -190,7 +191,7 @@ NFS assets volume and shared DB simultaneously).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -211,7 +212,8 @@ the schema on first pod boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -231,7 +233,7 @@ pods.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~flarum-assets"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -242,7 +244,7 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 One Flarum secret is generated automatically and stored in Secret Manager:
 `FLARUM_ADMIN_PASS` (the first-run administrator password, ≥8 characters).
 The admin username and email are fixed at `admin` /
-`admin@techequity.cloud` and are not stored as secrets. The database
+`admin@example.com` and are not stored as secrets. The database
 password is managed separately by the foundation. On GKE, secrets are
 projected into pods via the Secret Store CSI driver.
 
@@ -268,7 +270,7 @@ no domains configured until you add one).
   addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -308,7 +310,7 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   The custom Dockerfile is an unmodified thin wrapper over the base image —
   it neither overrides `ENTRYPOINT` nor adds a migrate step.
 - **Admin account.** The installer creates a first-run administrator whose
-  username is `admin` and email is `admin@techequity.cloud` (fixed
+  username is `admin` and email is `admin@example.com` (fixed
   `Flarum_Common` defaults, not exposed as module variables) and whose
   password is the generated `FLARUM_ADMIN_PASS` secret. Retrieve it before
   first login.
@@ -323,14 +325,8 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
 - **NFS-backed rollouts use `Recreate`.** Updates terminate the old pod
   before starting the new one, avoiding two pods deadlocking on the shared
   NFS assets volume and DB locks.
-- **`FORUM_URL` must be set manually.** It is never populated by default on
-  GKE (see the Overview gap above) — set it via `environment_variables`
-  once the LoadBalancer IP or custom domain is known:
-  ```bash
-  kubectl patch deploy <service-name> -n "$NAMESPACE" \
-    -p '{"spec":{"template":{"spec":{"containers":[{"name":"flarum","env":[
-      {"name":"FORUM_URL","value":"https://forum.example.com"}]}]}}}}'
-  ```
+- **`FORUM_URL`.** Without a value of your own, the start script uses the service's address. With
+  your own domain, set `FORUM_URL = "https://forum.example.com"` in `environment_variables`.
 - **Health paths.** The application-specific `startup_probe` defaults to a
   **TCP** check on the container port (8888) with a generous
   `failure_threshold = 20` at `period_seconds = 15` (five minutes of grace)
@@ -350,6 +346,26 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E '^(DB_|FORUM_URL|FLARUM_ADMIN)'
   ```
 
+### Add an extension
+
+Flarum's extensions are added inside the running pod. The module keeps the list of added extensions
+with the uploaded files on the shared disk, and every new pod installs them again before it starts:
+
+```bash
+POD=$(kubectl get pods -n "$NAMESPACE" --field-selector=status.phase=Running -o name | head -1)
+kubectl exec -n "$NAMESPACE" "$POD" -c <application_name> -- extension require "fof/links:*"
+kubectl exec -n "$NAMESPACE" "$POD" -c <application_name> -- extension list
+kubectl exec -n "$NAMESPACE" "$POD" -c <application_name> -- extension remove fof/links
+```
+
+Then switch the extension on in Flarum's administration page. Name a version as shown (`:*` takes the
+newest one that fits): without it, the newest version is tried, which often needs Flarum 2. With more
+than one pod, restart the deployment afterwards so that every pod installs it. Every start downloads the
+extensions, so it takes a little longer and needs internet access.
+
+> **Sites deployed before 2026-12-25:** the list was kept in the container and was lost with it. Before
+> you update, run `extension list` and write the names down; afterwards add them once more.
+
 ---
 
 ## 4. Configuration Variables
@@ -364,7 +380,7 @@ and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `flarum` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | `mondedie/flarum` image tag, mapped via the `FLARUM_VERSION` build ARG. `latest` resolves to the image's own `stable` (production-recommended) tag at build time. |
+| `application_version` | `latest` | Flarum release to run, as an exact tag of its image. `latest` means the tested release `1.3.0`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `stable` follows every new release without a test and is not recommended. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -372,8 +388,8 @@ and defaults.
 |---|---|---|
 | `cpu_limit` | `1000m` | 1 vCPU for nginx + php-fpm. |
 | `memory_limit` | `2Gi` | Minimum 512Mi enforced by the gen2 floor concept on Cloud Run; on GKE, size for PHP workload. |
-| `php_memory_limit` | `512M` | PHP memory limit; raise for heavy extensions or large forums. |
-| `upload_max_filesize` / `post_max_size` | `64M` | Max upload / POST size; `upload_max_filesize` must be ≤ `post_max_size` (enforced at plan time). |
+| `php_memory_limit` | `512M` | Most memory one page request of Flarum may use. Must be less than the container's memory (memory_limit). (e.g., '256M', '512M', '1G') |
+| `upload_max_filesize` / `post_max_size` | `64M` | Largest single file and largest upload request; the first must not exceed the second. |
 | `min_instance_count` | `1` | Keep at 1 to keep the forum reachable. |
 | `max_instance_count` | `1` | **Keep at 1** unless multi-pod NFS/DB sharing is verified; plan-time validation requires `min_instance_count ≤ max_instance_count`. |
 | `container_port` | `8888` | mondedie/flarum serves nginx + php-fpm on 8888. |
@@ -466,6 +482,7 @@ way to locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -491,8 +508,8 @@ way to locate and explore the running resources.
 |---|---|---|---|
 | `database_type` | `null` (→ `MYSQL_8_0`) | Critical | Selecting a non-MySQL engine breaks the installer and every query. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
-| `FORUM_URL` (not preset — set manually) | External LoadBalancer/domain URL | High | Left unset, Flarum generates broken absolute links, asset URLs, and redirects; this variant does not auto-inject it. |
-| `enable_nfs` | `true` | High | Disabling it makes uploaded avatars/attachments ephemeral — lost on pod recreation. |
+| `FORUM_URL` | Empty (the service's address is used), or the URL of your own domain | High | A wrong value breaks links, asset URLs and redirects. |
+| `enable_nfs` | `true` | High | Disabling it makes uploaded avatars/attachments ephemeral — lost on pod recreation. Users, discussions and posts are in the database and stay. |
 | `enable_cloudsql_volume` | `true` (with a real `database_type`) | High | The Auth Proxy sidecar on `127.0.0.1:3306` is required for DB connectivity on GKE; enabling it with `database_type = "NONE"` fails plan-time validation. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-storage/lock behaviour risks split sessions and NFS/DB lock contention. |
 | `session_affinity` | `ClientIP` | High | Without stickiness, requests bounce between pods and disrupt authenticated sessions. |

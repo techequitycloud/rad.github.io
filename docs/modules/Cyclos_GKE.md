@@ -64,7 +64,7 @@ If Cyclos runs in **a project RAD manages for you**, you have a second option th
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$420 a month of keeping it running.** Deploy Cyclos, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cyclos and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Cyclos and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -94,7 +94,7 @@ Google Cloud services:
 | Compute | GKE Autopilot | Java/Tomcat pods, 2 vCPU / 4 GiB recommended, horizontally autoscaled |
 | Database | Cloud SQL for PostgreSQL 15 | Required — Cyclos does not support MySQL or SQL Server |
 | Object storage | Cloud Storage | A dedicated file-storage bucket (`<prefix>-cyclos-storage`) for uploaded files and media |
-| Secrets | Secret Manager | Auto-generated database password; `ROOT_PASSWORD` for superuser extension setup |
+| Secrets | Secret Manager | Auto-generated database password and setup password; `ROOT_PASSWORD` for superuser extension setup |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -109,6 +109,9 @@ Google Cloud services:
   container; the GCS bucket name is injected automatically.
 - **`max_instance_count` defaults to 1.** Cyclos Community Edition requires Hazelcast
   configuration to scale horizontally. Increase only after configuring clustering.
+- **A password protects the setup page.** Until Cyclos is set up, the browser asks for the
+  user name `setup` and a generated password (output `setup_password_secret`). A site that is
+  already set up does not ask.
 - **Schema management on startup.** Cyclos creates and migrates its own PostgreSQL schema
   on first boot (`cyclos.db.managed = true`). First-deploy startup takes 2–5 minutes while
   extensions are created and the schema is initialised.
@@ -154,8 +157,8 @@ required PostgreSQL extensions. Subsequent starts use the application user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=cyclos --database=cyclos --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Inside psql — confirm required extensions are installed:
   # \dx
   ```
@@ -189,7 +192,8 @@ See [App_GKE](App_GKE.md) for GCS Fuse mount options and CMEK.
 The Cyclos database password and the PostgreSQL superuser (`ROOT_PASSWORD`) are stored as
 Secret Manager secrets and injected into pods at runtime; plaintext never appears in
 configuration. The `db-init` job uses `ROOT_PASSWORD` to install extensions; Cyclos uses
-`DB_PASSWORD` to connect at runtime.
+`DB_PASSWORD` to connect at runtime. A
+third secret, named by the output `setup_password_secret`, holds the setup password.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -210,7 +214,7 @@ so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -238,6 +242,10 @@ Monitoring. Optional uptime checks and alert policies are available.
   idempotently: creates the `cyclos` database user, creates the application database,
   installs all six required extensions (`pg_trgm`, `uuid-ossp`, `cube`, `earthdistance`,
   `postgis`, `unaccent`), and grants the necessary privileges. It is safe to re-run.
+- **First sign-in and setup.** Open the site and enter the user name `setup` and the password
+  from the secret named by the output `setup_password_secret`. Then complete the Cyclos setup,
+  which needs an account at the Cyclos license server, and create the administrator. After that
+  the setup password is no longer asked, and Cyclos's own sign-in protects the site.
 - **Schema management on startup.** Cyclos creates and evolves its own PostgreSQL schema
   on startup (`cyclos.db.managed = true`). First-deploy startup takes 2–5 minutes while
   the schema is built. Subsequent starts are faster but still validate the schema.
@@ -259,19 +267,8 @@ Monitoring. Optional uptime checks and alert policies are available.
   `workload_type = "StatefulSet"` and configure Hazelcast discovery via
   `environment_variables`. The bundled `hazelcast.xml` uses Kubernetes DNS discovery via
   the `CLUSTER_K8S_DNS` environment variable.
-- **Email delivery.** Cyclos sends transactional email (notifications, password resets)
-  via SMTP. Configure SMTP settings through `environment_variables`:
-
-  ```bash
-  environment_variables = {
-    SMTP_HOST  = "smtp.sendgrid.net"
-    SMTP_PORT  = "587"
-    SMTP_USER  = "apikey"
-    SMTP_SSL   = "true"
-    EMAIL_FROM = "noreply@yourbank.example.com"
-  }
-  ```
-  Use `secret_environment_variables` for `SMTP_PASSWORD`.
+- **Email delivery.** Cyclos keeps its mail server in its own settings: sign in as the administrator and set it
+  there. The module passes no mail settings; `SMTP_HOST` and similar names in `environment_variables` have no effect.
 
 ---
 
@@ -312,9 +309,10 @@ specific to or notable for Cyclos are listed; every other input is inherited fro
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_resources` | `{ cpu_limit = "1000m", memory_limit = "2Gi" }` | Full resource spec. **Override to at least `"2000m"` CPU and `"2Gi"` memory.** `"4Gi"` recommended for production. |
-| `cpu_limit` | `2000m` | Convenience variable passed to Cyclos_Common. Overridden by `container_resources` in practice. |
-| `memory_limit` | `4Gi` | Convenience variable passed to Cyclos_Common. Overridden by `container_resources` in practice. |
+| `container_image_source` | `official` | `official` builds the official Cyclos image with Cloud Build and adds the password in front of the setup page. `custom` also uses this module's settings files. `prebuilt` deploys `container_image` unchanged, without that password. |
+| `container_resources` | `null` | Full resource spec. When empty, `cpu_limit` and `memory_limit` apply. |
+| `cpu_limit` | `2000m` | Used unless `container_resources` is set. |
+| `memory_limit` | `4Gi` | Used unless `container_resources` is set. |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 to avoid slow JVM cold starts. |
 | `max_instance_count` | `1` | Maximum replicas. Keep `1` unless Hazelcast clustering is configured. |
 | `container_port` | `8080` | Cyclos/Tomcat listens on port 8080. |
@@ -335,7 +333,7 @@ specific to or notable for Cyclos are listed; every other input is inherited fro
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `ClientIP` | Sticky routing for consistent session handling. |
 | `workload_type` | `null` | Auto-selects Deployment. Set `StatefulSet` only with Hazelcast clustering. |
-| `network_tags` | `["nfsserver"]` | Node/pod tags; retained for firewall rule compatibility. |
+| `network_tags` | `["nfsserver"]` | Node/pod tags; retained for firewall rule compatibility. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 7 — StatefulSet
 
@@ -408,8 +406,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES` | Cloud SQL engine. Cyclos requires PostgreSQL. Do not change to MySQL or `NONE`. |
-| `db_name` | `cyclos` | PostgreSQL database name forwarded to `Cyclos_Common`'s own `db-init` job and injected into the app config. **Immutable after first deploy.** |
-| `db_user` | `cyclos` | Application user forwarded to `Cyclos_Common`. **Immutable after first deploy.** |
+| `db_name` | `cyclos` | PostgreSQL database name forwarded to `Cyclos_Common`'s own `db-init` job and injected into the app config. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `cyclos` | Application user forwarded to `Cyclos_Common`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 
@@ -448,7 +446,10 @@ provisioning. Cyclos's actual database/user (as connected to by the app) is driv
 | `enable_iap` | `false` | Require Google sign-in in front of Cyclos. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -500,6 +501,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `setup_password_secret` | Secret Manager secret with the setup password. The browser asks for it (user name `setup`) until Cyclos is set up. |
 
 ---
 
@@ -511,9 +513,10 @@ and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES` or `POSTGRES_15` | Critical | Cyclos requires PostgreSQL. MySQL or `NONE` breaks startup entirely. |
-| `db_name` / `db_user` | set once (`cyclos` / `cyclos`) | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all financial data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `max_instance_count` | `1` (default) | Critical | More than 1 without Hazelcast clustering causes non-atomic transactions and potential data corruption. |
 | `application_name` | `cyclos` (do not change) | Critical | Embedded in GKE namespace, Artifact Registry repo, Secret Manager secrets, and GCS bucket name. Changing orphans all resources. |
+| `container_image_source` | `official` | High | With `prebuilt` there is no setup password: the first visitor of a new site can become its administrator. |
 | `cyclos.storedFileContentManager` env var | `gcs` (hardcoded) | Critical | Overriding to `local` writes files to ephemeral pod storage; all uploads are lost on restart. |
 | `memory_limit` (in `container_resources`) | `≥ 2Gi` (`4Gi` recommended) | Critical | JVM throws `OutOfMemoryError`; pod is OOMKilled (exit code 137). |
 | `CYCLOS_OPTIONS` env var | `-Xmx3g` for 4 GiB limit | Critical | No `-Xmx`: JVM grows to consume all container memory; pod OOMKilled under load. |

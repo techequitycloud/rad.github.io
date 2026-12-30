@@ -35,7 +35,7 @@ platform guides ([CloudBeaver_GKE](CloudBeaver_GKE.md),
 | Container port | Fixes the web UI port at **8978** | §Compute in the platform guides |
 | Database engine | Sets `database_type = "NONE"` — CloudBeaver provisions **no Cloud SQL**; it keeps its own state in the workspace volume | §Application behaviour in the platform guides |
 | Persistent storage | Declares a **Cloud Storage** bucket (`storage` suffix) and a workspace volume mounted at `/opt/cloudbeaver/workspace` | `storage_buckets` output; §Persistence in the platform guides |
-| Secrets | Emits **empty** `secret_ids` / `secret_values` — CloudBeaver needs no service-level secret to boot (the admin account is created by the first-run setup wizard) | §Secrets in the platform guides |
+| Secrets | `CB_ADMIN_PASSWORD`, the generated password of the first administrator (`cbadmin`) | §Secrets in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/` (HTTP 200 once the UI is ready) | §Observability in the platform guides |
 | Scaling defaults | `min_instance_count = 1`, `max_instance_count = 1` — a single-writer JVM service | §Scaling in the platform guides |
 
@@ -49,7 +49,7 @@ it with Cloud Build (Kaniko) and mirror the result into the deployment's Artifac
 Registry repository:
 
 ```dockerfile
-ARG CLOUDBEAVER_VERSION=latest
+ARG CLOUDBEAVER_VERSION=26.3.1
 FROM dbeaver/cloudbeaver:${CLOUDBEAVER_VERSION}
 ```
 
@@ -58,11 +58,12 @@ FROM dbeaver/cloudbeaver:${CLOUDBEAVER_VERSION}
 - **`CLOUDBEAVER_VERSION` is an app-specific build ARG.** The foundation injects the
   generic `APP_VERSION` (and would force it to `latest`); the Dockerfile deliberately
   reads its **own** `CLOUDBEAVER_VERSION` ARG instead so a pinned
-  `application_version` propagates correctly. The upstream `dbeaver/cloudbeaver:latest`
-  tag is valid, so `latest` passes through cleanly.
+  `application_version` propagates correctly. `latest` is mapped to the tested release
+  `26.3.1`, so a site does not change version on its own.
 - No custom entrypoint is grafted — the upstream image's own startup is used
-  unchanged. The admin account is created interactively via the setup wizard on first
-  access, so no boot-time seeding is required.
+  unchanged. On the first start with an empty workspace, CloudBeaver
+  itself creates the administrator from `CB_SERVER_NAME`, `CB_ADMIN_NAME` and
+  `CB_ADMIN_PASSWORD`.
 
 Inspect the deployed image:
 
@@ -122,18 +123,16 @@ gcloud storage buckets list --project "$PROJECT"
 
 ---
 
-## 5. No service secrets
+## 5. The administrator's password
 
-`CloudBeaver_Common` emits **empty** `secret_ids` and `secret_values` outputs on
-purpose. CloudBeaver requires no service-level secret env var to boot: the
-administrator account is created interactively through the first-run **setup wizard**
-on first access, and all state lives in the persistent workspace. The empty maps are
-kept so the variant wiring (`module_secret_env_vars = secret_ids`,
-`explicit_secret_values = secret_values`) resolves cleanly.
+`CloudBeaver_Common` generates a password with `App_Common/modules/admin_password`, stores it in
+Secret Manager and passes it on as `CB_ADMIN_PASSWORD` through `secret_ids` and `secret_values`.
+Together with `CB_ADMIN_NAME` (`cbadmin`) and `CB_SERVER_NAME` it makes CloudBeaver set itself up
+at the first start, before anybody can open the site. Both names can be changed through
+`environment_variables` before the first deployment.
 
-> **Security note.** Because the admin account is claimed by whoever completes the
-> setup wizard first, complete it immediately after the service is reachable and keep
-> ingress restricted until you have. See the platform guides.
+> **Security note.** Without these two values the first visitor would become the administrator. They
+> only take effect in an empty workspace; a site that is already set up ignores them.
 
 ---
 

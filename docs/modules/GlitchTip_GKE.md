@@ -75,11 +75,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised GlitchTip and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised GlitchTip and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -117,7 +118,7 @@ latest backup out before deleting if you want to keep it.
 ## 1. Overview
 
 GlitchTip runs as a Python web workload served by **Granian** on port 8080. The
-`all_in_one` server role runs the web server, the Celery worker, and Celery beat inside
+`all_in_one` server role runs the web server, the task worker, and task scheduler inside
 the one pod container. The deployment wires together a focused set of Google Cloud
 services:
 
@@ -125,8 +126,8 @@ services:
 |---|---|---|
 | Compute | GKE Autopilot | Django/Granian pods, 2 vCPU / 4 GiB by default; minimum 1 replica keeps the worker/beat alive |
 | Database | Cloud SQL for PostgreSQL 15 | Required — GlitchTip does not support MySQL or other engines |
-| Task queue & cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` routes the Celery queue, cache, and sessions through Postgres; Redis is optional |
-| Object / file storage | Cloud Storage + NFS | A `storage` data bucket; NFS mounted at `/opt/glitchtip/storage` for uploaded attachments |
+| Task queue & cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` routes the task queue, cache, and sessions through Postgres; Redis is optional |
+| Object / file storage | Cloud Storage + NFS | A `storage` data bucket; NFS mounted at `/opt/glitchtip/storage` for uploaded source maps |
 | Secrets | Secret Manager | Auto-generated Django `SECRET_KEY` and the initial superuser password; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
@@ -134,26 +135,29 @@ services:
 
 - **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared application
   layer; selecting any other engine breaks startup.
-- **The image is a thin custom build.** GlitchTip is built `FROM glitchtip/glitchtip:6.2.0`
+- **The image is a thin custom build.** GlitchTip is built `FROM glitchtip/glitchtip:7.0.3`
   with a cloud entrypoint that composes `DATABASE_URL` from the injected `DB_*` vars and
   disables Valkey/Redis before handing off to `./bin/start.sh`. On GKE the entrypoint
   sees `DB_HOST = 127.0.0.1` (the Cloud SQL Auth Proxy sidecar) and connects over
   loopback TCP.
-- **No Redis by default.** `VALKEY_URL = ""` means the Celery queue, cache, and sessions
+- **No Redis by default.** `VALKEY_URL = ""` means the task queue, cache, and sessions
   all use PostgreSQL. Enable Redis only when you separate the worker fleet at higher
   volumes.
 - **Minimum 1 replica is maintained.** GKE does not support scale-to-zero, and the
-  in-process Celery worker/beat must keep running for event ingestion and the daily
+  in-process task worker/beat must keep running for event ingestion and the daily
   retention purge.
 - **Session affinity is `ClientIP` by default.** Keeps a browser session pinned to one
   pod for the dashboard.
 - **NFS is enabled by default** (`enable_nfs = true`) at `/opt/glitchtip/storage` for
-  uploaded attachments, so the workload deploys with the `Recreate` strategy to avoid two
+  uploaded source maps, so the workload deploys with the `Recreate` strategy to avoid two
   pods contending on the shared volume during an update.
 - **`SECRET_KEY` and the superuser password are generated automatically** and stored in
   Secret Manager, materialised into the namespace via the Secret Store CSI driver.
 - **The initial owner is seeded, not self-registered.** `glitchtip-migrate` creates
-  `admin@techequity.cloud`; `ENABLE_OPEN_USER_REGISTRATION` defaults to `false`.
+  `admin@example.com`; `ENABLE_OPEN_USER_REGISTRATION` defaults to `false`.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -168,7 +172,10 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 
 GlitchTip pods are scheduled on Autopilot, which bills for the CPU/memory the pods
 actually request. Horizontal Pod Autoscaling sizes the deployment between the minimum and
-maximum replica counts; a PodDisruptionBudget protects availability during node upgrades.
+maximum replica counts. Both default to 1, so one pod runs: every container runs GlitchTip's
+task scheduler (beat), and with more than one each periodic task runs once per container.
+Raise `max_instance_count` only if you accept that. A PodDisruptionBudget protects
+availability during node upgrades; it is created only while `max_instance_count` is above 1.
 
 - **Console:** Kubernetes Engine → Workloads → select the GlitchTip workload to see pods,
   revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
@@ -183,7 +190,7 @@ See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type are 
 
 ### B. Cloud SQL for PostgreSQL 15
 
-GlitchTip stores all application data (projects, issues, events, users, and the Celery
+GlitchTip stores all application data (projects, issues, events, users, and the task
 queue) in a managed Cloud SQL for PostgreSQL 15 instance. Pods reach it privately through
 the **Cloud SQL Auth Proxy** sidecar over loopback (`127.0.0.1`); no public IP is exposed.
 On first deploy the `db-init` and `glitchtip-migrate` Jobs create the database and user,
@@ -194,7 +201,8 @@ run migrations, and create the superuser.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are surfaced in the
@@ -204,7 +212,7 @@ password rotation.
 ### C. Cloud Storage & NFS
 
 A dedicated **Cloud Storage** data bucket (`storage` suffix) is provisioned automatically,
-and the workload service account is granted access. GlitchTip's uploaded attachments are
+and the workload service account is granted access. GlitchTip's uploaded source maps are
 stored on **NFS** mounted at `/opt/glitchtip/storage` (`enable_nfs = true`). The
 `nfsserver` network tag (set by default) is required for pod access to the NFS server VM.
 
@@ -219,13 +227,15 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### D. Redis / Valkey (optional)
 
-Redis is **disabled by default** (`VALKEY_URL = ""` → PostgreSQL-backed queue and cache).
-Setting `enable_redis = true` points GlitchTip's Celery broker and cache at Redis/Valkey;
-leaving `redis_host` empty with `enable_nfs = true` uses the NFS server VM's IP.
+GlitchTip uses PostgreSQL for its queue and cache, and the start script switches Redis off
+(`VALKEY_URL = ""`). `enable_redis = true` only adds `REDIS_*` variables that GlitchTip does not
+read. To use a Redis server, set `VALKEY_URL` in `environment_variables`; use one that no other
+app shares.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i valkey
   ```
@@ -255,7 +265,7 @@ address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -284,9 +294,9 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **Migrations + superuser bootstrap.** The `glitchtip-migrate` Job runs on the built
   GlitchTip image (`depends_on = ["db-init"]`). It composes `DATABASE_URL`, runs
   `./manage.py migrate --noinput`, then `createsuperuser --noinput` using `SUPERUSER_EMAIL`
-  (`admin@techequity.cloud`) and the Secret Manager superuser password. The initial admin
+  (`admin@example.com`) and the Secret Manager superuser password. The initial admin
   password is in Secret Manager (`secret-<prefix>-<app>-superuser-password`).
-- **`all_in_one` server role.** `SERVER_ROLE = all_in_one` runs the web server, Celery
+- **`all_in_one` server role.** `SERVER_ROLE = all_in_one` runs the web server, task
   worker, and beat in one pod. GKE keeps at least 1 replica so background ingestion and
   the daily event-retention purge keep running.
 - **NFS-backed updates use `Recreate`.** With NFS enabled, App_GKE sets the Deployment
@@ -330,7 +340,7 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 | `application_name` | `glitchtip` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `GlitchTip Error Tracking` | Human-readable name shown in the Console. |
 | `application_description` | `GlitchTip Open-source Error Tracking on GKE Autopilot` | Brief description of the application. |
-| `application_version` | `6.2.0` | GlitchTip image tag; drives the `FROM glitchtip/glitchtip:<tag>` build. |
+| `application_version` | `7.0.3` | GlitchTip image tag; drives the `FROM glitchtip/glitchtip:<tag>` build. Version 7 needs a database that 6.0.9 or later has migrated; every version this module has shipped is newer than that. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -339,7 +349,7 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `container_image_source` | `custom` | GlitchTip is a thin custom build; keep `custom`. |
 | `min_instance_count` | `1` | Minimum replicas; keep ≥ 1 to keep the worker/beat alive. |
-| `max_instance_count` | `5` | Maximum replicas (HPA upper bound). |
+| `max_instance_count` | `1` | Maximum replicas (HPA upper bound). Default 1: every container runs GlitchTip's task scheduler (beat); more than one runs each periodic task once per container. |
 | `container_port` | `8080` | GlitchTip/Granian listens on 8080. |
 | `container_resources` | 2 vCPU / 4 GiB | CPU/memory requests and limits. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar (required on GKE). |
@@ -361,7 +371,7 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `null` | `Deployment` (default) or `StatefulSet`. |
 | `session_affinity` | `ClientIP` | Sticky routing for dashboard sessions. |
-| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -383,7 +393,7 @@ specific to or notable for GlitchTip are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. |
+| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. Created only while `max_instance_count` is above 1, so not with the defaults. |
 | `pdb_min_available` | `1` | Minimum pods available during voluntary disruptions. |
 | `enable_topology_spread` / `topology_spread_strict` | `false` | Spread pods across zones/nodes. |
 
@@ -433,7 +443,7 @@ inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Use Redis/Valkey for the queue and cache instead of PostgreSQL. |
+| `enable_redis` | `false` | Leave `false`: GlitchTip does not use it (see Redis / Valkey above). |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -454,7 +464,7 @@ inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. `backup_file` is the bare file name in the backups bucket; `backup_uri` is not used. After a restore into a new site, sign in with the password of the site the backup came from. |
 
 ### Group 18 — Custom SQL Scripts
 
@@ -480,6 +490,9 @@ inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_iap` | `false` | Require Google sign-in in front of GlitchTip. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -530,6 +543,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -547,10 +561,10 @@ and explore the running resources.
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; keeping 1 keeps the in-process worker/beat alive so ingestion and the retention purge run. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it is blocked by a plan-time validation guard. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_iap` | dashboard-only deployments | High | IAP blocks all unauthenticated requests, including SDK event ingestion. |
 | `ENABLE_OPEN_USER_REGISTRATION` (fixed `false`) | n/a | High | Not exposed as a variable on this variant — `GlitchTip_Common` always sets it `false`, so signup stays admin-invite-only. |
-| `network_tags` includes `nfsserver` | keep default | High | Removing it while `enable_nfs = true` blocks pod access to the NFS server VM → pods stuck mounting. |
+| `network_tags` includes `nfsserver` | keep default | High | Removing it while `enable_nfs = true` blocks pod access to the NFS server VM → pods stuck mounting. Of these, `network_tags` has no effect and is not shown in the form. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, dashboard sessions bounce between pods. |
 | `container_resources` memory | `4Gi` | Medium | Below ~1 GiB the Django + worker + beat processes risk OOM under event bursts. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |

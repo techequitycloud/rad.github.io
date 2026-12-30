@@ -46,10 +46,12 @@ never set in plain text and must never be changed after the first deployment:
   JWTs. Rotating it after first boot immediately invalidates every active
   session, forcing all users to log in again.
 
-Linkwarden has **no seeded superuser** — the first user to register through
-the standard NextAuth registration flow becomes the instance owner.
-`NEXTAUTH_SECRET` is injected into the service container as a secret env var
-via the `secret_ids` output.
+**The first account is created before the site is public.** On a site without any account, the start
+script creates the administrator `admin_username` (default `siteadmin`) with the generated password
+from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never changed;
+if they cannot be read, the web server does not start. Registration is closed on a new site; an
+existing site keeps its setting. The input `registration` decides: `auto`, `open` or `closed`. The
+administrator adds people in the user administration.
 
 Retrieve the secret after deployment:
 
@@ -95,7 +97,8 @@ migration job. The job is safe to re-run.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=linkwarden --database=linkwarden --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -121,6 +124,8 @@ runs before the base image's own startup:
   - `127.0.0.1`/`localhost` (the GKE Auth Proxy sidecar) → `sslmode=disable`,
   - any other address (the real Cloud SQL private IP, on Cloud Run) →
     `sslmode=require` (Cloud SQL rejects unencrypted private-IP TCP).
+- **Sets `BASE_URL`** to the site's own address, for the links in Linkwarden's mails. A value of
+  your own in `environment_variables` wins.
 - **Derives `NEXTAUTH_URL`** — appends the required `/api/v1/auth` suffix to
   the already-resolved `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL` the
   Foundation injects at container start (never a literal `$(VAR)` template,
@@ -147,9 +152,6 @@ application comes up correctly on first boot:
 - **Port** — Linkwarden (Next.js) serves on `3000`; `EXPOSE 3000` in the
   image.
 - **Telemetry** — `NEXT_TELEMETRY_DISABLED = "1"`.
-- **Sign-up** — Linkwarden has no pre-seeded admin credential; the **first
-  user to register becomes the instance owner** via the standard NextAuth
-  registration flow.
 - **Archiving worker** — the background worker (run via `concurrently`
   alongside the web server) polls PostgreSQL directly and processes queued
   links in batches (`ARCHIVE_TAKE_COUNT`, default `5`) — there is no external

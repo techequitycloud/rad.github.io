@@ -84,10 +84,12 @@ WordPress/Laravel-style app. Confirmed by reading the actual
 
 1. **The GPG server keypair.** The vendor entrypoint generates
    `/etc/passbolt/gpg/serverkey.asc` and
-   `/etc/passbolt/gpg/serverkey_private.asc` on first boot **only if those
-   files don't already exist**, then reuses them on every subsequent boot.
-   `Passbolt_Common` doesn't generate this key — it just gives the path a
-   persistent volume.
+   `/etc/passbolt/gpg/serverkey_private.asc` whenever **one of them is missing**,
+   even when the database is full. That would lock everyone out, so
+   `scripts/server-key.sh` runs first, in the app and in the `admin-bootstrap`
+   job. It restores the files from the key ring if it can, makes a key only for
+   a site without users, and otherwise stops the start. The image's own check
+   then always finds both files.
 2. **The JWT keypair.** Same self-healing pattern, at `/etc/passbolt/jwt`.
 
 Both are mounted as **separate, narrowly-scoped** volumes — `storage` at

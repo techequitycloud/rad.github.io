@@ -25,6 +25,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 | Area | Provided by Budibase_Common | Where it surfaces |
 |---|---|---|
 | Internal credentials | Generates seven stable secrets — `INTERNAL_API_KEY`, `JWT_SECRET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `API_ENCRYPTION_KEY`, `REDIS_PASSWORD`, and the CouchDB admin password — and stores them in **Secret Manager** | Injected automatically as service secret env vars; retrieve via Secret Manager (see below) |
+| First administrator | Generates the password of the first administrator (`admin_email`) and stores it in **Secret Manager**; Budibase creates the account when it starts without a user | `admin_password_secret` output |
 | Container image | Builds a **thin pass-through wrapper** `FROM budibase/budibase` (the official all-in-one image) via Cloud Build, pinning the base tag through an app-specific `BUDIBASE_VERSION` build ARG | `container_image` output of the platform deployment |
 | Database engine | **`database_type = "NONE"`** — Budibase bundles its own **CouchDB** (plus MinIO and Redis) inside the single container; there is no external managed database | §Application behaviour in the platform guides |
 | State model | All state lives on the container data directory `/data` (CouchDB documents + MinIO object store), keyed with the generated secrets | §Persistence in the platform guides |
@@ -53,12 +54,16 @@ becomes unreadable.
 | `REDIS_PASSWORD` | Password for the bundled in-container Redis |
 | `COUCH_DB_PASSWORD` | Admin password for the bundled CouchDB (paired with `COUCH_DB_USER`, default `admin`) |
 
+An eighth secret, `BB_ADMIN_USER_PASSWORD`, is the password of the first administrator.
+Budibase uses it, together with `BB_ADMIN_USER_EMAIL`, only while it has no user. A
+password changed later in Budibase is not written back.
+
 The Secret Manager secret IDs follow the pattern
 `secret-<resource-prefix>-<app>-<name>` (for example
 `secret-<prefix>-budibase-api-encryption-key`). Retrieve them after deployment:
 
 ```bash
-# List the Budibase internal-credential secrets for this deployment:
+# List the Budibase secrets for this deployment:
 gcloud secrets list --project "$PROJECT" --filter="name~budibase"
 
 # Read a specific secret version:
@@ -107,6 +112,7 @@ Baseline environment set by this layer:
 - `COUCH_DB_USER = "admin"` (the paired password is injected as the
   `COUCH_DB_PASSWORD` secret).
 - `LOG_LEVEL = "info"`.
+- `BB_ADMIN_USER_EMAIL` — the sign-in email of the first administrator (`admin_email`).
 
 Because state lives on `/data`, that directory must be backed by **persistent
 storage** or every restart wipes the instance — the GKE variant mounts a block PVC
@@ -149,5 +155,5 @@ and how to explore each service from the Console and CLI), see the platform guid
 
 ## Related guides
 
-- [Budibase on Google Cloud Run](Budibase_CloudRun.md) — this configuration deployed on Cloud Run.
+- [Budibase on Google Cloud Run](Budibase_CloudRun.md) — no longer offered for new sites; how to move an existing one to GKE.
 - [Budibase on GKE Autopilot](Budibase_GKE.md) — this configuration deployed on GKE.

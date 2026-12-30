@@ -95,13 +95,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -148,7 +148,7 @@ focused set of Google Cloud services:
 |---|---|---|
 | Compute | GKE Autopilot | PHP/Apache pods on port 80, 1 vCPU / 2 GiB by default |
 | Database | Cloud SQL for MySQL 8.0 | Required — the engine is fixed at `MYSQL_8_0` |
-| File persistence | Cloud Filestore (NFS) | Uploaded documents/PDFs persist under `/var/lib/dolibarr`, shared across pods |
+| File persistence | Cloud Filestore (NFS) | Uploaded documents/PDFs persist under `/var/www/documents`, shared across pods |
 | Object storage | Cloud Storage | A `dolibarr-documents` bucket provisioned automatically |
 | Secrets | Secret Manager | Auto-generated `DOLI_ADMIN_PASSWORD` and `DOLI_INSTANCE_UNIQUE_ID`; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; optional custom domain + managed certificate |
@@ -166,11 +166,11 @@ focused set of Google Cloud services:
   Dolibarr keeps session and lock state; the NFS-backed workload deploys with the
   `Recreate` strategy, so do not scale beyond 1 without verifying shared-storage
   behaviour.
-- **NFS is enabled by default** (`enable_nfs = true`, mounted at `/var/lib/dolibarr`)
+- **NFS is enabled by default** (`enable_nfs = true`, mounted at `/var/www/documents`)
   so uploaded documents and generated PDFs persist and can be shared across pods.
 - **Session affinity is `ClientIP`** so a client's requests reach the same pod.
-- **First-boot auto-install.** `DOLI_INSTALL_AUTO = 1` makes the Dolibarr installer
-  create the schema on first start; there is no separate migration job.
+- **The `dolibarr-install` setup job** creates the schema, and upgrades it when
+  `application_version` moves to a newer release.
 - **`DOLI_ADMIN_PASSWORD` and `DOLI_INSTANCE_UNIQUE_ID` are generated automatically**
   and stored in Secret Manager. The admin password creates the first-run super-admin
   account (username `DOLI_ADMIN_LOGIN`, default `admin`).
@@ -201,7 +201,7 @@ and shared DB and deadlock).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -220,7 +220,8 @@ the Dolibarr installer then creates the schema.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -231,14 +232,14 @@ connection model, automated backups, and password rotation.
 
 A dedicated **Cloud Storage** bucket (suffix `dolibarr-documents`) is provisioned
 automatically and the workload service account is granted access. Separately,
-Dolibarr's document tree lives on **NFS (Cloud Filestore)** at `/var/lib/dolibarr`,
+Dolibarr's document tree lives on **NFS (Cloud Filestore)** at `/var/www/documents`,
 shared across pods.
 
 - **Console:** Cloud Storage → Buckets; Filestore → Instances.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~dolibarr-documents"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -270,7 +271,7 @@ redeploys). A custom domain with a Google-managed certificate can be enabled.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -297,10 +298,14 @@ Monitoring. Optional uptime checks and alert policies are available.
   Auth Proxy sidecar), idempotently creates the application database, user, and
   grants, verifies the app user can connect, then shuts down the proxy sidecar. The
   job is safe to re-run (`execute_on_apply = true`, `max_retries = 3`).
-- **First-boot auto-install (no separate migration job).** With
-  `DOLI_INSTALL_AUTO = 1`, the Dolibarr image runs its own installer on first pod
-  start, creating the schema in the empty database. Version upgrades run the image's
-  own upgrade steps at boot.
+- **Install and upgrade job.** The `dolibarr-install` job runs after `db-init` on every
+  apply, before the site is replaced. It installs an empty database, does nothing when
+  the version is unchanged, and upgrades an older database. Before an upgrade it saves a
+  copy as `backup-before-upgrade.sql` with the documents; if a step fails, it puts the
+  database back and the old site keeps running. It refuses to go back to an older release.
+  Plan upgrades for a quiet moment: changes made while the job runs can be lost.
+- **Adding Dolibarr modules.** `/var/www/html/custom` is read-only here, so the admin pages cannot
+  install extra modules. Add them to a custom image.
 - **Admin account.** The installer creates a super-admin whose username is
   `DOLI_ADMIN_LOGIN` (default `admin`) and whose password is the generated
   `DOLI_ADMIN_PASSWORD` secret. Retrieve it before first login.
@@ -320,8 +325,7 @@ Monitoring. Optional uptime checks and alert policies are available.
       {"name":"DOLI_URL_ROOT","value":"https://dolibarr.example.com"}]}]}}}}'
   ```
 - **Health path.** Startup probe is **TCP** on port 80; liveness probe is **HTTP**
-  `GET /` (the login page returns 200 with no auth). Allow several minutes on first
-  boot for the installer.
+  `GET /` (the login page returns 200 with no auth).
 - **Inspect the init job and running config:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -389,6 +393,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `DOLI_INSTANCE_UNIQUE_ID`: the values Dolibarr stores encrypted (passwords and keys in its settings). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { DOLI_INSTANCE_UNIQUE_ID = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
 ---
 
 ## 5. Outputs
@@ -421,6 +427,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

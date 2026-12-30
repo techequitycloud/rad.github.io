@@ -25,18 +25,18 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 |---|---|---|
 | Encryption key | Generates `N8N_ENCRYPTION_KEY` (32-char) and stores it in **Secret Manager** | Retrieve via Secret Manager (see below) |
 | SMTP placeholder | Generates a dummy `N8N_SMTP_PASS` (16-char) to seed the secret slot | Update in Secret Manager with the real password before sending email |
-| Container image | Pins the official n8n image and the Cloud Build configuration that extends it | `container_image` output of the platform deployment |
+| Container image | Builds an image from `node:24-alpine3.22` with the chosen n8n release from npm | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
-| Database bootstrap | Defines the first-deploy job that creates the database, user, and grants | `initialization_jobs` output |
+| Database bootstrap | Defines `db-init` (database, user, grants) and `n8n-prepare` (first owner) | `initialization_jobs` output |
 | Object storage | Declares the **Cloud Storage** data bucket | `storage_buckets` output |
-| Core settings | Sets the baseline n8n environment (port, protocol, binary data mode, webhook URL, Redis queue wiring) | Application behaviour in the platform guides |
+| Core settings | Sets the baseline n8n environment (port, protocol, binary data mode, webhook URL, Redis address) | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe behaviour | §Observability in the platform guides |
 
 ---
 
 ## 2. Secrets in Secret Manager
 
-Two secrets are generated automatically and stored in Secret Manager — neither is
+Three secrets are generated automatically and stored in Secret Manager — none is
 ever set in plain text.
 
 **Encryption key** (`N8N_ENCRYPTION_KEY`): a 32-character random key that encrypts
@@ -48,6 +48,10 @@ database. Retrieve it after deployment:
 gcloud secrets list --project "$PROJECT" --filter="name~encryption-key"
 gcloud secrets versions access latest --secret=<encryption-key-secret> --project "$PROJECT"
 ```
+
+**First owner's password**: a 24-character random password for the account in `admin_email`.
+`n8n-prepare` uses it once, while the site has no owner. The platform guides report the secret's
+name as `admin_password_secret`.
 
 **SMTP password** (`N8N_SMTP_PASS`): seeded with a 16-character dummy value at
 provisioning time. Replace it with the real credential before configuring n8n to
@@ -83,7 +87,8 @@ through the Auth Proxy and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

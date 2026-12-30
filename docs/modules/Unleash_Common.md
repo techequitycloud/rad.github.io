@@ -86,7 +86,8 @@ Unleash applies its **own schema migrations** on every application startup — t
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -99,8 +100,9 @@ The custom image wraps `unleashorg/unleash-server:<version>` with a thin shell
 entrypoint (`unleash-entrypoint.sh`) that runs before the Node.js server starts. Its
 central job is to compose the single `DATABASE_URL` connection string Unleash expects
 from the discrete `DB_*` variables the platform injects — Cloud Run does not
-interpolate `$(VAR)` in env values, so the URL is assembled at runtime. The entrypoint
-branches on the resolved database host:
+interpolate `$(VAR)` in env values, so the URL is assembled at runtime. It also
+sets `UNLEASH_URL` to the site's own address, for the links in Unleash's mails, unless you set one.
+The entrypoint branches on the resolved database host:
 
 - **Unix socket** (`/cloudsql/<instance>`, Cloud Run native Cloud SQL): builds
   `postgres://user:pass@/db?host=/cloudsql/<instance>` — the socket path cannot appear
@@ -116,7 +118,7 @@ branches on the resolved database host:
 The password is URL-encoded before it is placed in the DSN so special characters
 (`@ : / ? # % & +`) in the platform-generated secret cannot corrupt the connection
 string. The image's build ARG is `UNLEASH_VERSION` (not the generic `APP_VERSION` the
-foundation injects), and `latest` is remapped to a pinned tag (`5.7.0`) for
+foundation injects), and `latest` is remapped to a pinned tag (`7.6.5`) for
 reproducible builds. The entrypoint finally locates and launches the Unleash server
 with `exec node <entry>` as PID 1.
 
@@ -136,8 +138,9 @@ comes up correctly on first boot:
 - **Bootstrap token** — `INIT_ADMIN_API_TOKENS` is injected from Secret Manager so a
   valid all-access admin API token exists from the first boot.
 
-Unleash also ships a well-known first-run UI credential: log in as `admin` /
-`unleash4all` and change the password immediately after the first deployment.
+The deployment replaces the publicly known
+password `unleash4all` of the user `admin` with a generated one, kept in the secret named by
+the output `admin_password_secret`. A password you chose yourself is never changed.
 
 ---
 

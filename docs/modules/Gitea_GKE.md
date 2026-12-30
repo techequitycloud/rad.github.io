@@ -78,11 +78,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Gitea and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Gitea and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -158,13 +159,16 @@ Cloud services:
   more than one replica is generally safe for stateless HTTP requests, but Git's own
   locking and any in-flight background jobs are not explicitly coordinated across
   replicas by this module — keep `max_instance_count` conservative unless verified.
-- **No installer, no automated admin account.** `GITEA__security__INSTALL_LOCK =
-  "true"` skips the first-run web installer (config is supplied entirely via env
-  vars) and `GITEA__service__DISABLE_REGISTRATION = "false"` leaves self-registration
-  open. No Terraform-managed job creates an admin user — register the first account
-  through the web UI, or promote/create one via `kubectl exec ... -- gitea admin
-  user create --admin` (verify the binary path in the deployed image before relying
-  on this).
+- **The first administrator is created before the site is public.** On a site
+  without any account, `scripts/first-admin.sh` creates `admin_username`
+  (default `siteadmin`) with the password from the Secret Manager secret that
+  ends in `-admin-password`. It never changes an account that exists. If the
+  accounts cannot be read, the web server does not start.
+- **Registration is closed on a new site**; an administrator adds accounts. An
+  existing site keeps its setting. The input `registration` decides:
+  `auto`, `open` or `closed`.
+  With `container_image_source = "prebuilt"` the script is missing: the first person
+  to register is administrator.
 - **`SECRET_KEY` and `INTERNAL_TOKEN` are generated automatically** and stored in
   Secret Manager; the database password is the foundation-managed `DB_PASSWORD`
   secret, delivered to Gitea as `GITEA__database__PASSWD`.
@@ -204,7 +208,7 @@ actually request. The default `workload_type` is `Deployment`.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -223,7 +227,8 @@ grants privileges — Gitea itself creates and migrates its schema on first star
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -239,7 +244,7 @@ provisioned for this module.
 - **Console:** Filestore → Instances.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h /data
   ```
@@ -277,7 +282,7 @@ By default the workload is exposed through an external Cloud Load Balancing IP
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -316,10 +321,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   (`/cloudsql/...`, SSL disabled), the local proxy loopback (`127.0.0.1`, SSL
   disabled), or a direct private IP (SSL required) — then hands off to Gitea's stock
   `/usr/bin/entrypoint`.
-- **No installer, self-registration open.** `GITEA__security__INSTALL_LOCK = "true"`
-  skips the interactive first-run installer; `GITEA__service__DISABLE_REGISTRATION =
-  "false"` leaves account self-registration enabled. There is no automated admin
-  bootstrap — create/promote an admin manually after first deploy.
+- **No installer.** The first administrator is created by the start script (section 1).
 - **Repository data on NFS.** `GITEA__server__APP_DATA_PATH` points at the
   `nfs_mount_path` (default `/data`), so repositories, Git LFS objects, and
   attachments persist across pod restarts and redeploys.
@@ -368,6 +370,9 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | External IP for the Gitea UI. |
 | `workload_type` | `Deployment` | Stateless Deployment; persistent data lives on NFS, not per-pod storage. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client reaches the same pod. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
 | `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN`; used for clone URLs and links. Set to your real hostname. |
 | `public_url` | `""` → `http://<public_domain>/` | Sets `GITEA__server__ROOT_URL`. |
 
@@ -383,14 +388,17 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | The `db-init` job is PostgreSQL-only (`psql`); do not switch to a MySQL value despite it being accepted by validation. |
-| `db_name` | `gitea` | Database name. Immutable after first deploy. |
-| `db_user` | `gitea` | Application database user; password auto-generated in Secret Manager. |
+| `db_name` | `gitea` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `gitea` | Application database user; password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 20 — Access & Networking (IAP)
 
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Identity-Aware Proxy in front of the Gateway. Requires `enable_custom_domain` or `enable_cdn`. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 19 — Custom Domain, Static IP & Networking
 
@@ -401,6 +409,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_domains` | `[]` | Custom hostnames + managed certificate. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY`: the two-factor secrets, the credentials of mirrors and sign-in sources, and the Actions secrets kept in Gitea. Gitea also writes this key into its settings file (`gitea/conf/app.ini` among its data), and that file is in the backup, because it holds a key and settings that exist nowhere else. **So whoever can read a backup can read what the key protects**: limit who can read the backups bucket and every copy. A restore does not take the key from that file. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -434,6 +444,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -447,7 +458,7 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Switching to a MySQL value passes variable validation but breaks the PostgreSQL-only `db-init.sh` script, leaving the database uninitialized. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY` / `INTERNAL_TOKEN` (auto-generated) | Never change | Critical | Changing these after first boot invalidates 2FA secrets, OAuth tokens, and internal API authentication. |
 | `enable_nfs` | `true` | Critical | Disabling it makes repositories, LFS objects, and attachments ephemeral — lost on pod recreation. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for the default socket/loopback DB connectivity path. |
@@ -455,7 +466,7 @@ locate and explore the running resources.
 | `max_instance_count` | Keep conservative (`3` default) | High | Scaling further without verifying multi-replica coordination for background Git/Actions work is unverified behaviour. |
 | `memory_limit` / `cpu_limit` | `512Mi` / `1000m` (defaults) | High | Below Kubernetes' gen2-equivalent floors the pod OOMs or throttles under load; raise for larger repositories or CI workloads. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |
-| Admin account creation | Manual post-deploy step | Medium | No account is bootstrapped automatically; forgetting this step with open self-registration means the first registered user is not guaranteed to be an admin. |
+| `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
 | `enable_redis` | Inert for Gitea | Low | Toggling it has no effect — no `GITEA__cache__*`/`GITEA__session__*` wiring consumes `REDIS_HOST`. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and `public_url`. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |

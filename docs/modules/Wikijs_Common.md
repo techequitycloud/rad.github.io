@@ -26,6 +26,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Container image | Pins `requarks/wiki:2` and builds a custom image from `scripts/` via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | PostgreSQL extension | Declares `enable_postgres_extensions = true` and `postgres_extensions = ["pg_trgm"]` for Wiki.js full-text search | Foundation install step at deploy time |
+| First administrator | Job `wiki-prepare` creates it on a new site; the start script refuses to run without a finished setup | `secret_ids` output |
 | Database bootstrap | Defines the first-deploy `db-init` job that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares the **`wikijs-storage` Cloud Storage bucket** for persistent asset storage | `storage_buckets` output |
 | Core settings | Sets the baseline Wiki.js environment (`DB_TYPE`, `DB_PORT`, `DB_USER`, `DB_NAME`, `DB_SSL`, `HA_STORAGE_PATH`) | Application environment variables |
@@ -61,7 +62,8 @@ The job then signals the Cloud SQL Proxy sidecar to shut down so the Job complet
 cleanly. The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The `pg_trgm` PostgreSQL extension — required for Wiki.js full-text search — is

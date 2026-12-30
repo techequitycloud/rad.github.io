@@ -24,7 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 | Area | Provided by Netbox_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | Generates `SECRET_KEY` (64-char Django secret; NetBox requires ≥50) and `SUPERUSER_PASSWORD` (24-char initial admin password) and stores them in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
+| Cryptographic secrets | Generates `SECRET_KEY` (64-char Django secret; NetBox requires ≥50), `SUPERUSER_PASSWORD` (24-char initial admin password) and `API_TOKEN_PEPPER_1` (64-char key for API tokens) and stores them in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
 | Container image | Wraps the official `netboxcommunity/netbox` image with a custom entrypoint script; builds via Cloud Build | `container_image` output of the platform deployment |
 | Background worker | Co-locates `manage.py rqworker --with-scheduler` as a backgrounded process alongside the web server in the same container | Application behaviour in the platform guides |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
@@ -37,7 +37,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ## 2. Cryptographic secrets in Secret Manager
 
-Two secrets are generated automatically and stored in Secret Manager:
+Three secrets are generated automatically and stored in Secret Manager:
 
 - **`SECRET_KEY`** — a 64-character random string. NetBox (Django) uses it for
   session signing, CSRF protection, and signed cookies, and requires it to be
@@ -50,12 +50,14 @@ Two secrets are generated automatically and stored in Secret Manager:
   user with that name already exists — so regenerating this secret does not
   retroactively change an already-created account's password; change it via
   the NetBox UI instead.
+- **`API_TOKEN_PEPPER_1`** — a 64-character random string. NetBox 4.5 and later needs it to
+  make API tokens. Every API token stops working when it changes.
 
 Retrieve the secrets after deployment:
 
 ```bash
 # List secrets for this deployment (names include the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~-key OR name~admin-password"
+gcloud secrets list --project "$PROJECT" --filter="name~-key OR name~admin-password OR name~token-pepper"
 
 # Read a secret version:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
@@ -89,7 +91,8 @@ unlike apps that compose a single DSN string. The job is safe to re-run.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.

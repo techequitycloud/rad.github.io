@@ -79,11 +79,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised Gatus and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised Gatus and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -126,7 +127,7 @@ dependency of its own:
 |---|---|---|
 | Compute | GKE Autopilot | Single Go Deployment, 1 vCPU / 512 MiB by default |
 | Database | **None** | `database_type = "NONE"`; optional history store is a local SQLite file, no Cloud SQL provisioned |
-| Persistence | Ephemeral disk (default), NFS, or block PVC (StatefulSet) | SQLite history at `/data/data.db`; block PVC is the only option verified safe for Gatus's WAL-mode SQLite (see below) |
+| Persistence | Disk of its own (default) | SQLite history at `/data/data.db`; NFS is possible but not safe for Gatus's WAL-mode SQLite (see below) |
 | Object storage | **None** | Gatus stores nothing in Cloud Storage |
 | Cache / queue | **None** | No Redis; Gatus has no cache or queue dependency |
 | Secrets | Secret Manager | No auto-generated secrets; only user-supplied `secret_environment_variables` |
@@ -142,14 +143,13 @@ dependency of its own:
   build time — there is no per-setting environment variable convention and no
   runtime config-reload API. Change monitored endpoints by editing
   `modules/Gatus_Common/scripts/config.yaml` and redeploying.
-- **Stateless Deployment by default, with the ONE genuinely safe durability option
-  in this catalogue.** `workload_type = "Deployment"` with an **ephemeral** SQLite
-  history store at `/data/data.db`. Gatus hardcodes SQLite WAL journal mode
+- **A disk of its own by default.** The SQLite history at `/data/data.db` lies on a
+  10 GiB disk and survives a restart. Gatus hardcodes SQLite WAL journal mode
   (confirmed live: no config option disables it), and SQLite's own documentation
   states WAL is unsupported on network filesystems — so NFS carries a real
   corruption risk here. GKE's `stateful_pvc_enabled = true` (a real block device,
-  not gcsfuse) is the recommended path for durable history: pair it with
-  `stateful_pvc_storage_class = "standard"` (HDD; Gatus's history needs no SSD
+  not gcsfuse) is therefore the default, with
+  `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD; Gatus's history needs no SSD
   IOPS, and HDD avoids the tight regional `SSD_TOTAL_GB` quota).
 - **Single replica by default** (`min_instance_count = 1`, `max_instance_count = 1`).
   Multiple replicas would each independently poll every endpoint and duplicate
@@ -181,16 +181,15 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 ### A. GKE Autopilot — the Gatus workload
 
 Gatus pods are scheduled on Autopilot, which bills for the CPU/memory the pods
-actually request. By default the workload is a stateless `Deployment` with a single
-replica; switching to a `StatefulSet` provisions a per-pod block PVC for durable
-check history.
+actually request. By default the workload is a `StatefulSet` with a single replica and
+a 10 GiB disk of its own for the check history.
 
 - **Console:** Kubernetes Engine → Workloads → select the Gatus workload to see pods
   and events. Kubernetes Engine → Services & Ingress shows the external IP.
 - **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl get statefulset -n "$NAMESPACE"          # when stateful_pvc_enabled = true
   ```
 
@@ -200,13 +199,13 @@ See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
 ### B. Persistence — the SQLite history store
 
 Gatus has **no Cloud SQL instance**. Its optional history store is a local SQLite
-file at `/data/data.db`, baked into the image's directory structure. With the
-default stateless Deployment this directory is **ephemeral** — history does not
-survive a pod restart.
+file at `/data/data.db`, baked into the image's directory structure. It lies on a disk
+of its own by default. With `stateful_pvc_enabled = false` the history starts again at
+every pod restart.
 
-- **StatefulSet block PVC (recommended for durable history):**
+- **StatefulSet block PVC (the default):**
   `stateful_pvc_enabled = true` with `stateful_pvc_mount_path = "/data"` and
-  `stateful_pvc_storage_class = "standard"` — a per-pod real block device holds the
+  `stateful_pvc_storage_class = "rad-hdd-rwo"` — a per-pod real block device holds the
   history database. This is the only persistence option in this catalogue verified
   safe for Gatus's WAL-mode SQLite file.
 - **NFS (Filestore) — use with caution:** `enable_nfs = true` mounts at `/data`, but
@@ -248,7 +247,7 @@ correctness since Gatus's config bakes no self-referencing URL.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -274,9 +273,7 @@ check's result (success/failure, duration) as it runs.
 - **No first-deploy database setup.** Gatus has no external database and no
   migration step. It reads `config.yaml`, initialises its SQLite history store (if
   configured), and starts serving immediately. There is no init job by default.
-- **Persistence depends on the workload type.** A stateless `Deployment` uses an
-  ephemeral history store; a `StatefulSet` with a block PVC makes it durable across
-  pod restarts.
+- **The history survives a restart** on the disk that the module makes by default.
 - **`imagePullPolicy = Always` for the custom image.** App_GKE sets this for
   custom-built/mirrored images so a rebuild-and-redeploy under an unchanged tag pulls
   the new layers rather than serving a stale node cache.
@@ -333,7 +330,7 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Per-pod CPU/memory. |
 | `container_port` | `8080` | Gatus listens on port 8080. |
 | `container_protocol` | `http1` | HTTP/1.1 by default. |
-| `workload_type` | `Deployment` | Stateless default; `StatefulSet` for a durable per-pod PVC. |
+| `workload_type` | `Deployment` | With the disk (the default) the module uses a `StatefulSet`, whatever is set here. |
 | `enable_cloudsql_volume` | `false` | Off — Gatus has no database. |
 | `enable_image_mirroring` | `true` | Mirror the Gatus image into Artifact Registry. |
 
@@ -342,6 +339,9 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `enable_iap` | `false` | Require Google sign-in. **Blocks unauthenticated viewing.** Needs `iap_oauth_client_id` / `_secret`. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 6 — Environment Variables & Secrets
 
@@ -362,10 +362,10 @@ from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Set `true` for a per-pod block PVC — the only durable option verified safe for Gatus's WAL-mode SQLite history. |
+| `stateful_pvc_enabled` | `true` | A disk of its own for the check history, on by default. The only durable choice that is safe for the way Gatus writes its SQLite file. |
 | `stateful_pvc_size` | `10Gi` | Per-pod PVC storage size. |
 | `stateful_pvc_mount_path` | `/data` | Mount path; matches the `storage.path` directory baked into `config.yaml`. |
-| `stateful_pvc_storage_class` | `standard` | HDD by default — Gatus's history store needs no SSD IOPS; avoids the tight `SSD_TOTAL_GB` quota. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD by default, of a class that can take the snapshots the nightly backup needs (GKE's own `standard` cannot) — Gatus's history store needs no SSD IOPS; avoids the tight `SSD_TOTAL_GB` quota. |
 
 ### Group 9 — Reliability Policies
 
@@ -457,7 +457,7 @@ locate and explore the running resources.
 |---|---|---|---|
 | `enable_nfs` (for durable history) | Prefer `stateful_pvc_enabled` instead | Critical | Gatus hardcodes SQLite WAL journal mode, which SQLite's own documentation states is unsupported on network filesystems — NFS-backed history risks silent corruption over time. |
 | `stateful_pvc_mount_path` | `/data` | High | Mounting the PVC anywhere other than Gatus's baked-in `storage.path` directory persists the wrong path and history stays ephemeral. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Medium | The SSD-backed default (`standard-rwo`) draws down the tight regional `SSD_TOTAL_GB` quota for a workload that needs no SSD IOPS. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Medium | The SSD-backed default (`standard-rwo`) draws down the tight regional `SSD_TOTAL_GB` quota for a workload that needs no SSD IOPS. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 has every replica independently poll every endpoint, duplicating alert notifications with no coordination between instances. |
 | `enable_cloudsql_volume` | `false` | High | Setting `true` with `database_type = "NONE"` starts an Auth Proxy sidecar with no instance to reach — rejected by the plan-time guard. |
 | `enable_iap` | only when auth-gated | High | IAP requires Google sign-in for every request, blocking unauthenticated status-page viewing. |

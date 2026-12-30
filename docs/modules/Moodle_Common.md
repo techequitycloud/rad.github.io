@@ -24,7 +24,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Area | Provided by Moodle_Common | Where it surfaces |
 |---|---|---|
 | Cron credential | Generates the Moodle cron password (32 chars) and stores it in **Secret Manager** | Embedded in the auto-provisioned Cloud Scheduler job URL |
-| SMTP credential | Generates an initial SMTP password (24 chars) and stores it in **Secret Manager** | Retrieved and replaced via Secret Manager after deployment |
+| SMTP credential | Generates an initial SMTP password (24 chars) and stores it in **Secret Manager** | Not used by Moodle; set outgoing mail in Moodle's admin pages |
 | Container image | Builds a fully custom PHP 8.3/Apache image from Ubuntu 24.04 | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | PostgreSQL extension | Enables `pg_trgm` for Moodle's full-text search | Applied by the `db-init` job on first deploy |
@@ -50,7 +50,7 @@ gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT
 | Secret | Purpose | Action required |
 |---|---|---|
 | `<prefix>-cron-password` | Authenticates the auto-provisioned Cloud Scheduler cron job targeting `/admin/cron.php` | None — embedded in the scheduler job URL automatically |
-| `<prefix>-smtp-password` | Initial SMTP credential injected as `MOODLE_SMTP_PASSWORD` | Replace the generated value with your real SMTP credential after deployment |
+| `<prefix>-smtp-password` | Initial SMTP credential injected as `MOODLE_SMTP_PASSWORD` | Not used by Moodle; set outgoing mail in Moodle's admin pages |
 
 The database password is generated and managed separately by the foundation; its
 secret name is reported in the platform deployment outputs (`database_password_secret`).
@@ -72,7 +72,8 @@ Auth Proxy and idempotently:
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -90,12 +91,12 @@ up correctly on first boot:
   (`gd`, `pgsql`, `curl`, `intl`, `mbstring`, `zip`, `soap`, `ldap`, `redis`) is
   compiled from scratch. There is no upstream Moodle Docker image; the build is
   managed by Cloud Build using the `Dockerfile` in `Moodle_Common/scripts/`.
-- **SMTP settings** — default SMTP environment variables (`MOODLE_SMTP_HOST`,
-  `MOODLE_SMTP_PORT`, `MOODLE_SMTP_USER`, etc.) are injected automatically. Override
-  them via `environment_variables` in the platform module and replace the generated
-  `MOODLE_SMTP_PASSWORD` secret with a real credential.
+- **SMTP settings** — `MOODLE_SMTP_*` variables are injected, but Moodle does not read them. Set
+  outgoing mail in Moodle's admin pages.
 - **Redis session support** — when `MOODLE_REDIS_ENABLED = "true"`, `config.php`
-  configures Moodle to use Redis for session storage (`\core\session\redis`).
+  configures Moodle to use Redis for session storage (`\core\session\redis`), with a key
+  prefix unique to the installation so that sites sharing a Redis do not accept each other's
+  sign-ins. `RAD_REDIS_DATABASE` selects the Redis database when the platform sets it; otherwise 0.
 - **`wwwroot` derivation** — `config.php` resolves `wwwroot` from `APP_URL`, falling
   back to `CLOUDRUN_SERVICE_URL` (Cloud Run) or `GKE_SERVICE_URL` (GKE). On Cloud
   Run, `APP_URL` is set from the predicted service URL before deployment.

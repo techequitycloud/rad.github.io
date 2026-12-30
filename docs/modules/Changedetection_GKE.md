@@ -80,11 +80,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -129,7 +130,7 @@ no cache:
 | Database | _None_ | changedetection.io stores all state on disk, not in SQL |
 | Persistent datastore | Block Persistent Disk (PVC) or Cloud Storage (GCS FUSE) | Mounted at `/datastore`; a block PVC via StatefulSet is strongly preferred |
 | Cache & queue | _None_ | Redis is not used; explicitly disabled |
-| Secrets | Secret Manager | No app secret is injected; the REST API token is created in the web UI |
+| Secrets | Secret Manager | The first password of a new site; the REST API token is created in the web UI |
 | Ingress | Cloud Load Balancing | `ClusterIP` Service behind a Kubernetes Ingress with a reserved static IP and managed certificate (custom domain enabled by default; a `nip.io` host is used when none is set) |
 
 **Sensible defaults worth knowing up front:**
@@ -149,13 +150,12 @@ no cache:
   The fetch scheduler runs in-process against a single datastore; running more than one
   replica against the same datastore risks concurrent-write corruption. Keep
   `max_instance_count = 1`.
-- **No login by default.** The dashboard ships with no login. Set a password in
-  **Settings → General** immediately, and/or front the workload with IAP.
+- **Password.** A new site has a generated password (output `admin_password_secret`); IAP can be added in front of it.
 - **`BASE_URL` is not set automatically on GKE.** Set `BASE_URL` (the notification-link
   host) to the external LoadBalancer or custom-domain URL via `environment_variables`
   after the external IP is known.
 - **Version pinning.** With `application_version = "latest"` the image build pins a
-  known-good tag (`0.50.19`) via the app-specific `CHANGEDETECTION_VERSION` build arg.
+  known-good tag (`0.71.5`) via the app-specific `CHANGEDETECTION_VERSION` build arg.
 
 ---
 
@@ -221,7 +221,7 @@ in-process. `enable_redis = false` is set explicitly (overriding the App_GKE def
 
 ### E. Secret Manager
 
-No application secret is injected into the pod — the optional REST API token is generated
+One application secret: the first password of a new site (output `admin_password_secret`). The optional REST API token is generated
 inside the web UI (**Settings → API**), and the datastore uses no encryption key. Secret
 Manager is still available for any operator-supplied `secret_environment_variables`.
 
@@ -236,7 +236,7 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### F. Networking & ingress
 
-By default the Kubernetes Service is `ClusterIP` (`service_type = ClusterIP`) and the
+Behind the Gateway the Kubernetes Service is `ClusterIP`, and the
 workload is exposed through a Kubernetes Ingress with a reserved static IP and a
 Google-managed certificate (`enable_custom_domain = true`, `reserve_static_ip = true`).
 When no `application_domains` are set, a `nip.io` hostname derived from the reserved IP
@@ -245,7 +245,7 @@ is used so HTTPS works out of the box.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -276,9 +276,10 @@ uptime checks and alert policies are available.
   watches, snapshots, diff history, notification config, and any UI password — lives on
   the `/datastore` volume (block PVC or GCS bucket). Deleting the PVC/bucket wipes all
   state.
-- **No login by default.** The dashboard ships open. Set a password under
-  **Settings → General → Password** immediately after first access, and/or enable IAP in
-  front of the workload. There is no default admin account or credential.
+- **Password.** A new site starts with a generated password. Read it with
+  `gcloud secrets versions access latest --secret=<admin_password_secret>` and change it under
+  **Settings → General** if you like; your own password stays. A site installed before this keeps what it had:
+  if that was no password, set one now, because anybody with the address can use the site.
 - **REST API token is created in the UI.** To use the REST API, generate a token under
   **Settings → API** and pass it as the `x-api-key` header. It is not injected via an
   environment variable.
@@ -332,7 +333,7 @@ All other inputs follow standard App_GKE behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `changedetection` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image version tag. `latest` pins the build to `0.50.19` via `CHANGEDETECTION_VERSION`; pin explicitly for reproducible deploys. |
+| `application_version` | `latest` | Image version tag. `latest` pins the build to `0.71.5` via `CHANGEDETECTION_VERSION`; pin explicitly for reproducible deploys. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -475,8 +476,7 @@ All other inputs follow standard App_GKE behaviour.
 
 ### Group 20 — Identity-Aware Proxy (IAP)
 
-> **Recommended.** changedetection.io has no login of its own — IAP puts Google
-> authentication in front of the dashboard.
+> IAP puts a Google sign-in in front of the app's own password.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -485,6 +485,9 @@ All other inputs follow standard App_GKE behaviour.
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 
 All other inputs follow standard App_GKE behaviour.
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -535,6 +538,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret holding the password a new site starts with. A site installed before this, or whose owner set another password under Settings, does not use it. |
 
 ---
 
@@ -550,11 +554,11 @@ and explore the running resources.
 | Datastore PVC / GCS bucket | Never delete/recreate | Critical | The volume holds every watch, snapshot, and history entry — deleting it loses all monitoring state permanently. |
 | `max_instance_count` | `1` | Critical | Multiple replicas write the same datastore concurrently and corrupt `url-watches.json`; the app has no distributed locking. |
 | `stateful_pvc_enabled` vs `workload_type` | `true` (StatefulSet auto-selected; both default) | High | Setting `workload_type = "Deployment"` alongside `stateful_pvc_enabled = true` fails at plan time; block-PVC persistence requires a StatefulSet. |
-| Web UI password | Set immediately | High | The dashboard ships with **no login**; exposing the Ingress endpoint without a password (or IAP) reveals all watches and notification config. |
+| Web UI password | The generated one, or your own | High | A new site has a password from the start. A site installed before this may have none: anybody with the address then sees and changes all watches. |
 | `application_name` | Set once | High | Immutable after first deploy; renaming recreates the datastore bucket/PVC and orphans existing data. |
 | `stateful_pvc_mount_path` / `DATASTORE_PATH` | `/datastore` | High | A mismatch means the datastore is written to ephemeral pod disk and lost on restart/reschedule. |
 | `BASE_URL` | External LoadBalancer / domain URL | Medium | Not injected on GKE — leaving it unset produces broken absolute links in change notifications. |
-| `enable_iap` | Enable (or set a UI password) | High | Without IAP or a UI password, the public Ingress endpoint exposes an unauthenticated dashboard. |
+| `enable_iap` | Optional, in addition to the password | Medium | A site installed before the generated password, without one and without IAP, is open to everybody. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. Keeping 1 keeps the fetch scheduler running. |
 | `enable_redis` / `enable_cloudsql_volume` | `false` / `false` | Low | changedetection.io needs neither; enabling them provisions unused infrastructure. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |

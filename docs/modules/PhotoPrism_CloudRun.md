@@ -73,11 +73,11 @@ deletes it for good — and restoring is admitted like creating a new project, s
 credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and
 demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so the backup bucket is very likely gone as
-soon as you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised this deployment and want to keep that work, copy a backup out (to Google
-Drive, or a bucket outside the project) before deleting. For a default install with nothing
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on the backup bucket once you delete the project — even though the project itself is recoverable for
+30 days. If you have customised this deployment and want to keep that work, copy a backup out (to
+Google Drive, or a bucket outside the project) before deleting. For a default install with nothing
 irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -154,7 +154,7 @@ services:
 - **Custom image build is a thin mirror, not app logic.** The build wraps the
   upstream `photoprism/photoprism` image (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`)
   so the foundation can mirror it into Artifact Registry; the app-specific build ARG
-  is `PHOTOPRISM_VERSION` (not the generic `APP_VERSION`), pinned to `240915` when
+  is `PHOTOPRISM_VERSION` (not the generic `APP_VERSION`), pinned to `261223` when
   `application_version = "latest"`.
 - **`gen2` execution environment is mandatory.** GCS FUSE volumes require
   `execution_environment = "gen2"` (the default); switching to `gen1` breaks the
@@ -163,6 +163,16 @@ services:
   `GET /api/v1/status` endpoint.
 
 ---
+
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files in the bucket. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 3 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -257,6 +267,13 @@ with an optional uptime check (disabled by default) and custom alert policies.
 
 ## 3. PhotoPrism Application Behaviour
 
+> **The last changes before a crash may be missing.** The live database, with its index, albums and users,
+> lies in a Cloud Storage bucket. By its file format it should save each change there at once, as Chroma
+> does, where eight copies of the bucket missed nothing. This was not measured on this application. The
+> nightly backup fetches all parts of the database as they stood at one moment, and opens and checks that
+> copy (up to 1 GB of databases). For work you cannot repeat, use [PhotoPrism_GKE](PhotoPrism_GKE.md), which
+> keeps the database on a disk of its own by default.
+
 - **No init/db-create job by default.** `initialization_jobs` defaults to `[]` —
   there is no external database to bootstrap. PhotoPrism creates and migrates its
   own SQLite schema on first boot, directly on the gcsfuse-mounted volume.
@@ -273,8 +290,8 @@ with an optional uptime check (disabled by default) and custom alert policies.
   Cloud Run URL for correctly generated absolute links and thumbnail URLs.
 - **Health path.** Startup and liveness probes both target `GET /api/v1/status`, an
   unauthenticated endpoint that returns 200 once the HTTP server is up and the
-  SQLite index is ready. The startup probe allows roughly 15s + 10×10s (~1 minute
-  55 seconds) after the initial delay for first-boot schema creation and index
+  SQLite index is ready. The startup probe allows about 10 minutes
+  in total for first-boot schema creation and index
   warm-up; the liveness probe re-checks every 30 seconds with a 3-failure
   threshold.
 - **No horizontal scaling, no queue coordination.** Because the entire application
@@ -319,7 +336,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `application_name` | `photoprism` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `PhotoPrism` | Human-readable name shown in the Console. |
 | `description` | `PhotoPrism — AI-powered photo management app` | Service description. |
-| `application_version` | `latest` | `photoprism/photoprism` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`240915`) at build time. |
+| `application_version` | `latest` | `photoprism/photoprism` image tag used as the custom-build base; `latest` is pinned to a known-good tag (`261223`) at build time. |
 | `admin_username` | `admin` | Initial admin account username (`PHOTOPRISM_ADMIN_USER`); the password is generated separately. |
 | `site_url` | `""` | Public site URL (`PHOTOPRISM_SITE_URL`). Empty falls back to the request host; set once the Cloud Run URL is known for correct absolute links. |
 
@@ -331,6 +348,7 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `2Gi` | "PhotoPrism loads vector indexes into memory; size this based on your collections." 2Gi is the minimum that keeps face recognition/RAW support enabled — `PhotoPrism_Common`'s own baseline default is `4Gi` for real indexing workloads on large libraries. |
 | `min_instance_count` | `1` | Fixed at 1 to avoid cold starts during index loading. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `max_instance_count` | `1` | **Keep at 1** — a single PhotoPrism instance for data consistency. |
 | `container_port` | `2342` | PhotoPrism's HTTP server port. |
 | `execution_environment` | `gen2` | **Required** — GCS FUSE volumes only work under gen2. |
@@ -363,12 +381,12 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). With no SQL database the job `SERVICE-files-export` copies the library bucket to `files/storage/` of the backups bucket; there is no archive. See [App_CloudRun](App_CloudRun.md). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` | `false` | Restore from a backup on deploy. |
+| `enable_backup_import` | `false` | Restore on deploy, into a **new** site only: the job `SERVICE-files-import` copies the library bucket back from `files/storage/` of the backups bucket, and only into a bucket that holds no files (on a running site it stops with an error and changes nothing). There is no archive, so the backup file setting can stay at its default; copy the old site's `files/` folder into the new backups bucket first. See *A site that has only buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.* |
 | `backup_source` | `gcs` | `gcs` or `gdrive`. |
-| `backup_uri` | `""` | Backup location; only used when `enable_backup_import = true`. |
-| `backup_format` | `tar` | Since PhotoPrism has no SQL database, a backup restore is a filesystem archive of the media/library bucket, not a DB dump — keep this file-archive-oriented (`tar`/`zip`/etc.), not `sql`. |
+| `backup_uri` | `""` | Not used. The import reads `backup_file`: a file name in the backups bucket, or the file ID when `backup_source = "gdrive"`. |
+| `backup_format` | `tar` | Read only by an import, which needs no backup file on this bucket-only site (see `enable_backup_import`). PhotoPrism has no SQL database, so there is no DB dump — keep this file-archive-oriented (`tar`/`zip`/etc.), not `sql`. |
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -383,7 +401,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Not applicable — PhotoPrism has no SQL database. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | _(empty)_ | Not applicable to PhotoPrism. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Optional pre-existing/inline NFS VM discovery. Forwarded but unused by default — PhotoPrism relies on the GCS FUSE volume, not NFS, for persistence (`enable_nfs = false`). |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Optional pre-existing/inline NFS VM discovery. Forwarded but unused by default — PhotoPrism relies on the GCS FUSE volume, not NFS, for persistence (`enable_nfs = false`). Of these, `nfs_instance_base_name` has no effect and is not shown in the form. |
 
 ### Group 10 — Load Balancer, CDN & Image Retention
 
@@ -426,7 +444,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/v1/status`, 15s delay, 10s period, 10-failure threshold | Primary startup probe (~1m55s window after the delay). |
+| `startup_probe` | HTTP `/api/v1/status`, 15s delay, 10s period, 60-failure threshold | Primary startup probe (about 10 minutes in total). |
 | `liveness_probe` | HTTP `/api/v1/status`, 30s delay, 30s period, 3-failure threshold | Primary liveness probe. |
 | `startup_probe_config` | `enabled = true`, path `/api/v1/status` | Alternative structured startup probe surface. {/* TODO: verify precedence against `startup_probe` if both are set to conflicting values — unlike some sibling modules this alternative surface defaults `enabled = true` here, not disabled. */} |
 | `health_check_config` | `enabled = true`, path `/api/v1/status` | Alternative structured liveness probe surface (same precedence caveat as above). |
@@ -469,6 +487,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 Note there are no `database_*` outputs — no Cloud SQL instance is provisioned by
 default (unlike Activepieces/BookStack-style modules).
@@ -493,7 +512,7 @@ default (unlike Activepieces/BookStack-style modules).
 | `PHOTOPRISM_ADMIN_PASSWORD` (auto-generated) | Retrieve before first login | Medium | Not knowing it locks you out of the first admin account until reset via the database. |
 | `site_url` | Set to the deployed Cloud Run URL once known | Medium | Left empty, PhotoPrism falls back to the request host; absolute links/thumbnail URLs can be wrong behind a load balancer or custom domain. |
 | `ingress_settings` | `all` for direct web-UI access | Medium | Setting to `internal` blocks browser access to the UI unless reached through a VPC-connected client or an internal load balancer. |
-| `backup_format` | A file-archive format (`tar`, `zip`, …), not `sql` | Medium | PhotoPrism has no SQL database — a `backup_uri` pointing at a DB dump is meaningless for this app; backups should target the media/library bucket contents. |
+| `backup_format` | A file-archive format (`tar`, `zip`, …), not `sql` | Medium | PhotoPrism has no SQL database — a `backup_file` that is a DB dump is meaningless for this app; backups should target the media/library bucket contents. |
 | `enable_nfs` | `false` | Low | Correct default — PhotoPrism does not need NFS since the GCS FUSE volume is its primary store; enabling it adds cost with no benefit unless custom jobs need shared filesystem access. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
 | `enable_cloud_armor` | enable for production | Medium | The public web UI and admin login are reachable without WAF protection by default. |

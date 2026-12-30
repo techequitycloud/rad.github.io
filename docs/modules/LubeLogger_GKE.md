@@ -93,13 +93,12 @@ environment, a seasonal or intermittent workload — far better than running it 
   Restoring is admitted like creating a new project: your purchased credit balance must still
   clear the tier's floor (100 credits for the sandbox tier most evaluation use fits). Google
   says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups and other generated files are
-  written to a bucket inside the project, and that bucket is **not** protected by Cloud
-  Storage's soft-delete, so it is very likely gone as soon as you delete the project — even
-  though the project itself is recoverable for 30 days. If you have customised LubeLogger and
-  want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project)
-  before you delete. For a default installation with nothing irreplaceable in it, this does
-  not matter.
+- **One real gap: nightly backups do not survive.** Backups and other generated files are written to
+  a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage
+  soft delete, as the module sets it), so do not count on it once you delete the project — even
+  though the project itself is recoverable for 30 days. If you have customised LubeLogger and want
+  to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you
+  delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -147,7 +146,7 @@ services — there is no managed database in the default configuration:
 | Database | None (default) | LubeLogger's default mode uses an internal embedded LiteDB database file — no Cloud SQL instance is created |
 | Object storage / block storage | Cloud Storage + Persistent Disk | A block PVC (recommended, `stateful_pvc_enabled = true`) at `/App/data`, plus a small `dpkeys` GCS bucket for ASP.NET Core Data Protection keys (always GCS-backed) |
 | Cache & queue | None | LubeLogger has no Redis usage and no background worker/queue |
-| Secrets | None | No secrets are generated — the first account is created via self-service registration |
+| Secrets | One | The administrator's password, in the secret ending in `-admin-password` |
 | Ingress | Cloud Load Balancing | External LoadBalancer by default; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -166,9 +165,8 @@ services — there is no managed database in the default configuration:
 - **Runs as root; no fsGroup needed.** Confirmed directly against the running
   image — LubeLogger's official image has no `USER` directive, so
   `stateful_fs_group` defaults to `0` (unset).
-- **Secure by default.** `EnableAuth = "true"` overrides LubeLogger's own
-  `appsettings.json` default of fully open access. There is no seeded admin account —
-  the first person to complete the Register form on `/Login` gains access.
+- **Secure by default.** `EnableAuth = "true"` overrides LubeLogger's own `appsettings.json` default
+  of fully open access. The administrator exists from the start.
 - **Prebuilt image, no build step.** The module deploys the official
   `ghcr.io/hargata/lubelogger` image directly (mirrored into Artifact Registry by
   default) — there is no Dockerfile or Cloud Build involved.
@@ -227,7 +225,7 @@ can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -253,11 +251,9 @@ Optional uptime checks and alert policies are available.
   initialises its own LiteDB database file and directory structure (`config/`,
   `documents/`, `images/`, `temp/`, `themes/`, `translations/` under `/App/data`) on
   first boot.
-- **No fixed admin credential.** Open the service, go to `/Login`, and submit the
-  **Register** form — that becomes the usable account. Complete this immediately
-  after first deploy: `EnableAuth = "true"` restricts the rest of the app, but
-  registration itself is open to anyone who can reach the URL until a first account
-  exists.
+- **No fixed admin credential.** Open the service, go to `/Login`, and submit the **Register** form
+  — that becomes the usable account. Complete this immediately after first deploy: The administrator
+  exists from the start.
 - **Health path.** Startup and liveness probes target `/Login` — LubeLogger's public,
   unauthenticated page. The app root `/` is `[Authorize]`-gated and would fail an
   unauthenticated probe even on a healthy container.
@@ -300,7 +296,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `lubelogger` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image tag on `ghcr.io/hargata/lubelogger`. Since the image is prebuilt (not custom-built), this directly selects the released version. |
+| `application_version` | `latest` | LubeLogger release to run, as an exact tag of its image. `latest` means the tested release `v1.7.5`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -319,6 +315,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
 | `environment_variables` | `{}` | Extra non-secret settings, merged with the module's default `EnableAuth = "true"`. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use this for `POSTGRES_CONNECTION` if wiring the optional external Postgres backend. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
@@ -331,7 +328,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | LubeLogger is a public-facing web application, so it defaults to external access. |
 | `workload_type` | `null` (auto → `StatefulSet`) | Auto-resolves to `StatefulSet` when `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | No sticky routing needed — single replica. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; only relevant if `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; only relevant if `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `60` | Seconds to wait after SIGTERM before SIGKILL (lets LubeLogger flush writes). |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -451,6 +448,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -468,7 +466,7 @@ locate and explore the running resources.
 | `stateful_pvc_mount_path` | `/App/data` | Critical | Must match LubeLogger's actual data directory — a wrong path means the database and uploads are written to ephemeral pod storage and lost on every restart. |
 | `storage`/`dpkeys` buckets, or the PVC | Never delete | Critical | Losing `/App/data` (PVC or `storage` bucket) loses every vehicle record; losing `dpkeys` invalidates all existing login sessions (recoverable — forces re-login only). |
 | `EnableAuth` | `true` (default) | Critical | Setting it to `false` reverts to LubeLogger's fully open-access mode — anyone with the URL can view/edit all data with no login at all. |
-| First-run registration | Complete immediately after deploy | High | Until a first account is registered, the Register form is reachable by anyone who can reach the URL. |
+| Administrator password | Change it after the first sign-in | Medium | The generated password stays in Secret Manager. A name and password saved in LubeLogger replace it. A changed password works within about 24 seconds. |
 | `startup_probe`/`liveness_probe` path | `/Login` | Critical | Pointing probes at `/` (or any `[Authorize]`-gated path) fails the probe on an otherwise-healthy pod — it never becomes Ready. |
 | `workload_type` | leave `null` (auto) | High | Setting `workload_type = "Deployment"` alongside `stateful_pvc_enabled = true` fails at plan time — a PVC template requires a StatefulSet. |
 | `database_type` | `NONE` (default) | High | LubeLogger's default mode ignores this setting entirely; changing it does not connect LubeLogger to a Cloud SQL instance — use `POSTGRES_CONNECTION` instead for the optional external Postgres path. |

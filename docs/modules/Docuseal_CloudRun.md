@@ -89,13 +89,13 @@ business — far better than running it continuously.
   for good. Restoring is admitted like creating a new project: your purchased credit balance
   must still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside
-  the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is
-  very likely gone as soon as you delete the project — even though the project itself is
-  recoverable for 30 days. If you have customised the data and want to keep it, copy a backup
-  out (to Google Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable in it, this
-  does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you have customised the data and want to keep it, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete, the same as the
+  redeploy workflow below. For a default installation with nothing irreplaceable in it, this does
+  not matter.
 
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -161,10 +161,11 @@ deployment wires together a focused set of Google Cloud services:
   mounts the shared NFS volume at `/data/docuseal`; without it, every uploaded
   document is lost on the next revision or cold start.
 - **One instance is kept warm by default** (`min_instance_count = 1`,
-  `cpu_always_allocated = true`). DocuSeal is a request/response app whose documents
-  live on durable NFS, so it can safely scale to zero — set `min_instance_count = 0`
-  to trade first-request latency for cost.
-- **No Redis.** DocuSeal uses a PostgreSQL-backed queue/cache, so no Redis is required
+  `cpu_always_allocated = true`). DocuSeal sends its mails and webhooks from a queue
+  (Sidekiq) inside the container, which needs CPU after the request has ended. With
+  `min_instance_count = 0` it costs nothing while idle and uploaded documents are safe
+  on NFS, but mails can wait until the next visit.
+- **No Redis.** DocuSeal keeps its data in PostgreSQL, so no external Redis is required
   or wired (`enable_redis = false`).
 - **Public ingress by default.** `ingress_settings = "all"` so the signing UI and any
   signer/API links are reachable. Enabling IAP puts a Google-sign-in gate in front of
@@ -212,7 +213,8 @@ database and role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=docuseal --database=docuseal --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -314,9 +316,7 @@ metrics flow to Cloud Monitoring, with optional uptime checks and alert policies
   built-in health endpoint, which returns an unauthenticated `200` once the app is up.
   The default startup probe allows a 60-second initial delay plus a wide retry window
   for first-boot migrations.
-- **First-run setup.** DocuSeal has no default credentials. On first access, open the
-  service URL and complete the setup screen to create the initial administrator
-  account (email + password) before inviting other users or creating templates.
+- **First administrator.** The module creates the account and its first administrator before the site is public: sign in with `admin_email` (default `admin@example.com`) and the generated password in Secret Manager (output `admin_password_secret`), then change the name, e-mail and password under your profile. DocuSeal's own setup page is closed from the start, so a stranger cannot claim the site. A site that already has users is never changed: an owner who created the account on the setup page keeps it, and the generated password is not used.
 - **Persistent documents.** Uploaded documents live at `/data/docuseal` on the NFS
   volume. Verify the injected connection and work directory on the running revision:
   ```bash
@@ -357,7 +357,7 @@ specific to or notable for DocuSeal are listed; every other input is inherited f
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `docuseal` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | DocuSeal image tag (`FROM docuseal/docuseal:<tag>`); pin to a specific release in production. |
+| `application_version` | `latest` | DocuSeal release to run, as an exact tag of its image. `latest` means the tested release `3.4.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -366,10 +366,10 @@ specific to or notable for DocuSeal are listed; every other input is inherited f
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `2000m` | CPU per instance (2 vCPU). |
 | `memory_limit` | `4Gi` | Memory per instance. |
-| `min_instance_count` | `1` | Instances kept warm. DocuSeal tolerates `0` (scale-to-zero) since documents live on NFS. |
+| `min_instance_count` | `1` | Instances kept running, so that the queue inside the container can send mails and webhooks. With `0`, documents are safe on NFS, but mails can wait until the next visit. |
 | `max_instance_count` | `5` | Maximum instances. |
 | `container_port` | `3000` | Puma listens on 3000. Do not change. |
-| `cpu_always_allocated` | `true` | **Default/description mismatch:** the variable's own description says it is "Defaulted FALSE for DocuSeal: it is a request/response Rails app with no background scheduler or queue worker … so request-based billing … is cheaper with no functional loss," but the coded default is `true` (instance-based billing). DocuSeal genuinely has no in-process worker/beat/scheduler (see [§3](#3-docuseal-application-behaviour)), so operators who want the cheaper, described behavior should explicitly set `cpu_always_allocated = false`. |
+| `cpu_always_allocated` | `true` | Instance-based billing. DocuSeal sends its mails and webhooks from a queue (Sidekiq) inside the container, which needs CPU after the request has ended. Set `false` only if late mails and webhooks are acceptable. |
 | `container_resources` | `null` | Structured CPU/memory override; when set, overrides `cpu_limit`/`memory_limit`. |
 | `execution_environment` | `gen2` | Gen2 required for NFS mounts (and imposes a 512 MiB memory floor). |
 | `timeout_seconds` | `300` | Maximum request duration (0–3600 seconds). |
@@ -397,8 +397,8 @@ specific to or notable for DocuSeal are listed; every other input is inherited f
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `docuseal` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `docuseal` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `docuseal` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `docuseal` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `false` | **Keep `false`** — Ruby cannot parse the Cloud SQL socket DSN; DocuSeal uses private-IP TCP with `sslmode=require`. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 
@@ -420,9 +420,11 @@ specific to or notable for DocuSeal are listed; every other input is inherited f
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | DocuSeal uses a PostgreSQL-backed queue/cache; leave off. |
+| `enable_redis` | `false` | DocuSeal does not need an external Redis; leave off. |
 
 All other inputs follow standard [App_CloudRun](App_CloudRun.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `SECRET_KEY_BASE`: the settings DocuSeal stores encrypted (mail and storage credentials) and the one-time-password secrets of the users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY_BASE = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 
@@ -453,6 +455,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator |
 
 ---
 
@@ -468,15 +471,15 @@ running resources.
 | `SECRET_KEY_BASE` (auto-generated) | Never rotate after first boot | Critical | Rotating invalidates all signed session cookies — every user is logged out. |
 | `enable_nfs` | `true` | Critical | Disabling it stores documents on the ephemeral container disk; every uploaded document is lost on the next revision or cold start. |
 | `nfs_mount_path` | `/data/docuseal` | Critical | Must match DocuSeal's `WORKDIR`; a mismatched path means documents write to non-persistent storage. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_cloudsql_volume` | `false` | High | Ruby cannot parse the Cloud SQL socket DSN; enabling the socket sidecar breaks the `DATABASE_URL` and startup fails. |
 | `container_port` | `3000` | High | Puma listens on 3000; a mismatched port makes probes hit a dead port and the revision never becomes Ready. |
 | `execution_environment` | `gen2` | High | Gen1 cannot mount NFS; the app loses persistent document storage. |
 | `enable_iap` | only for internal use | High | IAP gates every request behind Google sign-in, blocking public signer links. |
 | `memory_limit` | `4Gi` | Medium | PDF rendering/signing is memory-hungry; shrinking too far risks OOM under load. |
-| `min_instance_count` | `1` (or `0` for cost) | Medium | Scale-to-zero adds a cold-start delay to the first request after idle; documents on NFS are safe either way. |
-| `application_version` | Pin in production | Medium | `latest` can pull a new major on redeploy, applying migrations you did not review. |
-| `cpu_always_allocated` | `false` (request-based) | Medium | Coded default is `true` (instance-based billing), which the variable's own description says is unnecessary for DocuSeal's request/response workload — leaving it at the default pays for idle CPU with no functional benefit. |
+| `min_instance_count` | `1` (or `0` for cost) | Medium | Scale-to-zero adds a cold-start delay to the first request after idle, and mails can wait until the next visit; documents on NFS are safe either way. |
+| `application_version` | `latest` (`3.4.4`) or an exact tag | Medium | DocuSeal release to run, as an exact tag of its image. `latest` means the tested release `3.4.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `cpu_always_allocated` | `true` (default) | Medium | With `false`, the queue inside the container (Sidekiq) has no CPU between requests, so mails and webhooks can be late. Set `false` only if that is acceptable. |
 
 ---
 

@@ -21,6 +21,24 @@ and concurrency, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Cont
 backups, and the deployment lifecycle — refer to the
 [App_CloudRun foundation guide](App_CloudRun.md) rather than repeating them here.
 
+> **Mail also works while nobody uses the site, at most about 5 minutes late.** Cloud Run stops the container
+> when nobody visits, and FreeScout's own scheduler and queue worker stop with it. A small Cloud Run job started
+> by Cloud Scheduler, `<service>-freescout-mail`, therefore fetches new mail and sends waiting mail every 5
+> minutes. The site still scales to zero. The job costs about US$10 a month at this interval (list price,
+> calculated, not taken from a bill); `scheduler_schedule` changes the interval or turns the job off.
+> To have mail without this delay, set `min_instance_count = 1` and `cpu_always_allocated = true`, and
+> `scheduler_schedule = ""`. Then one instance runs and is billed all the time: about $58 a month for 1 CPU and
+> 2 GiB (list price, calculated, not taken from a bill).
+>
+> **An existing site gets this timed job at its next update, without you choosing it.** It costs about US$10 a month
+> (list price, calculated). There are two ways to switch it off, before the update or later: set
+> `scheduler_schedule` to empty, which removes the job, or to `0 0 29 2 *`, which lets it run only on 29 February.
+>
+> **Before you update an older site:** the first run fetches the unread mail of the last three days, not older mail,
+> and customers get the automatic reply for it if that is on (read in its code, 2.2.30). Replies that were still
+> waiting are sent as well. To check first, set `scheduler_schedule = ""` for the update. If the form does not accept an empty
+> value (not tested), use `0 0 29 2 *`: it next runs on 29 February 2028.
+
 ---
 
 ## What FreeScout costs on RAD, and how that compares
@@ -50,6 +68,8 @@ Your first successful deployment on RAD is free of the module fee, whatever the 
 | Cloud Storage (add-ons, backups) | US$1 |
 | **Total** | **US$83.61** |
 
+The table does not include the timed mail job (`<service>-freescout-mail`). At the default interval of 5 minutes it adds about US$10 a month (list price, calculated, not taken from a bill), because each run is billed for at least one minute. Every 15 minutes costs a third of that. `scheduler_schedule` sets the interval; empty turns the job off.
+
 ### How it compares
 
 - There is no officially hosted/cloud version of FreeScout to compare against, so the honest comparison is against self-managed infrastructure, not a competing SaaS.
@@ -78,11 +98,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised FreeScout and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised FreeScout and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -120,16 +141,17 @@ latest backup out before deleting if you want to keep it.
 ## 1. Overview
 
 FreeScout runs as a single PHP (nginx + php-fpm) container on Cloud Run v2, built as a
-thin custom image `FROM tiredofit/freescout`. The deployment wires together a focused
+thin custom image `FROM nfrastack/freescout`. The deployment wires together a focused
 set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | Cloud Run v2 | PHP container on port 80, 1 vCPU / 2 GiB by default, serverless autoscaling; scale-to-zero supported |
+| Timed mail job | Cloud Run job + Cloud Scheduler | `<service>-freescout-mail` fetches new mail and sends waiting mail every 5 minutes, also while the site is scaled to zero; set by `scheduler_schedule` |
 | Database | Cloud SQL for MySQL 8.0 | Required — FreeScout does not support PostgreSQL or other engines |
-| Persistent files | Cloud Filestore (NFS) | Enabled by default; mounted at `/var/lib/freescout` for attachments and runtime data |
+| Persistent files | Cloud Filestore (NFS) | Enabled by default; mounted at `/var/lib/freescout` for attachments and runtime data (the image's `DATA_PATH` points here) |
 | Object storage | Cloud Storage | An uploads bucket (`gcs-freescout<tenant-prefix>-freescout-uploads`) provisioned automatically |
-| Cache (optional) | Redis | Optional object cache; disabled by default |
+| Cache (optional) | Redis | Not used by FreeScout today; disabled by default |
 | Secrets | Secret Manager | Auto-generated Laravel `APP_KEY` and first-run `ADMIN_PASS`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
 
@@ -142,9 +164,9 @@ set of Google Cloud services:
   credentials, OAuth tokens). **Never rotate it after first boot** — doing so
   permanently invalidates all previously encrypted data.
 - **A first-run admin is seeded automatically.** `ADMIN_EMAIL` (default
-  `admin@techequity.cloud`) with the generated `ADMIN_PASS` secret creates the first
+  `admin@example.com`) with the generated `ADMIN_PASS` secret creates the first
   administrator on first boot. Change the password in the UI after first login.
-- **`APP_URL` / `SITE_URL` are set to the service URL.** FreeScout builds absolute
+- **`APP_URL` are set to the service URL.** FreeScout builds absolute
   links and its `/` → dashboard/login flow from `APP_URL`; the container entrypoint
   resolves it from the actual `CLOUDRUN_SERVICE_URL` at runtime.
 - **Cloud SQL is reached over TCP (private IP), not a socket.** `enable_cloudsql_volume`
@@ -155,8 +177,13 @@ set of Google Cloud services:
 - **Scale-to-zero is enabled** (`min_instance_count = 0`, `max_instance_count = 1`).
   Cold starts add several seconds to the first request after idle; set
   `min_instance_count = 1` to keep the service always warm.
+- **A timed job handles mail while the site sleeps.** `<service>-freescout-mail` fetches new mail and sends
+  waiting mail every 5 minutes. `scheduler_schedule` sets the interval; empty turns it off.
 - **Health is signalled on `GET /`.** There is no dedicated JSON health endpoint;
-  the startup probe is TCP and the liveness probe is `GET /`.
+  the startup probe is `GET /login` and the liveness probe is `GET /`.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -197,7 +224,8 @@ database, user, and grants; the app then runs its own schema migrations on start
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~freescout"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -213,7 +241,7 @@ changes and scale-to-zero. NFS requires the `gen2` execution environment.
 - **Console:** Filestore → Instances (a Services_GCP-managed or inline instance).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the mount in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.volumes)'
@@ -237,13 +265,14 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 ### E. Redis (optional object cache)
 
-Redis is **disabled by default**. When `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT`
+Redis is **disabled by default**. Enabling it does not change FreeScout today: the image keeps its file cache and has no Redis PHP client enabled. When `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT`
 are injected into the container as an object-cache backend. When `redis_host` is left
 empty and `enable_nfs` is true, the NFS server VM's IP is used as the Redis endpoint.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -301,7 +330,7 @@ Monitoring, with optional uptime checks and alert policies.
   `DB_IP`), idempotently creates the application database and user, grants privileges,
   and verifies the app user can connect. The job runs on apply and is safe to re-run.
 - **Migrations run on container start.** There is no separate migration job — the
-  tiredofit image runs `php artisan migrate --force` on every container start, so
+  nfrastack image runs `php artisan migrate --force` on every container start, so
   upgrading `application_version` applies schema changes on the next boot.
 - **First-run admin is seeded.** On first boot the image creates the admin defined by
   `ADMIN_EMAIL` / `ADMIN_FIRST_NAME` / `ADMIN_LAST_NAME` with the `ADMIN_PASS` secret.
@@ -313,13 +342,24 @@ Monitoring, with optional uptime checks and alert policies.
 - **`APP_URL` must match the browser host.** FreeScout builds absolute links and its
   `/` routing from `APP_URL`; the entrypoint sets it from the injected
   `CLOUDRUN_SERVICE_URL`. If you front the service with a custom domain, set
-  `APP_URL`/`SITE_URL` (via `environment_variables`) to that host so links and
+  `APP_URL` (via `environment_variables`) to that host so links and
   redirects resolve correctly. Inspect the running revision:
   ```bash
   gcloud run services describe <service-name> \
     --region "$REGION" --project "$PROJECT" --format='value(status.url)'
   ```
-- **Health path.** The startup probe is TCP on the container port (30 s delay, 20
+- **Work on an idle site.** Cloud Run stops the container when nobody visits, and FreeScout's own scheduler
+  stops with it. A Cloud Run job started by Cloud Scheduler, `<service-name>-freescout-mail`, fetches new mail and sends waiting mail
+  every 5 minutes (`scheduler_schedule`). It does not start the site, so the site still scales to zero.
+  The job starts in the middle of a minute, because the site's own scheduler starts at the full minute. This
+  makes it less likely that both handle the same item, but does not rule it out. A run can take up to 4 minutes,
+  so do not choose an interval shorter than 5 minutes.
+  Inspect the job:
+  ```bash
+  gcloud scheduler jobs list --location "$REGION" --project "$PROJECT"
+  gcloud run jobs executions list --job <service-name>-freescout-mail --project "$PROJECT" --region "$REGION"
+  ```
+- **Health path.** The startup probe is HTTP `GET /login`. Do not change it to TCP: nginx opens the port before PHP starts, so a TCP probe passes too early, Cloud Run throttles the CPU and every page returns 502. It allows time to boot (30 s delay, 20
   failures) and the liveness probe is HTTP `GET /` (300 s initial delay). Allow several
   minutes on first boot while migrations run before the service reports healthy.
 - **Inspect job execution:**
@@ -342,7 +382,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 |---|---|---|
 | `application_name` | `freescout` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `FreeScout` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Base-image tag for the thin build (`latest` pins to `php8.3-1.17.159`); set an explicit tag such as `1.8.170` in production. |
+| `application_version` | `latest` | Base-image tag for the thin build (`latest` pins to `2.2.30-php8.5`); set an explicit tag such as `2.2.30-php8.5` in production. |
 | `php_memory_limit` | `512M` | PHP memory limit; raise for heavy attachment processing. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Maximum attachment upload / POST size. |
 
@@ -358,6 +398,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 | `max_instance_count` | `1` | Keep at 1 unless shared NFS and session handling are confirmed multi-instance-safe. |
 | `container_port` | `80` | FreeScout (nginx/php-fpm) listens on port 80. |
 | `execution_environment` | `gen2` | Gen2 required for NFS and GCS Fuse mounts. |
+| `cpu_always_allocated` | `false` | Request-based billing. FreeScout's own scheduler and queue worker pause between requests; the timed job (`scheduler_schedule`) handles mail every 5 minutes instead. For mail without this delay set `true` with `min_instance_count = 1`, and `scheduler_schedule = ""`. |
 | `enable_cloudsql_volume` | `false` | Cloud Run connects to MySQL over TCP (private IP); leave `false`. |
 
 ### Group 5 — Access & Ingress Control
@@ -372,7 +413,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings (e.g. `MAIL_*`, or a custom `APP_URL` for a custom domain). Core DB and admin values are set automatically. |
+| `environment_variables` | `{}` | Extra non-secret settings (e.g. a custom `APP_URL` for a custom domain). Core DB and admin values are set automatically. Mail servers are not set here: enter them in FreeScout itself, per mailbox (Manage > Mailboxes) and for system mails (Manage > Settings > Mail Settings). FreeScout ignores `MAIL_*` settings. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. `APP_KEY` and `ADMIN_PASS` are wired automatically — do not set them here. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation. |
 
@@ -391,15 +432,22 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed MySQL 8.0; do not change engine. |
-| `db_name` | `freescout` | MySQL database name (injected as `DB_DATABASE`). Immutable after first deploy. |
-| `db_user` | `freescout` | Application DB user (injected as `DB_USERNAME`). Immutable after first deploy. |
+| `db_name` | `freescout` | MySQL database name (injected as `DB_DATABASE`). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `freescout` | Application DB user (injected as `DB_USERNAME`). Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
+
+### Group 13 — Jobs & Scheduled Tasks
+
+| Variable | Default | Description |
+|---|---|---|
+| `scheduler_schedule` | `*/5 * * * *` | How often the job `<service>-freescout-mail` fetches new mail and sends waiting mail, as a cron expression. Mail arrives and leaves at most about 5 minutes late. About US$10 a month at this interval (each run is billed for at least one minute); every 15 minutes costs a third. Empty turns it off, for example when one container always runs. |
+| `cron_jobs` | `[]` | Your own timed jobs (Cloud Run jobs started by Cloud Scheduler). They are added after the built-in mail job. |
 
 ### Group 14 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | TCP `/` 30 s delay, 20 failures | Generous window for first-boot migrations. |
+| `startup_probe` | HTTP `GET /login`, 30 s delay, 20 failures | Passes only once PHP is serving. A TCP probe passes when nginx opens the port, before PHP starts, and leaves the service returning 502. |
 | `liveness_probe` | HTTP `GET /` 300 s delay | `GET /` returns 200 once booted; no dedicated health endpoint. |
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Metric alert policies. |
@@ -408,7 +456,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable a Redis object cache. |
+| `enable_redis` | `false` | No effect on FreeScout today: it injects `REDIS_HOST`/`REDIS_PORT`, but the image keeps its file cache. Leave `false`. |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). |
 | `redis_port` | `6379` | Redis port. |
 
@@ -443,6 +491,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -457,18 +506,21 @@ running resources.
 |---|---|---|---|
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently invalidates all previously encrypted data — encrypted mailbox credentials and OAuth tokens can no longer be decrypted. |
 | `database_type` | `MYSQL_8_0` | Critical | FreeScout is MySQL-only; a Postgres/other engine breaks startup. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `APP_URL` / `SITE_URL` | Actual service/domain URL | High | A wrong host breaks absolute links, the `/` routing, and password-reset / email links. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `APP_URL` | Actual service/domain URL | High | A wrong host breaks absolute links, the `/` routing, and password-reset / email links. |
 | `enable_nfs` | `true` | High | Disabling loses all attachments and runtime files on container recycle / scale-to-zero. |
 | `enable_cloudsql_volume` | `false` (Cloud Run) | High | Forcing the socket without a real socket file leaves the app with no TCP host — connection fails. |
 | `memory_limit` | `2Gi` (≥512Mi) | High | Below the gen2 512 Mi floor is rejected at plan time; too low OOM-kills under load. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without confirmed shared-storage/session handling can cause inconsistent state across instances. |
 | `enable_iap` | only for private deployments | High | IAP blocks all unauthenticated requests, including inbound email-webhook style integrations. |
 | `ADMIN_PASS` (auto-generated) | Change in UI after first login | Medium | The generated password is in Secret Manager; rotate it in-app for a human-owned credential. |
-| `min_instance_count` | `1` for production | Medium | Scale-to-zero (`0`) adds cold-start delay on the first request after idle. |
+| `scheduler_schedule` | `*/5 * * * *`; empty only with `min_instance_count = 1` and `cpu_always_allocated = true` | High | If it is empty while the site scales to zero, FreeScout fetches mailboxes and sends queued email only while somebody uses the site, so new customer email can sit unfetched until someone opens it. |
 | `application_version` | Pin in production | Medium | `latest` can move the base image under you between deploys. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the passwords of the mailboxes (their mail servers) and other values FreeScout stores encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ---
 

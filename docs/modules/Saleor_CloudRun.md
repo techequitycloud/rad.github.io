@@ -74,12 +74,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -115,7 +115,7 @@ Google Cloud services:
 | Compute | Cloud Run v2 | Two Cloud Run services: the main Saleor API (uvicorn, 2 workers + co-located Celery worker/beat) and a separate prebuilt Dashboard service; 2 vCPU / 3 GiB by default on the main service |
 | Database | Cloud SQL for PostgreSQL 15 | Required — fixed by `Saleor_Common` regardless of `database_type` |
 | Object storage | Cloud Storage | A dedicated `media` bucket provisioned automatically |
-| Cache & broker | Redis (optional) | Backs `CACHE_URL`/`CELERY_BROKER_URL` for the co-located Celery worker |
+| Cache & broker | Redis | Backs `CACHE_URL`/`CELERY_BROKER_URL` for the co-located Celery worker |
 | Secrets | Secret Manager | Auto-generated `SECRET_KEY`, `RSA_PRIVATE_KEY`, `DJANGO_SUPERUSER_PASSWORD`; database password |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, fully public; optional external HTTPS load balancer + custom domain |
 
@@ -141,8 +141,8 @@ Google Cloud services:
   is deployed alongside the API as an `additional_services` entry. Its `API_URL` is
   baked into the served UI at container start, computed from the main API's own
   predicted service URL + `/graphql/`.
-- **Redis is optional and off by default** (`enable_redis = false`). When enabled,
-  `redis_host` must be set explicitly — Cloud Run has no automatic NFS-IP fallback.
+- **Redis is on by default** (`enable_redis = true`): the worker needs its queue. With `redis_host` empty the
+  Redis on the tenant's file server is used.
 - **Health probes target `/health/`**, unauthenticated, confirmed 200 both locally
   and live.
 - **`min_instance_count = 0`** by default — the main API scales to zero when idle;
@@ -187,7 +187,8 @@ depends on `db-init`) applies Django's schema migrations.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -200,6 +201,17 @@ A dedicated **Cloud Storage** `media` bucket is provisioned automatically for
 Saleor's uploaded product/media assets. Additional buckets can be declared via
 `storage_buckets`.
 
+Visitors get uploaded files (product pictures, file uploads) from the site itself, at `<site>/media/...`.
+The bucket stays private: its own address answers 403, and it cannot be listed. Files come as downloads
+with their type fixed, so an uploaded HTML or SVG file cannot run as a page of the site. Digital products
+are not served there; Saleor hands them out through links that expire.
+
+The site is told its own address (`PUBLIC_URL`) at start, and debug mode is off (`DEBUG = False`). With
+debug mode off, Saleor accepts links in mails (password reset, account confirmation) only to hosts named
+in `ALLOWED_CLIENT_HOSTS`; by default these are the site and the dashboard. A shop front on its own
+domain must be added there through `environment_variables`, and on GKE also the dashboard's public
+address.
+
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash
@@ -211,14 +223,19 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 ### D. Redis (cache & Celery broker)
 
-Redis is **disabled by default**. When `enable_redis = true` is set, `redis_host`
-and `redis_port` are injected as `REDIS_HOST`/`REDIS_PORT`, and the cloud entrypoint
-composes `CACHE_URL` (Redis DB `/0`) and `CELERY_BROKER_URL` (Redis DB `/1`) from
-them.
+Redis is **on by default**. Saleor's worker takes its work (mails, webhooks, scheduled work) from a queue
+in Redis; without Redis that work never runs. With `redis_host` empty the site uses the Redis on the
+tenant's file server and gets databases of its own there: the cache in the first, the queue in the next.
+With a Redis of your own (`redis_host` set) it uses databases 0 and 1. `CACHE_URL` or
+`CELERY_BROKER_URL` in `environment_variables` win over both.
+
+A site installed before this default gets its queue at the next update; the worker then starts working.
+Work that was due before is not made up.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the composed URLs in the running revision's logs (entrypoint echoes on start):
   gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50
@@ -434,8 +451,8 @@ Standard App_CloudRun load balancer/CDN/Artifact Registry cleanup options — se
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enables Saleor's cache/broker over Redis. |
-| `redis_host` | `""` | Must be set explicitly when enabled — no automatic fallback on Cloud Run. |
+| `enable_redis` | `true` | Saleor's cache and the worker's queue. Off: background work (mails, webhooks) never runs. |
+| `redis_host` | `""` | A Redis of your own. Empty: the Redis on the tenant's file server. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
 
@@ -473,6 +490,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 The Dashboard service's own URL is surfaced back into the main API's environment as
 `SALEOR_DASHBOARD_URL` rather than as a top-level Terraform output.

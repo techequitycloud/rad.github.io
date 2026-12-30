@@ -86,12 +86,12 @@ need — far better than running Activepieces continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything Activepieces writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything Activepieces writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -162,6 +162,15 @@ set of Google Cloud services:
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume you have run
@@ -202,8 +211,8 @@ user and installs the `pgvector` extension.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -236,6 +245,7 @@ is true, the NFS server VM's IP is used as the Redis endpoint.
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm queue mode injected into the running pod:
@@ -268,7 +278,7 @@ can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -315,9 +325,16 @@ Monitoring. Optional uptime checks and alert policies are available.
     ]}]}}}}'
   ```
   Or set `environment_variables` in the module configuration before deploying.
-- **Sign-up is open by default.** `AP_SIGN_UP_ENABLED = "true"` is injected
-  automatically. After creating the initial administrator account, disable sign-up
-  by adding `AP_SIGN_UP_ENABLED = "false"` to `environment_variables`.
+- **The administrator is created before the site is public.** On a site without any account, the
+  start script creates `admin_email` (default `admin@example.com`) with the generated password from
+  the Secret Manager secret ending in `-admin-password`. The
+  community edition has no page for changing a password, so protect access to that secret. After
+  that, Activepieces accepts only people whom the administrator invites. If the accounts cannot be
+  read, nothing is changed and the site does not start.
+- **`AP_SIGN_UP_ENABLED` does nothing** in current Activepieces versions. The first account of a
+  site always becomes the administrator, and later ones always need an invitation.
+- **Web server and worker run in the same container.** The worker runs the flows. Earlier versions
+  of this module did not start it, so flows could not be published or run.
 - **Health path.** Startup and liveness probes target the root `/` by default. The
   `/api/v1/flags` endpoint responds only when the server is fully initialised and
   connected to PostgreSQL — consider setting `path = "/api/v1/flags"` for more
@@ -351,7 +368,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `activepieces` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Deployment-tracking tag for the built image. **Does not pin the upstream release**: `Activepieces_Common`'s Dockerfile always builds `FROM activepieces/activepieces:latest` with no version ARG, so changing this value only relabels the pushed Artifact Registry tag. |
+| `application_version` | `latest` | Activepieces release to build, e.g. `0.50.0`. `latest` installs whatever is newest at each build; pin a release in production. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -380,7 +397,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `Deployment` | `Deployment` (default stateless) or `StatefulSet` (with per-pod PVCs). |
 | `session_affinity` | `ClientIP` | Sticky routing required for WebSocket connections and UI sessions. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -420,7 +437,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` 60s delay | Startup probe. Consider setting `path = "/api/v1/flags"` for accurate first-boot signalling. |
+| `startup_probe` | HTTP `/` 60s delay, 7 minutes in all | Startup probe. The first start loads a long list of connectors; with 90 seconds a new site was restarted once. Consider setting `path = "/api/v1/flags"` for accurate first-boot signalling. |
 | `liveness_probe` | HTTP `/` 30s delay | Liveness probe. |
 | `startup_probe_config` | TCP 240s | App_GKE-level infrastructure probe. |
 | `health_check_config` | HTTP `/` | App_GKE-level liveness probe. |
@@ -473,8 +490,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `activepieces_db` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `ap_user` | Application database user. Immutable after first deploy. |
+| `db_name` | `activepieces_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `ap_user` | Application database user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 | `rotation_propagation_delay_sec` | `90` | Seconds to wait after rotation before rolling-restarting pods. |
@@ -485,7 +502,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `AP_ENCRYPTION_KEY`: the credentials of the connections saved in Activepieces (API keys and tokens of the connected services). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { AP_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -512,6 +532,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Activepieces. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -563,6 +586,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
 
 ---
 
@@ -577,8 +601,8 @@ locate and explore the running resources.
 |---|---|---|---|
 | `AP_ENCRYPTION_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently corrupts all stored connection credentials — they cannot be decrypted. |
 | `AP_JWT_SECRET` (auto-generated) | Only rotate in a maintenance window | Critical | Rotating it invalidates all active user sessions, forcing immediate re-login for everyone. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `AP_FRONTEND_URL` / `AP_WEBHOOK_URL_PREFIX` | External LoadBalancer URL | Critical | Incorrect URL breaks all webhook integrations and OAuth callbacks. |
 | `max_instance_count` | `1` unless Redis enabled | High | Scaling beyond 1 in memory queue mode splits the job queue across pods, causing duplicate executions and lost runs. |
 | `enable_redis` | `true` before scaling | High | Without Redis, each pod maintains its own in-memory queue — inconsistent execution with more than 1 replica. |
@@ -587,7 +611,7 @@ locate and explore the running resources.
 | `session_affinity` | `ClientIP` | High | Without stickiness, WebSocket reconnections route to different pods, disrupting real-time flow updates in the UI. |
 | `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values. Keeping 1 ensures webhooks are always available. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity; disabling it is blocked by a plan-time validation guard. |
-| `AP_SIGN_UP_ENABLED` (auto-injected `"true"`) | Disable after first admin | High | Leaving sign-up open allows anyone with the URL to create an account. |
+| `admin_email` | Your address, before the first deploy | Medium | Used only once, on a site without any account. |
 | `enable_iap` | only when webhooks not needed | High | IAP blocks all unauthenticated requests, including external webhook callbacks. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
 | `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |

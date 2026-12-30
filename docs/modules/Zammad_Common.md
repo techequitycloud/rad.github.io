@@ -29,7 +29,7 @@ foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 | Object storage | Declares the `zammad-attachments` **Cloud Storage** bucket | `storage_buckets` output |
 | Core settings | Sets the baseline Zammad environment variables (`RAILS_ENV`, `POSTGRESQL_PORT`, `ZAMMAD_RAILSSERVER_*`, `RAILS_TRUSTED_PROXIES`) | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup, liveness, and readiness probe configurations (HTTP, path `/`) | §Observability in the platform guides |
-| No auto-generated secrets | Returns `secret_ids = {}` — Zammad manages its own internal signing keys at runtime | Platform secrets section |
+| First administrator password | Generates the first password of `admin@example.com` and stores it in **Secret Manager** | `admin_password_secret_id` output |
 
 ---
 
@@ -79,7 +79,7 @@ gcloud artifacts docker images list <registry-url> --project "$PROJECT"
 
 ## 3. Database engine and bootstrap
 
-Zammad 6.x requires **PostgreSQL 15 or later**; this layer fixes `POSTGRES_15` as the
+Zammad requires **PostgreSQL 15 or later**; this layer fixes `POSTGRES_15` as the
 default and the platform modules reject any other engine at plan time. On the first
 deployment a one-shot `db-init` job connects to Cloud SQL through the Auth Proxy
 and idempotently:
@@ -92,7 +92,8 @@ The `db-init` job uses the `postgres:15-alpine` image and runs the
 `scripts/db-init.sh` script. It is safe to re-run. Inspect the database directly:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -112,8 +113,10 @@ correctly on first boot:
   to it.
 - **`RAILS_SERVE_STATIC_FILES = "true"`** — serves static assets directly from
   Rails; required on Cloud Run where nginx is not in the request path.
-- **`RAILS_TRUSTED_PROXIES`** — trusts Cloud Run's Google Front End and internal
-  CGNAT ranges so client IPs are logged correctly.
+- **`RAILS_TRUSTED_PROXIES`** — set by `entrypoint.sh` to Google's load balancers, the
+  site's own load balancer address and, on Cloud Run, the internal address requests come
+  from. `visitor-address.rb` uses this list to find the visitor's address before Rails
+  does, because Rails believes `X-Forwarded-For` from every sender. A value you set is kept.
 - **`ELASTICSEARCH_ENABLED = "false"` (default)** — the official entrypoint waits
   indefinitely for a reachable Elasticsearch host when this is `true`. Set
   `elasticsearch_url` in the platform module to enable Elasticsearch and override
@@ -164,16 +167,23 @@ the GCS bucket provides durable object storage.
 
 ---
 
-## 7. No auto-generated application secrets
+## 7. Secrets in Secret Manager
 
-Unlike modules such as Directus or Django, Zammad manages its own internal signing
-keys at runtime. `Zammad_Common` returns `secret_ids = {}`. The only secrets
-provisioned automatically are the database password and the PostgreSQL root password,
-both managed by the foundation module and surfaced via the `database_password_secret`
-output. Retrieve the database password with:
+Zammad manages its own internal signing keys at runtime. `Zammad_Common` generates one
+application secret, the first password of the administrator `admin@example.com`, and
+passes it to the container as `ADMIN_PASSWORD`. At every start, after `zammad-init` and
+before the web server, `scripts/first-admin.rb` checks for an administrator. Only if
+there is none does it create the account, with the roles Admin and Agent, and close the
+*Getting started* wizard. A site that is already set up, and a running import from
+another system, are left alone. If the check fails, the container stops with an error.
+The output `admin_password_secret_id` names the secret; the platform guides return it as
+`admin_password_secret`.
+
+The database password and the PostgreSQL root password are managed by the foundation
+module; the `database_password_secret` output names the first. Read a secret with:
 
 ```bash
-gcloud secrets versions access latest --secret=<database-password-secret> --project "$PROJECT"
+gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
 ---

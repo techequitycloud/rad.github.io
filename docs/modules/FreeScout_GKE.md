@@ -79,11 +79,12 @@ within 30 days — after that Google deletes it for good — and restoring is ad
 project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
 most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's
-soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though
-the project itself is recoverable for 30 days. If you have customised FreeScout and want to keep that work,
-copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install
-with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised FreeScout and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -121,16 +122,16 @@ latest backup out before deleting if you want to keep it.
 ## 1. Overview
 
 FreeScout runs as a single PHP (nginx + php-fpm) web workload, built as a thin custom
-image `FROM tiredofit/freescout`. The deployment wires together a focused set of Google
+image `FROM nfrastack/freescout`. The deployment wires together a focused set of Google
 Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
 | Compute | GKE Autopilot | PHP pods on port 80, 1 vCPU / 2 GiB by default, horizontally autoscaled |
 | Database | Cloud SQL for MySQL 8.0 | Required — FreeScout does not support PostgreSQL or other engines |
-| Persistent files | Cloud Filestore (NFS) | Enabled by default; mounted at `/var/lib/freescout` for attachments and runtime data |
+| Persistent files | Cloud Filestore (NFS) | Enabled by default; mounted at `/var/lib/freescout` for attachments and runtime data (the image's `DATA_PATH` points here) |
 | Object storage | Cloud Storage | An uploads bucket (`freescout-uploads`) provisioned automatically |
-| Cache (optional) | Redis | Optional object cache; disabled by default |
+| Cache (optional) | Redis | Not used by FreeScout today; disabled by default |
 | Secrets | Secret Manager | Auto-generated Laravel `APP_KEY` and first-run `ADMIN_PASS`; database password |
 | Ingress | Cloud Load Balancing | External LoadBalancer Service, optional custom domain + managed certificate |
 
@@ -143,7 +144,7 @@ Cloud services:
   credentials, OAuth tokens). **Never rotate it after first boot** — doing so
   permanently invalidates all previously encrypted data.
 - **A first-run admin is seeded automatically.** `ADMIN_EMAIL` (default
-  `admin@techequity.cloud`) with the generated `ADMIN_PASS` secret creates the first
+  `admin@example.com`) with the generated `ADMIN_PASS` secret creates the first
   administrator on first boot. Change the password in the UI after first login.
 - **Cloud SQL is reached over the Auth Proxy sidecar.** `enable_cloudsql_volume`
   defaults to `true`; the GKE variant sets `DB_HOST = "127.0.0.1"` so FreeScout dials
@@ -158,6 +159,9 @@ Cloud services:
   does not match `APP_URL` with a 403, and the kubelet probes with the pod IP as
   `Host` — so no HTTP probe path can pass. Both the startup and liveness probes
   are TCP, and the Gateway health check follows the liveness probe.
+
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
@@ -201,7 +205,8 @@ grants; the app then runs its own schema migrations on start.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~freescout"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -217,7 +222,7 @@ rescheduling.
 - **Console:** Filestore → Instances (a Services_GCP-managed or inline instance).
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc,pv -n "$NAMESPACE"
   ```
 
@@ -241,13 +246,14 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### E. Redis (optional object cache)
 
-Redis is **disabled by default**. When `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT`
+Redis is **disabled by default**. Enabling it does not change FreeScout today: the image keeps its file cache and has no Redis PHP client enabled. When `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT`
 are injected into the pod as an object-cache backend. When `redis_host` is left empty
 and `enable_nfs` is true, the NFS server VM's IP is used as the Redis endpoint.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS
   ```
@@ -278,7 +284,7 @@ be enabled, and a static IP can be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -305,7 +311,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   creates the application database and user, grants privileges, and verifies the app
   user can connect. The job is safe to re-run.
 - **Migrations run on container start.** There is no separate migration job — the
-  tiredofit image runs `php artisan migrate --force` on every container start, so
+  nfrastack image runs `php artisan migrate --force` on every container start, so
   upgrading `application_version` applies schema changes on the next boot.
 - **First-run admin is seeded.** On first boot the image creates the admin defined by
   `ADMIN_EMAIL` / `ADMIN_FIRST_NAME` / `ADMIN_LAST_NAME` with the `ADMIN_PASS` secret.
@@ -317,12 +323,11 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **`APP_URL` must match the browser host.** FreeScout builds absolute links and its
   `/` routing from `APP_URL`; the entrypoint sets it from the injected
   `GKE_SERVICE_URL`. After the LoadBalancer IP or custom domain is known, set
-  `APP_URL`/`SITE_URL` to that external host so links and redirects resolve correctly:
+  `APP_URL` to that external host so links and redirects resolve correctly:
   ```bash
   kubectl patch deploy <service-name> -n "$NAMESPACE" \
     -p '{"spec":{"template":{"spec":{"containers":[{"name":"freescout","env":[
-      {"name":"APP_URL","value":"https://freescout.example.com"},
-      {"name":"SITE_URL","value":"https://freescout.example.com"}
+      {"name":"APP_URL","value":"https://freescout.example.com"}
     ]}]}}}}'
   ```
   Or set `environment_variables` in the module configuration before deploying.
@@ -330,7 +335,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   fully stop the old pod before starting the new one, avoiding two pods contending on
   the same NFS volume and shared database.
 - **Health path.** The startup probe is TCP on the container port (30 s delay, 20
-  failures) and the liveness probe is TCP too (300 s initial delay) — an HTTP probe would be
+  failures) and the liveness probe is TCP too (120 s initial delay) — an HTTP probe would be
   rejected by FreeScout's Host check. Allow several
   minutes on first boot while migrations run before the pod reports healthy.
 
@@ -347,7 +352,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `freescout` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Base-image tag for the thin build (`latest` pins to `php8.3-1.17.159`); set an explicit tag such as `1.8.170` in production. |
+| `application_version` | `latest` | Base-image tag for the thin build (`latest` pins to `2.2.30-php8.5`); set an explicit tag such as `2.2.30-php8.5` in production. |
 | `php_memory_limit` | `512M` | PHP memory limit; raise for heavy attachment processing. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Maximum attachment upload / POST size. |
 
@@ -366,7 +371,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra non-secret settings (e.g. `MAIL_*`, or a custom `APP_URL`). Core DB and admin values are set automatically. |
+| `environment_variables` | `{}` | Extra non-secret settings (e.g. a custom `APP_URL`). Core DB and admin values are set automatically. Mail servers are not set here: enter them in FreeScout itself, per mailbox (Manage > Mailboxes) and for system mails (Manage > Settings > Mail Settings). FreeScout ignores `MAIL_*` settings. |
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. `APP_KEY` and `ADMIN_PASS` are wired automatically — do not set them here. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation. |
 
@@ -377,14 +382,14 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `workload_type` | `null` (effective: `Deployment`) | `Deployment` (default) or `StatefulSet`. FreeScout is NFS-backed, so a Deployment with a `Recreate` strategy is used. |
 | `session_affinity` | `ClientIP` | Sticky routing keeps a client on one pod for the PHP session/UI. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` required when `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 10 — Observability & Health
 
 | Variable | Default | Description |
 |---|---|---|
 | `startup_probe` | TCP `/` 30 s delay, 20 failures | Generous window for first-boot migrations. |
-| `liveness_probe` | TCP, 300 s delay | Keep TCP: FreeScout answers an HTTP probe (Host = pod IP) with 403. Also drives the Gateway health check. |
+| `liveness_probe` | TCP, 120 s delay | Keep TCP: FreeScout answers an HTTP probe (Host = pod IP) with 403. Also drives the Gateway health check. |
 | `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 | `alert_policies` | `[]` | Optional metric alert policies. |
 
@@ -399,7 +404,7 @@ specific to or notable for FreeScout are listed; every other input is inherited 
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Enable a Redis object cache. |
+| `enable_redis` | `false` | No effect on FreeScout today: it injects `REDIS_HOST`/`REDIS_PORT`, but the image keeps its file cache. Leave `false`. |
 | `redis_host` | `""` | Redis endpoint. Leave empty to use the NFS server IP (requires `enable_nfs = true`). |
 | `redis_port` | `6379` | Redis port. |
 
@@ -447,6 +452,7 @@ and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
@@ -462,8 +468,9 @@ and explore the running resources.
 | `APP_KEY` (auto-generated) | Never rotate after first boot | Critical | Rotating it permanently invalidates all previously encrypted data — encrypted mailbox credentials and OAuth tokens can no longer be decrypted. |
 | `database_type` | `MYSQL_8_0` | Critical | FreeScout is MySQL-only; a Postgres/other engine breaks startup. |
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
-| `APP_URL` / `SITE_URL` | External LoadBalancer / domain URL | High | A wrong host breaks absolute links, the `/` routing, and password-reset / email links. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
+| `restore_data_keys` | `{}` | map of key name to value | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `APP_URL` | External LoadBalancer / domain URL | High | A wrong host breaks absolute links, the `/` routing, and password-reset / email links. |
 | `enable_nfs` | `true` | High | Disabling loses shared attachments/runtime files and breaks multi-pod file consistency. |
 | `enable_cloudsql_volume` | `true` (GKE) | High | The Auth Proxy sidecar provides the `127.0.0.1:3306` MySQL endpoint; disabling it is blocked by a plan-time validation guard. |
 | `session_affinity` | `ClientIP` | High | Without stickiness the PHP session/UI can land on a different pod between requests. |
@@ -475,6 +482,8 @@ and explore the running resources.
 | `ADMIN_PASS` (auto-generated) | Change in UI after first login | Medium | The generated password is in Secret Manager; rotate it in-app for a human-owned credential. |
 | `application_version` | Pin in production | Medium | `latest` can move the base image under you between deploys. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: the passwords of the mailboxes (their mail servers) and other values FreeScout stores encrypted. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 

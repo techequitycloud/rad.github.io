@@ -90,14 +90,13 @@ continuously.
   project: your purchased credit balance must still clear the tier's floor (100
   credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Linkwarden's nightly backups
-  are written to a bucket inside the project, and that bucket is **not** protected
-  by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete
-  the project — even though the project itself is recoverable for 30 days. If
-  you've customised Linkwarden and want to keep that work, copy a backup out (to Google
-  Drive, or a bucket outside the project) before you delete, the same as the
-  redeploy workflow below. For a default installation with nothing irreplaceable
-  in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Linkwarden's nightly backups are
+  written to a bucket inside the project, and that bucket keeps deleted objects for only 7
+  days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+  delete the project — even though the project itself is recoverable for 30 days. If you've
+  customised Linkwarden and want to keep that work, copy a backup out (to Google Drive, or a
+  bucket outside the project) before you delete, the same as the redeploy workflow below.
+  For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -179,8 +178,12 @@ deployment wires together a focused set of Google Cloud services:
   absolute path Linkwarden's storage code resolves `STORAGE_FOLDER` to
   (verified against the built image), so archived content persists across
   restarts with no NFS required (`enable_nfs = false` by default).
-- **No seeded superuser.** The first user to register through the standard
-  NextAuth registration flow becomes the instance owner.
+- **The first account is created before the site is public.** On a site without any account, the
+  start script creates the administrator `admin_username` (default `siteadmin`) with the generated
+  password from the Secret Manager secret ending in `-admin-password`. Accounts that exist are never
+  changed; if they cannot be read, the web server does not start. Registration is closed on a new
+  site; an existing site keeps its setting. The input `registration` decides: `auto`, `open` or
+  `closed`. The administrator adds people in the user administration.
 - **`DISABLE_BROWSER` is a documented fallback**, not a default. If Cloud
   Run's gVisor sandbox has trouble launching the bundled headless Chrome (a
   similar risk class to the documented Prowlarr s6-overlay/gVisor
@@ -199,7 +202,10 @@ are reported in the deployment [Outputs](#5-outputs).
 ### A. Cloud Run — the Linkwarden service
 
 Linkwarden runs as a Cloud Run v2 service that autoscales by request load
-between the minimum and maximum instance counts. Each deployment creates an
+between the minimum and maximum instance counts. Both default to 1, so one
+instance runs: every container runs Linkwarden's archiving worker, and with more
+than one the same link can be archived more than once. Raise
+`max_instance_count` only if you accept that. Each deployment creates an
 immutable revision; traffic can be split across revisions for safe rollouts.
 
 - **Console:** Cloud Run → select the service for revisions, traffic, logs,
@@ -230,7 +236,8 @@ runs its own `prisma migrate deploy` on every container start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -310,9 +317,6 @@ Cloud Monitoring, with optional uptime checks and alert policies.
 - **`NEXTAUTH_SECRET` is immutable after first boot.** Generated once and
   written to Secret Manager. Rotating it invalidates every active session,
   forcing all users to log in again.
-- **No pre-seeded admin account.** The first user to register through the
-  standard NextAuth registration flow becomes the instance owner — there is
-  no default credential to retrieve.
 - **Background archiving worker.** A separate process (`worker.ts`, run via
   `concurrently` alongside the web server in the same container) polls
   PostgreSQL directly and processes queued links in batches
@@ -362,7 +366,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `memory_limit` | `2Gi` | Minimum for bundled headless Chromium; bump to `4Gi` for heavy PDF/screenshot workloads. |
 | `cpu_always_allocated` | `true` | Keeps the background archiving worker processing between requests. |
 | `min_instance_count` | `1` | Keeps the archiving worker alive; scale-to-zero would stop background archiving. |
-| `max_instance_count` | `5` | Autoscaling upper bound. |
+| `max_instance_count` | `1` | Autoscaling upper bound. Default 1: every container runs Linkwarden's archiving worker; with more than one the same link can be archived more than once. |
 | `container_port` | `3000` | Linkwarden (Next.js) listens on port 3000. |
 | `execution_environment` | `gen2` | Required for GCS Fuse mounts. |
 | `enable_cloudsql_volume` | `true` | Kept for parity; the entrypoint connects over `DB_IP` directly, not the socket. |
@@ -377,6 +381,8 @@ Standard `ingress_settings`, `vpc_egress_setting`, `enable_iap` — see
 
 | Variable | Default | Description |
 |---|---|---|
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: nobody registers. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first account. Used once, on a site without any account. |
 | `environment_variables` | `{}` | Extra non-secret settings. `DATABASE_URL`, `NEXTAUTH_URL`, `PORT`, and `HOSTNAME` are set automatically — do not set them here. |
 | `disable_browser` | `false` | Sets `DISABLE_BROWSER` — skips all headless-Chrome archiving tasks. Fallback if Cloud Run's sandbox misbehaves with Chrome. |
 | `archive_take_count` | `5` | Links processed per background-worker batch (`ARCHIVE_TAKE_COUNT`). |
@@ -394,8 +400,8 @@ Standard `ingress_settings`, `vpc_egress_setting`, `enable_iap` — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Linkwarden's Prisma schema is Postgres-only. |
-| `db_name` | `linkwarden` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `linkwarden` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `linkwarden` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `linkwarden` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 
 ### Group 13 — Jobs & Scheduled Tasks
 
@@ -419,6 +425,14 @@ Standard `ingress_settings`, `vpc_egress_setting`, `enable_iap` — see
 
 ---
 
+### Group 7 — Backup & Restore
+
+| Variable | Default | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps depends on a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `NEXTAUTH_SECRET`: API tokens are signed with it, so tokens made before stop working under another key. It is not in a backup. Each backup names it in its log. A restore does not stop for it: with another key everything else is there, only this is not. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { NEXTAUTH_SECRET = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+
 ## 5. Outputs
 
 Returned on a successful deployment — the quickest way to locate and explore
@@ -439,6 +453,7 @@ the running resources.
 | `initialization_jobs` | Names of the setup jobs. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -451,8 +466,8 @@ the running resources.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session, forcing all users to log in again. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `NEXTAUTH_SECRET` (auto-generated) | Never rotate after first boot | Critical | Rotating it invalidates every active session, forcing all users to log in again. API tokens stop working too. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_type` | `POSTGRES_15` (fixed) | Critical | Any other engine breaks the first-boot Prisma migration entirely. |
 | `min_instance_count` | `1` | High | Scale-to-zero stops the background archiving worker between requests — queued links never get archived. |
 | `memory_limit` | `2Gi` minimum | High | Headless Chrome archiving OOMs below this floor; the web server may still respond while archiving silently fails. |

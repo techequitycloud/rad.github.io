@@ -24,7 +24,7 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 | Area | Provided by Wallos_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | **None.** Wallos stores its users inside its own embedded SQLite database; no Secret Manager env vars are generated | `secret_ids` / `secret_values` outputs are intentionally empty |
+| Secrets | One: `ADMIN_PASSWORD`, the generated first password of the user `admin`. No encryption key or signing secret | `secret_ids`, `secret_values` and `admin_password_secret_id` outputs |
 | Container image | Pulls `bellamy/wallos` **directly** — a genuine prebuilt third-party image, no Dockerfile or Cloud Build step | `container_image` output of the platform deployment |
 | Database engine | Fixes `database_type = "NONE"` — Wallos uses an **embedded SQLite** file; confirmed no MySQL/Postgres support exists anywhere in the app | §Persistence in the platform guides |
 | Database bootstrap | **None.** No `db-init` job is injected; `initialization_jobs` is empty unless the operator supplies custom jobs | `initialization_jobs` output |
@@ -35,19 +35,21 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ---
 
-## 2. Secrets — none
+## 2. Secrets — the first administrator password
 
-Wallos needs **no secret environment variables**. Unlike database-backed
-applications, it keeps its user table, subscriptions, and settings inside its own
-embedded SQLite database. The initial credential is the well-known **`admin` /
-`admin`** login, which the operator must change through the web UI on first access.
+Wallos keeps its user table, subscriptions, and settings inside its own embedded
+SQLite database. On a new Wallos the first account becomes the administrator.
 
-Consequently the Common layer's `secret_ids` and `secret_values` outputs are
-intentionally empty maps, and both variants wire them through unchanged
-(`module_secret_env_vars = secret_ids`, `module_explicit_secret_values =
-secret_values`). There is no encryption key or JWT secret to preserve across
-redeploys — the only durable state is the two SQLite/logo directories on their
-respective volumes (see §5).
+`Wallos_Common` generates a password, keeps it in Secret Manager (output
+`admin_password_secret_id`), and passes it to the container as `ADMIN_PASSWORD`
+(`secret_ids` and `secret_values`; both variants wire them through as
+`module_secret_env_vars = secret_ids` and `module_explicit_secret_values =
+secret_values`). `scripts/start.sh` runs at every container start: if Wallos has no
+user yet, it creates the user `admin` on an address only the container can reach,
+before the site is public. An existing user is never changed. If the answer is
+unclear, the container stops with an error. There is no encryption key or JWT secret
+to preserve across redeploys — the durable state is the two SQLite/logo directories
+on their respective volumes (see §5).
 
 ---
 
@@ -61,8 +63,8 @@ Build step:
   is no official image published by the Wallos project itself.
 - **`enable_image_mirroring`** (default `true`) copies the image into Artifact
   Registry to avoid Docker Hub rate limits; this is orthogonal to the
-  prebuilt/custom distinction — it re-hosts the same digest, it does not build
-  anything.
+- **Start script.** The container command is `scripts/start.sh`: it creates the first
+  administrator (§2), then runs the upstream image's own startup.
 - **No custom entrypoint.** The upstream image's own startup launches Wallos
   directly; there is no wrapper script to remap variables.
 
@@ -76,8 +78,8 @@ Wallos manages its own storage and requires **no database initialization**. No
 — otherwise it stays empty.
 
 On first start Wallos creates its SQLite database at
-`/var/www/html/db/wallos.db` if the file does not yet exist and seeds the default
-`admin`/`admin` user.
+`/var/www/html/db/wallos.db` if the file does not yet exist, and `start.sh` creates
+the user `admin`.
 
 ---
 
@@ -136,7 +138,7 @@ defaults here are **load-bearing constraints, not just cost tuning**:
 
 - **Container port 80** — Wallos's default HTTP/1.1 listener (matches
   `container_port`).
-- **First login** — `admin` / `admin`; change it in the web UI immediately.
+- **First login** — `admin`, with the password from the `admin_password_secret` output.
 - **`min_instance_count = max_instance_count = 1`, always.** Wallos runs a real
   always-on cron daemon (8 baked-in scheduled tasks — exchange-rate refresh,
   renewal notifications, an email-verification poll every 2 minutes, and others)

@@ -25,10 +25,11 @@ platform guides ([Payload_GKE](Payload_GKE.md),
 | Area | Provided by Payload_Common | Where it surfaces |
 |---|---|---|
 | Secret | Generates `PAYLOAD_SECRET` (32-character random string) and stores it in **Secret Manager** | Injected automatically; retrieve via Secret Manager (see below) |
+| First administrator password | Generates the first password of `admin@example.com` and stores it in **Secret Manager** | `admin_password_secret_id` output |
 | Container image | Builds a real Payload starter app from source via Cloud Build — there is **no upstream image** to wrap | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
-| Database bootstrap | Defines two sequential first-deploy jobs: `db-init` (role/database creation) and `payload-migrate` (schema migration via the `payload` CLI) | `initialization_jobs` output |
-| Object storage | None — `storage_buckets` output is a static empty list | N/A |
+| Database bootstrap | Defines two sequential first-deploy jobs: `db-init` (role/database creation) and `payload-migrate` (schema migration via the `payload` CLI, then the first administrator) | `initialization_jobs` output |
+| Object storage | One `media` bucket (`storage_buckets` output) and a default GCS Fuse mount of it at `/app/media` (`config.gcs_volumes`) | §Object storage below |
 | Core settings | Sets container port (3000), database name/user, resource limits | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/admin` | §Observability in the platform guides |
 
@@ -70,20 +71,23 @@ gcloud builds log <build-id> --project "$PROJECT"
 
 ---
 
-## 3. Secret in Secret Manager
+## 3. Secrets in Secret Manager
 
-One secret is generated automatically and stored in Secret Manager — it is never set in plain
-text and should not be rotated casually:
+Two secrets are generated automatically and stored in Secret Manager — they are never set in
+plain text:
 
 - **`PAYLOAD_SECRET`** — a 32-character random alphanumeric string. Payload reads it as
   `process.env.PAYLOAD_SECRET` in `payload.config.ts` to sign its own session/auth tokens.
-  Rotating it after first boot invalidates every active session, forcing all users to log back in.
+  Rotating it after first boot invalidates every active session, forcing all users to log back in: do not rotate it casually.
+- **First administrator password** — the first password of `admin@example.com`. Only the
+  `payload-migrate` job receives it, as `ADMIN_PASSWORD`. The output `admin_password_secret_id`
+  names the secret; the platform guides return it as `admin_password_secret`.
 
-Retrieve the secret after deployment:
+Retrieve the secrets after deployment:
 
 ```bash
-# List the secret for this deployment (name includes the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~-secret"
+# List the secrets for this deployment (names include the resource prefix):
+gcloud secrets list --project "$PROJECT" --filter="name~-secret OR name~admin-password"
 
 # Read the secret version:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
@@ -113,14 +117,16 @@ Two sequential jobs run by default:
    and idempotently creates the application role and database.
 2. **`payload-migrate`** (`depends_on_jobs = ["db-init"]`, uses the deployed application image
    itself) — runs `./node_modules/.bin/payload migrate` from the `/app/cli` copy of the full
-   dependency tree and source. After migrations complete, it signals the Cloud SQL Auth Proxy
+   dependency tree and source. It then runs `src/create-admin.ts`, which creates the administrator
+   `admin@example.com` only if Payload has no user. At the end it signals the Cloud SQL Auth Proxy
    sidecar to shut down (`quitquitquit` on Cloud Run, `http://localhost:9091/quitquitquit` on
    GKE's native sidecar).
 
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -130,7 +136,7 @@ The instance, database, and user names are in the platform deployment outputs.
 ## 5. Health probe behaviour
 
 The default probes target **`/admin`** — Payload's own admin UI route, which returns an
-unauthenticated `200` (it serves the login/first-user-creation form) once the Node.js server and
+unauthenticated `200` (it serves the login form) once the Node.js server and
 database connection are ready. Payload's actual REST/GraphQL API routes require auth and would
 401/403 a probe; root `/` also returns `200` but is app-content-dependent, making `/admin` the
 more stable choice.
@@ -146,16 +152,29 @@ the service is expected to serve real content.
 
 ## 6. Object storage
 
-`Payload_Common` provisions **no storage bucket**. The `storage_buckets` output is a static empty
-list regardless of any Application Module input, so uploaded media in the bundled starter app
-goes to local container disk and is **not** persisted across a pod restart or redeploy:
+The `storage_buckets` output asks the platform module for one bucket with the suffix `media`,
+named `gcs-<application_name><prefix>-media`. `config.gcs_volumes` mounts it at `/app/media`,
+where the bundled starter app writes uploads, so uploaded media survive a restart or redeploy on
+Cloud Run and on GKE:
 
 ```bash
-gcloud storage buckets list --project "$PROJECT"   # no Payload-specific bucket will be listed
+gcloud storage buckets list --project "$PROJECT"   # lists the bucket ending in -media
 ```
 
-To make media uploads durable, add a storage adapter (e.g. an S3-compatible adapter pointed at a
-GCS bucket) to the application in `scripts/`.
+Tested on real sites on both platforms on 25 December 2026: with the old code the file was gone
+after a restart; with the new code it was still there, identical, after a restart and after a
+second apply.
+
+- The `gcs_volumes` input is added to the default mount. The default mount is left out only
+  when something else is already at `/app/media`: a `gcs_volumes` entry with that path, or a
+  path in `other_mount_paths` (the platform module passes the NFS path and, on GKE, the
+  persistent disk path when they are enabled). Uploaded files are then on that mount. Checked in
+  a plan, not on a running site.
+- `enable_gcs_storage` in the platform modules is still not forwarded and has no effect.
+- Backups cover PostgreSQL only. The media are in the bucket, not in the backup archive.
+- **Existing sites:** files uploaded before this update are inside the container. They are lost
+  when the update replaces the container, and nothing copies them to the bucket. Download them
+  before you update.
 
 ---
 

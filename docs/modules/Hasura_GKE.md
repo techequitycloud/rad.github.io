@@ -80,12 +80,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Hasura and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Hasura and want to keep that work, copy a backup out (to Google Drive, or a bucket
+outside the project) before deleting. For a default install with nothing irreplaceable in it, this
+does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -194,7 +194,8 @@ application database and user; Hasura installs its metadata schema on first boot
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -226,7 +227,7 @@ for the custom domain.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -306,7 +307,7 @@ specific to or notable for Hasura are listed; every other input is inherited fro
 | `application_name` | `hasura` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Hasura` | Human-readable name shown in the Console. |
 | `application_description` | `Hasura GraphQL Engine on GKE Autopilot` | Service description. |
-| `application_version` | `v2.36.0` | Hasura image tag; `latest` is remapped to a pinned v2.x tag at build time. |
+| `application_version` | `v2.51.11` | Hasura image tag; `latest` is remapped to a pinned v2.x tag at build time. An update from v2.36 keeps the data; since v2.50.4 Hasura no longer takes comments on tables and columns of the database into the GraphQL descriptions (`hasura metadata codemod migrate-postgres-comments` copies them once). |
 | `application_database_name` | `hasura` | PostgreSQL database name. Immutable after first deploy. |
 | `application_database_user` | `hasura` | Application database user. Immutable after first deploy. |
 
@@ -337,7 +338,7 @@ specific to or notable for Hasura are listed; every other input is inherited fro
 |---|---|---|
 | `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
 | `session_affinity` | `None` | No sticky routing — Hasura is stateless. |
-| `network_tags` | `[]` | Node/pod network tags. Add `nfsserver` if you enable `enable_nfs`. |
+| `network_tags` | `[]` | Node/pod network tags. Add `nfsserver` if you enable `enable_nfs`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `termination_grace_period_seconds` | `30` | Seconds to wait after SIGTERM before SIGKILL. |
 | `enable_network_segmentation` | `false` | Create Kubernetes NetworkPolicy resources. |
 
@@ -491,6 +492,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated admin secret that the console asks for (there is no user name). |
 
 ---
 

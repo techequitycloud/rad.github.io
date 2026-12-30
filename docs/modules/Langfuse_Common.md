@@ -24,21 +24,21 @@ platform guides ([Langfuse_GKE](Langfuse_GKE.md),
 
 | Area | Provided by Langfuse_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | Generates `NEXTAUTH_SECRET` (50-char) and `SALT` (24-char) and stores them in **Secret Manager** | Injected automatically as secret env vars; retrieve via Secret Manager (see below) |
-| Container image | Wraps the official `langfuse/langfuse:2` image (v2, Postgres-only) with a cloud entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
+| Cryptographic secrets | Generates `NEXTAUTH_SECRET` (50-char) and `SALT` (24-char), and the administrator's password (24-char), and stores them in **Secret Manager** | Injected automatically as secret env vars; retrieve via Secret Manager (see below) |
+| Container image | Wraps the official `langfuse/langfuse:2.95.11` image (v2, Postgres-only) with a cloud entrypoint; builds via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the role and database and grants privileges | `initialization_jobs` output |
 | Schema migrations | Delegates to Langfuse's own startup, which runs `prisma migrate deploy` on every container start | §Application Behaviour in the platform guides |
 | Object storage | Declares a **Cloud Storage** bucket | `storage_buckets` output |
-| Core settings | Sets the baseline Langfuse environment: telemetry off, open sign-up so the first user is the owner, port 3000 | Application behaviour in the platform guides |
+| Core settings | Sets the baseline Langfuse environment: telemetry off, sign-up closed unless `registration_open` is true, an administrator that Langfuse creates at its first start, port 3000 | Application behaviour in the platform guides |
 | Health checks | Supplies the default startup/liveness probe targeting `/api/public/health` | §Observability in the platform guides |
 
 ---
 
 ## 2. Cryptographic secrets in Secret Manager
 
-Two secrets are generated automatically and stored in Secret Manager — they are never
-set in plain text and must never be changed after the first deployment:
+Three secrets are generated automatically and stored in Secret Manager. They are never set in
+plain text. Two of them must never be changed after the first deployment:
 
 - **`NEXTAUTH_SECRET`** — a 50-character random string, stored as
   `secret-<prefix>-langfuse-secret-key`. Signs the NextAuth session JWTs. Rotating it
@@ -49,7 +49,17 @@ set in plain text and must never be changed after the first deployment:
   persisted. Rotating it after first boot permanently invalidates every existing API key;
   SDK clients using those keys receive `401 Unauthorized` until new keys are generated.
 
-Both are **required**. Langfuse validates its entire environment with zod at boot and
+The name of the second secret is misleading: it is the salt for API keys, not a password that
+anybody signs in with. The name stays because existing sites have the secret.
+
+The third is the login password of the administrator:
+
+- **`LANGFUSE_INIT_USER_PASSWORD`**: a 24-character random string, stored as
+  `secret-<prefix>-langfuse-admin-password` (output `admin_password_secret` of the platform
+  modules). Langfuse reads it only when it creates the account. A password changed later in
+  Langfuse stays.
+
+`NEXTAUTH_SECRET` and `SALT` are **required**. Langfuse validates its entire environment with zod at boot and
 refuses to start (`Invalid environment variables`) if either is missing — this is the
 single most common cause of a Langfuse revision that never becomes Ready. They are injected
 into the service container as secret env vars via the module's `secret_ids` output.
@@ -58,7 +68,7 @@ Retrieve the secrets after deployment:
 
 ```bash
 # List secrets for this deployment (names include the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~secret-key OR name~superuser-password"
+gcloud secrets list --project "$PROJECT" --filter="name~secret-key OR name~superuser-password OR name~admin-password"
 
 # Read a secret version:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
@@ -94,7 +104,8 @@ migration job. The `db-init` job is safe to re-run.
 Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=langfuse --database=langfuse --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -103,11 +114,11 @@ The instance, database, and user names are in the platform deployment outputs.
 
 ## 4. Container image and entrypoint
 
-The custom image is a thin wrapper `FROM langfuse/langfuse:2` — the **v2, Postgres-only**
+The custom image is a thin wrapper `FROM langfuse/langfuse:2.95.11` — the **v2, Postgres-only**
 line. (Langfuse v3 additionally requires ClickHouse, Redis, and S3 and is out of scope for
 this module.) The base tag is controlled by the `LANGFUSE_VERSION` build ARG, which is
 app-specific — deliberately **not** the generic `APP_VERSION` the foundation injects and
-wins — so `application_version = "latest"` resolves to `2` rather than a non-existent tag.
+wins — so `application_version = "latest"` resolves to `2.95.11` rather than a non-existent tag.
 The wrapper adds a cloud entrypoint (`entrypoint.sh`) that runs before Langfuse's own
 startup:
 
@@ -140,9 +151,11 @@ correctly on first boot:
 - **Port** — Langfuse (Next.js) serves on `3000`.
 - **Telemetry** — `TELEMETRY_ENABLED = "false"` (no anonymous usage data sent to the
   Langfuse cloud).
-- **Sign-up** — `AUTH_DISABLE_SIGNUP = "false"` by default. Langfuse has no pre-seeded admin
-  credential; the **first user to sign up becomes the instance owner**. Override to `"true"`
-  via `environment_variables` after onboarding to prevent further self-service registration.
+- **Sign-up**: closed by default. `registration_open = false` sets `AUTH_DISABLE_SIGNUP = "true"`;
+  `true` opens it. Accounts that exist keep working either way.
+- **Administrator**: the `LANGFUSE_INIT_*` settings make Langfuse create the account in
+  `admin_email` (default `admin@example.com`) and an organization named Main when it starts. An
+  account that already has this address keeps its password.
 - **Queue & cache** — Langfuse v2 uses a PostgreSQL-backed queue and cache, so no Redis is
   provisioned. `enable_redis` stays `false` unless a deployment explicitly externalizes it.
 

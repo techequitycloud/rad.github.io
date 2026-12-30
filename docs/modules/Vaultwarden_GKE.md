@@ -81,11 +81,11 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
-delete the project — even though the project itself is recoverable for 30 days. If you've
-customised Vaultwarden and want to keep that work, copy a backup out (to Google Drive, or a bucket
-outside the project) before deleting. For a default install with nothing irreplaceable in it,
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you've customised Vaultwarden and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
 this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -127,7 +127,7 @@ together a focused set of Google Cloud services:
 
 | Capability | Google Cloud service | Notes |
 |---|---|---|
-| Compute | GKE Autopilot | Rust binary pods, 500m CPU / 512 Mi by default, horizontally autoscaled |
+| Compute | GKE Autopilot | Rust binary pods, 500m CPU / 512 Mi by default, one pod by default (`max_instance_count = 1`) |
 | Database | Cloud SQL for PostgreSQL 15 (default) or MySQL 8.0 | Configurable engine; the init job adjusts automatically |
 | Per-pod storage | Kubernetes PersistentVolumeClaim | 10 Gi at `/data` for vault data, RSA keys, and attachments |
 | Object storage | Cloud Storage | A dedicated `vaultwarden-attachments` bucket |
@@ -143,8 +143,8 @@ together a focused set of Google Cloud services:
   anonymous account creation. Enable only during initial admin setup, then disable.
 - **No admin token is auto-generated.** The `/admin` panel is disabled unless you
   provide `ADMIN_TOKEN` in `environment_variables`. This is the secure default.
-- **`domain` must be set for WebAuthn and TOTP.** Without the full public URL, 2FA
-  QR codes link to `localhost` and organisation invitation emails contain broken links.
+- **The site's own address is used unless you set `domain`.** Passkeys, TOTP QR codes and the links
+  in invitations depend on it. Set `domain` when people reach the site under another name.
 - **Health probes target `/alive`**, Vaultwarden's dedicated lightweight health
   endpoint. Vaultwarden starts quickly as a Rust binary; the startup probe uses a 30 s
   initial delay.
@@ -165,7 +165,10 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 Vaultwarden pods are scheduled on Autopilot, which bills for the CPU/memory the pods
 actually request. A StatefulSet with a PersistentVolumeClaim backs the `/data`
 directory so vault data survives pod restarts and upgrades. Horizontal Pod Autoscaling
-sizes the workload between the minimum and maximum replica counts.
+sizes the workload between the minimum and maximum replica counts. Both default to 1, so
+one pod runs: every container runs Vaultwarden's job scheduler, and with more than one
+timed jobs such as reminder mails run once per container. Raise `max_instance_count` only
+if you accept that.
 
 - **Console:** Kubernetes Engine → Workloads → select the Vaultwarden workload to see
   pods, revisions, and events. Kubernetes Engine → Services & Ingress shows the
@@ -194,8 +197,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -248,7 +251,7 @@ to protect the Vaultwarden login endpoints from brute-force attacks.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -290,6 +293,10 @@ Monitoring. An uptime check targeting `/alive` can be enabled.
   recovery codes, and emergency-access emails. Configure `SMTP_HOST`, `SMTP_PORT`,
   `SMTP_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD` (via `secret_environment_variables`)
   as a complete set — partial SMTP configuration causes silent delivery failures.
+  Without `SMTP_HOST` Vaultwarden runs without mail, and `SMTP_FROM` is ignored.
+- **Inviting people without a mail server.** Sign-ups can stay closed. Invite the person's address in
+  your organisation (**Admin Console → Members**) and tell them yourself: they open the site, choose
+  **Create account** with that address, and you then confirm them in the member list.
 
 ---
 
@@ -321,8 +328,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `application_name` | `vaultwarden` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Vaultwarden Password Manager` | Friendly name shown in the Console. |
 | `application_description` | _(set)_ | Workload description annotation. |
-| `application_version` | `1.32.7` | Vaultwarden image version tag; increment to roll out a new version. |
-| `domain` | `""` | **Full public URL** (e.g. `https://vault.example.com`). Required for WebAuthn, TOTP QR codes, org invites, and attachment links. |
+| `application_version` | `1.38.0` | Vaultwarden image version tag; increment to roll out a new version. |
+| `domain` | `""` | **Full public URL** (e.g. `https://vault.example.com`). Used for WebAuthn, TOTP QR codes, invitations and attachment links. Empty: the site's own address. |
 | `signups_allowed` | `false` | Allow new user self-registration. Enable only during initial setup; disable immediately after creating admin accounts. |
 | `web_vault_enabled` | `true` | Serve the Vaultwarden web UI. Disable for API-only access via native clients. |
 
@@ -335,7 +342,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `cpu_limit` | `500m` | CPU per pod. Vaultwarden is a lightweight Rust binary. |
 | `memory_limit` | `512Mi` | Memory per pod. |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 to avoid vault unavailability on cold start. |
-| `max_instance_count` | `3` | Maximum replicas (autoscaler ceiling). |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: every container runs Vaultwarden's job scheduler; more than one runs timed jobs such as reminder mails once per container. |
 | `container_port` | `80` | Vaultwarden's Rocket HTTP port. Must match `ROCKET_PORT`. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for Unix socket connections. Required. |
 | `enable_vertical_pod_autoscaling` | `false` | Let Autopilot tune resource requests automatically. |
@@ -356,7 +363,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `workload_type` | `StatefulSet` | Use StatefulSet for persistent `/data` storage (default and recommended). |
 | `session_affinity` | `ClientIP` | Routes a given client consistently to the same pod. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags for firewall rules. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags for firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | GKE cluster name; leave empty for auto-discovery. |
 | `namespace_name` | `""` | Kubernetes namespace; leave empty to auto-generate. |
 
@@ -384,7 +391,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. |
+| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. Created only while `max_instance_count` is above 1, so not with the defaults. |
 | `pdb_min_available` | `1` | Raise `min_instance_count` above 1 if you need eviction headroom. |
 | `enable_topology_spread` | `false` | Spread pods across zones. |
 
@@ -440,9 +447,27 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) of the backup CronJob `<service>-files-export`: the database, then the `/data` disk. |
 | `backup_retention_days` | `30` | Retention; 30-day default reflects vault recovery importance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore a backup (database and disk) into a new site. |
+
+**The backup holds the database and the `/data` disk.** One CronJob,
+`<service>-files-export`, runs on `backup_schedule`. It backs up the database first, then
+takes a snapshot of the disk and archives it. Each run leaves a pair of archives with the
+same name: `backups/backup-TIME.tar.gz` (the database) and
+`disk-backups/backup-TIME.tar.gz` (the disk: attachments and `rsa_key.pem`). The CronJob
+`<service>-db-export` stays, suspended; a job made from it by hand backs up the database
+only. To back up now: `kubectl create job NAME --from=cronjob/<service>-files-export -n
+NAMESPACE`. Old archives are removed as a pair: the job removes its own archives older
+than `backup_retention_days` after a new one is complete and keeps the newest three, and a
+disk archive goes when its database archive has gone. A restore is into a new site and
+needs both archives in its backups bucket: the pod's first step `files-import` restores
+the disk from the archive of the same name. If that archive is missing the pod does not
+start and the step says so; an empty object `disk-backups/backup-TIME.none` lets it go on
+without the disk on purpose. See [App_GKE](App_GKE.md), Group 17. *Proven live on
+Vaultwarden: a run took about 2.5 minutes (database 35 s, snapshot 40 s, archive 75 s),
+the application pod was not restarted, and afterwards only the application's claim was
+left.*
 
 ### Group 18 — Custom SQL Scripts
 
@@ -465,7 +490,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in. Note: IAP in front of Vaultwarden may prevent Bitwarden native clients from connecting. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -528,18 +556,18 @@ locate and explore the running resources.
 | `signups_allowed` | `false` | Critical | Any internet user can self-register on the vault while `true`. Disable immediately after creating admin accounts. |
 | `enable_cloudsql_volume` | `true` | Critical | Vaultwarden connects to Cloud SQL via Unix socket; disabling causes CrashLoopBackOff immediately. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and Vaultwarden sees an empty vault. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job; without the disk archive of the same name the pod does not start. Restore into a new site. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all scheduling. |
 | `workload_type` + `stateful_pvc_enabled` | StatefulSet / true | Critical | Setting `workload_type = "Deployment"` alongside `stateful_pvc_enabled = true` fails at plan time. |
-| `domain` | full `https://` URL | High | Without it, TOTP QR codes link to `localhost`, org invite emails contain broken links, and attachment URLs are invalid. |
+| `domain` | your own address, or empty | High | Empty means the site's own address. A name that does not lead to the site breaks passkeys, invitation links and attachment links. |
 | `database_type` | set once | High | Changing after first deploy causes Vaultwarden to connect to an empty database; all credentials appear lost. |
 | `container_port` | `80` | High | Must match `ROCKET_PORT`; a mismatch means the readiness probe fails and the pod never becomes Ready. |
 | `min_instance_count` | `1` | High | `0` scales to zero; a password manager becomes unavailable for several seconds on cold start — Bitwarden clients show connection errors. |
 | `stateful_pvc_size` | `10Gi` | High | Too small fills up when users store attachments, causing write errors. Increase before filling. |
 | `session_affinity` | `ClientIP` | Medium | Without stickiness, in-progress vault sync operations may route to different pods and encounter stale state. |
 | `enable_cloud_armor` | enable for production | Medium | Without Cloud Armor, the Vaultwarden login endpoint is open to brute-force attacks from the internet. |
-| `backup_retention_days` | `30` (default, raise for prod) | Medium | A password manager without adequate backup retention means credential loss on database failure. |
-| `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |
+| `backup_retention_days` | `30` (default, raise for prod) | Medium | A password manager without adequate backup retention means credential loss on a database or disk failure. |
+| `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). Applies once `max_instance_count` is above 1; with the default of 1 no PDB is created. |
 | `enable_iap` with native clients | use with care | Medium | IAP requires browser-based OAuth; native Bitwarden clients cannot complete the IAP flow. |
 | `smtp_*` env vars | configure as a complete set | High | Partial SMTP configuration causes silent email delivery failures — 2FA recovery codes and invitation emails are never sent. |
 

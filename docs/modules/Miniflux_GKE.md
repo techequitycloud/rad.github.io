@@ -73,12 +73,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -183,8 +183,8 @@ the `hstore` extension owned by the app role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=miniflux --database=miniflux --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are surfaced in the
@@ -201,7 +201,7 @@ writes to it.
 - **Console:** Filestore → Instances (if NFS is enabled); Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   ```
 
@@ -233,7 +233,7 @@ custom domain is used, set `BASE_URL` so Miniflux emits correct absolute links.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -321,7 +321,7 @@ All other inputs follow standard App_GKE behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `miniflux` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Miniflux image tag; pin to a release (e.g. `2.2.15`) in production. |
+| `application_version` | `latest` | Miniflux release to run, as an exact tag of its image. `latest` means the tested release `2.3.7`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 All other inputs follow standard App_GKE behaviour.
 
@@ -443,7 +443,7 @@ All other inputs follow standard App_GKE behaviour.
 ### Group 17 — Backup & Maintenance
 
 `backup_schedule`, `backup_retention_days`, `enable_backup_import`, `backup_source`,
-`backup_uri`, `backup_format` — automated Cloud SQL backup and restore-on-deploy.
+`backup_file`, `backup_format` — automated Cloud SQL backup and restore-on-deploy.
 See [App_GKE](App_GKE.md).
 
 ### Group 19 — Custom Domain, Static IP & Networking
@@ -465,6 +465,9 @@ All other inputs follow standard App_GKE behaviour.
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
 
 All other inputs follow standard App_GKE behaviour.
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor
 
@@ -509,6 +512,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 

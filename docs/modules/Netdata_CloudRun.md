@@ -92,11 +92,11 @@ project — far better than running it continuously.
   the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
   services are fully working again within 36 hours of a restore.
 - **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
-  project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely
-  gone as soon as you delete the project — even though the project itself is recoverable for 30
-  days. If you've customised Netdata and want to keep that work, copy a backup out (to Google Drive,
-  or a bucket outside the project) before you delete. For a default installation with nothing
-  irreplaceable in it, this does not matter.
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Netdata and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -148,16 +148,9 @@ deployment wires together a focused set of Google Cloud services:
 
 - **No database.** Netdata is a self-contained agent; there is no Cloud SQL instance,
   no `db-init` job, and no schema migration. `database_type = NONE`.
-- **Ingress defaults to `all` (public), paired with a generated admin-password
-  credential.** Netdata's dashboard has no built-in authentication of its own, so a
-  plan-time guard **rejects `ingress_settings = "all"` unless `enable_admin_password =
-  true`** — both default that way together so a fresh deploy passes plan out of the box.
-- **The dashboard is unauthenticated regardless of `enable_admin_password`.** That flag
-  (on by default) only generates a Secret-Manager-backed `NETDATA_ADMIN_PASSWORD` for an
-  operator-side auth layer (reverse proxy / Netdata Cloud claim) — it does not, by
-  itself, add a login page to the raw dashboard. Restrict `ingress_settings` to
-  `internal` or front the service with `enable_iap` if the exposed, unauthenticated
-  dashboard is a concern.
+- **The dashboard asks for a login.** With `enable_admin_password = true` (the default) the module generates a password, keeps it in Secret Manager, and a small proxy in the module's image asks for it: user name `admin`, every path except `/api/v1/info`, which the health checks need. Netdata itself has no login, so with `false` everybody who reaches the address sees all metrics.
+- **Ingress defaults to `all` (public).** A plan-time guard rejects `ingress_settings = "all"` with
+  `enable_admin_password = false`, unless `enable_iap = true`. Set `internal` for access from the VPC only.
 - **Single instance by default.** `min_instance_count = 1`, `max_instance_count = 1`.
   Each Netdata instance holds its own local metrics database, so it does not scale
   horizontally into a shared store — keep it at one instance.
@@ -168,7 +161,7 @@ deployment wires together a focused set of Google Cloud services:
 - **Health path is `/api/v1/info`.** Startup and liveness probes hit this endpoint,
   which returns a `200` JSON body once the agent is initialised.
 - **The image is version-pinned via `NETDATA_VERSION`.** `application_version = "latest"`
-  resolves to `v2.2.6` at build time rather than a non-existent `latest` wrapper.
+  resolves to `v2.13.1` at build time rather than a non-existent `latest` wrapper.
 
 ---
 
@@ -219,8 +212,8 @@ See [App_CloudRun](App_CloudRun.md) for GCS Fuse and CMEK options.
 
 By default (`enable_admin_password = true`) a single 32-character secret
 (`secret-<prefix>-netdata-admin-password`) is generated and injected as
-`NETDATA_ADMIN_PASSWORD`. No other application secrets are created (there is no
-database password because there is no database).
+`NETDATA_ADMIN_PASSWORD`: the password of the user `admin` on the dashboard. No other application
+secrets are created (there is no database password because there is no database).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -235,10 +228,9 @@ See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
 
 By default the service uses `ingress_settings = "all"` (public) paired with
 `enable_admin_password = true` — the module's validation guard requires the password
-flag whenever ingress is `all`, and both default that way together. The dashboard
-itself has no built-in login regardless, so for a genuinely locked-down deployment set
-`ingress_settings = "internal"` (VPC-only) or front the public service with
-`enable_iap` / an external HTTPS load balancer + basic-auth. The `netdata_url` output
+flag (or `enable_iap = true`) whenever ingress is `all`, and both default that way together. Visitors then sign in as `admin`
+with that password. For a deployment nobody outside can reach, set `ingress_settings = "internal"`
+(VPC-only). The `netdata_url` output
 reports the service URL (port 19999).
 
 - **Console:** Cloud Run (service URL); Network services → Load balancing.
@@ -265,6 +257,13 @@ with an optional uptime check (targeting `/api/v1/info`) and alert policies.
 
 ## 3. Netdata Application Behaviour
 
+> **The last minute can be missing after a crash.** The live database, with its metrics history, lies in a
+> Cloud Storage bucket, and the bucket receives changes a little later than the application writes them.
+> Measured on PocketBase: a copy of the bucket was 53 seconds behind, and 7 of 115 records were missing after
+> a restore from it. It was not measured on this application, which stores its data the same way. The same
+> applies to every nightly backup, which copies the bucket. For work you cannot repeat, use
+> [Netdata_GKE](Netdata_GKE.md), which keeps the database on a disk of its own by default.
+
 - **No database bootstrap.** There is no `db-init` job and no schema migration. The
   agent writes its round-robin metrics database directly to `/var/lib/netdata` (the
   GCS FUSE volume) on first start.
@@ -272,13 +271,9 @@ with an optional uptime check (targeting `/api/v1/info`) and alert policies.
   `/var/lib/netdata` is backed by the Cloud Storage bucket. If you disable
   `enable_gcs_storage_volume` (or the bucket is empty), each new revision starts with
   a blank metrics database.
-- **Unauthenticated dashboard.** Netdata's local dashboard and REST API on port 19999
-  have no built-in login, even though `ingress_settings = "all"` and
-  `enable_admin_password = true` are both the module defaults. Set
-  `ingress_settings = "internal"` or place an authenticating proxy in front if the
-  publicly-exposed, unauthenticated dashboard is a concern. `enable_admin_password`
-  provides a stable credential for that proxy / for the Netdata Cloud claim flow — it
-  does not lock the raw dashboard by itself.
+- **Signing in.** The browser asks for a user name and a password: `admin` and the value of the secret (see
+  [Secret Manager](#c-secret-manager)). The REST API needs them too, for example `curl -u admin`; only
+  `/api/v1/info` answers without.
 - **Health path.** Startup and liveness probes target **`/api/v1/info`**, which
   returns a `200` JSON body once the agent is initialised. Verify it:
   ```bash
@@ -305,8 +300,8 @@ specific to or notable for Netdata are listed; every other input is inherited fr
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `netdata` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Netdata image tag; `latest` resolves to `v2.2.6` at build time. Pin a specific tag in production. |
-| `enable_admin_password` | `true` | Generate a 32-char `NETDATA_ADMIN_PASSWORD` in Secret Manager. **Required to be `true` whenever `ingress_settings = "all"`** (the module default pairing). |
+| `application_version` | `latest` | Netdata image tag; `latest` resolves to `v2.13.1` at build time. Pin a specific tag in production. |
+| `enable_admin_password` | `true` | Ask for a login on the dashboard: user `admin`, a generated 32-character password in Secret Manager. **Must be `true` when `ingress_settings = "all"`** (the default pairing), unless `enable_iap = true`. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -318,6 +313,7 @@ All other inputs follow standard App_CloudRun behaviour.
 | `cpu_limit` | `1000m` | CPU per instance. |
 | `memory_limit` | `1Gi` | Memory per instance; raise if monitoring many collections. |
 | `min_instance_count` | `1` | Keep at 1 — Netdata holds a per-instance local metrics DB. |
+| `cpu_always_allocated` | `false` | Keep CPU between requests (instance-based billing). Needed for work the app does without a request: schedulers, queue workers, timed jobs. Default `false`: CPU only while a request is served, which costs less. |
 | `max_instance_count` | `1` | Keep at 1; scaling out yields independent, non-federated agents. |
 | `container_port` | `19999` | Port Netdata listens on (dashboard + REST API). |
 | `enable_cloudsql_volume` | `false` | No Cloud SQL — Netdata has no database. |
@@ -328,7 +324,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `ingress_settings` | `all` | Public by default, paired with `enable_admin_password = true` (a plan-time guard requires the pairing). Set `internal` for VPC-only access since the dashboard itself has no built-in login regardless of the password flag. |
+| `ingress_settings` | `all` | Public by default, paired with `enable_admin_password = true` (a plan-time guard requires the pairing, unless `enable_iap = true`). Set `internal` for access from the VPC only. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Route only RFC 1918 traffic via the VPC. |
 | `enable_iap` | `false` | Google sign-in in front of an external LB — the recommended way to expose Netdata publicly. |
 
@@ -388,6 +384,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the dashboard (user name: admin). Empty when enable_admin_password is false. |
 
 ---
 
@@ -396,19 +393,19 @@ running resources.
 > Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
 > **Medium** (cost or partial degradation) — **Low** (minor).
 
-> **Inherited plan-time validation.** This module passes its configuration through the [App_CloudRun](App_CloudRun.md) foundation engine, which validates values *and combinations* at plan time. In addition, `Netdata_CloudRun` adds its own guards: `min_instance_count ≤ max_instance_count`, and `ingress_settings = "all"` is rejected unless `enable_admin_password = true`. Invalid configuration fails the **plan** with a clear, named error before any resource is created.
+> **Inherited plan-time validation.** This module passes its configuration through the [App_CloudRun](App_CloudRun.md) foundation engine, which validates values *and combinations* at plan time. In addition, `Netdata_CloudRun` adds its own guards: `min_instance_count ≤ max_instance_count`, and `ingress_settings = "all"` is rejected unless `enable_admin_password = true` or `enable_iap = true`. Invalid configuration fails the **plan** with a clear, named error before any resource is created.
 
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `ingress_settings` + `enable_admin_password` | Defaults to `all` + `enable_admin_password = true`; use `internal` for a genuinely locked-down deployment | Critical | The dashboard/REST API has no built-in login regardless of `enable_admin_password` — the default `all` ingress exposes full host metrics publicly unless fronted by `enable_iap` or another auth layer. The plan guard only blocks `all` *without* a password credential; it does not by itself secure the dashboard. |
+| `ingress_settings` + `enable_admin_password` | Keep the default (`all` with a login), or use `internal` | Critical | Without the login everybody who reaches the address sees all metrics of the host. The plan refuses `all` without it, unless `enable_iap = true`. |
 | `enable_gcs_storage_volume` (Common) / data bucket | Keep the GCS FUSE mount enabled | High | Without the `/var/lib/netdata` bucket, every revision starts with an empty metrics database — all history is lost on restart. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 creates independent agents with separate local metrics DBs, not a shared dashboard — confusing, non-federated data. |
 | `application_name` | Set once | High | Immutable after first deploy; renaming recreates the service, secret, and bucket. |
 | `container_port` | `19999` | High | Netdata only listens on 19999; changing the port without changing `NETDATA_LISTENER_PORT` breaks the startup probe. |
 | `execution_environment` | `gen2` | High | GCS FUSE for `/var/lib/netdata` requires gen2; gen1 cannot mount it. |
-| `enable_iap` | Enable when exposing externally | High | An external LB without IAP (or another auth layer) leaves the unauthenticated dashboard reachable. |
+| `enable_iap` | Enable when people should sign in with their Google account | Medium | Without it the one shared password of `admin` protects the dashboard. |
 | `memory_limit` | `1Gi` (raise for many collections) | Medium | Under-sizing memory can OOM the agent when monitoring large numbers of charts. |
-| `application_version` | Pin a tag in production | Medium | `latest` floats to `v2.2.6` at build time; pin to control upgrades. |
+| `application_version` | Pin a tag in production | Medium | `latest` floats to `v2.13.1` at build time; pin to control upgrades. |
 
 ---
 

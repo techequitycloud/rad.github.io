@@ -72,7 +72,7 @@ If Coder runs in **a project RAD manages for you**, you have a second option tha
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$405 a month of keeping it running.** Deploy Coder, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Coder and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Coder and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -103,7 +103,7 @@ focused set of Google Cloud services:
 | Compute | GKE Autopilot | Go binary on port 3000, 2 vCPU / 4 GiB by default, one replica (`max_instance_count = 1`) |
 | Database | Cloud SQL for PostgreSQL 15 | Required — MySQL is rejected at plan time |
 | Object storage | Cloud Storage | A `storage` bucket provisioned automatically by `Coder_Common` |
-| Secrets | Secret Manager | Only the Foundation-managed database password — Coder has no application secret of its own |
+| Secrets | Secret Manager | Database password and the first owner's generated password |
 | Ingress | Cloud Load Balancing | Kubernetes Ingress with a reserved global static IP; optional custom domain |
 | Container build | Cloud Build + Artifact Registry | Wraps the upstream `ghcr.io/coder/coder` image with a cloud entrypoint |
 
@@ -121,7 +121,7 @@ focused set of Google Cloud services:
   injects `DB_HOST = 127.0.0.1`; the entrypoint builds a `postgres://` DSN
   with `sslmode=disable` (the proxy already TLS-terminates the connection)
   and URL-encodes the password.
-- **No NFS, no Redis, and no application secret.** All Coder state —
+- **No NFS, no Redis, and no key to manage.** All Coder state —
   workspaces, templates, users, sessions, build queue, and self-generated
   signing keys — lives in PostgreSQL. `enable_nfs` and `enable_redis` both
   default `false` and are not needed for normal operation.
@@ -183,7 +183,8 @@ creates the schema on server boot.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -208,10 +209,9 @@ if you need to attach one for a custom workflow.
 
 ### D. Secret Manager
 
-Coder is unusual among stateful applications in that it creates **no
-application secret of its own** — it self-generates its signing keys and
-persists them in the `coder` PostgreSQL database on first boot. The only
-credential Secret Manager holds is the Foundation-managed database password.
+Secret Manager holds two credentials: the generated password of the first owner (output
+`admin_password_secret`) and the Foundation-managed database password. Coder generates its signing
+keys itself and keeps them in the `coder` PostgreSQL database.
 On GKE, secrets are projected into pods via the Secret Store CSI driver.
 
 - **Console:** Security → Secret Manager.
@@ -237,7 +237,7 @@ the life of a session.
   addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -268,10 +268,12 @@ Cloud Monitoring. Optional uptime checks and alert policies are available
   signals the proxy sidecar to shut down (`--quitquitquit`) so the Job pod
   completes. Coder then runs its own schema migrations on server boot — there
   is no dedicated migrate job, unlike apps with a separate `db-migrate` step.
-- **No admin account is pre-provisioned.** The first user to reach the web
-  UI after a successful boot completes Coder's interactive first-run setup
-  (creating the initial admin account). There is no auto-generated admin
-  password secret to retrieve.
+- **The administrator exists before the site is reachable.** On a new site the
+  container first starts Coder on `127.0.0.1` only, creates the owner account `admin_email` with a
+  generated password, and then starts it for everybody. The output `admin_password_secret` names
+  the secret with that password. If any account exists already, nothing is changed. The check runs
+  at each start and makes it a little longer; without a clear answer from Coder the container
+  restarts instead of opening an unclaimed site.
 - **DSN assembly at container start, not baked into the image.**
   `entrypoint.sh` (in `Coder_Common/scripts/`) builds
   `CODER_PG_CONNECTION_URL` from the Foundation-injected `DB_*` values,
@@ -321,6 +323,7 @@ defaults.
 |---|---|---|
 | `application_name` | `coder` | Base name for resources. Do not change after first deploy. |
 | `application_version` | `latest` | Coder release tag; `latest` maps to a pinned tag (`v2.24.1`) via the app-specific `CODER_VERSION` build ARG so it never resolves against a non-existent `ghcr.io/coder/coder:latest`. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator, created before a new site is public. No effect on a site that already has users. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -396,6 +399,7 @@ way to locate and explore the running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |

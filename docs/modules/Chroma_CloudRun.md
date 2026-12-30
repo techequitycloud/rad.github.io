@@ -66,7 +66,7 @@ If Chroma runs in **a project RAD manages for you**, you have a second option th
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$51 a month of keeping it running.** Deploy Chroma, use it, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket is **not** protected by Cloud Storage's soft-delete, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Chroma and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
+- **One real gap: the backup bucket does not survive.** Nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Chroma and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before you delete. For a default installation with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -107,11 +107,21 @@ wires together a focused set of Google Cloud services:
 - **Single-instance required.** `max_instance_count = 1` is the default. Multiple Cloud
   Run instances against the same GCS FUSE mount cannot coordinate writes and will corrupt
   collections.
+- **Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+  the old one still runs, and both would write the same files in the bucket. A small extra container
+  (`rad-one-owner`) prevents that: the new container waits until the old one has ended, so the site
+  is not reachable for a short time at an update (about 30 to 90 seconds measured). At most one
+  container runs, also with a higher `max_instance_count`. The **first** update of a site from before
+  this change is longer (about 5 minutes measured). Do not set the scaling by hand to more than one
+  container and do not split the visitors between two versions; see the App_CloudRun guide.
 - **GCS FUSE is the persistence backend.** A `<prefix>-data` bucket is automatically
   provisioned and mounted at `/data`. Gen2 execution environment is required.
 - **Auth token is optional but recommended** for any deployment reachable outside the VPC.
   When enabled, the token is stored in Secret Manager and must be passed as
   `Authorization: Bearer <token>` in every API call.
+  The check is done by a small proxy in the container (`scripts/start.sh` in `Chroma_Common`):
+  Chroma 1.x has no token check of its own. `X-Chroma-Token: <token>` works too. Only
+  `/api/v2/heartbeat` answers without the token, for the health checks.
 - **Health probes are fixed to `/api/v2/heartbeat`.** This is the only health endpoint
   Chroma exposes; the probe path cannot be changed.
 - **Anonymised telemetry is always disabled.** `ANONYMIZED_TELEMETRY=false` is injected
@@ -211,6 +221,13 @@ an optional uptime check against `/api/v2/heartbeat` and alert policies.
 ---
 
 ## 3. Chroma Application Behaviour
+
+> **The live database lies in a bucket.** The live database, with its collections, lies in a Cloud Storage
+> bucket. In our test 109 records were written one by one, and eight copies of the bucket, taken during and
+> after that, missed none and passed the database's own check. A sudden end of the container was not tested.
+> The nightly backup fetches all parts of the database as they stood at one moment, and opens and checks
+> that copy (up to 1 GB of databases). For work you cannot repeat, use [Chroma_GKE](Chroma_GKE.md), which
+> keeps the database on a disk of its own by default.
 
 - **No database bootstrap.** Chroma manages its own embedded storage and requires no
   database initialisation job. No `db-init` job is injected. If you provide custom
@@ -318,9 +335,9 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Leave empty to disable. |
+| `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). Since there is no database, the job `SERVICE-files-export` copies the data bucket into `files/data/` of the backups bucket. Leave empty to disable. |
 | `backup_retention_days` | `7` | Retention in days. Raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore on deploy, into a **new** site only: the job `SERVICE-files-import` copies the data bucket back from `files/data/` of the backups bucket, and only into a bucket that holds no files (on a running site it stops with an error and changes nothing). There is no archive, so the backup file setting can stay at its default; copy the old site's `files/` folder into the new backups bucket first. See *A site that has only buckets* in [App_CloudRun](App_CloudRun.md). *Read from the code; not run live.* |
 
 ### Group 8 — CI/CD & Binary Authorization
 

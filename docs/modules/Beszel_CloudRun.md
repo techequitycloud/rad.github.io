@@ -82,11 +82,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -131,7 +132,7 @@ wires together a deliberately small set of Google Cloud services:
 | Database | **None** | Beszel embeds its own PocketBase/SQLite DB — no Cloud SQL is provisioned |
 | File storage | Cloud Filestore (NFS) | Mounted at `/beszel_data` for all persistence; the GCS data volume is switched off while NFS owns that path |
 | Cache & queue | **None** | Beszel does not use Redis; `enable_redis` is forced off |
-| Secrets | Secret Manager | No app secrets injected — the first admin is created in the UI |
+| Secrets | Secret Manager | Generated password of the first administrator |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL (`ingress_settings = "all"`); optional external HTTPS LB + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -158,9 +159,20 @@ wires together a deliberately small set of Google Cloud services:
   reporting from machines that cannot present a Google identity.
 - **Health path `/api/health`.** Startup and liveness probes hit the hub's public,
   unauthenticated health endpoint (200 when ready).
-- **The initial admin is created in the UI.** No admin password is stored in Secret
-  Manager; open the hub after deploy and complete PocketBase's first-run superuser
-  setup.
+- **The administrator exists before the site is reachable.** A new site starts with an
+  administrator whose sign-in email is `admin_email` (default `admin@example.com`) and
+  a generated password in Secret Manager (output `admin_password_secret`), so no visitor
+  can claim it. A site that was set up earlier keeps its accounts and passwords; for it,
+  that secret is not used.
+- **Only one container uses the data at a time.** The app keeps its data in a file that two containers
+  must not use together. A small extra container (`rad-one-owner`) takes care of that. At an update the
+  new container waits until the old one has ended, so the site is not reachable for a short time (about 20 to 45 seconds in the measured apps). At most one container runs, also with a higher
+  `max_instance_count`. If an update fails, the old version keeps running or takes the data back.
+  The **first** update of a site from before this change is longer: about 7 minutes, with the site
+  not reachable for about 2 minutes, in two parts. Do not set the scaling by hand to more than one
+  container, do not split the visitors between two versions, and do not go back to a version without
+  the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
+  after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
 ---
 
@@ -209,9 +221,11 @@ locking SQLite's WAL mode needs.
 
 ### C. Secret Manager
 
-Beszel injects **no** application secrets — there is no encryption key, JWT secret,
-or database password to manage (the DB is embedded SQLite, and the admin is created
-in the UI). A secret listing shows only whatever the foundation itself creates.
+The generated password of the first administrator is stored as
+`secret-<prefix>-<app>-admin-password`; the output `admin_password_secret` names the
+secret. It is read only while the site has no user: a password changed later in Beszel is
+not written back, and changing the secret does not change Beszel. There is no encryption
+key, JWT secret, or database password to manage (the DB is embedded SQLite).
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -260,9 +274,10 @@ Beszel watches.)
 - **State lives on the NFS volume.** Everything under `/beszel_data` — the SQLite
   database, config, and historical metrics — is persisted to the NFS share.
   Revisions and restarts reuse the same share, so history survives.
-- **First-run setup is in the UI.** Open the service URL and complete PocketBase's
-  first-run superuser (admin) account creation. There is no auto-generated admin
-  credential in Secret Manager. After creating the admin, add the systems you want
+- **First sign-in.** Open the service URL, sign in with `admin_email` and the password
+  from the secret named by the output `admin_password_secret`, and change the password.
+  If the container cannot tell whether the site has an administrator, it stops and is
+  started again instead of opening the site. After signing in, add the systems you want
   to monitor and install the Beszel agent on each (the hub shows the agent install
   command and public key).
 - **Single writer — do not scale out.** With one SQLite file on a shared mount,
@@ -291,7 +306,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `beszel` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Beszel image tag. `latest` resolves the base image to the pinned `0.9.1`; set an explicit tag (e.g. `0.9.1`) to control upgrades. |
+| `application_version` | `latest` | Beszel image tag. `latest` resolves the base image to the pinned `0.21.2`; set an explicit tag (e.g. `0.21.2`) to control upgrades. |
+| `admin_email` | `admin@example.com` | Sign-in email of the first administrator. Used only while the site has no user yet. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -338,7 +354,7 @@ own default is `true`), so there is nothing to configure here.
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/health` 15s delay | Startup probe; 10-retry window for first-boot schema creation. |
+| `startup_probe` | HTTP `/api/health` 15s delay | Startup probe; 55-retry window for first-boot schema creation. |
 | `liveness_probe` | HTTP `/api/health` 30s delay | Liveness probe. |
 | `uptime_check_config` | `{ enabled=false, path="/api/health" }` | Optional Cloud Monitoring uptime check against the hub. |
 
@@ -363,6 +379,7 @@ running resources.
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
 | `initialization_jobs` | Names of any setup jobs (none by default). |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (`admin_email`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
@@ -389,7 +406,8 @@ running resources.
 | `enable_iap` | only for the UI, never with off-Google agents | High | IAP blocks all unauthenticated requests, including agent metric reporting. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero (`0`) drops the warm SQLite writer and interrupts continuous agent reporting; also blocked by the min/max guard when set above `max`. |
 | `container_port` | `8090` | Medium | The hub listens only on 8090; changing it without matching the image breaks the probes and ingress. |
-| `application_version` | pin explicitly | Medium | `latest` resolves the base image to the pinned `0.9.1`; pin a real tag to control upgrades and avoid surprise schema migrations. |
+| `application_version` | pin explicitly | Medium | `latest` resolves the base image to the pinned `0.21.2`; pin a real tag to control upgrades and avoid surprise schema migrations. |
+| First administrator | Sign in with `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in the UI. |
 
 ---
 

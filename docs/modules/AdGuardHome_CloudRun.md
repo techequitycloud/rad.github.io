@@ -22,7 +22,7 @@ description: "Configuration reference for deploying AdGuard Home on Google Cloud
 AdGuard Home is an open-source, GPL-3.0-licensed, network-wide DNS server that
 blocks ads and trackers at the DNS level and includes parental controls. It is
 a Go static binary with no external database — all configuration lives in a
-flat YAML file written by its own first-run setup wizard. This module deploys
+flat YAML file that is created at the first start. This module deploys
 AdGuard Home's web admin console on **Cloud Run v2** on top of the
 [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the
 shared Google Cloud infrastructure.
@@ -98,12 +98,12 @@ need — far better than running AdGuard Home continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything AdGuard Home writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything AdGuard Home writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -145,7 +145,7 @@ deployment wires together a focused set of Google Cloud services:
 | Compute | Cloud Run v2 | Single Go binary, 1 vCPU / 512 MiB by default, serverless autoscaling; scale-to-zero by default |
 | Database | None | AdGuard Home has no external database — configuration is a flat YAML file |
 | Object storage | Cloud Storage (×2, GCS Fuse) | `conf` bucket (config) and `work` bucket (query log/stats), both mounted as filesystem volumes |
-| Secrets | Secret Manager | None generated — the admin credential is set through AdGuard Home's own first-run web wizard |
+| Secrets | Secret Manager | One generated secret: the password of the administrator `admin` (output `admin_password_secret`) |
 | Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL (web admin console **only** — see the CRITICAL note above); optional external HTTPS load balancer + custom domain |
 
 **Sensible defaults worth knowing up front:**
@@ -158,19 +158,30 @@ deployment wires together a focused set of Google Cloud services:
   `conf` at `/opt/adguardhome/conf` and `work` at `/opt/adguardhome/work` —
   so configuration and query-log/stats persist across restarts and cold
   starts. You do not need to set `gcs_volumes` yourself.
-- **`container_port = 3000`** — AdGuard Home's setup wizard is hardcoded to
-  listen on port 3000 until `AdGuardHome.yaml` exists. If you change the web
-  UI's own port during the setup wizard, keep it at 3000 or the platform's
+- **`container_port = 3000`** — the module sets AdGuard Home's web port to
+  3000 at the first start and stores it in `AdGuardHome.yaml`. Keep the
+  web port in that file at 3000, or the platform's
   health probe and public URL will stop matching what the container listens
   on.
 - **Scale-to-zero by default** (`cpu_always_allocated = false`,
   `min_instance_count = 0`). This is a plain request/response admin console in
   this deployment shape, so idle cost is minimal.
-- **No pre-seeded admin credential.** AdGuard Home's own first-run setup
-  wizard, served at the deployment URL, is where you set the admin
-  username/password — nothing is injected by the platform.
+- **The administrator is created for you.** The module generates a password
+  and stores it in Secret Manager (output `admin_password_secret`). A new
+  site is set up before it can be reached, so nobody sees a setup wizard.
+  Sign in as `admin` with the generated password.
 
 ---
+
+
+**Only one container uses the data at a time.** At an update Cloud Run starts the new version while
+the old one still runs, and both would write the same files in the bucket. Records
+written during that time were lost in a test. A small extra container (`rad-one-owner`) prevents
+that: the new container waits until the old one has ended, so the site is not reachable for a short
+time at an update (about 30 to 90 seconds measured). At most one container runs, also with a higher
+`max_instance_count`. The **first** update of a site from before this change is longer
+(about 3 minutes measured). Do not set the scaling by hand to more than one container and do not split
+the visitors between two versions; see the App_CloudRun guide.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -244,14 +255,30 @@ first lines of a fresh revision's log.
 
 ## 3. AdGuard Home Application Behaviour
 
+> **Recent statistics can be missing after a crash and in a backup.** AdGuard Home keeps its files in Cloud
+> Storage buckets, and a bucket receives a file only when the application closes or saves it. The settings are
+> written as one whole file, so a change to them should be in the bucket at once. The sign-in sessions, the
+> statistics and the query log are databases that stay open; how late their changes arrive is not known. This is
+> by reading, not measured. Every nightly backup copies the buckets, so the same applies to it.
+
 - **No database bootstrap.** AdGuard Home has no external database, so there
   is no `initialization_jobs` default — the list is available for
   operator-supplied custom jobs only.
-- **First-run setup wizard.** On first visit to the service URL (before
-  `AdGuardHome.yaml` exists), AdGuard Home serves its own setup wizard on port
-  3000: choose the admin web UI port (keep it 3000), set the admin
-  username/password, and select upstream DNS servers. Nothing here is
-  pre-seeded by the platform.
+- **First start.** When a new site starts for the first time (before
+  `AdGuardHome.yaml` exists), the start script completes AdGuard Home's
+  setup on the container's internal address, before the site can be
+  reached: administrator name `admin`, the generated password, web port
+  3000, DNS port 53. A site that already has an `AdGuardHome.yaml` is never
+  changed. If the configuration folder cannot be read, or the site is new
+  and no password is available, the site does not start.
+- **Signing in.** Sign in as `admin`. Read the generated password from
+  Secret Manager:
+
+  ```bash
+  SECRET=$(gcloud secrets list --project "$PROJECT" \
+    --filter="name~adguardhome-admin-password" --format="value(name.basename())")
+  gcloud secrets versions access latest --secret="$SECRET" --project "$PROJECT"
+  ```
 - **Health path.** Startup and liveness probes target `/` — there is no
   dedicated health endpoint; the root returns `200` both before and after
   initial setup.
@@ -291,7 +318,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `adguardhome` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `AdGuard Home` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Deployment-tracking tag. Maps to the app-specific `ADGUARDHOME_VERSION` build ARG in the Dockerfile (not the generic `APP_VERSION`). |
+| `application_version` | `latest` | Deployment-tracking tag. Maps to the app-specific `ADGUARDHOME_VERSION` build ARG in the Dockerfile (not the generic `APP_VERSION`). `latest` builds v1.0.3; the settings of 0.107 are kept. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -302,7 +329,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `memory_limit` | `512Mi` | Memory per instance. |
 | `min_instance_count` | `0` | Scale-to-zero by default. |
 | `max_instance_count` | `1` | Single instance — AdGuard Home has no multi-instance coordination concern for its own admin console, but do not scale beyond 1 unless you understand your GCS Fuse write pattern. |
-| `container_port` | `3000` | The setup wizard's fixed port. **Not DNS port 53.** |
+| `container_port` | `3000` | The web admin console's port, set at the first start. **Not DNS port 53.** |
 | `cpu_always_allocated` | `false` | Request-based billing — a plain admin-console app needs no background CPU. |
 | `enable_cloudsql_volume` | `false` | Not used — no database. |
 
@@ -318,7 +345,7 @@ is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Rarely needed — AdGuard Home reads config from its own YAML file. |
-| `secret_environment_variables` | `{}` | No platform secrets exist for this app. |
+| `secret_environment_variables` | `{}` | For extra secrets of your own. The module adds the generated administrator password itself. |
 
 ### Group 11 — Storage & Filesystem
 
@@ -371,6 +398,7 @@ the running resources.
 | `service_location` | Region the service runs in. |
 | `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
 | `storage_buckets` | Created Cloud Storage buckets (`conf`, `work`). |
+| `admin_password_secret` | Secret Manager secret that holds the generated password of the administrator `admin`. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
@@ -393,7 +421,7 @@ the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | Expecting real DNS resolution from this deployment | Do not rely on it | **Critical** | Cloud Run cannot expose raw port 53 TCP/UDP under any configuration — clients pointed at this deployment's IP/hostname for DNS will get no response. This module is scoped as a configuration-management console only. |
-| `container_port` changed without also changing the setup wizard's own web UI port | Keep both at `3000` | Critical | AdGuard Home's runtime web-UI port comes from `AdGuardHome.yaml` (set during setup) — if it diverges from `container_port`, the platform's health probe and public URL stop matching what the container actually listens on, and the revision never becomes Ready after the first restart. |
+| `container_port` changed, or the web port changed in `AdGuardHome.yaml` | Keep both at `3000` | Critical | AdGuard Home's runtime web-UI port comes from `AdGuardHome.yaml` (set to 3000 at the first start) — if it diverges from `container_port`, the platform's health probe and public URL stop matching what the container actually listens on, and the revision never becomes Ready after the first restart. |
 | `database_type` | `NONE` (do not change) | Critical | AdGuard Home has no database integration; setting a real engine here has no effect but signals a misunderstanding of the module. |
 | `gcs_volumes` | Leave empty (module default) | Critical | Overriding it without also mounting `conf`/`work` loses AdGuard Home's configuration and query history on every cold start / restart. |
 | Admin console left with no IAP / open sign-up-equivalent | Enable `enable_iap` or restrict `ingress_settings` | High | The admin console controls DNS filtering policy; an open, unauthenticated console lets anyone reconfigure filtering or read query logs. |

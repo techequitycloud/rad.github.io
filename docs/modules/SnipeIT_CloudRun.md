@@ -78,12 +78,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -128,7 +128,7 @@ together a focused set of Google Cloud services:
 
 - **Prebuilt official image only.** `container_image_source = "prebuilt"` is
   the default — the module deploys `snipe/snipe-it:<application_version>`
-  (default tag `v8-latest`) directly, mirrored into Artifact Registry when
+  (default tag `v8.8.7`) directly, mirrored into Artifact Registry when
   `enable_image_mirroring = true`. There is no Cloud Build/Dockerfile step.
 - **MySQL 8.0 is mandatory.** `SnipeIT_Common` fixes `database_type` to
   `MYSQL_8_0` regardless of the variable's value; other engines are not
@@ -210,7 +210,8 @@ socket path first, then falling back to TCP against `DB_IP`), followed by the
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -230,7 +231,7 @@ filesystem is ephemeral.
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~snipeit-uploads"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 See [App_CloudRun](App_CloudRun.md) for GCS Fuse volumes and CMEK options.
@@ -244,6 +245,7 @@ resolution applies (the NFS server's co-located Redis, when NFS is enabled).
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the injected value in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -327,6 +329,28 @@ default).
   "database"`, `CACHE_DRIVER = "file"`, and `QUEUE_DRIVER = "database"` so
   sessions and queued jobs survive instance restarts even with
   `max_instance_count = 1`.
+- **Daily work is a job of its own.** Snipe-IT mails its alerts (licences and warranties about to expire, low stock,
+  items not returned, audits due) and cleans up once a day, and on Sundays it makes its own backup. It plans all of this
+  for one minute of the night, which a sleeping site misses. Here a small Cloud Run job does it (`scheduler_schedule`,
+  just after midnight), and the site's own timer is off so that no mail goes out twice.
+  - *Time zone:* the job uses the one the site has: `APP_TIMEZONE` in `environment_variables`, otherwise UTC.
+  - *Mails need a mail server* (`MAIL_…` settings) and an alert address (Admin > Settings > Notifications).
+    If a mail cannot be sent, the run of the job ends as failed and its log says why.
+  - *Once a day is right.* Snipe-IT repeats an alert on every run for as long as it applies, so an hourly schedule sends
+    24 mails a day.
+  - *Cost:* a run takes a minute or two; a few US cents a month. The Sunday backup is stored on the shared disk with the
+    site's files; Snipe-IT deletes old ones itself. With `enable_nfs = false` there is no such backup.
+  - *Updating an existing site:* the first night sends one mail of each kind, and one reminder to every user with an
+    item that is overdue, however old. To prevent this, switch alerts off in the site or set `scheduler_schedule = ""`,
+    which gives the site its own timer back.
+  - *Run it now, or look at the last run:*
+    ```bash
+    gcloud run jobs list --project "$PROJECT" --region "$REGION" --filter "metadata.name~snipeit-daily"
+    gcloud run jobs execute <job-name> --project "$PROJECT" --region "$REGION" --wait
+    ```
+- **Snipe-IT's own backup** (Admin > Backups, and every Sunday) used to fail here, because its dump tool refused the
+  certificate of Google's database. The module now sets `DB_DUMP_SKIP_SSL`, so the dump travels over the private network
+  the way the site's own database connection does.
 - **`APP_URL` is derived automatically.** The predicted Cloud Run service URL
   (built from `module.deployment_id.service_name` — the app-scoped name, not
   the tenant-only `resource_prefix`, per an explicit comment in `main.tf`
@@ -383,8 +407,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `application_name` | `snipeit` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Snipe-IT` | Human-readable name shown in the Console. |
-| `description` | `Snipe-IT IT asset management on Cloud Run` | Service description. |
-| `application_version` | `v8-latest` | Tag of the official `snipe/snipe-it` image; pin to a specific release in production. |
+| `description` | `Snipe-IT IT asset management on Cloud Run`. Not shown in the form: this setting has no effect; it is not shown anywhere. | Service description. |
+| `application_version` | `v8.8.7` | Snipe-IT release to run, as an exact tag of its image. `latest` means the tested release `v8.8.7`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `v8-latest` follows every new release without a test and is not recommended. |
 | `php_memory_limit` | `512M` | Accepted but **not applied** — the prebuilt image keeps its own PHP config. |
 | `upload_max_filesize` / `post_max_size` | `64M` / `64M` | Accepted but **not applied** to the prebuilt image. |
 
@@ -430,7 +454,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `APP_KEY`: encrypted custom fields, the directory (LDAP) password and the two-factor secrets of the Snipe-IT accounts. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { APP_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -473,8 +500,8 @@ bucket against the database after provisioning. See
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixed by `SnipeIT_Common` regardless of value — Snipe-IT requires MySQL. |
-| `db_name` | `snipeit` | Database name. Immutable after first deploy. |
-| `db_user` | `snipeit` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `snipeit` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `snipeit` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off / `90` | DB password rotation. |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Declared for convention parity; **inert** for this module — `main.tf` hardcodes the Laravel-native `DB_USERNAME`/`DB_DATABASE`/`DB_PASSWORD` mapping directly and does not forward these variables. |
@@ -484,7 +511,8 @@ bucket against the database after provisioning. See
 | Variable | Default | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` → `migrate` job chain. |
-| `cron_jobs` | `[]` | Forwarded to the foundation; empty by default since Snipe-IT has no built-in scheduled maintenance task. |
+| `scheduler_schedule` | `5 0 * * *` | When the daily job runs (§3), in the site's time zone. Empty: no job; the site's own timer is used, which works only while the site is awake. |
+| `cron_jobs` | `[]` | Your own extra jobs. The daily job (§3) is not in this list. |
 
 ### Group 14 — Observability & Health
 
@@ -543,6 +571,7 @@ the running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (user name admin) |
 
 ---
 
@@ -563,9 +592,9 @@ the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` (fixed) | Critical | Snipe-IT requires MySQL; `SnipeIT_Common` ignores other values. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `APP_KEY` (auto-generated) | Never change after first boot | Critical | Regenerating it invalidates all active sessions and any data encrypted with the old key. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_cloudsql_volume` | `false` (TCP) | High | This is the tested default for Snipe-IT's Laravel/MySQL client; flipping to `true` mounts the socket path instead but has not been verified against Snipe-IT's Laravel DB config for this module. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded asset images/signatures/barcodes ephemeral — isolated per instance and lost on cold start. |
 | `max_instance_count` | `1` | High | Scaling beyond 1 without verified shared-NFS/session-driver behaviour risks inconsistent uploads and session handling. |

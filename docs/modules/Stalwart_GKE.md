@@ -62,7 +62,7 @@ Restoring, within 30 days and only by the project's owner, asks Google to undele
 
 What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you have customised Stalwart's mail configuration or kept mailbox data you want to retain, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have customised Stalwart's mail configuration or kept mailbox data you want to retain, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -89,7 +89,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Project & Identity | §2 IAM & Access Control | Identical. |
 | Application Identity | §3.A Compute (GKE Autopilot) | Change the leftover `Wiki.js` display name; see [Group 3](#group-3-application-identity). |
 | Runtime & Scaling | §3.A Compute (GKE Autopilot) | `container_port = 443`; keep one replica; see [Group 4](#group-4-runtime--scaling). |
-| Environment Variables & Secrets | §3 Core Service Configuration | `STALWART_RECOVERY_ADMIN` belongs in `secret_environment_variables`; see [Group 5](#group-5-environment-variables--secrets). |
+| Environment Variables & Secrets | §3 Core Service Configuration | The module creates `STALWART_RECOVERY_ADMIN` unless you map your own; see [Group 5](#group-5-environment-variables--secrets). |
 | Kubernetes Service & Ports | §5 Traffic & Ingress | L4 `LoadBalancer` carrying 443 plus six mail ports; see [Group 6 and the port map](#group-6-kubernetes-service-workload--ports). |
 | Stateful Workloads | §3.A Compute (GKE Autopilot) | StatefulSet with a PVC at `/var/lib/stalwart`; see [Group 7](#group-7-stateful-workloads). |
 | Pod Disruption Budgets | §7.A Pod Disruption Budgets | Only created while `max_instance_count > 1`. |
@@ -140,7 +140,11 @@ Identical to `App_GKE`: `support_users` (`[]`) and `resource_labels` (`{}`).
 | `application_name` | `"stalwart"` | Base name for all GCP and Kubernetes resources. **Do not change after deployment.** |
 | `application_display_name` | `"Wiki.js"` | A leftover from the module the wrapper was copied from. It is what the GCP Console, the static IP description and dashboards show — set it to `"Stalwart Mail Server"` or similar. |
 | `application_description` | `"Wiki.js - The most powerful and extensible open source Wiki software"` | Also a leftover, but **not used** — the workload description comes from `Stalwart_Common` ("Stalwart — open-source mail and collaboration server…"). |
-| `application_version` | `"v0.16.22"` | `stalwartlabs/stalwart` tag, passed to the build as `STALWART_VERSION`. **Pin an exact release** — this value overrides the `_Common` default. A rebuild under an unchanged tag produces no Terraform diff. |
+| `application_version` | `"v0.16.26"` | `stalwartlabs/stalwart` tag, passed to the build as `STALWART_VERSION`. **Pin an exact release** — this value overrides the `_Common` default. A rebuild under an unchanged tag produces no Terraform diff. |
+
+> **Before the update from v0.16.22 to v0.16.26.** Make a backup first. To go back, install a new site with
+> `application_version = "v0.16.22"` and restore that backup into it. This way back has not been tried, and
+> an update of an old site to v0.16.26 is not on record either.
 
 ---
 
@@ -170,14 +174,20 @@ These variables behave identically to `App_GKE`. See [App_GKE](./App_GKE.md#grou
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `STALWART_PUBLIC_URL` | `""` | Published base URL for OAuth, OIDC and JMAP discovery. Left empty on purpose — a wrong value is handed to clients in discovery documents. The wrapper has no dedicated input for it; set it through `environment_variables` once you have a domain (e.g. `https://mail.example.com`). |
+| `STALWART_PUBLIC_URL` | `""` | Published base URL for OAuth, OIDC and JMAP discovery. Empty: the site's own `https` address is used. The wrapper has no dedicated input for it; set it through `environment_variables` once you have a domain (e.g. `https://mail.example.com`). |
 | `STALWART_DATASTORE_TYPE` | `"MySql"` | The DataStore `@type` the entrypoint renders, derived from the engine `Stalwart_Common` provisions. Do not override it. |
 
 The entrypoint also reads `STALWART_DB_USE_TLS` and `STALWART_DB_ALLOW_INVALID_CERTS` (both default `false`) for the DataStore connection; the defaults are correct for Cloud SQL over the private IP.
 
-**Bootstrap administrator — set it:**
+**Administrator — created for you:**
 
-Stalwart's administrator is supplied as `STALWART_RECOVERY_ADMIN`, with the value `username:password`. Store it in Secret Manager and map it in `secret_environment_variables`:
+Stalwart reads its administrator from `STALWART_RECOVERY_ADMIN`, with the value `username:password`. The module creates it (`admin` with a random password) in Secret Manager and names the secret in the `admin_secret` output. Read it with:
+
+```bash
+gcloud secrets versions access latest --secret="<admin_secret>" --project "$PROJECT"
+```
+
+Sign in at `https://<service address>/admin`. If the page says "Sign-in is not configured", the site was deployed before 2026-12-28: update it, and the start script brings back the page that belongs to Stalwart 0.16. To use your own instead, store it in Secret Manager and map it; the module then creates none:
 
 ```bash
 printf 'admin:%s' "$(openssl rand -base64 24)" | \
@@ -190,7 +200,11 @@ secret_environment_variables = {
 }
 ```
 
-Without it, Stalwart generates a random administrator password and prints it to the container log **once**; the entrypoint logs `recovery_admin=<unset - a random password will be printed below>` just before.
+> **Sites deployed before 2026-12-25.** Without your own `STALWART_RECOVERY_ADMIN` such a site has no
+> administrator: Stalwart prints no password in this setup, whatever earlier versions of this guide said.
+> Update the deployment to get one. **With** your own, earlier versions wrote it in readable form in the
+> container log at every start. After updating, store a new password in your secret, restart the pod, and
+> remember that the old log entries stay in Cloud Logging until their retention period ends.
 
 The remaining secrets variables (`secret_rotation_period`, `secret_propagation_delay`, `protect_sensitive_environment_variables`) behave as described in [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
 
@@ -215,7 +229,7 @@ The remaining secrets variables (`secret_rotation_period`, `secret_propagation_d
 | `443` | `http` | HTTPS — admin UI, JMAP, `/healthz/live`. TLS is terminated by Stalwart, not by Google. |
 | `25` | `smtp` | SMTP. Inbound only in practice — Google Cloud blocks outbound 25. |
 | `465` | `submissions` | SMTP submission, implicit TLS. |
-| `587` | `submission` | SMTP submission (STARTTLS); also the port for relaying outbound mail through a smart host. |
+| `587` | `submission` | SMTP submission (STARTTLS). The port is open in the load balancer, but Stalwart 0.16 creates no listener for it: use 465, or add a listener under **Settings › Network › Listeners**. |
 | `993` | `imaps` | IMAP, implicit TLS. |
 | `995` | `pop3s` | POP3, implicit TLS. |
 | `4190` | `managesieve` | ManageSieve (verified to return Stalwart's own banner). |
@@ -317,7 +331,9 @@ The remaining storage and image-retention inputs behave as in [App_GKE](./App_GK
 
 ## Group 17: Backup
 
-Identical to `App_GKE`: `backup_schedule` (`"0 2 * * *"`, a Kubernetes CronJob), `backup_retention_days` (`7`, a lifecycle rule on the backups bucket), and the `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` restore inputs.
+Identical to `App_GKE`: `backup_schedule` (`"0 2 * * *"`, a Kubernetes CronJob), `backup_retention_days` (`7`: the backup job removes its own archives older than that after a new one is complete and keeps the newest three), and the `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` restore inputs.
+
+**The PVC is in the scheduled backup.** Before, the backup held the database, the NFS share and the bucket, but not the PVC at `/var/lib/stalwart` (Stalwart's working directory and local state). There is one schedule, the CronJob `SERVICE-files-export`. It runs the database backup first (a job `SERVICE-files-database`), then takes a snapshot of the disk and archives it. One run writes a pair of archives with the same name: `backups/backup-TIME.tar.gz` (the database, where the mail is, and the NFS share, which Stalwart does not use) and `disk-backups/backup-TIME.tar.gz` (the PVC). The CronJob `SERVICE-db-export` stays, suspended (`kubectl get cronjob` shows `SUSPEND True`); a job made from it by hand backs up the database only. To back up now: `kubectl create job NAME --from=cronjob/SERVICE-files-export`. Old archives are removed as a pair. A restore into a new site needs both archives in its backups bucket: the pod's first step `files-import` restores the disk from the archive of the same name, and the pod does not start if that archive is missing. See [App_GKE](App_GKE.md), Group 17. Proven live on Vaultwarden; not run on Stalwart.
 
 ---
 
@@ -335,13 +351,16 @@ Identical to `App_GKE`. Scripts run against the Stalwart database over the priva
 | `static_ip_name` | `""` | Auto-generated as `<service-name>-lb-ip` when empty. |
 | `enable_custom_domain` | `false` | Leave `false`. `true` creates a Gateway, which is HTTP-only and duplicates the 443 already on the LoadBalancer — and uses another external IP. |
 | `application_domains` | `[]` | Only used with a Gateway. |
-| `network_tags` | `["nfsserver"]` | Node/pod network tags. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ---
 
 ## Groups 20–22: IAP, Cloud Armor & CDN, VPC Service Controls
 
 `enable_iap`, `enable_cloud_armor` and `enable_cdn` all act on a Gateway (HTTP); enabling Cloud Armor or CDN creates one. None of them protects the mail ports on the LoadBalancer. VPC Service Controls and audit logging (Group 22) are identical to [App_GKE](./App_GKE.md).
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -359,7 +378,7 @@ Identical to `App_GKE`. Scripts run against the Stalwart database over the priva
 - **Kubernetes Engine → Gateways, Services & Ingress** — the LoadBalancer Service with its seven ports and external IP.
 - **VPC network → IP addresses** — the reserved `…-lb-ip` address.
 - **SQL** — the Cloud SQL instance holding the Stalwart database.
-- **Secret Manager** — the database password and your `STALWART_RECOVERY_ADMIN` secret.
+- **Secret Manager** — the database password and the administrator (`admin_secret` output, or your own secret).
 
 ### gcloud CLI and kubectl
 
@@ -396,7 +415,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~stalwart"
 | `namespace` | Kubernetes namespace |
 | `service_cluster_ip` | ClusterIP of the Service |
 | `service_external_ip` | External LoadBalancer IP — the address mail clients and MX records point to |
-| `service_url` | Rendered as `http://` plus the external IP. Stalwart answers **HTTPS on 443**, so use `https://` + `service_external_ip`. |
+| `service_url` | `https://` plus the external IP. The browser warns until Stalwart has a certificate for your domain. |
 | `database_instance_name` / `database_name` / `database_user` | Cloud SQL instance, database and user |
 | `database_password_secret` | Secret Manager secret holding the DB password |
 | `database_host` | Always reports `127.0.0.1` (the foundation's proxy default); Stalwart actually connects to the Cloud SQL private IP |
@@ -406,6 +425,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~stalwart"
 | `initialization_jobs` / `db_import_job` | Job names |
 | `cicd_enabled` / `github_repository_url` | CI/CD status |
 | `kubernetes_ready` | `true` when the cluster endpoint was reachable and the Kubernetes resources were deployed |
+| `admin_password_secret` | Secret Manager secret with the generated administrator as user:password (the part after the colon is the password). Empty when you supply your own STALWART_RECOVERY_ADMIN. |
 
 ---
 
@@ -417,7 +437,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~stalwart"
 |---|---|---|---|
 | `startup_probe_config` / `health_check_config` | `type = "TCP"` | **Critical** | An `HTTP` probe cannot check Stalwart's HTTPS-only 443 and will fail a healthy pod. The probe port is fixed at 443 by `Stalwart_Common`; never work around a failing probe by targeting 8080, which answers exactly when Stalwart is unconfigured or has failed to start. |
 | `container_image_source` | `"custom"` | **Critical** | Without the wrapper there is no `config.json`; Stalwart opens 8080 in bootstrap mode and serves no mail. |
-| `STALWART_RECOVERY_ADMIN` | Set via `secret_environment_variables` | **High** | Unset, the only administrator password is printed once to the container log. |
+| `STALWART_RECOVERY_ADMIN` | Created by the module | **High** | Anyone who can read the secret controls the mail server. Do not put the value in `environment_variables`, where it is readable. |
 | `max_instance_count` | `1` | **High** | The default `3` lets the HPA add replicas, which need a Redis-backed coordinator the module does not configure, and creates a PDB. |
 | Server configuration (domains, listeners, TLS) | Apply with `stalwart-cli` after deploy | **High** | Not done by the module. Until it is, port 8080 stays open in the pod and external TLS connections were observed to be closed without a certificate. |
 | Outbound mail | Smart host on 587 | **High** | Google Cloud blocks outbound port 25; direct MX delivery to other domains cannot work. |

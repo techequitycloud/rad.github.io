@@ -84,8 +84,7 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
 fully working again within 36 hours of a restore.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
 delete the project, even though the project itself is recoverable for 30 days. Jitsi Meet holds no durable meeting data of its own — rooms are ephemeral — so there is little beyond configuration to lose by deleting the project either way.
 
 ### Pay only while you use it, the other way: delete and redeploy
@@ -132,7 +131,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 | Storage — NFS | Group 13 — NFS Storage | Enabled by default but unused by Jitsi; see [Group 13](#group-13-nfs). |
 | Storage — GCS | Group 14 — Cloud Storage | A `data` bucket is created by default but unused by Jitsi; see [Group 14](#group-14-cloud-storage). |
 | Database Configuration | Group 16 — Database Configuration | **No database** — engine fixed at `NONE`; see [Group 16](#group-16-database). |
-| Backup Schedule & Retention | Group 17 — Backup & Maintenance | Not applicable (no database). |
+| Backup Schedule & Retention | Group 17 — Backup & Maintenance | No database export. The files backup holds the sign-in accounts (`enable_auth`); see Groups 17–18 below. |
 | Custom SQL Scripts | Group 18 — Custom SQL Scripts | Not applicable (no database). |
 | Observability & Health Checks | Group 10 — Observability | `startup_probe_config` / `health_check_config` **are** the deployed web probes; see [Group 10](#group-10-observability--health). |
 | Cloud Armor WAF | Group 21 — Cloud Armor & CDN | Protects the web entry point only — not the jvb UDP load balancer. |
@@ -159,7 +158,7 @@ The following configuration areas are provided by the underlying `App_GKE` modul
 3. **A reserved address for the videobridge.** The wrapper creates a regional external `google_compute_address` named `<service-name>-jvb` and passes it to jvb as `JVB_ADVERTISE_IPS` (and `DOCKER_HOST_ADDRESS`). jvb hands this address to browsers inside ICE candidates, so it must be known before jvb starts — an ephemeral LoadBalancer IP is only known afterwards. `JVB_DISABLE_STUN = "true"` because the advertised address is already public.
 4. **Media on its own UDP LoadBalancer.** jvb's Service is a `LoadBalancer` on **UDP 10000** pinned to that address. GCP does not allow one LoadBalancer Service to mix TCP and UDP, so jvb cannot share the web Service. There is no TCP fallback in this build.
 5. **Web behind the Gateway.** `service_type = "ClusterIP"`; the browser reaches `jitsi/web` on port 80 through the L7 Gateway, which terminates TLS. The container is told not to do TLS itself (`ENABLE_LETSENCRYPT = 0`, `DISABLE_HTTPS = 1`).
-6. **prosody is found by Service name.** Upstream's docker-compose reaches prosody through a network alias. Kubernetes has none, so the wrapper computes the prosody Service name (`<service-name>-prosody`) from the same `deployment_id` module `App GKE` uses and sets it as `XMPP_SERVER`.
+6. **prosody is found by Service name.** Upstream's docker-compose reaches prosody through a network alias. Kubernetes has none, so the wrapper computes the full name of the prosody Service (`<service-name>-prosody.<namespace>.svc.cluster.local`) from the same `deployment_id` module `App GKE` uses and sets it as `XMPP_SERVER`. The short name is not enough: the web container's nginx cannot resolve it, and no meeting could start.
 7. **Generated component passwords.** `Jitsi Common` generates `JICOFO_AUTH_PASSWORD` and `JVB_AUTH_PASSWORD`, stores them in Secret Manager (regional, user-managed replication), and all three back-end containers read them from the same Kubernetes Secret, so prosody provisions the accounts with exactly the passwords the components use.
 8. **Probes reach the deployed container.** Unlike some wrappers, `Jitsi GKE` forwards `startup_probe_config` and `health_check_config` into `Jitsi Common` as the web container's `startup_probe`/`liveness_probe`, so changing them changes the deployed probes. The back-end containers have no probes.
 
@@ -217,20 +216,37 @@ These Jitsi-specific variables are passed into `Jitsi Common`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `public_url` | `""` | Public URL browsers use, e.g. `"https://meet.example.com"`. Set as `PUBLIC_URL` on web and prosody and written into the config the web app serves — a wrong value gives a page that loads and then cannot connect. **Not derived automatically.** |
+| `public_url` | `""` | Public URL browsers use, e.g. `"https://meet.example.com"`. Set as `PUBLIC_URL` on web and prosody and written into the config the web app serves — a wrong value gives a page that loads and then cannot connect. Leave it empty to use the site's own address (`service_url` output). |
 | `xmpp_domain` | `"meet.jitsi"` | Root of the internal XMPP domain family. `auth.`, `guest.`, `muc.`, `internal-muc.` and `recorder.` subdomains are derived from it. These are prosody's virtual hosts, never resolved in public DNS. All four containers must agree — leave the default unless you know why you are changing it. |
 | `enable_auth` | `false` | `ENABLE_AUTH`: require authentication to **create** a room. |
 | `enable_guests` | `true` | `ENABLE_GUESTS`: let unauthenticated participants join rooms an authenticated user created. |
 | `timezone` | `"UTC"` | `TZ` on every container. |
 
+**Accounts for `enable_auth = true`:** nobody can open a room until you create an account. People sign in
+with the full name, for example `ada@meet.jitsi`:
+
+```bash
+PROSODY="kubectl exec -it -n $NAMESPACE deploy/<service-name>-prosody -- prosodyctl --config /config/prosody.cfg.lua"
+$PROSODY adduser ada@meet.jitsi      # asks for the password
+$PROSODY passwd ada@meet.jitsi       # change it
+$PROSODY deluser ada@meet.jitsi
+```
+
+The accounts are on prosody's own disk and survive restarts and updates. That disk is deleted with the
+deployment, and with a changed `xmpp_domain` the accounts no longer apply. While prosody is replaced
+(under a minute), running meetings are interrupted.
+
+> **Sites deployed before 2026-12-25** kept these accounts only in the container. Create them once more
+> after the update.
+
 **Environment variables the module sets on `jitsi/web`:**
 
 | Variable | Value |
 |---|---|
-| `PUBLIC_URL` | `var.public_url` |
+| `PUBLIC_URL` | `var.public_url`, or the site's own address if empty |
 | `XMPP_DOMAIN`, `XMPP_AUTH_DOMAIN`, `XMPP_GUEST_DOMAIN`, `XMPP_MUC_DOMAIN`, `XMPP_INTERNAL_MUC_DOMAIN`, `XMPP_RECORDER_DOMAIN` | Derived from `xmpp_domain` |
-| `XMPP_SERVER` | `<service-name>-prosody` |
-| `XMPP_BOSH_URL_BASE` | `http://<service-name>-prosody:5280` |
+| `XMPP_SERVER` | `<service-name>-prosody.<namespace>.svc.cluster.local` |
+| `XMPP_BOSH_URL_BASE` | `http://<service-name>-prosody.<namespace>.svc.cluster.local:5280` |
 | `XMPP_WEBSOCKET` | `/xmpp-websocket` (a path on the public origin, proxied by web) |
 | `ENABLE_AUTH`, `ENABLE_GUESTS` | `"1"`/`"0"` from the variables above |
 | `ENABLE_LETSENCRYPT` | `"0"` |
@@ -269,7 +285,7 @@ The remaining variables (`protect_sensitive_environment_variables`, `secret_prop
 
 ## Group 7: Stateful Workloads
 
-Identical to `App_GKE`. Jitsi stores nothing on disk, so `stateful_pvc_enabled` (default `false`) should stay off.
+Identical to `App_GKE`. The only stored data are the sign-in accounts, on a 1 GB disk of prosody's own, so `stateful_pvc_enabled` (default `false`) should stay off.
 
 ---
 
@@ -350,7 +366,7 @@ Jitsi has no database. `Jitsi Common` sets `database_type = "NONE"` in the appli
 
 ## Groups 17–18: Backup & Maintenance, Custom SQL
 
-Not applicable. `enable_backup_import` and `enable_custom_sql_scripts` are rejected at plan time while `database_type = "NONE"`.
+There is no database export and no custom SQL. Because the shared disk (`enable_nfs`) and the `data` bucket are on by default, the foundation still creates the CronJob `SERVICE-files-export` on `backup_schedule` (see [App_GKE](App_GKE.md), Group 17): it archives the site's folder on the shared disk and copies the `data` bucket, neither of which Jitsi uses, and then the disk of the `prosody` service, which holds the accounts people sign in with (`enable_auth = true`), as `disk-backups/prosody/backup-TIME.tar.gz`. `enable_backup_import = true` brings the accounts back into a new site; without accounts there is nothing in it worth restoring. `enable_custom_sql_scripts` is rejected at plan time while `database_type = "NONE"`. 
 
 ---
 
@@ -371,6 +387,9 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-19--access--networking)
 ## Groups 20–22: IAP, Cloud Armor, VPC Service Controls
 
 Identical to `App_GKE` — see [App_GKE](./App_GKE.md#group-20--identity-aware-proxy). IAP and Cloud Armor apply to the Gateway (the web entry point). They do **not** sit in front of the jvb UDP load balancer, which must accept media from every participant's network.
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -449,7 +468,6 @@ The database outputs are empty. There is no output for the jvb address — read 
 | `enable_nfs` / `create_cloud_storage` | `true` / `true` | **Low** | Provisioned but unused by Jitsi — a small, avoidable cost. |
 | `max_instance_count` | `3` | **Low** | Scales only the web tier; it does not add videobridge capacity. |
 | `enable_pod_disruption_budget` | `true` | **Low** | With one web replica, node drains wait for a replacement pod. |
-| First apply of a fresh deployment (OpenTofu run directly) | — | **Medium** | The `Jitsi_Common` README records a plan failure (`local.additional_services will be known only after apply`) while the jvb address is not yet in state; it was resolved by `tofu apply -target=google_compute_address.jvb`, then `tofu apply`. |
 
 <!-- related-guides -->
 

@@ -72,12 +72,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -184,7 +184,8 @@ the `hstore` extension owned by the app role.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=miniflux --database=miniflux --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -203,7 +204,7 @@ them, so it has no attachment storage and needs no shared filesystem.
 - **Console:** Filestore → Instances (if NFS is enabled); Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   ```
 
@@ -321,7 +322,7 @@ All other inputs follow standard App_CloudRun behaviour.
 |---|---|---|
 | `application_name` | `miniflux` | Base name for resources. Do not change after first deploy. |
 | `display_name` | `Miniflux` | Human-readable name shown in the Console. |
-| `application_version` | `latest` | Miniflux image tag (`FROM miniflux/miniflux:<tag>`). Pin to a release (e.g. `2.2.15`) in production. |
+| `application_version` | `latest` | Miniflux release to run, as an exact tag of its image. `latest` means the tested release `2.3.7`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
 
 All other inputs follow standard App_CloudRun behaviour.
 
@@ -395,8 +396,8 @@ All other inputs follow standard App_CloudRun behaviour.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — Miniflux requires PostgreSQL. |
-| `db_name` | `miniflux` | PostgreSQL database name. Immutable after first deploy. |
-| `db_user` | `miniflux` | Application database user. Password auto-generated in Secret Manager. |
+| `db_name` | `miniflux` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `miniflux` | Application database user. Password auto-generated in Secret Manager. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 
@@ -465,6 +466,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin). |
 
 ---
 
@@ -478,7 +480,7 @@ running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | Miniflux only supports PostgreSQL; any other engine breaks startup. |
-| `db_name` / `db_user` | Set once (`miniflux`) | Critical | Immutable after first deploy; renaming recreates the DB/user and destroys all feeds and entries. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid backup source fails the import job. |
 | `ADMIN_PASSWORD` (auto-generated) | Retrieve from Secret Manager | High | It is the only owner credential seeded on first boot; without it you cannot log in until you reset it in the DB. |
 | `cpu_always_allocated` + `min_instance_count` | `true` + `1` | High | Setting `false`/`0` without externalized polling stops feed refreshes while the service is idle. |

@@ -86,12 +86,12 @@ need — far better than running ActualBudget continuously.
   restoring is admitted like creating a new project, so your purchased credit balance must
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: backups do not survive.** Anything ActualBudget writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+- **One real gap: backups do not survive.** Anything ActualBudget writes to a backup bucket inside
+  the project should not be counted on once you delete the project, even though the project itself
+  is recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -136,8 +136,8 @@ services:
 | Database | None | Budgets are SQLite files under `/data` — `database_type = "NONE"` is fixed by `ActualBudget_Common`; no Cloud SQL instance is created |
 | Persistent storage | Kubernetes PVC (per-pod block volume) | `stateful_pvc_enabled = true` by default — a 20Gi `standard-rwo` PVC mounted at `/data` (SQLite needs block storage, not GCS FUSE) |
 | Object storage | Cloud Storage | A `storage` bucket is always declared by `ActualBudget_Common`; it only mounts at `/data` (via GCS FUSE) when the block PVC is disabled |
-| Secrets | Secret Manager | Optional — a 32-character API token (`enable_api_key`, default `false`) injected as `ACTUAL_TOKEN` via a native Kubernetes Secret |
-| Ingress | Kubernetes Service / Gateway API | Defaults to `service_type = ClusterIP` with `enable_custom_domain = true` but no domains configured — internal-only until you add a LoadBalancer or a domain |
+| Secrets | Secret Manager | The generated server password, and an optional 32-character API token (`enable_api_key`, default `false`) injected as `ACTUAL_TOKEN` via a native Kubernetes Secret |
+| Ingress | Kubernetes Service / Gateway API | Public by default through a Gateway with HTTPS on `<reserved-ip>.nip.io`; own domain optional |
 
 **Sensible defaults worth knowing up front:**
 
@@ -158,38 +158,21 @@ services:
 - **`container_port` is fixed at `5006`** by `ActualBudget_Common` regardless of the
   `container_port` variable's own value — that variable is inert (its description/validation
   text references a stale `6333`, a harmless copy-paste artifact from another module).
-- **No admin/secret generation.** The server password is set interactively on the first-run
-  onboarding screen — there is no pre-seeded credential to retrieve unless `enable_api_key =
-  true` generates an `ACTUAL_TOKEN`.
+- **The server password exists before the site is reachable.** A new site starts with a
+  generated password in Secret Manager (output `admin_password_secret`), so no visitor can
+  claim it. A site that already has a password keeps it; for it, that secret is not used.
 - **Health probes target `/`** — HTTP `GET /` returns 200 as soon as the Node server is
   listening, no authentication required.
-- **Out-of-the-box exposure is internal-only.** `service_type` defaults to `ClusterIP` (not
-  `LoadBalancer`, unlike most GKE app modules) and `enable_custom_domain` defaults to `true`
-  but `application_domains` defaults to `[]` — so a fresh deploy has no reachable external
-  endpoint until you set `service_type = LoadBalancer` or supply `application_domains` (plus
-  DNS).
-
----
-
-## 2. Google Cloud Services & How to Explore Them
-
-All commands assume you have run
-`gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other identifiers
-are reported in the deployment [Outputs](#5-outputs).
-
-### A. GKE Autopilot — the ActualBudget StatefulSet
-
-ActualBudget runs as a single-replica StatefulSet, which gives its pod a stable identity
-(`<statefulset-name>-0`) and rebinds the same PVC across restarts and updates.
-
+- **Public by default.** `enable_custom_domain = true` creates a public Gateway with HTTPS. Without
+  `application_domains` it uses the address `<reserved-ip>.nip.io`. To keep the site internal, set
+  `enable_custom_domain = false` and `service_type = "ClusterIP"`; `ClusterIP` alone is not enough.
 - **Console:** Kubernetes Engine → Workloads → select the ActualBudget workload for pods,
   revisions, and events.
 - **CLI:**
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -225,17 +208,21 @@ exists but is not mounted.
 
 See [App_GKE](App_GKE.md) for GCS Fuse mount behaviour and CMEK options.
 
-### D. Secret Manager — optional API token
+### D. Secret Manager — server password and optional API token
 
-By default no secrets are created. When `enable_api_key = true`, a 32-character random
-token is generated, stored in Secret Manager as `secret-<prefix>-<app>-api-key`, and
-injected into the pod as the `ACTUAL_TOKEN` environment variable via a native Kubernetes
-Secret — useful for automations that must call the server before the UI is configured.
+The generated server password is stored as `secret-<prefix>-<app>-admin-password`; the output
+`admin_password_secret` names the secret. It is read only while the server has no password: a
+password changed later in Actual is not written back, and changing the secret does not change
+Actual.
+
+When `enable_api_key = true`, a 32-character random token is also generated, stored in Secret
+Manager as `secret-<prefix>-<app>-api-key`, and injected into the pod as the `ACTUAL_TOKEN`
+environment variable via a native Kubernetes Secret — intended for automations.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~api-key"
+  gcloud secrets list --project "$PROJECT" --filter="name~actualbudget"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
@@ -243,12 +230,9 @@ See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
 ### E. Networking & ingress
 
-The workload defaults to `service_type = ClusterIP` — no external IP is created out of the
-box. `enable_custom_domain = true` provisions a Kubernetes Gateway API resource, but with
-`application_domains = []` by default there are no hostnames to route. Set
-`service_type = LoadBalancer` for a direct external IP, or populate `application_domains`
-(with DNS pointed at the resulting IP) for a custom-domain Gateway with a managed
-certificate.
+By default a public Gateway with HTTPS on `<reserved-ip>.nip.io` leads to the site
+(`enable_custom_domain = true`); the Service behind it is `ClusterIP`. Set `application_domains`
+for your own domain. To keep the site internal, set `enable_custom_domain = false` and `service_type = "ClusterIP"`.
 
 - **Console:** Kubernetes Engine → Services & Ingress; Network services → Load balancing.
 - **CLI:**
@@ -263,7 +247,7 @@ See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
 
 Pod stdout/stderr flow to Cloud Logging; GKE metrics flow to Cloud Monitoring. An optional
 uptime check (`uptime_check_config`, disabled by default) requires a publicly reachable
-endpoint, which the `ClusterIP` default does not provide.
+endpoint, which the default Gateway provides.
 
 - **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
 - **CLI:**
@@ -279,10 +263,12 @@ endpoint, which the `ClusterIP` default does not provide.
 - **No initialization job.** There is no database to bootstrap; the server creates its
   SQLite files under `/data` on first boot. Custom `initialization_jobs` are accepted for
   data loading or migration tasks but none is provided by default.
-- **First-run setup.** On first access the web UI shows an onboarding screen where you set
-  the **server password** — there are no pre-seeded credentials to retrieve. Do this
-  immediately after making the service reachable; until a password is set, anyone who can
-  reach the URL can claim the server.
+- **First sign-in.** There is no onboarding screen to complete. Actual asks only for the
+  **server password**, no user name: read it from the secret named by the output
+  `admin_password_secret`, sign in, and change it in Actual.
+- **No clear answer, no start.** If the container cannot tell whether the server has a
+  password, it stops and is started again instead of opening the site; the log lines start
+  with `[admin-first]`.
 - **Data layout.** `ACTUAL_SERVER_FILES = /data/server-files` (server metadata and the
   account database) and `ACTUAL_USER_FILES = /data/user-files` (per-budget sync data), both
   on the persistent `/data` mount (PVC by default).
@@ -302,16 +288,16 @@ endpoint, which the `ClusterIP` default does not provide.
   target unauthenticated HTTP `GET /`.
 - **Version updates.** Change `application_version` and re-apply — Cloud Build produces a
   new image and the StatefulSet rolls the new revision. `latest` builds the pinned
-  `25.7.1` via the app-specific `ACTUALBUDGET_VERSION` build ARG (not the generic
+  `26.12.0` via the app-specific `ACTUALBUDGET_VERSION` build ARG (not the generic
   `APP_VERSION` the foundation injects).
 - **Health path.** Startup probe: HTTP `GET /`, 15s initial delay, 10s timeout, 10s period,
-  10 failures allowed. Liveness probe: HTTP `GET /`, 30s initial delay, 5s timeout, 30s
+  55 failures allowed. Liveness probe: HTTP `GET /`, 30s initial delay, 5s timeout, 30s
   period, 3 failures allowed. Both return 200 unauthenticated as soon as the HTTP server is
   listening.
 - **Verification:**
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
-  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<service-name> -o jsonpath='{.items[0].metadata.name}')
+  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<application-name> -o jsonpath='{.items[0].metadata.name}')
   kubectl port-forward -n "$NAMESPACE" "$POD" 5006:5006 &
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5006/   # expect 200
   ```
@@ -329,7 +315,7 @@ specific to or notable for ActualBudget are listed; every other input is inherit
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `actualbudget` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `latest` | Image version tag; `latest` builds the pinned `25.7.1`. |
+| `application_version` | `latest` | Image version tag; `latest` builds the pinned `26.12.0`. |
 | `enable_api_key` | `false` | Generate a 32-char API token in Secret Manager and inject it as `ACTUAL_TOKEN`. Recommended for any deployment reachable outside the pod/namespace. |
 
 ### Group 4 — Runtime & Scaling
@@ -348,7 +334,7 @@ specific to or notable for ActualBudget are listed; every other input is inherit
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Externally reachable by default, in line with every other browser-facing GKE app module. Set `ClusterIP` to keep it internal-only. |
+| `service_type` | `LoadBalancer` | Externally reachable by default, in line with every other browser-facing GKE app module. To keep it internal, set `ClusterIP` and `enable_custom_domain = false`. |
 | `workload_type` | `null` → `StatefulSet` | Auto-resolves because `stateful_pvc_enabled = true` by default. |
 | `session_affinity` | `None` | No sticky routing configured (single replica makes this largely moot). |
 
@@ -359,7 +345,7 @@ specific to or notable for ActualBudget are listed; every other input is inherit
 | `stateful_pvc_enabled` | `true` | Enabled by default — `actual-server`'s SQLite budget DB and user files need block storage, not GCS FUSE. |
 | `stateful_pvc_size` | `20Gi` | Per-pod PVC size; size for the budget databases and files plus overhead. |
 | `stateful_pvc_mount_path` | `/data` | Where `actual-server` persists its SQLite DB, server files, and user files. |
-| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; draws the `SSD_TOTAL_GB` quota — override to `standard` (HDD) if that quota is tight. |
+| `stateful_pvc_storage_class` | `standard-rwo` | SSD-backed Balanced PD; draws the `SSD_TOTAL_GB` quota — override to `rad-hdd-rwo` (HDD) if that quota is tight. |
 | `stateful_fs_group` | `3000` | Matches the ActualBudget Helm chart's `fsGroup` convention so the container (UID 1000/GID 2000) can write to the PVC. |
 
 ### Group 9 — Reliability Policies
@@ -373,7 +359,7 @@ specific to or notable for ActualBudget are listed; every other input is inherit
 
 | Variable | Default | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/`, 15s initial delay, 10 failures | The **effective** startup probe (see §3 "Probe precedence"). |
+| `startup_probe` | HTTP `/`, 15s initial delay, 55 failures | The **effective** startup probe (see §3 "Probe precedence"). |
 | `liveness_probe` | HTTP `/`, 30s initial delay, 3 failures | The **effective** liveness probe. |
 | `startup_probe_config` / `health_check_config` | HTTP `/` | Declared for foundation-variable mirroring but **inert** for ActualBudget — use `startup_probe` / `liveness_probe` above instead. |
 | `uptime_check_config` | disabled | Enable only once the endpoint is publicly reachable (`LoadBalancer` or a custom domain). |
@@ -405,7 +391,7 @@ specific to or notable for ActualBudget are listed; every other input is inherit
 |---|---|---|
 | `enable_custom_domain` | `true` | On by default, but with `application_domains = []` the Gateway has no hostnames to route until you supply one. |
 | `application_domains` | `[]` | Populate to expose ActualBudget via a custom domain + managed certificate. |
-| `reserve_static_ip` | `true` | Reserves a static IP even though `service_type` defaults to `ClusterIP` (no LoadBalancer IP is allocated by default). |
+| `reserve_static_ip` | `true` | Reserves a static external IP. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
@@ -425,6 +411,7 @@ explore the running resources.
 | `service_external_ip` | External LoadBalancer IP (when `service_type = LoadBalancer` and a static IP is reserved). |
 | `service_url` | URL to reach ActualBudget. |
 | `actualbudget_api_key_secret_id` | Secret Manager secret ID for the API key. Empty when `enable_api_key = false`. |
+| `admin_password_secret` | Secret Manager secret with the generated server password. |
 | `statefulset_name` | Name of the StatefulSet. |
 | `storage_buckets` | Created Cloud Storage buckets (includes the `storage` bucket). |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
@@ -452,12 +439,12 @@ explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `max_instance_count` | `1` | Critical | Multiple pods writing the same SQLite files on one shared volume risks corruption/write conflicts. |
-| First-run server password | set immediately | Critical | Until a password is set, anyone who can reach the service can claim the server and its budget data. |
-| `/data` PVC contents | never delete manually | Critical | The block PVC is the only copy of the budget databases; deleting it erases all budgets. |
+| Generated server password | sign in and change it | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Actual. |
+| `/data` PVC contents | never delete manually | Critical | The block PVC holds the live budget databases; deleting it erases all budgets, and only what the last scheduled backup archived can be restored (into a new site). |
 | `stateful_pvc_enabled` | `true` | Critical | Disabling it falls back to GCS FUSE at `/data`, which does not tolerate SQLite under heavy concurrent write. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling. |
-| `service_type` / `application_domains` | set one to expose externally | High | With the defaults (`ClusterIP` + no domains), the service is reachable only from inside the cluster. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Draws the tight `SSD_TOTAL_GB` quota; override to `standard` (HDD) on a quota-constrained project — SQLite does not need SSD IOPS. |
+| `enable_custom_domain` | `false`, with `service_type = "ClusterIP"`, for an internal site | High | With the defaults the site is public. The server password protects it. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Medium | Draws the tight `SSD_TOTAL_GB` quota; override to `rad-hdd-rwo` (HDD) on a quota-constrained project — SQLite does not need SSD IOPS. |
 | `enable_redis` | any value — **inert** | Low | Attempting to enable Redis via this variable has no effect on GKE; `main.tf` always forces it off. |
 | `container_port` | `5006` (fixed) | Low | The variable is inert; its own description/validation text references a stale, unrelated port number. |
 | `startup_probe_config` / `health_check_config` | any value — **inert** | Low | Use `startup_probe` / `liveness_probe` instead to change probe timing; these two are ignored for ActualBudget. |

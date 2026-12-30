@@ -75,12 +75,12 @@ admitted like creating a new project, so your purchased credit balance must stil
 tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
 services are fully working again within 36 hours of a restore.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket has
-Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete
-the project -- even though the project itself is recoverable for 30 days. If you have customised
-the app and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the
-project) before deleting. For a default install with nothing irreplaceable in it, this does not
-matter.
+**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project -- even though the project itself is recoverable for 30 days. If
+you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -120,7 +120,7 @@ The deployment wires together a focused set of Google Cloud services:
 | Database | Cloud SQL for PostgreSQL 15 | Required — n8n requires PostgreSQL; the engine is fixed |
 | Object storage | Cloud Storage (GCS Fuse) | Shared AI data bucket mounted at `/mnt/gcs`; workflow data at `/home/node/.n8n` |
 | Shared files | Filestore (NFS) | Shared NFS volume for cross-replica persistence; doubles as default Redis host |
-| Cache & queue | Redis | Enabled by default; used for n8n queue mode across multiple replicas |
+| Cache & queue | Redis | Address passed to n8n; used only if you set up queue mode yourself |
 | Vector database | Qdrant (in-cluster) | Deployed as a companion Kubernetes Deployment; internal-only ClusterIP service |
 | LLM inference | Ollama (in-cluster) | Deployed as a companion Kubernetes Deployment; internal-only ClusterIP service |
 | Secrets | Secret Manager | Auto-generated `N8N_ENCRYPTION_KEY` and `N8N_SMTP_PASS`; synced to Kubernetes Secrets |
@@ -137,19 +137,35 @@ The deployment wires together a focused set of Google Cloud services:
   n8n, each with a ClusterIP service. They are not exposed outside the cluster.
 - **GCS Fuse persistence** keeps Qdrant's vector index (`/mnt/gcs/qdrant`) and Ollama's
   model weights (`/mnt/gcs/ollama/models`) durable across pod restarts.
-- **Redis is enabled by default.** With more than one replica, a shared queue backend is
-  required to prevent split-brain workflow execution.
+- **One copy of n8n runs.** Without queue mode, several copies can run the same trigger more
+  than once, so the module runs one unless `environment_variables` sets
+  `EXECUTIONS_MODE = "queue"`. Redis is used only in that mode, which the module does not set up.
+- **The first owner is created for you** from `admin_email` and a generated password, before the
+  site is public. The password is in the secret named by the `admin_password_secret` output.
+- **`/metrics` is off**, because it has no sign-in. `N8N_METRICS = "true"` in
+  `environment_variables` turns it on; do that only if the site is not public.
 - **`min_instance_count` defaults to `0`.** GKE HPA does not support true scale-to-zero the
   same way Cloud Run does; set to `1` for reliable webhook availability.
 
 ---
 
+
+**Its own Redis databases.** On the tenant's shared Redis this site uses its own block of ten
+databases; the platform gives the first as `RAD_REDIS_DATABASE`. Until 2026-12-26 it used
+database 0, which every other site of this app in the tenant used too, so one site could
+read the other's cache and take its queued jobs. At the first update after that date the site
+moves to its own databases, and what was in the old one is left behind, once: users may have to
+sign in again, and a job that was waiting at that moment does not run. With `redis_host` set
+(a Redis of your own) nothing changes.
+
 ## 2. Google Cloud Services & How to Explore Them
 
 All commands assume you have run
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other identifiers
-are reported in the deployment [Outputs](#5-outputs).
+and that `PROJECT`, `REGION`, `NAMESPACE`, and `SERVICE` are set. `SERVICE` is the output `service_name`:
+the n8n Deployment has this name, the others are `$SERVICE-qdrant` and `$SERVICE-ollama`. If you changed `application_name`, use your
+name instead of `n8nai` after `-c` and in `app=`. The namespace
+and other identifiers are reported in the deployment [Outputs](#5-outputs).
 
 ### A. GKE Autopilot — the n8n AI workload
 
@@ -163,9 +179,9 @@ Qdrant and Ollama are fixed at one replica each.
 - **CLI:**
   ```bash
   kubectl get deployments,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/n8nai --tail=100
-  kubectl logs -n "$NAMESPACE" deploy/qdrant --tail=50
-  kubectl logs -n "$NAMESPACE" deploy/ollama --tail=50
+  kubectl logs -n "$NAMESPACE" deploy/"$SERVICE" -c n8nai --tail=100
+  kubectl logs -n "$NAMESPACE" deploy/"$SERVICE-qdrant" --tail=50
+  kubectl logs -n "$NAMESPACE" deploy/"$SERVICE-ollama" --tail=50
   kubectl describe hpa -n "$NAMESPACE"
   ```
 
@@ -183,7 +199,8 @@ application database and user.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=n8n_db --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the password
@@ -207,22 +224,26 @@ multi-replica data and doubles as the default Redis endpoint.
   ```bash
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<ai-data-bucket>/          # bucket name is in the Outputs
-  gcloud filestore instances list --project "$PROJECT"
-  kubectl exec -n "$NAMESPACE" deploy/n8nai -- df -h | grep -E "gcs|nfs"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
+  kubectl exec -n "$NAMESPACE" deploy/"$SERVICE" -c n8nai -- df -h | grep -E "gcs|nfs"
   ```
 
 See [App_GKE](App_GKE.md) for NFS provisioning, GCS Fuse, and CMEK options.
 
-### D. Redis queue backend
+### D. Redis
 
-Redis backs n8n's queue mode, enabling reliable multi-replica workflow execution. When no
-`redis_host` is configured and NFS is enabled, the NFS server IP is used as the Redis
-endpoint. For production with high availability, point to a Cloud Memorystore instance.
+The module passes a Redis address to n8n, but n8n uses Redis only in **queue mode**. This
+module does not set queue mode up: it sets no `EXECUTIONS_MODE` and starts no workers, so n8n
+runs in its default mode and does not use Redis. To build queue mode yourself, set
+`EXECUTIONS_MODE = "queue"` in `environment_variables` and run the n8n workers; that has not
+been tested with this module. When no Redis host is set and NFS is enabled, the address is the
+NFS server's IP.
 
 - **Console:** Memorystore → Redis (if using a managed instance).
 - **CLI:**
   ```bash
   kubectl describe pod -n "$NAMESPACE" -l app=n8nai | grep -E "REDIS"
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -233,15 +254,15 @@ embeddings, and AI memory within n8n workflows. It is deployed as an internal-on
 Kubernetes Deployment and is reachable from n8n via the `QDRANT_URL` environment variable,
 which points to its ClusterIP service.
 
-- **Console:** Kubernetes Engine → Workloads → select the `qdrant` Deployment.
+- **Console:** Kubernetes Engine → Workloads → select the Deployment that ends in `-qdrant`.
 - **CLI:**
   ```bash
-  kubectl get deployment qdrant -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/qdrant --tail=50
+  kubectl get deployment "$SERVICE-qdrant" -n "$NAMESPACE"
+  kubectl logs -n "$NAMESPACE" deploy/"$SERVICE-qdrant" --tail=50
   # Confirm QDRANT_URL is injected into n8n
   kubectl describe pod -n "$NAMESPACE" -l app=n8nai | grep QDRANT_URL
   # Check Qdrant's health endpoint from inside the cluster
-  kubectl exec -n "$NAMESPACE" deploy/n8nai -- curl -s http://qdrant:6333/healthz
+  kubectl exec -n "$NAMESPACE" deploy/"$SERVICE" -c n8nai -- curl -s "http://$SERVICE-qdrant:6333/healthz"
   ```
 
 ### F. Ollama — local LLM server
@@ -250,16 +271,26 @@ Ollama runs open-source language models (Llama 3, Mistral, Gemma) directly on yo
 infrastructure, enabling privacy-first AI inference without external API dependencies. It is
 an internal-only Kubernetes Deployment; `OLLAMA_HOST` is injected into n8n to reach it.
 
-- **Console:** Kubernetes Engine → Workloads → select the `ollama` Deployment.
+- **Console:** Kubernetes Engine → Workloads → select the Deployment that ends in `-ollama`.
 - **CLI:**
   ```bash
-  kubectl get deployment ollama -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/ollama --tail=50
+  kubectl get deployment "$SERVICE-ollama" -n "$NAMESPACE"
+  kubectl logs -n "$NAMESPACE" deploy/"$SERVICE-ollama" --tail=50
   # Confirm OLLAMA_HOST is injected into n8n
   kubectl describe pod -n "$NAMESPACE" -l app=n8nai | grep OLLAMA_HOST
   # List models loaded in Ollama (from inside the cluster)
-  kubectl exec -n "$NAMESPACE" deploy/n8nai -- curl -s http://ollama:11434/api/tags
+  kubectl exec -n "$NAMESPACE" deploy/"$SERVICE" -c n8nai -- curl -s "http://$SERVICE-ollama:11434/api/tags"
   ```
+
+A new site has no language model. Load the one you want (names: https://ollama.com/library); it must fit into
+`memory_limit`, which counts for n8n and for Ollama, each: a higher value is paid for twice. It is kept in the bucket, so it is still there after the pod is replaced; the first answer after that
+takes longer while the model is read again.
+
+```bash
+kubectl exec -n "$NAMESPACE" deploy/"$SERVICE-ollama" -c ollama -- ollama pull smollm:135m   # a very small one, to try it
+```
+
+In n8n, use `OLLAMA_HOST` as the base URL of the Ollama credential.
 
 ### G. Secret Manager
 
@@ -323,8 +354,9 @@ Monitoring. Optional uptime checks and alert policies are available.
 - **Webhook and editor URLs.** `WEBHOOK_URL` and `N8N_EDITOR_BASE_URL` are set to the
   predicted service URL before the Deployment is created so webhooks work without a
   post-deploy re-apply.
-- **Queue mode.** When Redis is enabled, n8n operates in queue mode for reliable workflow
-  execution across multiple replicas. Without Redis, only a single replica should run.
+- **Version updates.** Changing `application_version` builds an image with that n8n release, and
+  n8n upgrades its database at the first start. Back up the database first: n8n does not support
+  going back to an older release.
 - **SMTP password.** `N8N_SMTP_PASS` is auto-generated as a placeholder. Replace the secret
   value in Secret Manager with real SMTP credentials before enabling email sending.
 - **Inspect scheduled jobs and CronJobs:**
@@ -363,7 +395,7 @@ specific to or notable for n8n AI are listed; every other input is inherited fro
 | `application_name` | `n8nai` | Base name for resources. **Do not change after first deploy.** |
 | `application_display_name` | `N8N AI Starter Kit` | Friendly name shown in the Console. |
 | `description` | _(set)_ | Workload description annotation. |
-| `application_version` | `2.4.7` | n8n image version tag; increment to roll out a new version. |
+| `application_version` | `2.49.9` | The n8n release to install: an exact version, 2.4.7 or newer. `latest` installs 2.49.9. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -373,7 +405,7 @@ specific to or notable for n8n AI are listed; every other input is inherited fro
 | `cpu_limit` | `2000m` | CPU per n8n pod; also inherited by Ollama. 2 vCPU recommended. |
 | `memory_limit` | `4Gi` | Memory per n8n pod; also inherited by Ollama. 4 GiB minimum for AI workloads. |
 | `min_instance_count` | `0` | Minimum n8n replicas. Set to `1` for continuous webhook availability. |
-| `max_instance_count` | `3` | Maximum replicas. Increase only with Redis enabled. |
+| `max_instance_count` | `1` | Used only with `EXECUTIONS_MODE = "queue"`; otherwise one copy runs. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for socket connections. |
 | `enable_vertical_pod_autoscaling` | `false` | Let Autopilot tune resource requests automatically. |
 | `timeout_seconds` | `300` | Max request duration; increase for long AI inference workflows. |
@@ -386,6 +418,12 @@ specific to or notable for n8n AI are listed; every other input is inherited fro
 | `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for external AI provider API keys. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification frequency (30 days). Configures a Pub/Sub notification when rotation is due. |
 
+**Mail.** Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SSL` and `EMAIL_FROM` in `environment_variables`; the start
+script hands them to n8n under n8n's own names (`N8N_SMTP_*`). `SMTP_SSL` is `true` for port 465 and `false` for port 587,
+where n8n switches to encryption by itself. `EMAIL_FROM` is needed when the user name is no mail address (SendGrid: `apikey`). Google Cloud blocks port 25 to outside servers. The password is `SMTP_PASSWORD`
+(as a reference in `secret_environment_variables`) or a new version of the secret behind `N8N_SMTP_PASS`. Whoever sets
+`N8N_SMTP_HOST` uses n8n's own names for all of them, and the names above are then ignored.
+
 ### Group 6 — GKE Backend & Cluster
 
 | Variable | Default | Description |
@@ -393,7 +431,7 @@ specific to or notable for n8n AI are listed; every other input is inherited fro
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `session_affinity` | `None` | n8n AI is stateless across instances with Redis. Change to `ClientIP` only if needed. |
 | `workload_type` | `null` | Auto-resolves to StatefulSet when per-pod storage is enabled. |
-| `network_tags` | `['nfsserver']` | Required for NFS connectivity firewall rules. |
+| `network_tags` | `['nfsserver']` | Required for NFS connectivity firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `gke_cluster_name` | `""` | Leave empty for auto-discovery. |
 | `namespace_name` | `""` | Leave empty to auto-generate. |
 | `prereq_subnet_cidr_override` | `""` | Override for the inline VPC primary subnet CIDR. Empty derives a unique /24 per deployment from the random deployment ID; set to the previously-applied value on existing deployments to avoid resource replacement. |
@@ -437,7 +475,7 @@ specific to or notable for n8n AI are listed; every other input is inherited fro
 
 | Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job. |
+| `initialization_jobs` | `[]` | Your own setup jobs. They run in addition to `db-init` and `n8n-prepare`; a job with one of those names replaces it. |
 | `cron_jobs` | `[]` | Scheduled CronJobs for periodic tasks (exports, maintenance). |
 | `additional_services` | `[]` | Extra sidecar or helper Deployments alongside n8n. |
 
@@ -464,11 +502,11 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `gcs_volumes` | `[]` | Additional GCS Fuse mounts. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
-### Group 15 — Redis Queue Backend
+### Group 15 — Redis
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `true` | Use Redis for n8n queue mode. **Required when `max_instance_count > 1`.** |
+| `enable_redis` | `true` | Pass a Redis address to n8n. Used only in queue mode, which the module does not set up. |
 | `redis_host` | `""` | Leave empty to use the NFS server IP; set explicitly for a Memorystore instance. |
 | `redis_port` | `6379` | Redis port. |
 | `redis_auth` | `""` | Optional Redis auth password (sensitive). |
@@ -477,8 +515,8 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 
 | Variable | Default | Description |
 |---|---|---|
-| `db_name` | `n8n_db` | PostgreSQL database name. **Immutable after first deploy.** |
-| `db_user` | `n8n_user` | Application user. **Immutable after first deploy.** |
+| `db_name` | `n8n_db` | PostgreSQL database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `n8n_user` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
 | `enable_mysql_plugins` | `false` | Enable automatic installation of MySQL plugins. Only applicable to MySQL databases; `N8N_AI_Common` fixes `database_type` to PostgreSQL 15, so this is inert for n8n's own database. |
@@ -490,7 +528,24 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `N8N_ENCRYPTION_KEY`: the credentials saved in n8n (the accounts and API keys its workflows use). It is not in a backup made since this version; older ones hold it, see below. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { N8N_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
+
+**Older backups hold the key.** n8n writes its key in plain text into its own folder on the shared disk, and backups made
+before this version copied that folder. The key is in such an archive as `nfs_files/n8n/.n8n/config`, beside the
+database: whoever can read the archive can open every credential saved in n8n. Backups made since leave this one file
+out, and the log of the backup job says so; n8n makes the file again at its next start. For the older ones:
+
+- See which archives hold it: `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep n8n/.n8n/config`
+- Limit who can read the backups bucket, and any place you copied an archive to.
+- Make a new backup first. Then delete the older archives you no longer need:
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. A deleted archive can still be brought back for a while,
+  because the bucket keeps deleted files. The backup job also removes archives older than `backup_retention_days`,
+  but it always keeps the newest three.
+- If somebody who should not have read an archive may have done so, change the passwords and tokens of the accounts
+  saved in n8n. Do not change `N8N_ENCRYPTION_KEY` itself: what is saved under it could no longer be read.
 
 ### Group 18 — Custom SQL Scripts
 
@@ -513,6 +568,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of n8n. **Note:** enabling IAP blocks public webhook endpoints. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Cloud Armor & CDN
 
@@ -537,9 +595,9 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `enable_ai_components` | `true` | Master toggle. Set `false` to deploy n8n without Qdrant or Ollama. |
 | `enable_qdrant` | `true` | Deploy Qdrant as an internal-only Kubernetes Deployment. |
-| `qdrant_version` | `latest` | Qdrant Docker image tag. Pin to a specific version for production stability. |
+| `qdrant_version` | `v1.21.0` | Qdrant Docker image tag. Pin to a specific version for production stability. |
 | `enable_ollama` | `true` | Deploy Ollama as an internal-only Kubernetes Deployment. |
-| `ollama_version` | `latest` | Ollama Docker image tag. Pin to a specific version for production stability. |
+| `ollama_version` | `0.40.25` | Ollama Docker image tag. Pin to a specific version for production stability. |
 | `ollama_model` | `llama3.2` | Default model declaration. Note: this variable is not currently forwarded to the Ollama service — models must be pulled separately at the Ollama API level. |
 
 ---
@@ -551,6 +609,7 @@ explore the running resources.
 
 | Output | Description |
 |---|---|
+| `admin_password_secret` | Secret with the generated password of the first owner. |
 | `service_name` | Kubernetes Service name for the n8n workload. |
 | `namespace` | Namespace all workloads (n8n, Qdrant, Ollama) run in. |
 | `service_cluster_ip` | In-cluster ClusterIP for the n8n Service. |
@@ -587,15 +646,14 @@ explore the running resources.
 |---|---|---|---|
 | `N8N_ENCRYPTION_KEY` (auto-generated) | Back up immediately | Critical | Changing after first run permanently destroys all saved n8n credentials. |
 | `application_name` | `n8nai` — set once | Critical | Immutable after first deploy; renaming recreates all GCP and Kubernetes resources with data loss. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming points n8n at a new empty database, losing all workflows. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes and block all pod scheduling. |
 | `enable_qdrant` | `true` | High | Active RAG workflows fail at runtime with connection errors if Qdrant is removed. |
 | `enable_ollama` | `true` | High | Workflows using the local LLM node fail; only disable when using external AI providers exclusively. |
-| `enable_redis` | `true` | High | Without Redis, multiple replicas conflict on workflow state; split-brain execution corrupts runs. |
 | `redis_host` | `""` (NFS) or explicit | High | When Redis is on but both `redis_host` and NFS are unset, n8n fails to start. |
 | `memory_limit` | `4Gi` | High | AI workflows (embedding, vector search, LLM chaining) cause OOM kills below 4 GiB. |
-| `max_instance_count` | `1` unless Redis configured | High | Scaling above 1 without Redis causes split-brain; increasing with Redis is safe. |
+| `max_instance_count` | `1` | High | More copies without queue mode can run the same trigger more than once; the module prevents it. |
 | `min_instance_count` | `1` for webhooks | Medium | `0` may leave webhooks without a target pod; HPA state can be inconsistent on GKE. |
 | `enable_nfs` | `true` | High | Qdrant and Ollama use GCS Fuse on the AI data bucket; without it model files and vector indexes are lost on pod restart. |
 | `enable_iap` | only with valid OAuth creds | High | Enabling without `iap_oauth_client_id` / `iap_oauth_client_secret` blocks all access. IAP also blocks public webhooks. |

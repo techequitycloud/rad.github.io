@@ -40,10 +40,7 @@ Two secrets are generated automatically and stored in Secret Manager — they ar
 never set in plain text and both are boot-blocking (Ghostfolio has no sane default
 for either):
 
-- **`ACCESS_TOKEN_SALT`** — a 32-character random string. Used to hash the
-  anonymous "Security Token" credential that Ghostfolio mints for the account
-  owner on first "Get Started" (there is no seeded admin account or email/password
-  form). Rotating it after first boot invalidates every previously issued Security
+- **`ACCESS_TOKEN_SALT`** — a 32-character random string. Used to hash the "Security Token" that people sign in with. Rotating it after first boot invalidates every previously issued Security
   Token — affected users can no longer authenticate with their existing token.
 - **`JWT_SECRET_KEY`** — a 32-character random string. Used to sign all auth JWTs
   issued after Security-Token login. Rotating it immediately invalidates all
@@ -88,7 +85,8 @@ guard/verify job is needed here (contrast with Twenty's `twenty-verify` pattern)
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---

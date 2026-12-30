@@ -24,8 +24,8 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 | Area | Provided by Gokapi_Common | Where it surfaces |
 |---|---|---|
-| Cryptographic secrets | Generates **no secret by default**. Only when `enable_api_key = true` does it mint a 32-character random API token and store it in **Secret Manager** | Injected as `GOKAPI_API_KEY`, retrievable via Secret Manager (see below) |
-| Container image | Wraps the official `f0rc3/gokapi` image with a one-line custom-build Dockerfile (no custom entrypoint script); builds via Cloud Build/Kaniko | `container_image` output of the platform deployment |
+| Cryptographic secrets | Generates the password of the first administrator (`admin`) and, only when `enable_api_key = true`, a 32-character random API token; both are stored in **Secret Manager** | Injected as `RAD_ADMIN_PASSWORD` and `GOKAPI_API_KEY`, retrievable via Secret Manager (see below) |
+| Container image | Wraps the official `f0rc3/gokapi` image with a thin custom-build Dockerfile and an entrypoint that creates the first administrator; builds via Cloud Build/Kaniko | `container_image` output of the platform deployment |
 | Database engine | Fixes `database_type = "NONE"` — Gokapi has no external database at all | §Database in the platform guides |
 | Database bootstrap | None. No `db-init` job is injected; only user-supplied `initialization_jobs` are accepted | `initialization_jobs` output (empty unless user-supplied) |
 | Object storage | Declares the **Cloud Storage** `storage`-suffixed data bucket, and optionally mounts it as a GCS Fuse volume at `/data` | `storage_buckets` output |
@@ -36,35 +36,35 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 
 ## 2. Cryptographic secrets in Secret Manager
 
-Gokapi has **no mandatory generated secret**. There is no encryption key, JWT
-secret, or admin password created by this module — Gokapi's administrator
-account is instead claimed interactively through its own first-run setup
-wizard the first time anyone opens the service.
+There is no encryption key and no JWT secret. This layer creates:
 
-The only secret this layer can create is optional:
-
+- **`RAD_ADMIN_PASSWORD`** (always) — the generated password of the first
+  administrator, `admin`, stored as `secret-<wrapper_prefix>-gokapi-admin-password`.
+  The entrypoint reads it only while the site has no administrator (see
+  [Section 4](#4-container-image-and-entrypoint)).
 - **`GOKAPI_API_KEY`** (only when `var.enable_api_key = true`, default
   `false`) — a 32-character random alphanumeric token (`random_password`,
   `special = false`), stored in Secret Manager as
   `secret-<wrapper_prefix>-gokapi-api-key` and injected as the environment
   variable `GOKAPI_API_KEY`. This is an **operator convenience token only** —
   Gokapi's own real upload/download API keys are normally minted from the
-  admin UI after the first-run setup wizard completes. There is no rotation
+  admin UI. There is no rotation
   risk in the usual sense (nothing depends on it cryptographically), but
   rotating it changes the value any external caller may have been given as
   `GOKAPI_API_KEY`.
 
-Retrieve it after deployment (only present when `enable_api_key = true`):
+Retrieve them after deployment:
 
 ```bash
-# List the secret (name includes the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~api-key"
+# List the secrets (names include the resource prefix):
+gcloud secrets list --project "$PROJECT" --filter="name~gokapi"
 
-# Read the secret version:
-gcloud secrets versions access latest --secret=<api-key-secret-name> --project "$PROJECT"
+# Read a secret version:
+gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-Note this secret's ID is **not** exposed through this module's `secret_ids`
+The administrator secret's ID is the `admin_password_secret` output of both
+platform variants. Note the API token secret's ID is **not** exposed through this module's `secret_ids`
 output map key name in a generic way — it is surfaced as the `GOKAPI_API_KEY`
 entry of `secret_ids` (Cloud Run) or as the `gokapi_api_key_secret_id` output
 (GKE, injected as a native Kubernetes Secret rather than through SecretSync).
@@ -96,17 +96,19 @@ schema is satisfied, not because Gokapi uses them.
 
 ## 4. Container image and entrypoint
 
-The image is a **thin one-line wrapper**, not a custom-entrypoint build:
+The image is a **thin wrapper** with a small entrypoint:
 
 ```dockerfile
-ARG GOKAPI_VERSION=v1.9.6
+ARG GOKAPI_VERSION=v2.2.4
 FROM f0rc3/gokapi:${GOKAPI_VERSION}
+RUN rm -rf /app/data && ln -s /data/data /app/data
+# ... copies admin-first.sh and entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/cloud-entrypoint.sh"]
+CMD ["/app/run.sh"]
 ```
 
-There is no `entrypoint.sh` in this module — `scripts/` contains only the
-`Dockerfile` and a `cloudbuild.yaml` (plus a `.gitkeep`). The sole purpose of
-the wrapper is to let the Foundation build and mirror the upstream
-`f0rc3/gokapi` image into Artifact Registry under `container_build_config`
+The wrapper lets the Foundation build the upstream `f0rc3/gokapi` image into
+Artifact Registry under `container_build_config`
 (`dockerfile_path = "Dockerfile"`, `context_path = "."`), rather than pulling
 directly from Docker Hub at deploy time.
 
@@ -116,17 +118,20 @@ of the generic `APP_VERSION` the Foundation injects into every custom build
 does not reliably publish in a stable form). `Gokapi_Common` resolves it as:
 
 ```hcl
-GOKAPI_VERSION = var.application_version == "latest" ? "v1.9.6" : var.application_version
+GOKAPI_VERSION = var.application_version == "latest" ? "v2.2.4" : var.application_version
 ```
 
 So the platform's campaign-wide `application_version = "latest"` default
-still pins to a known-good, tested tag (`v1.9.6`) rather than breaking the
+still pins to a known-good, tested tag (`v2.2.4`) rather than breaking the
 build. The `cloudbuild.yaml` in `scripts/` mirrors this exact Dockerfile
 content inline as a Kaniko build step, self-healing against an empty/missing
 file before building.
 
-Because there is no entrypoint script, Gokapi's own container `ENTRYPOINT`
-(as baked into `f0rc3/gokapi`) runs unmodified — all runtime configuration is
+On a site without an administrator, the entrypoint (`entrypoint.sh`, with
+`admin-first.sh`) runs Gokapi's own setup privately, on a random port and in a temporary folder —
+local storage, no encryption, one administrator `admin` — and then starts Gokapi normally. A site
+that is already set up is left alone. If the check gives no clear answer, the
+container stops and is started again. All other runtime configuration is
 done purely through environment variables (see below) and the mounted volume.
 
 ---
@@ -148,9 +153,9 @@ Go binary:
   53842`. This value is set regardless of platform and is not derived from any
   variable.
 - **No other baseline settings.** There is no queue mode, no telemetry flag,
-  no execution-mode setting, and no sign-up toggle — Gokapi completes the rest
-  of its configuration through its own first-run setup wizard served at `/setup`,
-  not through environment variables.
+  no execution-mode setting, and no sign-up toggle — the entrypoint
+  completes the rest of the configuration (see
+  [Section 4](#4-container-image-and-entrypoint)).
 
 Platform-specific adjustments are minimal and live almost entirely outside
 this Common layer:
@@ -170,12 +175,11 @@ this Common layer:
 
 ## 6. Health probe behaviour
 
-The default probes both target `/` — Gokapi's public root (its UI, or before
-first-run setup the maintenance notice) — which is unauthenticated and returns 200 once the binary is listening,
+The default probes both target `/` — Gokapi's public root (its UI) — which is unauthenticated and returns 200 once the binary is listening,
 with no dependency on any external database (there being none):
 
 - **Startup probe** — HTTP GET `/`, `initial_delay_seconds = 15`,
-  `timeout_seconds = 5`, `period_seconds = 10`, `failure_threshold = 10`
+  `timeout_seconds = 5`, `period_seconds = 10`, `failure_threshold = 55`
   (roughly 100 seconds of retry budget after the initial delay).
 - **Liveness probe** — HTTP GET `/`, `initial_delay_seconds = 30`,
   `timeout_seconds = 5`, `period_seconds = 30`, `failure_threshold = 3`.

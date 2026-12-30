@@ -112,10 +112,10 @@ gcloud storage ls gs://<prefix>-storage/
 
 `OpenClaw_Common` establishes the baseline environment so the gateway comes up correctly:
 
-- **`OPENCLAW_STATE_DIR = /tmp/openclaw`** — npm plugin staging and the XDG config home are
-  redirected to local disk. GCS Fuse does not support hard links or high-concurrency renames,
-  which cause npm staging failures when those operations land on the `/data` volume. Persistent
-  agent workspace and agent state are still written to `/data` paths.
+- **`OPENCLAW_STATE_DIR = <state_dir>`** — conversations, approved browsers, provider sign-ins,
+  timed jobs and npm plugin staging. The platform modules pass a folder on the shared disk; the
+  default `/tmp/openclaw` is lost with the container. It is never on the `/data` volume, because
+  GCS Fuse has no hard links and fails under many renames at once. The agent workspace is on `/data`.
 - **`NODE_ENV = production`** — enables Node.js production mode. Do not override to
   `development` in a production deployment.
 - **`NODE_OPTIONS = --max-old-space-size=1536`** — prevents Node.js OOM on 2 GiB containers.

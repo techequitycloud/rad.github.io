@@ -22,7 +22,8 @@ guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App
 
 | Area | Provided by Cyclos_Common | Where it surfaces |
 |---|---|---|
-| Container image | Pins the official `cyclos/cyclos` image and the build config that wraps it | `container_image` output of the platform deployment |
+| Container image | Defines the Cloud Build of a thin image on top of the official `cyclos/cyclos` image | `container_image` output of the platform deployment |
+| Setup password | Generates a password and stores it in **Secret Manager**; the browser asks for it until Cyclos is set up | `setup_password_secret` output |
 | Database engine | Fixes **Cloud SQL for PostgreSQL 15** as the only supported engine | §Database in the platform guides |
 | PostgreSQL extensions | Declares the six required extensions installed by `db-init` | `initialization_jobs` output |
 | Database bootstrap | Defines the first-deploy `db-init` job that creates the user, database, and installs extensions | `initialization_jobs` output |
@@ -49,7 +50,8 @@ On the first deployment, a one-shot `db-init` job connects to Cloud SQL using th
 The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=cyclos --database=cyclos --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 # Inside psql — confirm extensions:
 # \dx
 ```
@@ -140,18 +142,23 @@ the JVM startup and first-deploy schema creation phase (2–5 minutes).
 
 ## 7. Container image and Dockerfile
 
-`Cyclos_Common` uses `container_image = "cyclos/cyclos"` with `image_source = "prebuilt"`.
-A `Dockerfile` is provided in the `scripts/` directory that wraps the official
-`cyclos/cyclos:<version>` image by copying `cyclos.properties` and `hazelcast.xml` into
-the container. This allows custom property files to be baked into the image without
-modifying the upstream image.
+Cloud Build makes the image from `scripts/Dockerfile`, on top of the official
+`cyclos/cyclos:<version>` image. It adds a Tomcat valve that asks for the user name `setup`
+and the setup password (`RAD_SETUP_PASSWORD`) until Cyclos has its first user. `GET /api`
+is always open for the health probes. The platform variable `container_image_source` selects
+the variant:
+
+- `official` (default) — the settings of the official image.
+- `custom` — also copies `cyclos.properties` and `hazelcast.xml` into the image.
+- `prebuilt` — deploys the official image unchanged, without the setup password.
 
 Relevant files in `scripts/`:
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Wraps `cyclos/cyclos:<version>`; copies `cyclos.properties` and `hazelcast.xml` |
+| `Dockerfile` | Wraps `cyclos/cyclos:<version>`; adds the setup password; copies `cyclos.properties` and `hazelcast.xml` with `custom` |
 | `db-init.sh` | Idempotent PostgreSQL setup script — creates user, database, and installs all six extensions |
+| `setup-gate/` | The Tomcat valve that asks for the setup password |
 | `cyclos.properties` | Primary Cyclos configuration — database pool, schema management, GCS file storage, clustering, logging |
 | `hazelcast.xml` | Optional Hazelcast cluster configuration for multi-pod Kubernetes deployments |
 

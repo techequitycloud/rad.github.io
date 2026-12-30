@@ -31,12 +31,12 @@ and the foundation guides ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md
 |---|---|---|
 | Cryptographic secret | Generates the Laravel `APP_KEY` (`base64:` + 32 random bytes) and stores it in **Secret Manager** | Injected automatically as the `APP_KEY` container env; retrieve via Secret Manager (see below) |
 | First-run admin password | Generates a 24-char alphanumeric `ADMIN_PASS` and stores it in **Secret Manager** | Injected as the `ADMIN_PASS` container env; seeds the first admin on first boot |
-| Container image | Builds a **thin custom image** `FROM tiredofit/freescout` (base tag `php8.3-1.17.159` when `application_version = latest`) with a cloud entrypoint; built via Cloud Build | `container_image` output of the platform deployment |
+| Container image | Builds a **thin custom image** `FROM nfrastack/freescout` (base tag `2.2.30-php8.5` when `application_version = latest`) with a cloud entrypoint; built via Cloud Build | `container_image` output of the platform deployment |
 | Database engine | Fixes **Cloud SQL for MySQL 8.0** (`MYSQL_8_0`) as the engine | §Database in the platform guides |
 | Database bootstrap | Defines the first-deploy job (`db-init`) that creates the database, user, and grants | `initialization_jobs` output |
 | Object storage | Declares a **Cloud Storage** uploads bucket (name suffix `freescout-uploads`, i.e. `gcs-freescout<tenant-prefix>-freescout-uploads`) | `storage_buckets` output |
-| Core settings | Sets the baseline FreeScout environment: MySQL driver, DB port, admin seed identity, `APP_URL`/`SITE_URL`, PHP limits | Application behaviour in the platform guides |
-| Health checks | Supplies the default TCP startup probe and HTTP `GET /` liveness probe | §Observability in the platform guides |
+| Core settings | Sets the baseline FreeScout environment: MySQL driver, DB port, admin seed identity, `APP_URL`, PHP limits | Application behaviour in the platform guides |
+| Health checks | Supplies the default startup probe (HTTP `GET /login` on Cloud Run, TCP on GKE) and HTTP `GET /` liveness probe | §Observability in the platform guides |
 
 ---
 
@@ -91,13 +91,14 @@ runs using `mysql:8.0-debian` and idempotently:
 7. Signals the Cloud SQL Auth Proxy sidecar to shut down gracefully (via
    `quitquitquit`) so the Job exits cleanly.
 
-There is **no separate migration job**: the tiredofit FreeScout image runs
+There is **no separate migration job**: the nfrastack FreeScout image runs
 `php artisan migrate --force` automatically on container start, so the schema is
 created and upgraded on first boot once `db-init` has provisioned the database and
 user. The job is safe to re-run. Inspect the database directly with:
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 The instance, database, and user names are in the platform deployment outputs.
@@ -106,17 +107,17 @@ The instance, database, and user names are in the platform deployment outputs.
 
 ## 4. Container image and entrypoint
 
-The custom image is a thin wrapper `FROM tiredofit/freescout:<tag>` (the tiredofit
+The custom image is a thin wrapper `FROM nfrastack/freescout:<tag>` (the nfrastack
 image bundles nginx + php-fpm and an s6 init that listens on **port 80**). The base
 tag is controlled by an app-specific `FREESCOUT_VERSION` build ARG — deliberately
 **not** the generic `APP_VERSION`, because the Foundation injects `APP_VERSION` and
 would clobber it to `latest`; `FreeScout_Common` maps `application_version = "latest"`
-to the known-good pinned tag `php8.3-1.17.159` before passing it as `FREESCOUT_VERSION`.
+to the known-good pinned tag `2.2.30-php8.5` before passing it as `FREESCOUT_VERSION`.
 
 The wrapper drops in a cloud entrypoint (`entrypoint.sh`) that runs before the
 upstream `/init`:
 
-- **Aliases the Foundation's DB env vars onto the tiredofit names.** The Application
+- **Aliases the Foundation's DB env vars onto the nfrastack names.** The Application
   module sets `db_user_env_var_name = DB_USERNAME`, `db_password_env_var_name =
   DB_PASSWORD`, and `db_name_env_var_name = DB_DATABASE` (the Laravel-native names),
   so the Foundation injects `DB_USERNAME`/`DB_PASSWORD`/`DB_DATABASE` with the correct
@@ -126,7 +127,7 @@ upstream `/init`:
   socket directory (`/cloudsql/<proj:region:inst>`), it falls back to the injected
   private IP `DB_IP`, because FreeScout's PDO MySQL connection needs a TCP host. On
   GKE `DB_HOST` is already `127.0.0.1` (the Auth Proxy sidecar).
-- **Sets the public URL.** It exports `APP_URL`/`SITE_URL` from `CLOUDRUN_SERVICE_URL`
+- **Sets the public URL.** It exports `APP_URL` from `CLOUDRUN_SERVICE_URL`
   (Cloud Run) or `GKE_SERVICE_URL` (GKE) unless already set, so FreeScout builds
   correct absolute links and the login/dashboard renders on `GET /`.
 - **Hands off to the upstream `/init`**, which runs migrations and seeds the admin.
@@ -144,10 +145,10 @@ on the next apply with no rebuild.
 comes up correctly on first boot:
 
 - **Database driver** — `DB_CONNECTION = "mysql"`, `DB_PORT = "3306"`.
-- **First-run admin** — `ADMIN_EMAIL` (default `admin@techequity.cloud`, the RAD
+- **First-run admin** — `ADMIN_EMAIL` (default `admin@example.com`, the RAD
   convention), `ADMIN_FIRST_NAME = "RAD"`, `ADMIN_LAST_NAME = "Admin"`, and the
   `ADMIN_PASS` secret. The upstream init seeds this account on first boot.
-- **Public URL** — `APP_URL` / `SITE_URL` are set to the predicted service URL when
+- **Public URL** — `APP_URL` are set to the predicted service URL when
   known; the entrypoint corrects them at runtime from the actual service URL.
 - **Logging** — `CONTAINER_LOG_LEVEL = "NOTICE"`.
 - **PHP limits** — `php_memory_limit` (`512M`), `upload_max_filesize` (`64M`), and
@@ -169,7 +170,7 @@ Platform-specific adjustments handled here:
 FreeScout serves its login/dashboard on `GET /` (HTTP 200) once booted; there is **no
 dedicated JSON health endpoint**. The default probes reflect this:
 
-- **Startup probe** — TCP on the container port with a 30-second initial delay and a
+- **Startup probe** — HTTP `GET /login` on Cloud Run, TCP on GKE, with a 30-second initial delay and a
   generous 20-failure window (period 15 s), accommodating first-boot migrations that
   the upstream init runs before the web server is fully ready.
 - **Liveness probe** — HTTP `GET /` with a 300-second initial delay, 60-second timeout,

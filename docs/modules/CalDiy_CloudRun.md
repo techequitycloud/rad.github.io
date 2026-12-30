@@ -82,11 +82,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -192,7 +193,8 @@ migrations, and seeds the app store.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and password secret are in the
@@ -291,31 +293,39 @@ Monitoring, with optional uptime checks and alert policies.
   when using a custom domain so OAuth callbacks and booking links point to the correct
   host.
 
+- **The administrator is created for you.** On a new site the `cal-prepare` job creates the account
+  from `admin_email` with a generated password before the site is public. Read the password from the
+  secret named in the `admin_password_secret` output:
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Sign in at the service URL with `admin_email` and that password, and change it. cal.com opens its admin
+  pages only after you turn on two-factor authentication (**Settings → Security**) and sign in again.
+  A site that already has users is not changed. If a site was installed before this job existed and
+  nobody has opened its setup page, the job creates the administrator at the next update.
+
+- **Visitors cannot register.** A new site refuses registration; the administrator invites people.
+  To open registration, add `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` to `environment_variables`. An existing
+  site is closed in the same way at its next update; the accounts that exist stay.
+
 - **Email (SMTP).** Cal.diy uses SMTP for booking confirmations, cancellation notices,
-  reminders, and password resets. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-  `EMAIL_FROM` in `environment_variables` and store `SMTP_PASSWORD` as a
-  `secret_environment_variables` reference before going live.
+  reminders, and password resets. Set `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`,
+  `EMAIL_SERVER_USER` and `EMAIL_FROM` in `environment_variables` and store
+  `EMAIL_SERVER_PASSWORD` as a `secret_environment_variables` reference before going live.
+  The older names `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD` are still
+  accepted and passed on under the new names.
 
-- **Reminders need an external cron call.** Bookings work without scheduled jobs, but
-  cal.com sends booking and Workflow reminders only when something calls its
-  `/api/cron/*` endpoints with the shared `CRON_API_KEY`. With no key those calls are
-  rejected (401) and no reminder ever fires, while the app otherwise looks healthy.
-  To enable reminders, set `cron_api_key` (stored in Secret Manager) **and** add a
-  `cron_jobs` entry that calls the endpoint.
+- **Reminders and workflow e-mails.** Two scheduled jobs call cal.com's timed work with a
+  key the module generates into Secret Manager: one every 5 minutes (reminders, workflow
+  e-mails, scheduled webhooks, the task queue) and one a day (clean-up). A reminder
+  therefore goes out up to 5 minutes late. They need working mail settings. Set
+  `cron_api_key` only if you want to use your own key.
 
-- **Scheduled-flow reliability gap (no `cpu_always_allocated` override).** The
-  repository-wide `cpu_always_allocated` audit (CLAUDE.md, 2026-07-10 OPEN CAVEAT)
-  lists Cal.diy (alongside Activepieces) as shipping scheduler/worker/cron/queue
-  components that default to request-based billing with `min_instance_count = 0`,
-  and warns that if a deployment enables Cal.diy's *scheduled* flows, those triggers
-  will silently not fire while the service is scaled to zero — the documented fix
-  being an override to `cpu_always_allocated = true` + `min_instance_count = 1` (the
-  same pattern used for n8n). **`CalDiy_CloudRun` currently has no way to apply that
-  fix**: `cpu_always_allocated` is a Foundation (`App_CloudRun`) variable that is not
-  declared in `CalDiy_CloudRun/variables.tf` and not forwarded in `main.tf`, so it
-  cannot be set through this module's inputs. `min_instance_count = 1` alone (already
-  exposed) avoids scale-to-zero, but leaves the request-based CPU-throttling half of
-  the problem unaddressed for any scheduled-flow use case.
+- **CPU between requests.** The two scheduled jobs wake the service, so timed work does not need a
+  running container. If you add work that runs without a request, set `cpu_always_allocated = true`
+  and `min_instance_count = 1`. This costs more.
 
 ---
 
@@ -380,8 +390,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | SMTP skeleton | Plain-text settings. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `EMAIL_FROM` here. Also set `NEXT_PUBLIC_WEBAPP_URL` once a custom domain is known. |
-| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for `SMTP_PASSWORD`. |
+| `environment_variables` | SMTP skeleton | Plain-text settings. Set `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM` here. Also set `NEXT_PUBLIC_WEBAPP_URL` once a custom domain is known. |
+| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for `EMAIL_SERVER_PASSWORD`. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification period. |
 
@@ -391,7 +401,10 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. Set `false` after a successful import. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. Set `false` after a successful import. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `CALENDSO_ENCRYPTION_KEY`: the credentials of connected calendars and apps and the two-factor secrets of the users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
 
 ### Group 8 — CI/CD & Binary Authorization
 
@@ -431,8 +444,8 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixed — do not change. Cal.diy requires PostgreSQL. |
-| `db_name` | `calcom` | Database name. Immutable after first deploy. |
-| `db_user` | `calcom` | Application user. Immutable after first deploy. |
+| `db_name` | `calcom` | Database name. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `calcom` | Application user. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `database_password_length` | `32` | Generated password length (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | DB password rotation. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Alias env var names alongside the standard `DB_*` variables. |
@@ -442,7 +455,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 | Variable | Default | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init`, `db-migrate`, and `seed-app-store` jobs. |
-| `cron_jobs` | `[]` | Recurring Cloud Run Jobs triggered by Cloud Scheduler. Needed for reminders: add one that calls `/api/cron/*` with `CRON_API_KEY` (see `cron_api_key`). |
+| `cron_jobs` | `[]` | Recurring Cloud Run Jobs triggered by Cloud Scheduler. Added to the two reminder jobs the module ships. |
 
 ### Group 14 — Observability & Health
 
@@ -499,6 +512,7 @@ running resources.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 
@@ -512,11 +526,11 @@ running resources.
 | `database_type` | `POSTGRES_15` | Critical | Cal.diy requires PostgreSQL with Prisma; MySQL or `NONE` breaks schema migrations and startup. |
 | `container_port` | `3000` | Critical | Cal.diy's Next.js server listens on 3000; any other value misdirects Cloud Run health checks and traffic routing. |
 | `enable_cloudsql_volume` | `true` | Critical | Cal.diy connects via Unix socket; disabling removes the socket and all DB connections fail. |
-| `db_name` / `db_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans existing data. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `application_version` | pinned release | Critical | `calcom/cal.diy` has no `latest` tag; an invalid version fails the image pull. |
 | `NEXT_PUBLIC_WEBAPP_URL` | match public URL | Critical | Cal.diy embeds this in Next.js static chunks via `replace-placeholder.sh`; a mismatch breaks OAuth callbacks and booking links. |
 | `NEXTAUTH_URL` | match public URL | Critical | NextAuth validates OAuth redirect URIs against this; a mismatch blocks all logins. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job and may overwrite live data on subsequent applies. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job and may overwrite live data on subsequent applies. |
 | `startup_probe.initial_delay_seconds` | `180` (via CalDiy_Common) | High | Cal.diy `start.sh` runs URL rewrite (~2.5 min) + Prisma migrations + seed before serving requests; too short a window causes a restart loop. |
 | `startup_probe.failure_threshold` | `18` at `period=10s` | High | Gives ~6 minutes total; reducing below 12 kills the container before initialization completes. |
 | `container_image_source` | `custom` | High | Cloud Run requires the wrapper image that assembles `DATABASE_URL`; using `prebuilt` without the wrapper entrypoint leaves `DATABASE_URL` unset and all DB queries fail. |
@@ -524,8 +538,8 @@ running resources.
 | `enable_redis` | `true` for multi-instance | High | Without Redis, sessions are per-instance; users are logged out when scale-to-zero or instance rotation occurs. |
 | `redis_host` | required when `enable_redis=true` | High | Empty `redis_host` with Redis enabled injects a malformed URL; session operations fail at runtime. |
 | `min_instance_count` | `1` for production | Medium | Scale-to-zero is the default; Cal.diy's 4–5 minute cold start adds unacceptable latency for production scheduling. |
-| scheduled/cron-driven flows | not supported without a module change | Medium | Per CLAUDE.md's `cpu_always_allocated` audit (2026-07-10 OPEN CAVEAT), Cal.diy's scheduler/worker/cron/queue components need `cpu_always_allocated = true` to fire reliably while scaled to zero — but this module does not declare or forward that Foundation variable, so it cannot be set today. |
-| `SMTP_HOST` / `EMAIL_FROM` | real SMTP config | Medium | Without valid SMTP, booking confirmations, reminders, and password resets are never delivered. |
+| `cpu_always_allocated` | `false` (default) | Low | Reminders and workflow e-mails are started by scheduled jobs and do not need it. |
+| `EMAIL_SERVER_HOST` / `EMAIL_FROM` | real SMTP config | Medium | Without valid SMTP, booking confirmations, reminders, and password resets are never delivered. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Medium | If using Memorystore Redis, its private IP may not be in default VPC ranges; change to `ALL_TRAFFIC` or ensure correct VPC routing. |
 | `organization_id` | set explicitly for VPC-SC | Medium | VPC-SC perimeter is only activated when `organization_id` is set; `enable_vpc_sc = true` alone has no effect. |
 | `execution_environment` | `gen2` | Medium | `gen1` does not support NFS mounts; if `enable_nfs = true`, `gen2` is required. |

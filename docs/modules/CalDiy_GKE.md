@@ -85,11 +85,12 @@ by one: the whole project simply stops.
   yourself within 30 days — after that Google deletes it for good — and clear the tier's admission floor
   again (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully
   working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project,
-  and that bucket has Cloud Storage's soft-delete turned off, so it is very likely gone as soon as the
-  project is deleted — even though the project itself is recoverable for 30 days. Copy a backup out (to
-  Google Drive, or a bucket outside the project) before deleting if there is anything in it worth
-  keeping; for a default install with nothing irreplaceable, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once the project is deleted — even though the project
+  itself is recoverable for 30 days. Copy a backup out (to Google Drive, or a bucket outside the
+  project) before deleting if there is anything in it worth keeping; for a default install with
+  nothing irreplaceable, this does not matter.
 
 Source: [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -195,8 +196,8 @@ Prisma schema migrations, and seeds the app store.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database name, user, and the Secret Manager secret holding the
@@ -245,7 +246,7 @@ be reserved so the address survives redeploys.
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
 - **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -280,9 +281,9 @@ Monitoring. Optional uptime checks and alert policies are available.
   All three are idempotent and safe to re-run. Inspect their status:
   ```bash
   kubectl get jobs -n "$NAMESPACE" --sort-by=.metadata.creationTimestamp
-  kubectl logs -n "$NAMESPACE" job/db-init
-  kubectl logs -n "$NAMESPACE" job/db-migrate
-  kubectl logs -n "$NAMESPACE" job/seed-app-store
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-migrate
+  kubectl logs -n "$NAMESPACE" job/<service-name>-seed-app-store
   ```
 
 - **`DATABASE_URL` assembly.** The entrypoint script assembles `DATABASE_URL` and
@@ -301,17 +302,35 @@ Monitoring. Optional uptime checks and alert policies are available.
   `NEXT_PUBLIC_WEBAPP_URL` in `environment_variables` to the custom domain URL so
   OAuth callbacks and booking links are correct.
 
-- **Email (SMTP).** Cal.diy uses SMTP for booking confirmations, cancellation notices,
-  reminders, and password resets. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-  `EMAIL_FROM` in `environment_variables` and store `SMTP_PASSWORD` as a
-  `secret_environment_variables` reference before going live.
+- **The administrator is created for you.** On a new site the `cal-prepare` job creates the account
+  from `admin_email` with a generated password before the site is public. Read the password from the
+  secret named in the `admin_password_secret` output:
 
-- **Reminders need an external cron call.** Bookings work without scheduled jobs, but
-  cal.com sends booking and Workflow reminders only when something calls its
-  `/api/cron/*` endpoints with the shared `CRON_API_KEY`. With no key those calls are
-  rejected (401) and no reminder ever fires, while the app otherwise looks healthy.
-  To enable reminders, set `cron_api_key` (stored in Secret Manager) **and** add a
-  `cron_jobs` entry that calls the endpoint.
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Sign in at the service URL with `admin_email` and that password, and change it. cal.com opens its admin
+  pages only after you turn on two-factor authentication (**Settings → Security**) and sign in again.
+  A site that already has users is not changed. If a site was installed before this job existed and
+  nobody has opened its setup page, the job creates the administrator at the next update.
+
+- **Visitors cannot register.** A new site refuses registration; the administrator invites people.
+  To open registration, add `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` to `environment_variables`. An existing
+  site is closed in the same way at its next update; the accounts that exist stay.
+
+- **Email (SMTP).** Cal.diy uses SMTP for booking confirmations, cancellation notices,
+  reminders, and password resets. Set `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`,
+  `EMAIL_SERVER_USER` and `EMAIL_FROM` in `environment_variables` and store
+  `EMAIL_SERVER_PASSWORD` as a `secret_environment_variables` reference before going live.
+  The older names `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD` are still
+  accepted and passed on under the new names.
+
+- **Reminders and workflow e-mails.** Two scheduled jobs call cal.com's timed work with a
+  key the module generates into Secret Manager: one every 5 minutes (reminders, workflow
+  e-mails, scheduled webhooks, the task queue) and one a day (clean-up). A reminder
+  therefore goes out up to 5 minutes late. They need working mail settings. Set
+  `cron_api_key` only if you want to use your own key.
 
 ---
 
@@ -366,8 +385,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | SMTP skeleton | Plain-text settings. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `EMAIL_FROM` here. Also set `NEXT_PUBLIC_WEBAPP_URL` once a custom domain is known. |
-| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for `SMTP_PASSWORD`. |
+| `environment_variables` | SMTP skeleton | Plain-text settings. Set `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM` here. Also set `NEXT_PUBLIC_WEBAPP_URL` once a custom domain is known. |
+| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. Use for `EMAIL_SERVER_PASSWORD`. |
 | `secret_propagation_delay` | `30` | Seconds to wait after secret creation before proceeding. |
 | `secret_rotation_period` | `2592000s` | Secret Manager rotation notification period. |
 | `enable_auto_password_rotation` | `false` | Zero-downtime DB password rotation. |
@@ -382,7 +401,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `service_type` | `LoadBalancer` | How the Service is exposed. |
 | `workload_type` | `null` | Auto-resolves to `StatefulSet` when per-pod storage is enabled. |
 | `session_affinity` | `None` | `None` recommended — Cal.diy sessions are stored in PostgreSQL. |
-| `network_tags` | `['nfsserver']` | Node/pod tags for VPC firewall rules. |
+| `network_tags` | `['nfsserver']` | Node/pod tags for VPC firewall rules. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 | `deployment_timeout` | `1800` | Maximum seconds Terraform waits for rollout to complete. |
 
 ### Group 7 — Reliability Policies
@@ -415,7 +434,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init`, `db-migrate`, and `seed-app-store` jobs. |
-| `cron_jobs` | `[]` | Recurring Kubernetes CronJobs. Needed for reminders: add one that calls `/api/cron/*` with `CRON_API_KEY` (see `cron_api_key`). |
+| `cron_jobs` | `[]` | Recurring Kubernetes CronJobs. Added to the two reminder jobs the module ships. |
 | `additional_services` | `[]` | Sidecar or helper services to run alongside the main container. |
 
 ### Group 12 — CI/CD & GitHub Integration
@@ -470,7 +489,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Automated backup cron (UTC). |
 | `backup_retention_days` | `7` | Retention; raise to 30–90 for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
+| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `CALENDSO_ENCRYPTION_KEY`: the credentials of connected calendars and apps and the two-factor secrets of the users. It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ### Group 18 — Custom SQL Scripts
 
@@ -494,7 +516,10 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 | `enable_iap` | `false` | Require Google sign-in in front of Cal.diy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Who may access. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Required when IAP is enabled (sensitive). |
-| `iap_support_email` | `""` | Shown on the OAuth consent screen. |
+| `iap_support_email` | `""` | Shown on the OAuth consent screen. Not shown in the form: this setting has no effect; Google no longer lets a deployment set the address on the sign-in page. |
+
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Group 21 — Redis Cache
 
@@ -548,6 +573,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated password of the first administrator (admin_email) |
 
 ---
 
@@ -563,7 +589,7 @@ locate and explore the running resources.
 | `enable_cloudsql_volume` | `true` | Critical | Cal.diy connects to Cloud SQL via Unix socket; disabling removes the socket and all DB connections fail. |
 | `application_database_name` / `_user` | set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans existing data. |
 | `application_version` | pinned release | Critical | `calcom/cal.diy` has no `latest` tag; an invalid version fails the image pull. |
-| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_uri` fails the import job and may overwrite live data on subsequent applies. |
+| `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job and may overwrite live data on subsequent applies. |
 | `NEXT_PUBLIC_WEBAPP_URL` | match public URL | Critical | Cal.diy embeds this in Next.js chunks; a mismatch breaks OAuth callbacks and booking links. |
 | `NEXTAUTH_URL` | match public URL | Critical | NextAuth validates OAuth redirect URIs against this; a mismatch blocks all logins. |
 | `quota_memory_requests` / `_limits` | binary units | Critical | Bare integers are bytes — blocks all pod scheduling. |
@@ -575,7 +601,7 @@ locate and explore the running resources.
 | `pdb_min_available` vs `min_instance_count` | leave headroom | Medium | `1`/`1` can stall node upgrades (single pod cannot be evicted). |
 | `enable_topology_spread` | enable for production | Medium | Without spread, all replicas may run in a single zone; a zone failure takes down the service. |
 | `min_instance_count` | `1` | Medium | Cal.diy's first-boot startup is 3–5 minutes; `0` with scale-to-zero adds significant cold-start latency. |
-| `SMTP_HOST` / `EMAIL_FROM` | real SMTP config | Medium | Without valid SMTP, booking confirmations, reminders, and password resets are never delivered. |
+| `EMAIL_SERVER_HOST` / `EMAIL_FROM` | real SMTP config | Medium | Without valid SMTP, booking confirmations, reminders, and password resets are never delivered. |
 | `organization_id` | set explicitly for VPC-SC | Medium | VPC-SC perimeter is only activated when `organization_id` is set; `enable_vpc_sc = true` alone has no effect. |
 
 ---

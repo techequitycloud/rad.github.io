@@ -85,7 +85,7 @@ If Forgejo runs in **a project RAD manages for you**, you have an option beyond 
 - **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to run **Update** on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 - **So a month of occasional use can cost a few dollars, not the US$414 a month of keeping it running.** Deploy Forgejo, use it for a session, delete the project. Restore it next time you want it, confirm with Update, and delete it again when you're done. You pay only for the module fee once and whatever hours it was actually live.
 - **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing for), and you restore it yourself within the 30 days — after that, Google deletes it for good. Restoring is admitted like creating a new project: your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
-- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket has Cloud Storage's soft-delete explicitly turned off, so it is very likely gone as soon as you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
+- **One real gap: nightly backups do not survive.** Backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you've customised this deployment and want to keep that work, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -155,7 +155,16 @@ focused set of Google Cloud services:
   `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` are not automatically
   synced to it — set `public_domain` (and optionally `public_url`) to the real
   external hostname so clone URLs and links resolve correctly.
-- **Self-registration is open by default** (`GITEA__service__DISABLE_REGISTRATION = "false"`).
+- **The first administrator is created before the site is public.** On a site
+  without any account, `scripts/first-admin.sh` creates `admin_username`
+  (default `siteadmin`) with the password from the Secret Manager secret that
+  ends in `-admin-password`. It never changes an account that exists. If the
+  accounts cannot be read, the web server does not start.
+- **Registration is closed on a new site**; an administrator adds accounts. An
+  existing site keeps its setting. The input `registration` decides:
+  `auto`, `open` or `closed`.
+  With `container_image_source = "prebuilt"` the script is missing: the first person
+  to register is administrator.
 - **Redis is provisioned but not actually wired into Forgejo's config.**
   `enable_redis = true` by default and the foundation injects `REDIS_HOST` /
   `REDIS_PORT` into the container, but `Forgejo_Common` sets no
@@ -186,7 +195,7 @@ default, the Deployment uses the `Recreate` strategy.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE" --selector app=forgejo 2>/dev/null || kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -206,7 +215,8 @@ container start.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -225,7 +235,7 @@ generic `storage_buckets` variable default still creates one unused
 - **Console:** Filestore → Instances; Cloud Storage → Buckets.
 - **CLI:**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   gcloud storage buckets list --project "$PROJECT" --filter="name~data"
   ```
@@ -304,16 +314,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   skipped; the stock `forgejo/forgejo` entrypoint creates and migrates the
   schema in the empty database on first start, and applies further migrations
   on subsequent version upgrades.
-- **No admin account is created automatically.** No initialization job runs a
-  `forgejo admin user create` (or equivalent) step, and self-registration is
-  enabled (`GITEA__service__DISABLE_REGISTRATION = "false"`), so anyone who can
-  reach the service can create an account. The operator-side step to bootstrap
-  the first administrator is to `kubectl exec` into a running pod and use
-  Forgejo's own admin CLI. TODO: the exact CLI invocation and confirmation that
-  the CLI binary is on `PATH` inside the deployed container were not verified
-  from this repository's source — confirm against the running pod
-  (`kubectl exec -n "$NAMESPACE" deploy/<service-name> -- forgejo admin user create --help`)
-  before relying on it.
+- **The first administrator** is created by the start script on a site without any account (section 1).
 - **DB connection env-var wiring.** The foundation injects `DB_HOST` (the Cloud
   SQL Auth Proxy loopback address on GKE), `DB_NAME`, `DB_USER`, and the
   `DB_PASSWORD` secret. Because Kubernetes-style `$(VAR)` references are not used
@@ -356,7 +357,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `forgejo` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `11` | `codeberg.org/forgejo/forgejo` image tag, applied via the app-specific `FORGEJO_VERSION` build arg (`latest` maps to the pinned `11`). |
+| `application_version` | `11.0.16` | Forgejo release to run, as an exact tag of its image. `latest` means the tested release `11.0.16`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. A moving tag such as `11` follows every new release without a test and is not recommended. |
 | `description` | `Forgejo - Self-hosted Git service and source-code hosting` | Populates the workload description field. |
 
 ### Group 4 — Runtime & Scaling
@@ -376,6 +377,9 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `workload_type` | `Deployment` | Deployment (NFS-backed, `Recreate` strategy — see [App_GKE](App_GKE.md)). |
 | `service_type` | `LoadBalancer` | External IP for the Forgejo UI/Git-over-HTTP. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client reaches the same pod. |
+| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
+| `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
+| `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
 | `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN`; used to build clone URLs and links. Override before/after first deploy. |
 | `public_url` | `""` → `http://<public_domain>/` | Sets `GITEA__server__ROOT_URL`. |
 
@@ -407,8 +411,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | The only engine `db-init.sh` supports — do not change. |
-| `db_name` | `forgejo` | Database name, injected as `GITEA__database__NAME`. Immutable after first deploy. |
-| `db_user` | `forgejo` | Database user, injected as `GITEA__database__USER`; password auto-generated in Secret Manager and delivered via `GITEA__database__PASSWD__FILE`. |
+| `db_name` | `forgejo` | Database name, injected as `GITEA__database__NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
+| `db_user` | `forgejo` | Database user, injected as `GITEA__database__USER`; password auto-generated in Secret Manager and delivered via `GITEA__database__PASSWD__FILE`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `enable_postgres_extensions` | `true` | `postgres_extensions` defaults to `["uuid-ossp"]`. Forgejo's own schema does not require any Postgres extension; this is a foundation-level convenience default. |
 
 ### Group 19 — Custom Domain, Static IP & Networking
@@ -420,6 +424,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `reserve_static_ip` | `true` | Stable external IP across redeploys. |
 
 All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+**Keys after a restore.** Part of what this application keeps is stored under keys that this module generates and keeps in secrets of the site (the output `data_key_secrets` names them) — `SECRET_KEY`: the two-factor secrets of the users, the secrets of Actions and the credentials of mirrors and sign-in sources; `GITEA__security__SECRET_KEY`: the two-factor secrets of the users, the secrets of Actions and the credentials of mirrors and sign-in sources. They are not in a backup. Each backup notes a fingerprint of each, and a restore into a site with other keys stops before it changes anything and says how to go on. Keep the values where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give them to the site you restore into at its first deployment: `restore_data_keys = { SECRET_KEY = "...", GITEA__security__SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
@@ -453,6 +459,7 @@ locate and explore the running resources.
 | `kubernetes_ready` | Whether the cluster/workload is ready. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
 
 ---
 
@@ -466,12 +473,12 @@ locate and explore the running resources.
 | Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critical | `db-init.sh` is `psql`-only; MySQL/`NONE` breaks database setup even though the variable metadata lists them. |
-| `db_name` / `db_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all repositories, issues, and PRs stored against the old role. |
+| `db_name` / `db_user` | Never | None | Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
 | `SECRET_KEY` / `INTERNAL_TOKEN` (auto-generated) | Never change | Critical | Rotating these invalidates 2FA/OAuth-encrypted data and Forgejo's own internal API auth, breaking Git and API operations. |
 | `enable_nfs` | `true` | Critical | Disabling it makes repositories, LFS objects, and attachments ephemeral — lost on pod recreation. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:5432` is required for DB connectivity on GKE; the entrypoint's SSL-mode selection assumes it. |
 | `public_domain` / `public_url` | Real external hostname | High | Defaults to `localhost` / `http://localhost/`, producing wrong Git clone URLs and broken links until overridden. |
-| `GITEA__service__DISABLE_REGISTRATION` (via `environment_variables`) | `true` for non-public instances | High | Self-registration is open by default and no admin account is auto-created — anyone reaching the service can sign up. |
+| `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
 | Initial admin account | Create manually post-deploy | High | No init job bootstraps an admin; until one is created via the Forgejo CLI, the instance has no privileged user. |
 | `enable_redis` | `true`, but confirm it is actually needed | Medium | `REDIS_HOST`/`REDIS_PORT` are injected with no effect unless you also add the matching `GITEA__cache__*`/`GITEA__session__*` config — provisioning Redis capacity for no benefit otherwise. |
 | `max_instance_count` | `3` (default) | Medium | Concurrent replicas share the same NFS-backed Git data directory and Postgres DB; multi-replica correctness for concurrent writes is not documented here — treat scaling like any shared-filesystem workload. |

@@ -99,7 +99,8 @@ official image's own `start.sh` → `node db/init.js` — idempotent, so the
 platform runs no separate migration job. The `db-init` job is safe to re-run.
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
@@ -198,10 +199,14 @@ The entrypoint runs before Planka starts and:
   notifications, and the OIDC redirect URI if optional SSO is configured —
   from `BASE_URL`, so it must match the browser-facing host. Operators can
   override `BASE_URL` for a custom domain.
-- **Sets `TRUST_PROXY = "true"`** (Planka's real env var name — not
-  `TRUST_PROXY_HEADER`, which is a different app's convention) so Planka
-  honours the `X-Forwarded-*` headers behind the Cloud Run / GKE HTTPS front
-  end.
+- **Finds the visitor's address.** Planka limits wrong sign-ins per address
+  and takes it from `X-Forwarded-For`. The GKE and Cloud Run modules set
+  `TRUSTED_PROXY_HOPS`, the number of entries that Google adds to this header:
+  2 behind a load balancer (GKE Gateway, or Cloud Run with Cloud Armor or
+  CDN), 1 on Cloud Run without one, 0 behind a plain GKE LoadBalancer. The
+  entrypoint then sets `TRUST_PROXY` and Sails' `http.trustProxy`, so an
+  address that a visitor writes into the header is ignored. With a CDN of
+  another company in front of the site, add 1 in `environment_variables`.
 - **Does not set `PORT`.** Cloud Run reserves the `PORT` env var (it
   auto-injects `PORT=1337`) and rejects any user-provided value; Planka
   defaults to 1337, matching `container_port` on both platforms.

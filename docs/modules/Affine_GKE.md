@@ -85,11 +85,11 @@ need — far better than running AFFiNE continuously.
   still clear the tier's floor (100 credits for the sandbox tier most study and demo use
   fits). Google says most services are fully working again within 36 hours of a restore.
 - **One real gap: backups do not survive.** Anything AFFiNE writes to a backup bucket inside the
-  project is very likely gone as soon as you delete the project, even though the project itself
-  is recoverable for 30 days — that bucket has Cloud Storage's soft-delete explicitly turned
-  off. Anyone who has customised the deployment and wants to keep that work should copy a
-  backup out (to Google Drive, or a bucket outside the project) before deleting. For a default
-  install with nothing irreplaceable in it, this does not matter.
+  project should not be counted on once you delete the project, even though the project itself is
+  recoverable for 30 days — that bucket keeps deleted objects for only 7 days (Cloud Storage soft
+  delete, as the module sets it). Anyone who has customised the deployment and wants to keep that
+  work should copy a backup out (to Google Drive, or a bucket outside the project) before deleting.
+  For a default install with nothing irreplaceable in it, this does not matter.
 
 ### Pay only while you use it, the other way: delete and redeploy
 
@@ -134,7 +134,7 @@ together a focused set of Google Cloud services:
 | Real-time collaboration | Redis (co-hosted on the shared NFS VM) | Yjs document-sync pub/sub and the background job queue |
 | File persistence | Cloud Filestore (NFS) | Uploaded blobs persist under `/root/.affine/storage`, shared across pods |
 | Object storage | Cloud Storage | A `storage` bucket provisioned automatically (backups/auxiliary storage) |
-| Secrets | Secret Manager | Only the auto-generated database password — AFFiNE's own signing key lives in PostgreSQL |
+| Secrets | Secret Manager | The auto-generated database password and the generated password of the first administrator — AFFiNE's own signing key lives in PostgreSQL |
 | Ingress | Cloud Load Balancing | External LoadBalancer with a reserved static IP; optional custom domain + managed certificate |
 
 **Sensible defaults worth knowing up front:**
@@ -157,20 +157,27 @@ together a focused set of Google Cloud services:
   pods — and because it hosts the Redis instance the app depends on.
 - **Session affinity is `ClientIP`** so a client's requests reach the same
   pod.
-- **No admin account / password to retrieve.** AFFiNE has no forced
-  first-run admin credential; the first user to sign up on the deployed URL
-  becomes the workspace owner.
+- **The administrator is created for you.** On a new site the
+  `affine-prepare` job creates the administrator with the e-mail from
+  `admin_email` and a generated password. The password is in Secret Manager
+  (output `admin_password_secret`).
 - **Signing key lives in the database, not Secret Manager.** AFFiNE
   generates its signing/private key during the `affine-migrate` job's
-  `self-host-predeploy` step and persists it in PostgreSQL — `secret_ids` is
-  intentionally empty; the database password is the only secret Secret
-  Manager holds for this app.
+  `self-host-predeploy` step and persists it in PostgreSQL. Secret Manager
+  holds two secrets for this app: the database password and the generated
+  password of the first administrator.
 - **Schema creation happens in an init job, not at boot.** The
   `affine-migrate` job runs `node ./scripts/self-host-predeploy` (idempotent
   migration + key generation) before the server container starts, so there
   is no first-boot installer step to wait through at runtime.
 
 ---
+
+
+**Low Redis databases, shared.** AFFiNE accepts only small Redis database numbers, so it cannot use
+the site's own block on the tenant's shared Redis. It uses the first databases, counted from 0: cache,
+session data, live editing and queued jobs. Two AFFiNE sites in one tenant share all of these.
+Give the second one a Redis of its own with `redis_host`.
 
 ## 2. Google Cloud Services & How to Explore Them
 
@@ -191,9 +198,9 @@ default AFFiNE runs as a `Deployment`.
   the external IP.
 - **CLI:**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector app~affine 2>/dev/null || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
@@ -215,7 +222,8 @@ AFFiNE's own schema migration.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 The instance name, database, user, and the Secret Manager secret holding the
@@ -251,7 +259,7 @@ backups and auxiliary storage. Separately, AFFiNE's uploaded blobs live on
 - **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~affine"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -259,10 +267,11 @@ See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### E. Secret Manager
 
-Only the database password secret is generated automatically for AFFiNE —
-there is no application-level secret because AFFiNE persists its own signing
-key in PostgreSQL. On GKE, secrets are projected into pods via the Secret
-Store CSI driver.
+Two secrets are generated automatically for AFFiNE: the database password
+and the password of the first administrator (output
+`admin_password_secret`). There is no signing secret because AFFiNE persists
+its own signing key in PostgreSQL. On GKE, secrets are projected into pods
+via the Secret Store CSI driver.
 
 - **Console:** Security → Secret Manager.
 - **CLI:**
@@ -284,7 +293,7 @@ be enabled.
   addresses.
 - **CLI:**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -320,9 +329,16 @@ Cloud Monitoring. Optional uptime checks and alert policies are available.
   migration **and generates the signing/private key**, persisting it in
   PostgreSQL. The runtime container never migrates inline — by the time the
   server starts, the schema and key already exist.
-- **No forced admin account.** AFFiNE has no image-mandated superadmin
-  credential; the first user to visit the deployed URL and sign up becomes
-  the initial workspace owner.
+- **First administrator.** A new AFFiNE site has no user. Before the site
+  is public, the `affine-prepare` job (the built AFFiNE app image, runs
+  after `affine-migrate`) creates the administrator with the e-mail from
+  `admin_email` and a generated password. The password is in Secret Manager
+  (output `admin_password_secret`). Sign in with both and then change the
+  password. On a site that has users the job changes nothing.
+- **No start without users.** At every start the site refuses to run while
+  it has no users; deploy again so that `affine-prepare` creates the
+  administrator. If the database holds workspaces but no users, nothing is
+  changed and the site does not start: restore the database from a backup.
 - **DB connection is TCP-over-loopback via the Auth Proxy sidecar, not a
   socket.** The cloud entrypoint (`cloud-entrypoint.sh`) assembles
   `DATABASE_URL` from the injected `DB_*` vars; on GKE the resolved host is
@@ -364,7 +380,8 @@ and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `application_name` | `affine` | Base name for resources. Do not change after first deploy. |
-| `application_version` | `stable` | Image tag for `ghcr.io/toeverything/affine`. `latest` maps to `stable` (AFFiNE publishes no `latest` tag). Increment to trigger a new image build. |
+| `application_version` | `0.27.5` | Exact AFFiNE release; `latest` means the tested release `0.27.5`. To move to a newer release set its exact number, and try it on a copy first. Change it to trigger a new image build. |
+| `admin_email` | `admin@example.com` | Sign-in e-mail of the first administrator, who is created with a generated password (output `admin_password_secret`). Set it to your own address. Only used on a new site. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -387,7 +404,7 @@ and defaults.
 | `service_type` | `LoadBalancer` | External IP for the AFFiNE UI. |
 | `workload_type` | `null` → `Deployment` | Deployment by default. |
 | `session_affinity` | `ClientIP` | Sticky routing so a client reaches the same pod. |
-| `network_tags` | `["nfsserver"]` | Applied to nodes/pods; matches the shared NFS/Redis VM's firewall tag. |
+| `network_tags` | `["nfsserver"]` | Applied to nodes/pods; matches the shared NFS/Redis VM's firewall tag. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
 
 ### Group 13 — Filesystem (NFS)
 
@@ -440,12 +457,13 @@ way to locate and explore the running resources.
 | `database_instance_name` | Cloud SQL instance name. |
 | `database_name` / `database_user` | Application database name / user. |
 | `database_password_secret` | Secret Manager secret holding the DB password. |
+| `admin_password_secret` | Secret Manager secret holding the generated password of the first administrator. |
 | `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
 | `storage_buckets` | Created Cloud Storage buckets. |
 | `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
 | `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
-| `initialization_jobs` / `db_import_job` | Names of the setup (`db-init`, `affine-migrate`) and (optional) import jobs. |
+| `initialization_jobs` / `db_import_job` | Names of the setup (`db-init`, `affine-migrate`, `affine-prepare`) and (optional) import jobs. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
 | `project_id` / `project_number` | Project identifiers. |
 | `cicd_enabled` / `cicd_configuration` | CI/CD status and details (repo, trigger, registry). |
@@ -478,6 +496,7 @@ way to locate and explore the running resources.
 | `AFFINE_INDEXER_ENABLED` (fixed `false`) | Leave as-is unless a vector DB is wired | Low | Enabling it without a pgvector-backed backend breaks the full-text indexer. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and `AFFINE_SERVER_EXTERNAL_URL`. |
 | `backup_retention_days` | `7` (raise for prod) | Medium | Too short for compliance retention. |
+| `admin_email` | your own address | Low | The default is a placeholder address. The first administrator signs in with this address and the generated password; change the password after the first sign-in. |
 
 ---
 
