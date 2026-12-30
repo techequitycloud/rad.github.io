@@ -46,8 +46,8 @@ jobs:
         
       - name: Build website
         env:
-          # The labs need more than Node's default of about 4 GB.
-          NODE_OPTIONS: --max-old-space-size=6144
+          # The build needed more than 6 GB here (30 December 2026); the runner has 16 GB.
+          NODE_OPTIONS: --max-old-space-size=12288
         run: npm run build
         
       - name: Setup Pages
