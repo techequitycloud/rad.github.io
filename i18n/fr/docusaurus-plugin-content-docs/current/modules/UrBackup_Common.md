@@ -1,90 +1,46 @@
 ---
-title: "UrBackup Common — Configuration applicative partagée"
-description: "Référence de configuration partagée pour le module UrBackup — paramètres de la couche applicative utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
+title: "UrBackup Common — Configuration partagée de l'application"
+description: "Référence de configuration partagée pour le module UrBackup — paramètres de la couche application utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/UrBackup_Common.md @ 3055034 sha256:6f805af973b3 -->
+<!-- translated-from: docs/modules/UrBackup_Common.md @ 2ea88681 sha256:d5cababa7ce1 -->
 
-# UrBackup Common — Configuration applicative partagée {#urbackup-common--shared-application-configuration}
+# UrBackup Common — Configuration partagée de l'application {#urbackup-common--shared-application-configuration}
 
-`UrBackup_Common` est la **couche applicative partagée** d'UrBackup. Elle n'est pas
-déployée seule ; elle fournit la configuration propre à UrBackup sur laquelle
-s'appuie [UrBackup_GKE](UrBackup_GKE.md). Les utilisateurs finaux ne configurent
-jamais directement cette couche — elle ne possède aucune entrée propre dans
-l'interface de déploiement — mais comprendre ce qu'elle fournit explique les
-valeurs par défaut que vous voyez dans la documentation des plateformes.
+`UrBackup_Common` est la **couche application partagée** pour UrBackup. Elle n'est pas déployée seule ; à la place, elle fournit la configuration spécifique à UrBackup sur laquelle s'appuie [UrBackup_GKE](UrBackup_GKE.md). Les utilisateurs finaux ne configurent jamais directement cette couche (elle ne possède aucune entrée d'UI de déploiement propre), mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut visibles dans la documentation de la plateforme.
 
-**GKE uniquement.** Le protocole client d'UrBackup a besoin que trois ports TCP
-bruts (`55413` back-end FastCGI, `55414` interface web directe, `55415` transfert
-client en mode internet) ainsi que la diffusion UDP de découverte LAN
-(`35622`-`35623`) soient joignables simultanément. L'entrée de Cloud Run (le GFE)
-n'accepte qu'un seul port HTTP(S) et ne peut exposer ni du TCP brut multiport, ni
-aucun trafic UDP. Les vrais clients de sauvegarde s'exécutent sur les propres PC
-des utilisateurs, en dehors de ce projet GCP, et se connectent directement sur
-ces ports — même une variante Cloud Run « interface de gestion uniquement »
-n'apporterait guère de valeur, puisque le véritable protocole de transfert des
-données de sauvegarde ne pourrait jamais l'atteindre. Il s'agit de la même
-catégorie architecturale de lacune que celle des autres modules **Common + GKE
-uniquement** de ce catalogue (Kopia, RocketChat, Immich, Temporal, Prowlarr,
-VictoriaMetrics, Plausible, LobeChat, Supabase, Woodpecker), mais en plus
-difficile : il ne s'agit pas d'un verbe ou d'une négociation bloqués (comme
-l'exigence TLS+ALPN de Kopia ou le rejet de `MKCOL` WebDAV par GoToSocial) —
-c'est toute une catégorie de ports (TCP multiport et UDP) que le modèle d'entrée
-de Cloud Run ne peut exprimer, quelle que soit la configuration.
+**GKE uniquement.** Le protocole client d'UrBackup nécessite trois ports TCP bruts (backend FastCGI `55413`, interface web directe `55414`, transfert client en mode Internet `55415`) ainsi qu'une diffusion UDP de découverte LAN (`35622`-`35623`) accessibles simultanément. L'ingress de Cloud Run (le GFE) est limité au HTTP(S) sur un seul port et ne peut pas exposer de TCP brut multiport ni le moindre UDP. De véritables clients de sauvegarde s'exécutent sur les propres PC des utilisateurs en dehors de ce projet GCP et se connectent directement sur ces ports — même une variante Cloud Run « interface de gestion uniquement » offrirait peu de valeur, puisque le protocole de transfert de données de sauvegarde réel ne pourrait jamais l'atteindre. Il s'agit du même type de contrainte architecturale que les autres modules **Common + GKE uniquement** de ce catalogue (Kopia, RocketChat, Immich, Temporal, Prowlarr, VictoriaMetrics, Plausible, LobeChat, Supabase, Woodpecker), en pire : il ne s'agit pas d'un verbe ou d'une négociation bloqué(e) (comme l'exigence TLS+ALPN de Kopia ou le rejet WebDAV de GoToSocial `MKCOL`), mais d'une classe entière de ports (TCP multiport et UDP) que le modèle d'ingress de Cloud Run ne peut exprimer sous aucune configuration.
 
-Pour l'infrastructure qui provisionne et exécute réellement UrBackup, consultez
-le guide de la plateforme [UrBackup_GKE](UrBackup_GKE.md) et les guides du socle
-([App_GKE](App_GKE.md), [App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement UrBackup, consultez le guide de plateforme [UrBackup_GKE](UrBackup_GKE.md) et les guides de socle ([App_GKE](App_GKE.md), [App_Common](App_Common.md)).
 
-> **Non déployé sur un cluster GKE réel.** Ce module a été validé statiquement
-> (`tofu validate`) et son image de conteneur personnalisée a été construite et
-> exécutée localement avec Docker (un montage bind explicite sur `/var/urbackup`,
-> simulant un volumeMount Kubernetes) — ce qui a confirmé que le serveur démarre
-> réellement et sert une véritable interface web fonctionnelle. Il n'a toutefois
-> pas été déployé sur un cluster GKE réel pendant le développement. Les
-> affirmations sur le comportement ci-dessous proviennent de la documentation et
-> du code source officiels du projet en amont
-> (`github.com/uroni/urbackup-server-docker`), ainsi que de cette vérification locale.
+> **Non déployé sur un cluster GKE en production.** Ce module a fait l'objet d'une validation statique (`tofu validate`) et son image de conteneur personnalisée a été construite et exécutée localement avec Docker (un montage bind mount explicite à `/var/urbackup`, simulant un volumeMount Kubernetes), ce qui a confirmé que le serveur démarre véritablement et sert une interface web réelle et fonctionnelle. Il n'a cependant pas été déployé sur un cluster GKE en production pendant le développement. Les affirmations comportementales ci-dessous proviennent de la documentation officielle et du code source du projet en amont (`github.com/uroni/urbackup-server-docker`), ainsi de cette vérification locale.
 
 ---
 
 ## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
-| Domaine | Fourni par UrBackup_Common | Où cela apparaît |
+| Zone | Fourni par UrBackup_Common | Où cela apparaît |
 |---|---|---|
-| Image de conteneur | Fine surcouche `FROM uroni/urbackup-server:${URBACKUP_VERSION}` (Docker Hub) plus un point d'entrée redirigeant par lien symbolique ; construite via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
-| Stockage de données | Fixe `database_type = "NONE"` — pas de Cloud SQL. UrBackup initialise sa propre base de données SQLite intégrée au premier démarrage | §Comportement de l'application dans le guide de la plateforme |
-| Secrets | **Aucun.** UrBackup crée son compte administrateur via son propre assistant de configuration web au premier lancement | s.o. — les sorties `secret_ids`/`secret_values` sont des maps vides |
-| Stockage persistant | Déclare un bucket GCS `storage` FACULTATIF servant d'échappatoire (non monté par défaut) — ce n'est PAS là que résident les données réelles d'UrBackup, voir §3 | Sortie `storage_buckets` |
-| Paramètres principaux | Fixe `container_port = 55414`, une mise à l'échelle à serveur unique (`max_instance_count = 1`), SANS mise à l'échelle à zéro (`min_instance_count = 1`) | Comportement de l'application dans le guide de la plateforme |
-| Tests de santé | Fournit des sondes de démarrage/vivacité TCP uniquement sur le port `55414` | §Observabilité dans le guide de la plateforme |
+| Image de conteneur | Wrapper léger `FROM uroni/urbackup-server:${URBACKUP_VERSION}` (Docker Hub) plus un point d'entrée redirigeant par liens symboliques ; build via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
+| Magasin de données | Correctif `database_type = "NONE"` — pas de Cloud SQL. Urbackup initialise sa propre base de données SQLite intégrée au premier démarrage | § Comportement de l'application dans le guide de la plateforme |
+| Secrets | Un seul : `ADMIN_PASSWORD`, le premier mot de passe généré de l'utilisateur `admin` | Sorties `secret_ids`, `secret_values` et `admin_password_secret_id` |
+| Stockage persistant | Déclare un compartiment GCS de secours OPTIONNEL `storage` (non monté par défaut) — ce n'est PAS là que résident les données réelles d'UrBackup, voir la § 3 | Sortie `storage_buckets` |
+| Paramètres principaux | Correctifs `container_port = 55414`, dimensionnement à serveur unique (`max_instance_count = 1`), pas de passage à l'échelle à zéro (NOT-scale-to-zero) (`min_instance_count = 1`) | Comportement de l'application dans le guide de la plateforme |
+| Tests de santé (health checks) | Fournit des sondes de démarrage/vivacité TCP uniquement sur le port `55414` | § Observabilité dans le guide de la plateforme |
 
 ---
 
-## 2. Aucun secret — configuration via l'interface web au premier lancement {#2-no-secrets--first-run-web-ui-setup}
+## 2. Secrets — le premier mot de passe administrateur {#2-secrets--the-first-administrator-password}
 
-Contrairement à la plupart des modules Common de ce catalogue, qui génèrent au
-moins un identifiant stocké dans Secret Manager, `UrBackup_Common` n'en crée
-**aucun**. L'image de base n'a pas de variable d'environnement documentée pour
-pré-créer un compte administrateur — la première visite de l'interface web dans
-un navigateur (port `55414`) présente le propre assistant de configuration
-d'UrBackup, qui permet de créer le compte administrateur de manière interactive.
+Bien qu'UrBackup n'ait pas d'utilisateur, il ne demande de mot de passe à personne : n'importe quel visiteur de l'interface web (port `55414`) pourrait voir et restaurer toutes les sauvegardes. L'image de base ne possède pas de variable d'environnement documentée pour un compte administrateur.
 
-`secret_ids` et `secret_values` sont tout de même exportées sous forme de sorties
-de maps vides (plutôt qu'omises entièrement), conformément au modèle sans secret
-déjà utilisé ailleurs dans ce catalogue (Beszel, Audiobookshelf, Element,
-CloudBeaver) — cela garde le câblage de transmission de la variante `UrBackup_GKE`
-(`module_secret_env_vars = module.urbackup_app.secret_ids`) uniforme avec tous
-les autres modules Common, sans traitement particulier du cas sans secret.
+`UrBackup_Common` génère par conséquent un mot de passe, le conserve dans Secret Manager (sortie `admin_password_secret_id`) et le transmet au conteneur sous la forme de `ADMIN_PASSWORD` par l'intermédiaire des sorties `secret_ids` et `secret_values`. `scripts/first-admin.sh` s'exécute à chaque démarrage du conteneur : si UrBackup n'a pas d'utilisateur, il crée l'utilisateur `admin` à l'aide de l'outil propre d'UrBackup avant que le serveur ne démarre. Un utilisateur existant n'est jamais modifié. Si la réponse est incertaine, le conteneur s'arrête avec une erreur.
 
 ---
 
-## 3. Image de conteneur et point d'entrée — un correctif au moment du build, pas un script d'encapsulation {#3-container-image-and-entrypoint--a-build-time-patch-not-a-wrapper-script}
+## 3. Image de conteneur et point d'entrée (entrypoint) {#3-container-image-and-entrypoint}
 
-L'image personnalisée encapsule `uroni/urbackup-server:<version>` (l'image
-officielle de Docker Hub, publiée depuis `github.com/uroni/urbackup-server-docker`)
-avec un correctif `sed` d'une ligne appliqué au point d'entrée PROPRE de l'image
-de base — sans script d'encapsulation distinct :
+L'image personnalisée enveloppe `uroni/urbackup-server:<version>` (l'image officielle du Docker Hub, publiée à partir de `github.com/uroni/urbackup-server-docker`) avec un correctif `sed` appliqué au PROPRE point d'entrée de l'image de base et un script de démarrage qui crée le premier administrateur (§ 2). En bref :
 
 ```dockerfile
 ARG URBACKUP_VERSION=2.5.x
@@ -95,80 +51,43 @@ RUN sed -i \
       /usr/bin/entrypoint.sh \
     && grep -q '/var/urbackup/backups' /usr/bin/entrypoint.sh
 
-ENTRYPOINT ["/usr/bin/entrypoint.sh"]
+COPY --chmod=0755 first-admin.sh /usr/bin/first-admin.sh
+ENTRYPOINT ["/usr/bin/first-admin.sh"]   # then runs /usr/bin/entrypoint.sh
 CMD ["run"]
 ```
 
-- **ARG de version propre à l'application.** Le Dockerfile lit `URBACKUP_VERSION` — *et non*
-  le `APP_VERSION` générique qu'injecte le socle. `application_version =
-  "latest"` se résout en la version épinglée `URBACKUP_VERSION=2.5.x`.
+- **ARG de version spécifique à l'application.** Le Dockerfile lit `URBACKUP_VERSION` — et *non* la variable générique `APP_VERSION` injectée par le socle. `application_version =
+  "latest"` résout vers la version épinglée `URBACKUP_VERSION=2.5.x`.
 
-**Une version antérieure de ce Dockerfile adoptait une autre approche** — un
-point d'entrée d'encapsulation distinct qui, au démarrage du conteneur, créait
-des liens symboliques des deux chemins de données attendus par l'image de base
-(`/var/urbackup`, `/backups`) vers un unique volume monté. **Défaillance
-confirmée** par un test local `docker build` + `docker run` : `ln -sfn` ne peut
-pas remplacer un répertoire existant par un lien symbolique — il place
-silencieusement le nouveau lien *à l'intérieur* du répertoire. L'image de base
-déclare les deux chemins comme `VOLUME` Docker, si bien qu'un simple
-`docker run` (sans `-v` explicite) les recrée en tant que répertoires avant même
-l'exécution du point d'entrée, et l'étape de lien symbolique échouait exactement
-de cette façon.
+**Une version antérieure de ce Dockerfile a tenté une autre approche** — un point d'entrée wrapper séparé qui créait des liens symboliques des deux chemins de données attendus par l'image de base (`/var/urbackup`, `/backups`) vers un volume unique monté au démarrage du conteneur. **Confirmé comme défectueux** via un test local `docker build` + `docker run` : `ln -sfn` ne peut pas remplacer un répertoire existant par un lien symbolique ; il place silencieusement le nouveau lien symbolique *à l'intérieur* du répertoire. L'image de base déclare les deux chemins en tant qu'éléments Docker `VOLUME`, de sorte qu'un simple `docker run` (sans `-v` explicite) les recrée en tant que répertoires avant même que le point d'entrée ne s'exécute, et l'étape de liaison symbolique a échoué exactement de cette manière.
 
-Le correctif modifie plutôt un mécanisme sur lequel le conteneur s'appuie déjà :
-le point d'entrée de base (confirmé en le lisant directement) écrit la
-destination des données de sauvegarde dans `/var/urbackup/backupfolder` à
-**chaque démarrage**, inconditionnellement :
+Le correctif modifie à la place un mécanisme sur lequel le conteneur s'appuie déjà : le point d'entrée de base (confirmé en le lisant directement) écrit la destination des données de sauvegarde dans `/var/urbackup/backupfolder` à **chaque démarrage**, de manière inconditionnelle :
 
 ```sh
 echo "/backups" > /var/urbackup/backupfolder
 ```
 
-Modifier cette ligne pour écrire `/var/urbackup/backups` au lieu de `/backups`
-fait atterrir les données de sauvegarde des clients sous le MÊME chemin monté que
-la base de données, à l'aide d'un mécanisme de configuration que l'image prend
-déjà en charge.
+Le fait de modifier cette unique ligne pour écrire `/var/urbackup/backups` au lieu de `/backups` signifie que les données de sauvegarde des clients atterrissent sous le MÊME chemin monté que la base de données, en utilisant un mécanisme de configuration que l'image prend déjà en charge.
 
-**Vérifié localement, pas seulement en théorie :** construire cette image et
-l'exécuter avec un montage bind explicite sur `/var/urbackup` (`docker run -v
-/tmp/data:/var/urbackup ...` — simulant un volumeMount Kubernetes) a produit un
-serveur UrBackup réel et fonctionnel : `backupfolder` indiquait correctement
-`/var/urbackup/backups`, la base de données SQLite s'est initialisée (visible
-dans le journal de démarrage sous la forme d'une suite de lignes « Upgrading
-database to version N »), et l'interface web a renvoyé une véritable réponse
-`HTTP 200` intitulée *« UrBackup - Keeps your data safe »* sur le port `55414`.
+**Vérifié localement, pas seulement en théorie :** la construction de cette image et son exécution avec un montage bind mount explicite à `/var/urbackup` (`docker run -v
+/tmp/data:/var/urbackup ...` — simulant un volumeMount Kubernetes) ont produit un serveur UrBackup réel et fonctionnel : `backupfolder` a correctement lu `/var/urbackup/backups`, la base de données SQLite s'est initialisée (visible dans les journaux de démarrage sous la forme d'une séquence de lignes « Upgrading database to version N »), et l'interface web a renvoyé une véritable réponse `HTTP 200` intitulée *"UrBackup - Keeps your data safe"* sur le port `55414`.
 
 ---
 
-## 4. Stockage persistant — un seul PVC sur `/var/urbackup`, pas GCS {#4-persistent-storage--one-pvc-at-varurbackup-not-gcs}
+## 4. Stockage persistant — un PVC à `/var/urbackup`, pas GCS {#4-persistent-storage--one-pvc-at-varurbackup-not-gcs}
 
 L'image en amont attend **deux volumes distincts** :
 
 | Chemin | Contenu |
 |---|---|
-| `/var/urbackup` | La base de données SQLite et la configuration propres au serveur (emplacement fixé par le `$HOME` de l'utilisateur système `urbackup`, défini dans le script `postinst` du paquet `.deb`) |
-| `/backups` (redirigé vers `/var/urbackup/backups` par ce module — voir §3) | Les données de sauvegarde de chaque client enregistré (fichiers + images disque facultatives), dédupliquées entre les sauvegardes incrémentielles d'une même arborescence au moyen de **liens physiques** |
+| `/var/urbackup` | La base de données SQLite et la configuration du serveur (emplacement fixé par le `$HOME` de l'utilisateur système `urbackup`, défini dans le script `postinst` du paquet `.deb`) |
+| `/backups` (redirigé vers `/var/urbackup/backups` par ce module — voir la § 3) | Les données de sauvegarde de chaque client enregistré (fichiers + images disque optionnelles), dédupliquées entre les sauvegardes incrémentielles de la même arborescence via des **liens physiques (hardlinks)** |
 
-Aucun des deux n'a sa place sur un montage GCS FUSE : gcsfuse ne prend pas en
-charge les liens physiques dont dépend la déduplication d'UrBackup au sein de
-l'arborescence des données de sauvegarde, et sa sémantique de verrouillage de
-fichiers n'est pas sûre pour une base de données SQLite active — la même
-catégorie de risque de corruption gcsfuse/SQLite déjà documentée dans le
-CLAUDE.md de ce catalogue pour d'autres applications. Notez que les liens
-physiques n'ont besoin de fonctionner *qu'à l'intérieur* de l'arborescence des
-données de sauvegarde elle-même (entre différentes sauvegardes incrémentielles)
-— ils n'exigent **pas** que le répertoire de la base de données et celui des
-sauvegardes partagent un système de fichiers ; le montage des deux sous
-`/var/urbackup` découle de la contrainte du socle d'un seul PVC par StatefulSet,
-et non d'une exigence liée aux liens physiques.
+Rien de tout cela ne doit se trouver sur un montage GCS FUSE : gcsfuse ne prend pas en charge les liens physiques dont dépend la déduplication d'UrBackup au sein de l'arborescence des données de sauvegarde, et ses sémantiques de verrouillage de fichiers ne sont pas sûres pour une base de données SQLite en production — le même type de risque de corruption gcsfuse contre SQLite déjà documenté dans le fichier CLAUDE.md de ce catalogue pour d'autres applications. Notez que les liens physiques doivent uniquement fonctionner *au sein* de l'arborescence des données de sauvegarde elle-même (entre différentes sauvegardes incrémentielles) — ils ne **nécessitent pas** que le répertoire de la base de données et le répertoire de sauvegarde partagent le même système de fichiers ; monter les deux sous `/var/urbackup` est une conséquence de la contrainte d'un PVC par StatefulSet du socle, et non une exigence des liens physiques.
 
-`UrBackup_GKE` utilise donc par défaut une Persistent Volume Claim de stockage en
-mode bloc GKE (`stateful_pvc_enabled = true`) montée directement sur `/var/urbackup`.
+`UrBackup_GKE` utilise par conséquent par défaut une réclamation de volume persistant (PVC) de type bloc GKE (`stateful_pvc_enabled = true`) montée directement sur `/var/urbackup`.
 
-Le bucket GCS `storage` que ce module déclare BIEN
-(`enable_gcs_storage_volume`, `false` par défaut) est une **échappatoire
-facultative entièrement distincte** — par exemple pour des rapports exportés — et
-ce n'est pas là que résident les données réelles d'UrBackup :
+Le compartiment GCS `storage` que ce module DÉCLARE (`enable_gcs_storage_volume`, par défaut `false`) est une **voie de secours optionnelle et totalement séparée** — par exemple pour les rapports exportés — et non l'endroit où résident les données réelles d'UrBackup :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
@@ -180,55 +99,34 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
 
 Les variables d'environnement documentées de l'image de base sont exposées en tant que variables Common :
 
-| Variable Common | Variable d'environnement du conteneur | Valeur par défaut | Rôle |
+| Variable Common | Variable d'env. du conteneur | Valeur par défaut | Objectif |
 |---|---|---|---|
-| `puid` | `PUID` | `1000` | UID auquel le point d'entrée de base attribue (chown) `/var/urbackup` (le PVC monté) |
-| `pgid` | `PGID` | `1000` | GID pour ce même chown |
-| `timezone` | `TZ` | `Etc/UTC` | Influe sur la planification et l'horodatage des sauvegardes |
+| `puid` | `PUID` | `1000` | UID sur lequel le point d'entrée de base applique un chown (sur le PVC monté) `/var/urbackup` |
+| `pgid` | `PGID` | `1000` | GID pour le même chown |
+| `timezone` | `TZ` | `Etc/UTC` | Affecte la planification et les horodatages des sauvegardes |
 
-Elles sont fusionnées avec toute variable `environment_variables` fournie par l'opérateur.
+Elles sont combinées avec toutes les variables `environment_variables` fournies par l'opérateur.
 
 ---
 
-## 6. Serveur unique, incompatible avec la mise à l'échelle à zéro {#6-single-server-not-scale-to-zero-safe}
+## 6. Serveur unique, non sécurisé pour le passage à l'échelle à zéro (scale-to-zero) {#6-single-server-not-scale-to-zero-safe}
 
-`max_instance_count` doit rester à **1** — la base de données SQLite intégrée et
-la déduplication par liens physiques n'ont aucune coordination multi-instance ;
-des serveurs concurrents corrompraient l'état les uns des autres ou entreraient
-en concurrence. `min_instance_count` vaut **1** par défaut (délibérément SANS
-mise à l'échelle à zéro, contrairement à la plupart des applications
-requête/réponse de ce catalogue) — les vrais clients d'UrBackup sont des PC
-distants qui se connectent selon leur propre planning de sauvegarde automatique,
-à des moments arbitraires ; un serveur mis à l'échelle à zéro manquerait donc
-silencieusement ces connexions plutôt que de servir une page lente à démarrer à froid.
+`max_instance_count` doit rester à **1** — la base de données SQLite intégrée et la déduplication basée sur les liens physiques ne disposent d'aucun mécanisme de coordination multi-instance ; des serveurs concurrents corrompraient ou fausseraient l'état des uns et des autres. `min_instance_count` est défini par défaut à **1** (délibérément PAS en scale-to-zero, contrairement à la plupart des applications de type requête/réponse de ce catalogue) — les clients réels d'UrBackup sont des PC distants qui se connectent selon leur propre calendrier de sauvegarde sans surveillance à des moments arbitraires, de sorte qu'un serveur mis à l'échelle à zéro manquerait silencieusement les enregistrements au lieu de servir une page de démarrage à froid lente.
 
 ---
 
 ## 7. Comportement des sondes de santé {#7-health-probe-behaviour}
 
-Les sondes par défaut sont de type **TCP**, et non HTTP, sur le port `55414` :
+Les sondes par défaut sont de type **TCP** et non HTTP, pointant vers le port `55414` :
 
-- **Sonde de démarrage** — TCP, délai initial de 15 secondes, période de 10 secondes,
-  fenêtre de 10 tentatives.
-- **Sonde de vivacité** — TCP, délai initial de 30 secondes, période de 30 secondes,
-  fenêtre de 3 tentatives.
+- **Sonde de démarrage (startup probe)** — TCP, délai initial de 15 secondes, période de 10 secondes, fenêtre de 10 essais.
+- **Sonde de vivacité (liveness probe)** — TCP, délai initial de 30 secondes, période de 30 secondes, fenêtre de 3 essais.
 
-Les tests locaux ont confirmé que le chemin `/` de l'interface web renvoie BIEN
-une véritable réponse `HTTP 200` sans authentification — mais comme cette
-confirmation provient d'un test Docker local plutôt que d'un déploiement GKE
-réel, TCP reste le choix retenu ici : dès que le port accepte une connexion,
-`urbackupsrv` a terminé sa propre séquence de démarrage, indépendamment du
-comportement de routage HTTP propre à la plateforme, qui n'a pas été vérifié de
-bout en bout sur GKE.
+Des tests locaux ont confirmé que le chemin `/` de l'interface web RENVOIE bien une authentique réponse `HTTP 200` non authentifiée — mais comme cette confirmation provient d'un test Docker local et non d'un déploiement GKE en production, le protocole TCP reste le choix retenu ici : dès que le port accepte une connexion, `urbackupsrv` a terminé sa propre séquence de démarrage, indépendamment du comportement de routage HTTP spécifique à la plateforme qui n'a pas été vérifié de bout en bout sur GKE.
 
 ---
 
-Pour la configuration propre à UrBackup exposée aux utilisateurs (variables par
-groupe, sorties, le Service dédié multiport d'accès client, et comment explorer
-chaque ressource depuis la console et la CLI), consultez le guide de la plateforme :
-**[UrBackup_GKE](UrBackup_GKE.md)**. Il n'existe pas de `UrBackup_CloudRun` —
-voir la note en haut de ce guide pour comprendre pourquoi Cloud Run ne peut pas
-prendre en charge le protocole client multiport d'UrBackup.
+Pour la configuration spécifique à UrBackup et destinée à l'utilisateur (variables par groupe, sorties, Service dédié d'accès client multiport et méthode d'exploration de chaque ressource depuis la Console et la CLI), consultez le guide de la plateforme : **[UrBackup_GKE](UrBackup_GKE.md)**. Il n'y a pas de `UrBackup_CloudRun` — consultez la remarque en haut de ce guide pour comprendre pourquoi Cloud Run ne peut pas prendre en charge le protocole client multiport d'UrBackup.
 
 <!-- related-guides -->
 

@@ -1,13 +1,13 @@
 ---
-title: "Shlink Common — Configuration applicative partagée"
-description: "Référence de configuration partagée pour le module Shlink — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Shlink Common — Configuration partagée de l'application"
+description: "Référence de configuration partagée pour le module Shlink — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Shlink_Common.md @ 3055034 sha256:a51b531201ad -->
+<!-- translated-from: docs/modules/Shlink_Common.md @ 2ea88681 sha256:0cd9e92c1145 -->
 
-# Shlink Common — Configuration applicative partagée {#shlink-common--shared-application-configuration}
+# Shlink Common — Configuration partagée de l'application {#shlink-common--shared-application-configuration}
 
-`Shlink_Common` est la **couche applicative partagée** de Shlink. Elle n'est pas déployée seule ; elle fournit la configuration propre à Shlink sur laquelle s'appuient à la fois [Shlink_CloudRun](Shlink_CloudRun.md) et la variante GKE, afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais cette couche directement — elle n'a aucune entrée propre dans l'interface de déploiement — mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la documentation des plateformes.
+`Shlink_Common` est la **couche application partagée** pour Shlink. Elle n'est pas déployée seule ; à la place, elle fournit la configuration spécifique à Shlink sur laquelle s'appuient à la fois [Shlink_CloudRun](Shlink_CloudRun.md) et la variante GKE, afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'UI de déploiement —, mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
 Pour l'infrastructure qui provisionne et exécute réellement Shlink, consultez le guide de la plateforme ([Shlink_CloudRun](Shlink_CloudRun.md)) et les guides du socle ([App_CloudRun](App_CloudRun.md), [App_GKE](App_GKE.md), [App_Common](App_Common.md)).
 
@@ -17,19 +17,19 @@ Pour l'infrastructure qui provisionne et exécute réellement Shlink, consultez 
 
 | Domaine | Fourni par Shlink_Common | Où cela apparaît |
 |---|---|---|
-| Clé d'API initiale | Génère une clé d'API aléatoire de 32 caractères, la stocke dans Secret Manager et l'injecte sous le nom `INITIAL_API_KEY` afin que Shlink amorce sa première clé d'API REST au premier démarrage | Sorties `secret_ids` / `secret_values` ; §Accès au premier lancement dans le guide de la plateforme |
-| Image de conteneur | Fine surcouche Cloud Build `FROM shlinkio/shlink:stable` — le point d'entrée officiel est conservé tel quel | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for PostgreSQL 15** (`DB_DRIVER = postgres`, `DB_PORT = 5432`) | §Base de données dans le guide de la plateforme |
-| Amorçage de la base de données | Définit le job `db-init` (`postgres:15-alpine`) qui crée de manière idempotente l'utilisateur et la base de données via le socket de l'Auth Proxy | Sortie `initialization_jobs` |
-| Environnement de base | `IS_HTTPS_ENABLED=true` ; laisse volontairement `DB_USER` / `DB_NAME` non définis pour que les valeurs propres au tenant du socle l'emportent | Comportement de l'application dans le guide de la plateforme |
-| Stockage d'objets | Aucun — Shlink stocke tout son état dans PostgreSQL (`storage_buckets = []`) | Sortie `storage_buckets` (vide) |
-| Tests de santé | Sondes de démarrage et de vivacité sur `/rest/health` (HTTP 200 non authentifié) | §Observabilité dans le guide de la plateforme |
+| Clé API initiale | Génère une clé API aléatoire de 32 caractères, la stocke dans Secret Manager et l'injecte en tant que `INITIAL_API_KEY` pour que Shlink initialise sa première clé d'API REST au premier démarrage | Sorties `secret_ids` / `secret_values` ; §Accès au premier lancement dans le guide de la plateforme |
+| Image de conteneur | Wrapper Cloud Build léger `FROM shlinkio/shlink:<application_version>` — le point d'entrée officiel est conservé tel quel | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL pour PostgreSQL 15** (`DB_DRIVER = postgres`, `DB_PORT = 5432`) | §Base de données dans le guide de la plateforme |
+| Bootstrap de la base de données | Définit le job `db-init` (`postgres:15-alpine`) qui crée de manière idempotente l'utilisateur et la base de données via le socket Auth Proxy | Sortie `initialization_jobs` |
+| Environnement principal | Hôte et schéma des URL courtes dérivés au démarrage ; laisse délibérément `DB_USER` / `DB_NAME` non définis pour que les valeurs du socle propres au tenant l'emportent | Comportement de l'application dans le guide de la plateforme |
+| Stockage objet | Aucun — Shlink stocke tout l'état dans PostgreSQL (`storage_buckets = []`) | Sortie `storage_buckets` (vide) |
+| Tests de santé | Sondes de démarrage et de vivacité sur `/rest/health` (HTTP 200 sans authentification) | §Observabilité dans le guide de la plateforme |
 
 ---
 
-## 2. Secret de la clé d'API initiale {#2-initial-api-key-secret}
+## 2. Secret de la clé API initiale {#2-initial-api-key-secret}
 
-Shlink n'a pas de comptes utilisateur administrateur — tout se pilote via son API REST avec un en-tête `X-Api-Key`. `Shlink_Common` génère une clé aléatoire de 32 caractères, la stocke sous le nom `secret-<prefix>-shlink-initial-api-key` dans Secret Manager et l'injecte dans le conteneur comme variable d'environnement secrète `INITIAL_API_KEY`. Shlink lit cette variable au premier démarrage et l'enregistre comme sa première clé d'API ; le déploiement est donc utilisable immédiatement, sans étape manuelle de création de clé.
+Shlink n'a pas de comptes d'utilisateurs administrateurs — tout est géré via son API REST avec un en-tête `X-Api-Key`. `Shlink_Common` génère une clé aléatoire de 32 caractères, la stocke sous le nom `secret-<prefix>-shlink-initial-api-key` dans Secret Manager et l'injecte dans le conteneur en tant que variable d'environnement secrète `INITIAL_API_KEY`. Shlink lit cette variable au premier démarrage et l'enregistre comme sa première clé API, de sorte que le déploiement soit immédiatement utilisable sans étape manuelle de création de clé.
 
 Récupérez-la après le déploiement :
 
@@ -39,15 +39,15 @@ API_SECRET=$(gcloud secrets list --project "$PROJECT" \
 API_KEY=$(gcloud secrets versions access latest --secret="$API_SECRET" --project "$PROJECT")
 ```
 
-Le nom de clé `INITIAL_API_KEY` utilise des tirets bas simples comme séparateurs ; c'est donc aussi une clé de données de Secret Kubernetes valide pour le chemin SecretSync de GKE. Le secret du mot de passe de la base de données est géré par le socle, et non par cette couche, et il est injecté sous le nom `DB_PASSWORD` (que Shlink lit directement — aucun remappage dans le point d'entrée n'est nécessaire).
+Le nom de la clé `INITIAL_API_KEY` est séparé par un tiret bas simple, il s'agit donc également d'une clé de données Kubernetes Secret valide pour le chemin SecretSync de GKE. Le secret du mot de passe de la base de données est géré par le socle, et non par cette couche, et est injecté en tant que `DB_PASSWORD` (que Shlink lit directement — aucun remappage de point d'entrée nécessaire).
 
 ---
 
-## 3. Image de conteneur — pas de point d'entrée personnalisé {#3-container-image--no-custom-entrypoint}
+## 3. Image de conteneur — aucun point d'entrée personnalisé {#3-container-image--no-custom-entrypoint}
 
-L'image officielle de Shlink lit toute sa configuration (`DB_*`, `DEFAULT_DOMAIN`, `IS_HTTPS_ENABLED`, `INITIAL_API_KEY`, …) directement depuis les variables d'environnement et **exécute automatiquement ses migrations de base de données au démarrage du conteneur** ; `Shlink_Common` utilise donc l'image telle quelle : le Dockerfile est une fine surcouche `FROM shlinkio/shlink:stable` qui n'existe que pour donner quelque chose à construire au pipeline Cloud Build de la plateforme, et l'image est mise en miroir dans Artifact Registry pour éviter les limites de débit de Docker Hub.
+L'image officielle de Shlink lit toute sa configuration (`DB_*`, `DEFAULT_DOMAIN`, `IS_HTTPS_ENABLED`, `INITIAL_API_KEY`, …) directement à partir des variables d'environnement et **exécute ses migrations de base de données automatiquement au démarrage du conteneur**, de sorte que `Shlink_Common` n'ajoute qu'un petit point d'entrée : il dérive l'hôte et le schéma des URL courtes à partir de l'adresse du site. Le Dockerfile est un wrapper `FROM shlinkio/shlink:<application_version>` léger et l'image est mise en miroir dans Artifact Registry pour éviter les limites de taux de Docker Hub.
 
-Le tag `stable` suit la dernière version stable de Shlink ; épinglez une version précise en remplaçant `application_version` (p. ex. `4.4.0`) pour des builds reproductibles.
+Le tag `stable` suit la dernière version stable de Shlink ; épinglez une version spécifique en remplaçant `application_version` (par ex. `4.4.0`) pour des builds reproductibles.
 
 ```bash
 # Confirm the deployed image
@@ -57,53 +57,54 @@ gcloud run services describe <service-name> --project "$PROJECT" --region "$REGI
 
 ---
 
-## 4. Moteur de base de données et amorçage {#4-database-engine-and-bootstrap}
+## 4. Moteur de base de données et bootstrap {#4-database-engine-and-bootstrap}
 
-Shlink s'exécute sur **PostgreSQL 15** (`database_type = "POSTGRES_15"`). À chaque apply, un job ponctuel `db-init` (image `postgres:15-alpine`) se connecte à Cloud SQL — en associant le socket Unix de l'Auth Proxy à un chemin de socket PostgreSQL standard lorsqu'il est présent — et, de manière idempotente :
+Shlink s'exécute sur **PostgreSQL 15** (`database_type = "POSTGRES_15"`). À chaque apply, un job unique `db-init` (image `postgres:15-alpine`) se connecte à Cloud SQL — en mappant le socket Unix Auth Proxy vers un chemin de socket PostgreSQL standard lorsqu'il est présent — et effectue de manière idempotente les opérations suivantes :
 
 1. Crée l'utilisateur de l'application (ou réinitialise son mot de passe s'il existe).
 2. Accorde le rôle de l'utilisateur à `postgres` afin que la propriété de la base de données puisse être attribuée.
-3. Crée la base de données de l'application, dont cet utilisateur est propriétaire (ou corrige la propriété).
-4. Accorde tous les privilèges sur la base de données et sur le schéma `public`.
-5. Envoie un signal d'arrêt `POST /quitquitquit` au sidecar Cloud SQL Proxy pour que le job se termine proprement.
+3. Crée la base de données de l'application possédée par cet utilisateur (ou corrige la propriété).
+4. Accorde tous les privilèges sur la base de données et le schéma `public`.
+5. Envoie un signal d'arrêt `POST /quitquitquit` au sidecar Cloud SQL Proxy afin que le job se termine proprement.
 
-**Nommage propre au tenant :** le socle crée le véritable utilisateur et la véritable base de données sous des noms propres au tenant et les injecte sous les noms `DB_USER` / `DB_NAME` ; comme Shlink lit directement ces variables, `Shlink_Common` ne les définit volontairement **pas** — les prédéfinir avec les noms de base courts `shlink` ferait s'authentifier l'application avec un rôle qui n'est jamais créé (`password authentication failed for user "shlink"`).
+**Nommage avec portée tenant :** le socle crée le véritable utilisateur/la véritable base de données sous des noms avec portée tenant et les injecte en tant que `DB_USER` / `DB_NAME` ; comme Shlink lit ces variables directement, `Shlink_Common` choisit délibérément de **ne pas** les définir — les pré-définir avec les noms de base courts `shlink` amènerait l'application à s'authentifier en tant qu'un rôle qui n'est jamais créé (`password authentication failed for user "shlink"`).
 
-Inspectez directement la base de données :
+Inspectez la base de données directement :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 ---
 
-## 5. Valeurs par défaut de l'environnement de base {#5-core-environment-defaults}
+## 5. Valeurs par défaut de l'environnement principal {#5-core-environment-defaults}
 
-- **`DB_DRIVER = postgres`, `DB_PORT = 5432`** — la configuration native de Shlink par variables d'environnement ; le socket/l'hôte provient de `DB_HOST`, injecté par le socle.
-- **`IS_HTTPS_ENABLED = true`** — la plateforme place toujours le service derrière HTTPS (URL `run.app`, équilibreur de charge ou Ingress) ; Shlink génère donc des URL courtes en `https://`.
-- **`DEFAULT_DOMAIN` volontairement non défini** — l'URL publique du service n'est connue qu'après le déploiement ; définissez-la après le déploiement (ou via `environment_variables`) pour que les URL courtes générées portent le bon hôte.
-- **Migrations au démarrage** — l'installation et les mises à niveau du schéma ont lieu automatiquement à chaque démarrage du conteneur ; il n'existe pas de job de migration distinct.
+- **`DB_DRIVER = postgres`, `DB_PORT = 5432`** — Configuration native par variable d'environnement de Shlink ; le socket/l'hôte provient de l'élément `DB_HOST` injecté par le socle.
+- **`IS_HTTPS_ENABLED`** — `true` ou `false` après le schéma de l'adresse du site, sauf si vous le définissez.
+- **`DEFAULT_DOMAIN`** — L'hôte de l'adresse du site, calculé à chaque démarrage, sauf si vous le définissez dans `environment_variables`.
+- **Migrations au démarrage** — L'installation du schéma et les mises à niveau s'effectuent automatiquement à chaque démarrage du conteneur ; il n'y a pas de job de migration séparé.
 
 ---
 
 ## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-Shlink expose `/rest/health` — un point de terminaison public et non authentifié qui renvoie HTTP 200 avec `application/health+json` `{"status":"pass"}` une fois l'application démarrée — de sorte que de simples sondes HTTP fonctionnent sur les deux plateformes (contrairement aux applications dont les points de terminaison de santé exigent une authentification et imposent une sonde de vivacité désactivée).
+Shlink expose `/rest/health` — un point de terminaison public sans authentification renvoyant un code HTTP 200 avec `application/health+json` `{"status":"pass"}` une fois l'application démarrée — de sorte que les sondes HTTP simples fonctionnent sur les deux plateformes (contrairement aux applications dont les points de terminaison de santé nécessitent une authentification et forcent la désactivation d'une sonde de vivacité).
 
-- **Sonde de démarrage** — HTTP `/rest/health`, délai initial de 30 s, période de 10 s, seuil d'échec de 30 (jusqu'à ~300 s pour les migrations du premier démarrage).
-- **Sonde de vivacité** — HTTP `/rest/health`, délai initial de 30 s, période de 30 s, seuil d'échec de 3.
+- **Sonde de démarrage (startup)** — HTTP `/rest/health`, délai initial de 30 s, période de 10 s, seuil d'échec de 30 (jusqu'à environ 300 s pour les migrations au premier démarrage).
+- **Sonde de vivacité (liveness)** — HTTP `/rest/health`, délai initial de 30 s, période de 30 s, seuil d'échec de 3.
 
 Notez que Shlink n'a **pas de page d'accueil web** — `/` renvoie 404 par conception — ne pointez donc jamais une sonde ou un test de disponibilité vers le chemin racine.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-Aucun. Shlink conserve tout son état — URL courtes, visites, tags, domaines, clés d'API — dans PostgreSQL ; `storage_buckets` est donc vide et aucun partage NFS ni bucket GCS n'est provisionné. La durabilité est assurée par les sauvegardes automatiques de Cloud SQL.
+Aucun. Shlink conserve tout l'état — URL courtes, visites, tags, domaines, clés API — dans PostgreSQL, de sorte que `storage_buckets` est vide et qu'aucun partage NFS ou bucket GCS n'est provisionné. La durabilité provient des sauvegardes automatisées de Cloud SQL.
 
 ---
 
-Pour la configuration propre à Shlink destinée aux utilisateurs (variables par groupe, sorties et exploration de chaque service depuis la console et la CLI), consultez le guide de la plateforme :
+Pour la configuration spécifique à Shlink et destinée à l'utilisateur (variables par groupe, sorties et méthodes d'exploration de chaque service depuis la Console et la CLI), consultez le guide de la plateforme :
 **[Shlink_CloudRun](Shlink_CloudRun.md)**.
 
 <!-- related-guides -->

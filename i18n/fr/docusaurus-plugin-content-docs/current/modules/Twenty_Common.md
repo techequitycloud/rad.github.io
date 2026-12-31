@@ -1,25 +1,15 @@
 ---
-title: "Twenty Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Twenty — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Twenty Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Twenty — paramètres de la couche application consommés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Twenty_Common.md @ 3055034 sha256:83ff30520c1c -->
+<!-- translated-from: docs/modules/Twenty_Common.md @ 2ea88681 sha256:8dc54e2d7188 -->
 
-# Twenty Common — Configuration applicative partagée {#twenty-common--shared-application-configuration}
+# Twenty Common — Configuration d'application partagée {#twenty-common--shared-application-configuration}
 
-`Twenty_Common` est la **couche applicative partagée** de Twenty CRM. Elle n'est pas
-déployée seule ; elle fournit la configuration propre à Twenty sur laquelle
-s'appuient à la fois [Twenty_GKE](Twenty_GKE.md) et
-[Twenty_CloudRun](Twenty_CloudRun.md), afin que les deux variantes de plateforme se
-comportent de manière identique là où c'est important. Les utilisateurs finaux ne
-configurent jamais directement cette couche — elle n'a pas d'entrées propres dans
-l'interface de déploiement —, mais comprendre ce qu'elle fournit explique les
-valeurs par défaut que vous voyez dans la documentation des plateformes.
+`Twenty_Common` est la **couche application partagée** pour Twenty CRM. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Twenty sur laquelle s'appuient à la fois [Twenty_GKE](Twenty_GKE.md) et [Twenty_CloudRun](Twenty_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais cette couche directement — elle ne possède pas ses propres entrées d'UI de déploiement — mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Twenty, consultez les
-guides des plateformes ([Twenty_GKE](Twenty_GKE.md),
-[Twenty_CloudRun](Twenty_CloudRun.md)) et les guides du socle
-([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Twenty, consultez les guides de plateforme ([Twenty_GKE](Twenty_GKE.md), [Twenty_CloudRun](Twenty_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
 
@@ -27,23 +17,21 @@ guides des plateformes ([Twenty_GKE](Twenty_GKE.md),
 
 | Domaine | Fourni par Twenty_Common | Où cela apparaît |
 |---|---|---|
-| Secret applicatif | Génère `APP_SECRET` / `ENCRYPTION_KEY` et le stocke dans **Secret Manager** | Récupérable via Secret Manager (voir ci-dessous) |
-| Image de conteneur | Épingle `twentycrm/twenty` et l'enveloppe d'un point d'entrée personnalisé via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for PostgreSQL 15** comme seul moteur pris en charge | Section Base de données des guides des plateformes |
-| Amorçage de la base de données | Définit trois jobs de premier déploiement : `db-init` (crée la base et l'utilisateur), `twenty-migrate` (exécute les migrations de schéma) et `twenty-verify` (fait échouer l'apply si le schéma reste vide) | Sortie `initialization_jobs` |
-| Mode des jobs d'arrière-plan | Définit `MESSAGE_QUEUE_TYPE` sur `pg-boss` (par défaut) ou `bull-mq` (lorsque Redis est activé) | Comportement de l'application dans les guides des plateformes |
-| Stockage d'objets | Déclare le bucket **Cloud Storage** lorsque `enable_gcs_storage = true` | Sortie `storage_buckets` |
-| Paramètres de base | Injecte les variables d'environnement de base (`SERVER_URL`, `FRONT_BASE_URL`, `STORAGE_TYPE`, `DISABLE_DB_MIGRATIONS`) | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit la configuration par défaut des sondes de démarrage et de vivacité (`/healthz` avec une fenêtre généreuse au premier démarrage) | Section Observabilité des guides des plateformes |
+| Secret d'application | Génère `APP_SECRET` / `ENCRYPTION_KEY` et le stocke dans **Secret Manager** | Récupération via Secret Manager (voir ci-dessous) |
+| Mot de passe du premier administrateur | Génère le premier mot de passe de `admin@example.com` et le stocke dans **Secret Manager** | Sortie `admin_password_secret_id` |
+| Image de conteneur | Éingle `twentycrm/twenty` et l'enrobe avec un entrypoint personnalisé via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme le seul moteur pris en charge | §Database dans les guides de plateforme |
+| Bootstrap de base de données | Définit quatre jobs de premier déploiement : `db-init` (crée la base de données et l'utilisateur), `twenty-migrate` (exécute les migrations de schéma), `twenty-verify` (provoque l'échec de l'apply si le schéma se retrouve vide) et `create-admin` (crée le premier administrateur) | Sortie `initialization_jobs` |
+| Mode de job en arrière-plan | Définit `MESSAGE_QUEUE_TYPE` sur `pg-boss` (par défaut) ou `bull-mq` (quand Redis est activé) | Comportement de l'application dans les guides de plateforme |
+| Stockage objet | Déclare toujours le bucket **Cloud Storage** et, par défaut, un montage de celui-ci pour les fichiers importés | Sortie `storage_buckets`, `config.gcs_volumes` |
+| Paramètres principaux | Injecte les variables d'environnement de base (`SERVER_URL`, `FRONT_BASE_URL`, `STORAGE_TYPE`, `DISABLE_DB_MIGRATIONS`) | Comportement de l'application dans les guides de plateforme |
+| Contrôles de santé | Fournit la configuration par défaut des sondes de démarrage et de vivacité (`/healthz` avec une fenêtre généreuse au premier démarrage) | §Observability dans les guides de plateforme |
 
 ---
 
-## 2. Secret applicatif dans Secret Manager {#2-app-secret-in-secret-manager}
+## 2. Secret d'application dans Secret Manager {#2-app-secret-in-secret-manager}
 
-Le `APP_SECRET` / `ENCRYPTION_KEY` est généré automatiquement et stocké en tant que
-secret Secret Manager — il n'est jamais défini en clair. Un délai de propagation de
-30 secondes garantit que la réplication de Secret Manager est terminée avant que le
-service ou les pods ne tentent de le lire.
+Le `APP_SECRET` / `ENCRYPTION_KEY` est généré automatiquement et stocké en tant que secret Secret Manager — il n'est jamais défini en texte clair. Un délai de propagation de 30 secondes garantit que la réplication de Secret Manager est terminée avant que le service ou les pods ne tentent de le lire.
 
 Récupérez le secret après le déploiement :
 
@@ -53,126 +41,77 @@ gcloud secrets list --project "$PROJECT" --filter="name~app-secret"
 gcloud secrets versions access latest --secret=<app-secret-name> --project "$PROJECT"
 ```
 
-Le secret est associé aux deux noms de variables d'environnement `APP_SECRET` et
-`ENCRYPTION_KEY`, ce qui assure la compatibilité entre les versions de Twenty qui
-utilisent l'un ou l'autre nom pour la signature des JWT. Ne faites pas de rotation
-manuelle de ce secret, sauf si vous êtes prêt à invalider toutes les sessions
-utilisateur actives.
+Le secret est mappé aux noms de variables d'environnement `APP_SECRET` et `ENCRYPTION_KEY`, ce qui garantit la compatibilité entre les versions de Twenty qui utilisent l'un ou l'autre nom pour la signature JWT. Ne faites pas pivoter ce secret manuellement à moins d'être prêt à invalider toutes les sessions utilisateur actives.
 
-Le mot de passe de la base de données est généré et géré séparément par le socle ;
-le nom de son secret figure dans les sorties du déploiement de la plateforme
-(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle
-partagé des secrets et de Workload Identity.
+**Mot de passe du premier administrateur.** `Twenty_Common` génère également le premier mot de passe de `admin@example.com` et le transmet uniquement au job `create-admin` (§3). La sortie `admin_password_secret_id` nomme le secret ; les guides de plateforme le renvoient sous la forme `admin_password_secret`.
+
+Le mot de passe de la base de données est généré et géré séparément par le socle ; le nom de son secret est indiqué dans les sorties de déploiement de la plateforme (`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle de secret partagé et de Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Twenty exige **PostgreSQL 15** ; le moteur est imposé et MySQL n'est pas pris en
-charge. Au premier déploiement, trois jobs ponctuels s'exécutent l'un après
-l'autre avant le démarrage de l'application :
+Twenty requiert **PostgreSQL 15** ; le moteur est figé et MySQL n'est pas pris en charge. Lors du premier déploiement, quatre jobs uniques s'exécutent séquentiellement avant le démarrage de l'application :
 
-1. **`db-init`** — utilise l'image `postgres:15-alpine`, se connecte à Cloud SQL via
-   l'Auth Proxy (avec `ROOT_PASSWORD` provenant de Secret Manager) et, de manière
-   idempotente :
-   - crée l'utilisateur applicatif avec le mot de passe généré,
-   - crée la base de données applicative appartenant à cet utilisateur,
+1. **`db-init`** — utilise l'image `postgres:15-alpine`, se connecte à Cloud SQL via l'Auth Proxy (via `ROOT_PASSWORD` depuis Secret Manager) et de manière idempotente :
+   - crée l'utilisateur de l'application avec le mot de passe généré,
+   - crée la base de données de l'application possédée par cet utilisateur,
    - accorde tous les privilèges sur la base de données et le schéma,
    - installe l'extension `uuid-ossp` (requise par Twenty).
 
-2. **`twenty-migrate`** — utilise l'image applicative Twenty déployée avec
-   `DISABLE_DB_MIGRATIONS=false` pour exécuter les migrations de schéma TypeORM et
-   enregistrer les jobs cron d'arrière-plan dans la base. Il utilise le point
-   d'entrée propre à Twenty, aucun outil externe n'est donc nécessaire. Ce job
-   attend la fin de `db-init` et effectue jusqu'à 3 nouvelles tentatives, car
-   l'instance Cloud SQL d'un nouveau tenant peut être encore en cours de
-   stabilisation lorsqu'il démarre.
+2. **`twenty-migrate`** — utilise l'image de l'application Twenty déployée avec `DISABLE_DB_MIGRATIONS=false` pour exécuter les migrations de schéma TypeORM. Il utilise l'entrypoint propre à Twenty, aucun outil externe n'est donc requis. Ce job dépend de la fin de l'exécution de `db-init` et effectue jusqu'à 3 tentatives, car l'instance Cloud SQL d'un nouveau tenant peut encore être en cours de stabilisation lorsque ce job s'exécute en concurrence.
 
-3. **`twenty-verify`** — un job de garde qui attend la fin de `twenty-migrate`.
-   Un échec de job d'initialisation NE fait PAS échouer à lui seul l'apply du
-   module ; un `twenty-migrate` concurrent ou échoué pourrait donc sinon laisser un
-   service apparemment sain pointant vers une base de données **vide** — chaque
-   requête backend échoue alors avec `relation "core.keyValuePair" does not exist`,
-   et l'interface affiche « Unable to Reach Back-end ». `twenty-verify` se connecte
-   avec l'image `postgres:15-alpine`, compte les tables du schéma `core` et **fait
-   échouer l'apply** s'il n'en trouve aucune, transformant un déploiement silencieux
-   sur une base vide en une erreur visible et réessayable.
+3. **`twenty-verify`** — un job de garde qui dépend de la fin de l'exécution de `twenty-migrate`. L'échec d'un job d'initialisation ne fait PAS échouer l'apply du module à lui seul, de sorte qu'un job `twenty-migrate` en concurrence ou en échec pourrait autrement laisser un service qui a l'air sain pointé vers une base de données **vide** — chaque requête backend échoue alors avec `relation "core.keyValuePair" does not exist`, et l'UI affiche "Unable to Reach Back-end". `twenty-verify` se connecte avec l'image `postgres:15-alpine`, compte les tables du schéma `core` et **provoque l'échec de l'apply** s'il n'en trouve aucune, transformant un déploiement silencieux sur base de données vide en une erreur explicite et susceptible d'être relancée.
 
-Les trois jobs peuvent être réexécutés sans risque. Le conteneur applicatif
-principal s'exécute avec `DISABLE_DB_MIGRATIONS=true` afin que les démarrages à
-froid suivants restent rapides (quelques secondes au lieu de plusieurs minutes).
-Inspectez directement la base de données avec :
+4. **`create-admin`** — s'exécute après `twenty-verify` dans l'image Twenty. Uniquement si Twenty n'a aucun utilisateur, il crée `admin@example.com` avec le mot de passe généré et un espace de travail nommé "Twenty", que le propriétaire peut renommer. Sinon, il ne modifie rien.
+
+Il est possible de relancer ces quatre jobs sans risque. Le conteneur de l'application principale s'exécute avec `DISABLE_DB_MIGRATIONS=true` pour que les démarrages à froid suivants restent rapides (quelques secondes au lieu de minutes). Inspectez directement la base de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les
-sorties du déploiement de la plateforme.
+L'instance, la base de données et les noms d'utilisateurs se trouvent dans les sorties de déploiement de la plateforme.
 
 ---
 
-## 4. Paramètres principaux de l'application {#4-core-application-settings}
+## 4. Paramètres principales de l'application {#4-core-application-settings}
 
-`Twenty_Common` établit l'environnement Twenty de base afin que l'application
-démarre correctement dès le premier démarrage :
+`Twenty_Common` établit l'environnement de base de Twenty afin que l'application démarre correctement au premier lancement :
 
-- **Mode de la file de jobs** — `MESSAGE_QUEUE_TYPE` vaut par défaut `pg-boss`
-  (adossé à PostgreSQL, sans infrastructure supplémentaire). Lorsque
-  `enable_redis = true`, il passe à `bull-mq`, qui nécessite une connexion Redis et
-  un processus worker distinct.
-- **Mode de stockage des fichiers** — `STORAGE_TYPE` vaut par défaut `local`
-  (stockage éphémère du conteneur). Lorsque `enable_gcs_storage = true`, il passe à
-  `s3` (API compatible S3 de GCS), et le nom du bucket, la région et le point de
-  terminaison sont injectés automatiquement.
-- **URL Redis** — `REDIS_URL` n'est injectée que lorsque `enable_redis = true`
-  **et** que `redis_host` n'est pas vide. Injecter une URL factice alors qu'aucun
-  serveur Redis n'est joignable amène ioredis à réessayer indéfiniment et bloque le
-  démarrage de Twenty pendant toute la fenêtre de la sonde.
-- **URL du serveur** — `SERVER_URL` et `FRONT_BASE_URL` sont injectées par défaut
-  sous forme de chaînes vides et **doivent être remplacées** via les
-  `environment_variables` du module de la plateforme. Sans URL valides, les liens
-  d'API sont incorrects, des erreurs CORS se produisent sur toutes les requêtes et
-  les invitations par e-mail ne peuvent pas être générées.
-- **Migrations désactivées** — `DISABLE_DB_MIGRATIONS=true` et
-  `DISABLE_CRON_JOBS_REGISTRATION=true` sont définis dans le conteneur principal,
-  de sorte que le job d'initialisation `twenty-migrate` est la seule voie pour les
-  modifications de schéma.
+- **Mode file d'attente de jobs** — `MESSAGE_QUEUE_TYPE` utilise par défaut `pg-boss` (basé sur PostgreSQL, aucune infrastructure supplémentaire). Lorsqu'il est défini sur `enable_redis = true`, il bascule sur `bull-mq`, ce qui nécessite une connexion Redis. Le worker d'arrière-plan s'exécute aux côtés du serveur dans le même conteneur et enregistre les tâches planifiées à chaque démarrage.
+- **Mode de stockage de fichiers** — `STORAGE_TYPE` utilise par défaut `local`. Twenty écrit ensuite les fichiers importés dans `/app/packages/twenty-server/.local-storage`, où le bucket de stockage est monté par défaut (voir §6). Lorsqu'il est défini sur `enable_gcs_storage = true`, il bascule sur `s3` (API compatible GCS S3), et le nom du bucket, la région et l'endpoint sont injectés automatiquement.
+- **URL Redis** — `REDIS_URL` n'est injecté que lorsque `enable_redis = true` **et** `redis_host` n'est pas vide. L'injection d'une URL de substitution lorsqu'aucun serveur Redis n'est accessible pousse ioredis à effectuer des nouvelles tentatives indéfiniment et bloque le démarrage de Twenty pendant toute la fenêtre de la sonde.
+- **URL du serveur** — `SERVER_URL` et `FRONT_BASE_URL` sont injectés par défaut en tant que chaînes vides et **doivent être remplacés** via le paramètre `environment_variables` du module de plateforme. Sans URL valides, les liens de l'API sont rompus, des erreurs CORS se produisent sur toutes les requêtes et les invitations par e-mail ne peuvent pas être générées.
+- **Migrations désactivées** — `DISABLE_DB_MIGRATIONS=true` et `DISABLE_CRON_JOBS_REGISTRATION=true` sont définis dans le conteneur principal afin que le job d'initialisation `twenty-migrate` soit l'unique voie pour les modifications de schéma.
 
 ---
 
 ## 5. Comportement des sondes de santé {#5-health-probe-behaviour}
 
-Les sondes par défaut ciblent le point de terminaison `/healthz` de Twenty, qui
-renvoie HTTP 200 lorsque le serveur Node.js est prêt et que la connexion à la base
-de données est saine :
+Les sondes par défaut ciblent l'endpoint `/healthz` de Twenty, qui renvoie un code HTTP 200 lorsque le serveur Node.js est prêt et que la connexion à la base de données est saine :
 
-- **Sonde de démarrage** — HTTP GET `/healthz`, délai initial de 120 secondes,
-  période d'interrogation de 15 secondes, seuil de 40 échecs. Cela laisse jusqu'à
-  ~10 minutes au total pour les migrations du premier démarrage (qui s'exécutent via
-  le job d'initialisation `twenty-migrate` avant le démarrage du pod, mais avec
-  une marge pour les variations). GKE et Cloud Run utilisent la même sonde HTTP, car
-  Twenty n'émet pas de redirections HTTP→HTTPS sur le chemin de santé.
-- **Sonde de vivacité** — HTTP GET `/healthz`, délai initial de 30 secondes, période
-  d'interrogation de 30 secondes, seuil de 3 échecs. Un conteneur est redémarré
-  après 3 échecs consécutifs.
+- **Sonde de démarrage (startup)** — HTTP GET `/healthz`, délai initial de 120 secondes, période de scrutation de 15 secondes, seuil de 40 échecs. Cela laisse jusqu'à environ 10 minutes au total pour les migrations du premier démarrage (qui s'exécutent via le job d'initialisation `twenty-migrate` avant le démarrage du pod, mais permettent une certaine marge de variation). GKE et Cloud Run utilisent tous deux la même sonde HTTP car Twenty n'émet pas de redirections HTTP→HTTPS sur le chemin de santé.
+- **Sonde de vivacité (liveness)** — HTTP GET `/healthz`, délai initial de 30 secondes, période de scrutation de 30 secondes, seuil de 3 échecs. Un conteneur est redémarré après 3 échecs consécutifs.
 
 ---
 
-## 6. Stockage d'objets {#6-object-storage}
+## 6. Stockage objet {#6-object-storage}
 
-Lorsque `enable_gcs_storage = true`, un bucket **Cloud Storage** dédié est déclaré
-ici et provisionné par le socle, qui accorde également l'accès au compte de service
-de la charge de travail. Le bucket est configuré pour l'API compatible S3 de GCS :
+Un bucket **Cloud Storage** dédié, `gcs-<application_name><prefix>-storage`, est toujours déclaré ici et provisionné par le socle, qui accorde également l'accès au compte de service de la charge de travail.
+
+Par défaut, ce module ajoute un montage GCS Fuse de ce bucket à l'emplacement `/app/packages/twenty-server/.local-storage`. Les fichiers importés (images de profil, pièces jointes) sont alors stockés dans le bucket et survivent à un redémarrage. Testé sur de vrais sites le 25 décembre 2026 sur Cloud Run et GKE : avec l'ancien code, un fichier importé disparaissait après un redémarrage (HTTP 404) ; avec le montage, il était toujours présent, identique, après un redémarrage et après un second apply.
+
+Les propres `gcs_volumes` d'un appelant sont ajoutés au montage par défaut. Le montage par défaut n'est omis que lorsque autre chose se trouve déjà à son emplacement : une entrée `gcs_volumes` avec le même `mount_path`, ou un chemin dans `other_mount_paths` (les modules de plateforme transmettent le chemin de montage NFS et, sur GKE, le chemin de montage du disque persistant). Les fichiers importés résident alors sur ce montage à la place. Vérifié dans un plan, pas sur un site en cours d'exécution.
+
+Les fichiers importés sur un déploiement existant avant l'ajout de ce montage se trouvent à l'intérieur du conteneur et sont perdus lorsque la mise à jour le remplace. Rien ne les copie ; téléchargez-les au préalable.
+
+Lorsque `enable_gcs_storage = true`, le montage par défaut n'est pas ajouté et le bucket est utilisé via l'API compatible GCS S3 :
 
 - `STORAGE_TYPE = "s3"` est injecté automatiquement.
-- `STORAGE_S3_NAME`, `STORAGE_S3_REGION` et `STORAGE_S3_ENDPOINT` sont injectés à
-  partir du nom du bucket, de la région du déploiement et du point de terminaison
-  compatible S3 de GCS (`https://storage.googleapis.com`).
-- Les clés HMAC GCS (`STORAGE_S3_ACCESS_KEY_ID` et `STORAGE_S3_SECRET_ACCESS_KEY`)
-  ne sont **pas** générées automatiquement — vous devez les créer dans la console
-  (Cloud Storage → Settings → Interoperability) et les fournir via
-  `secret_environment_variables`.
+- `STORAGE_S3_NAME`, `STORAGE_S3_REGION` et `STORAGE_S3_ENDPOINT` sont injectés à partir du nom du bucket, de la région de déploiement et de l'endpoint compatible GCS S3 (`https://storage.googleapis.com`).
+- Les clés HMAC GCS (`STORAGE_S3_ACCESS_KEY_ID` et `STORAGE_S3_SECRET_ACCESS_KEY`) ne sont **pas** générées automatiquement — vous devez les créer dans la Console (Cloud Storage → Settings (Paramètres) → Interoperability (Interopérabilité)) et les fournir via `secret_environment_variables`.
 
 Listez le bucket provisionné :
 
@@ -182,10 +121,7 @@ gcloud storage buckets list --project "$PROJECT"
 
 ---
 
-Pour la configuration de Twenty destinée aux utilisateurs (variables par groupe,
-sorties et exploration de chaque service depuis la console et la CLI), consultez
-les guides des plateformes : **[Twenty_GKE](Twenty_GKE.md)** et
-**[Twenty_CloudRun](Twenty_CloudRun.md)**.
+Pour la configuration spécifique à Twenty destinée à l'utilisateur (variables par groupe, sorties et méthode d'exploration de chaque service depuis la Console et la CLI), consultez les guides de plateforme : **[Twenty_GKE](Twenty_GKE.md)** et **[Twenty_CloudRun](Twenty_CloudRun.md)**.
 
 <!-- related-guides -->
 

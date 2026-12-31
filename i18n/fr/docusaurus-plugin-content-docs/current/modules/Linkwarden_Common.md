@@ -1,24 +1,22 @@
 ---
-title: "Linkwarden Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Linkwarden — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Linkwarden Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Linkwarden — paramètres de la couche application utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Linkwarden_Common.md @ 3055034 sha256:76e085ce38d4 -->
+<!-- translated-from: docs/modules/Linkwarden_Common.md @ 2ea88681 sha256:ca684c1ebdb5 -->
 
-# Linkwarden Common — Configuration applicative partagée {#linkwarden-common--shared-application-configuration}
+# Linkwarden Common — Configuration d'application partagée {#linkwarden-common--shared-application-configuration}
 
-`Linkwarden_Common` est la **couche applicative partagée** de Linkwarden. Elle
-n'est pas déployée seule ; elle fournit la configuration propre à Linkwarden sur
-laquelle s'appuient à la fois [Linkwarden_GKE](Linkwarden_GKE.md) et
-[Linkwarden_CloudRun](Linkwarden_CloudRun.md), afin que les deux variantes de
-plateforme se comportent de manière identique là où cela compte. Les utilisateurs
-finaux ne configurent jamais directement cette couche — elle ne possède aucune
-entrée propre dans l'interface de déploiement — mais comprendre ce qu'elle fournit
-explique les valeurs par défaut que vous voyez dans la documentation des
-plateformes.
+`Linkwarden_Common` est la **couche application partagée** pour Linkwarden. Elle n'est
+pas déployée seule ; elle fournit à la place la configuration
+spécifique à Linkwarden sur laquelle s'appuient à la fois [Linkwarden_GKE](Linkwarden_GKE.md) et
+[Linkwarden_CloudRun](Linkwarden_CloudRun.md), afin que les deux variantes de plateforme
+se comportent de manière identique là où c'est nécessaire. Les utilisateurs finaux ne configurent
+jamais directement cette couche — elle ne possède aucune entrée d'UI de déploiement — mais comprendre
+ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Linkwarden, consultez
-les guides des plateformes ([Linkwarden_GKE](Linkwarden_GKE.md),
+Pour l'infrastructure qui provisionne et exécute réellement Linkwarden, consultez les guides
+de plateforme ([Linkwarden_GKE](Linkwarden_GKE.md),
 [Linkwarden_CloudRun](Linkwarden_CloudRun.md)) et les guides du socle
 ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 [App_Common](App_Common.md)).
@@ -29,32 +27,33 @@ les guides des plateformes ([Linkwarden_GKE](Linkwarden_GKE.md),
 
 | Domaine | Fourni par Linkwarden_Common | Où cela apparaît |
 |---|---|---|
-| Secrets cryptographiques | Génère `NEXTAUTH_SECRET` (50 caractères) et le stocke dans **Secret Manager** | Injecté automatiquement en tant que variable d'environnement secrète ; à récupérer via Secret Manager (voir ci-dessous) |
-| Image de conteneur | Encapsule l'image officielle `ghcr.io/linkwarden/linkwarden` avec un point d'entrée cloud ; build via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for PostgreSQL 15** comme seul moteur pris en charge | §Base de données dans les guides des plateformes |
-| Initialisation de la base de données | Définit le job du premier déploiement (`db-init`) qui crée le rôle et la base de données et accorde les privilèges | Sortie `initialization_jobs` |
-| Migrations du schéma | Délègue au `CMD` propre à l'image, qui exécute `prisma migrate deploy` à chaque démarrage du conteneur | §Comportement de l'application dans les guides des plateformes |
-| Stockage d'objets | Déclare un bucket **Cloud Storage**, monté par les modules applicatifs sur `/data/data` (le chemin `STORAGE_FOLDER` résolu par Linkwarden) | Sortie `storage_buckets` |
-| Paramètres de base | Définit l'environnement Linkwarden de référence : télémétrie désactivée, taille des lots d'archivage, activation du navigateur | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit la sonde par défaut ciblant `/` (aucun point de terminaison de santé dédié confirmé) | §Observabilité dans les guides des plateformes |
+| Secrets cryptographiques | Génère `NEXTAUTH_SECRET` (50 caractères) et le stocke dans **Secret Manager** | Injecté automatiquement en tant que variable d'environnement secrète ; récupérable via Secret Manager (voir ci-dessous) |
+| Image de conteneur | Enrobe l'image officielle `ghcr.io/linkwarden/linkwarden` avec un entrypoint cloud ; build via Cloud Build | Sortie `container_image` du déploiement de plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme seul moteur pris en charge | § Database dans les guides de plateforme |
+| Bootstrap de base de données | Définit le job du premier apply (`db-init`) qui crée le rôle, la base de données et accorde les privilèges | Sortie `initialization_jobs` |
+| Migrations de schéma | Délègue au propre `CMD` de l'image, qui exécute `prisma migrate deploy` à chaque démarrage de conteneur | § Application Behaviour dans les guides de plateforme |
+| Stockage objet | Déclare un bucket **Cloud Storage**, monté par les modules Application à l'emplacement `/data/data` (chemin résolu `STORAGE_FOLDER` de Linkwarden) | Sortie `storage_buckets` |
+| Paramètres de base | Configure l'environnement Linkwarden de base : télémétrie désactivée, taille du lot d'archivage, activation du navigateur | Comportement de l'application dans les guides de plateforme |
+| Tests de santé | Fournit la sonde par défaut ciblant `/` (pas de point de terminaison de santé dédié confirmé) | § Observability dans les guides de plateforme |
 
 ---
 
 ## 2. Secrets cryptographiques dans Secret Manager {#2-cryptographic-secrets-in-secret-manager}
 
 Un secret est généré automatiquement et stocké dans Secret Manager — il n'est
-jamais défini en clair et ne doit jamais être modifié après le premier
-déploiement :
+jamais défini en clair et ne doit jamais être modifié après le premier déploiement :
 
 - **`NEXTAUTH_SECRET`** — une chaîne aléatoire de 50 caractères
-  (`secret-<prefix>-linkwarden-nextauth-secret`). Signe les JWT de session
-  NextAuth. Sa rotation après le premier démarrage invalide immédiatement toutes
-  les sessions actives et oblige tous les utilisateurs à se reconnecter.
+  (`secret-<prefix>-linkwarden-nextauth-secret`). Signe les JWT
+  de session Next.js. Une rotation de ce secret après le premier démarrage invalide immédiatement
+  toutes les sessions actives, forçant tous les utilisateurs à se reconnecter.
 
-Linkwarden n'a **aucun super-utilisateur pré-créé** — le premier utilisateur qui
-s'inscrit via le flux d'inscription NextAuth standard devient le propriétaire de
-l'instance. `NEXTAUTH_SECRET` est injecté dans le conteneur du service en tant que
-variable d'environnement secrète via la sortie `secret_ids`.
+**Le premier compte est créé avant que le site ne soit public.** Sur un site sans aucun compte, le script de
+démarrage crée l'administrateur `admin_username` (par défaut `siteadmin`) avec le mot de passe généré
+provenant du secret Secret Manager se terminant par `-admin-password`. Les comptes existants ne sont jamais modifiés ;
+s'ils ne peuvent pas être lus, le serveur web ne démarre pas. L'inscription est fermée sur un nouveau site ; un
+site existant conserve son paramètre. L'entrée `registration` détermine le comportement : `auto`, `open` ou `closed`. L'administrateur
+ajoute des personnes dans la gestion des utilisateurs.
 
 Récupérez le secret après le déploiement :
 
@@ -67,114 +66,108 @@ gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT
 ```
 
 Le mot de passe de la base de données est généré et géré séparément par le socle ;
-le nom de son secret figure dans les sorties du déploiement de la plateforme
-(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle
-partagé des secrets et de Workload Identity.
+le nom de son secret est indiqué dans les sorties du déploiement de la plateforme
+(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le secret partagé
+et le modèle Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Linkwarden nécessite **PostgreSQL** (ce module fige **PostgreSQL 15**) ; le moteur
-est imposé et MySQL ou les autres moteurs ne sont pas pris en charge — le schéma
-Prisma de Linkwarden code en dur `provider = "postgresql"`. Lors du premier
-déploiement, un job ponctuel (`db-init`) s'exécute avec `postgres:15-alpine`
-et, de manière idempotente :
+Linkwarden nécessite **PostgreSQL** (ce module fixe **PostgreSQL 15**) ; le
+moteur est figé et MySQL ou d'autres moteurs ne sont pas pris en charge — le schéma Prisma
+de Linkwarden intègre en dur `provider = "postgresql"`. Lors du premier déploiement,
+un job unique (`db-init`) s'exécute en utilisant `postgres:15-alpine` et de manière idempotente :
 
-1. Détecte le socket Unix du Cloud SQL Auth Proxy (ou l'hôte sur IP privée) et le
-   fait correspondre pour l'accès via `psql`,
+1. Détecte le socket Unix du proxy d'authentification Cloud SQL (ou l'hôte en IP privée) et l'associe
+   pour l'accès `psql`,
 2. Attend que PostgreSQL soit joignable,
-3. Crée (ou met à jour) le rôle applicatif (`linkwarden`) avec `LOGIN CREATEDB` et
-   le mot de passe généré,
+3. Crée (ou met à jour) le rôle applicatif (`linkwarden`) avec
+   `LOGIN CREATEDB` et le mot de passe généré,
 4. Crée la base de données applicative (`linkwarden`) si elle n'existe pas,
-5. Accorde tous les privilèges sur la base de données et sur le schéma `public`
-   (PostgreSQL 15 n'accorde plus `CREATE` sur `public` par défaut),
-6. Signale au Cloud SQL Auth Proxy de s'arrêter proprement afin que le pod du
-   job se termine.
+5. Accorde tous les privilèges sur la base de données et le schéma `public` (PostgreSQL
+   15 n'accorde plus `CREATE` sur `public` par défaut),
+6. Signale au proxy d'authentification Cloud SQL de s'arrêter proprement afin que le pod du job se termine.
 
-`db-init` crée uniquement le rôle et la base de données — il ne crée **pas** les
-tables. Linkwarden exécute ses propres migrations du schéma
-(`prisma migrate deploy`) à chaque démarrage du conteneur (dans le cadre du `CMD`
-propre à l'image de base) ; le schéma est donc créé et maintenu à jour par
-l'application elle-même, et non par un job de migration distinct. Le job peut
-être réexécuté sans risque.
+`db-init` crée uniquement le rôle et la base de données — il ne crée **pas** les tables.
+Linkwarden exécute ses propres migrations de schéma (`prisma migrate deploy`) à chaque
+démarrage de conteneur (faisant partie du propre `CMD` de l'image de base), de sorte que le
+schéma est créé et maintenu à jour par l'application elle-même, et non par un job de migration
+séparé. Le job peut être relancé sans risque.
 
 Inspectez directement la base de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=linkwarden --database=linkwarden --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les
-sorties du déploiement de la plateforme.
+Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les sorties du déploiement de la plateforme.
 
 ---
 
-## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
+## 4. Image de conteneur et entrypoint {#4-container-image-and-entrypoint}
 
-L'image personnalisée est une fine surcouche `FROM ghcr.io/linkwarden/linkwarden:<tag>`.
-Le tag de base est contrôlé par l'ARG de build `LINKWARDEN_VERSION`, propre à
-l'application (**et non** le générique `APP_VERSION` injecté par le socle) —
-Linkwarden publie réellement un tag `latest` en amont ; aucun repli sur une version
-figée n'est donc nécessaire. La surcouche ajoute un point d'entrée cloud
-(`entrypoint.sh`) qui s'exécute avant le démarrage propre à l'image de base :
+L'image personnalisée est un enrobage léger `FROM ghcr.io/linkwarden/linkwarden:<tag>`.
+Le tag de base est contrôlé par l'argument de build `LINKWARDEN_VERSION`, qui est
+spécifique à l'application (**et non** le `APP_VERSION` générique que le socle injecte) —
+Linkwarden publie véritablement un tag `latest` en amont, aucun repli sur une version épinglée
+n'est donc nécessaire. L'enrobage ajoute un entrypoint cloud (`entrypoint.sh`) qui
+s'exécute avant le démarrage propre de l'image de base :
 
-- **Compose `DATABASE_URL`** — le client Prisma de Linkwarden lit une URL DSN
-  unique avec une partie « authority », et le mot de passe de la base de données est
-  une valeur Secret Manager obtenue à l'exécution qui ne peut pas être interpolée
-  dans une URL au moment du plan. Le chemin du répertoire du socket Unix Cloud SQL
-  contient des deux-points qui cassent l'analyse de la partie « authority » de
-  l'URL ; le point d'entrée ne l'insère donc délibérément jamais dans l'URL — il se
-  connecte toujours via la variable `DB_IP` injectée, en ne distinguant que le cas
-  où l'hôte résolu est l'interface de bouclage :
-  - `127.0.0.1`/`localhost` (le sidecar Auth Proxy sur GKE) → `sslmode=disable`,
+- **Compose `DATABASE_URL`** — Le client Prisma de Linkwarden lit un unique
+  DSN d'autorité d'URL, et le mot de passe de la base de données est une valeur Secret Manager d'exécution
+  qui ne peut pas être interpolée dans une URL au moment du plan. Le chemin d'un répertoire de socket Unix
+  Cloud SQL contient des deux-points qui cassent l'analyse de l'autorité de l'URL, l'entrypoint ne le place donc
+  délibérément jamais dans l'URL — il se connecte toujours via l'adresse `DB_IP` injectée, en se ramifiant
+  uniquement selon que cet hôte résolu est une boucle locale (loopback) :
+  - `127.0.0.1`/`localhost` (le sidecar du proxy d'authentification GKE) → `sslmode=disable`,
   - toute autre adresse (l'IP privée réelle de Cloud SQL, sur Cloud Run) →
-    `sslmode=require` (Cloud SQL refuse le TCP non chiffré sur IP privée).
-- **Dérive `NEXTAUTH_URL`** — ajoute le suffixe requis `/api/v1/auth` à
-  `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`, déjà résolu, que le socle injecte au
-  démarrage du conteneur (jamais un modèle littéral `$(VAR)`, que Cloud Run
-  transmet sans l'interpréter).
-- **Définit `PORT` (3000, s'il n'est pas défini) et `HOSTNAME` (`0.0.0.0`)**.
-- **Passe la main au CMD propre à l'image de base** — `prisma migrate deploy`
-  suivi de `concurrently`, qui exécute côte à côte le serveur web Next.js
-  (`next start`) et le worker d'archivage en arrière-plan (`worker.ts`) dans le
-  même conteneur. Ce CMD est redéclaré à l'identique dans le Dockerfile, car la
-  déclaration d'un `ENTRYPOINT` personnalisé supprime le `CMD` hérité de l'image de
-  base (confirmé via `docker inspect`).
+    `sslmode=require` (Cloud SQL rejette le TCP en IP privée non chiffré).
+- **Définit `BASE_URL`** sur l'adresse propre du site, pour les liens dans les e-mails de Linkwarden. Une valeur
+  personnelle dans `environment_variables` a la priorité.
+- **Dérive `NEXTAUTH_URL`** — ajoute le suffixe `/api/v1/auth` requis
+  au `CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL` déjà résolu que
+  le socle injecte au démarrage du conteneur (jamais un modèle `$(VAR)` littéral,
+  que Cloud Run transmet sans l'étendre).
+- **Définit `PORT` (3000, si non défini) et `HOSTNAME` (`0.0.0.0`)**.
+- **Transmet le relais au CMD propre de l'image de base** — `prisma migrate deploy`
+  suivi de `concurrently` exécutant à la fois le serveur web Next.js
+  (`next start`) et le worker d'archivage en arrière-plan (`worker.ts`) côte à côte
+  dans le même conteneur. Ce CMD est redéclaré mot pour mot dans le Dockerfile, car la déclaration d'un
+  `ENTRYPOINT` personnalisé supprime le `CMD` hérité de l'image de base
+  (confirmé via `docker inspect`).
 
-Comme le point d'entrée et le Dockerfile sont intégrés à l'image, leur modification
-nécessite une reconstruction de l'image ; le script `db-init` est monté au moment de
-l'apply et prend effet à l'apply suivant sans reconstruction.
+Étant donné que l'entrypoint et le Dockerfile sont intégrés dans l'image, toute modification de ceux-ci
+nécessite un nouveau build de l'image ; le script `db-init` est monté au moment du apply
+et prend effet dès le apply suivant sans nécessiter de nouveau build.
 
 ---
 
-## 5. Paramètres principaux de l'application {#5-core-application-settings}
+## 5. Paramètres de base de l'application {#5-core-application-settings}
 
-`Linkwarden_Common` établit l'environnement Linkwarden de référence afin que
-l'application démarre correctement dès le premier lancement :
+`Linkwarden_Common` établit l'environnement Linkwarden de base afin que
+l'application démarre correctement lors du premier lancement :
 
-- **Port** — Linkwarden (Next.js) écoute sur `3000` ; `EXPOSE 3000` dans l'image.
+- **Port** — Linkwarden (Next.js) écoute sur `3000` ; `EXPOSE 3000` dans
+  l'image.
 - **Télémétrie** — `NEXT_TELEMETRY_DISABLED = "1"`.
-- **Inscription** — Linkwarden n'a aucun identifiant administrateur pré-créé ; le
-  **premier utilisateur qui s'inscrit devient le propriétaire de l'instance** via le
-  flux d'inscription NextAuth standard.
-- **Worker d'archivage** — le worker en arrière-plan (lancé via `concurrently` aux
-  côtés du serveur web) interroge directement PostgreSQL et traite les liens en file
-  d'attente par lots (`ARCHIVE_TAKE_COUNT`, `5` par défaut) — il n'y a aucune
-  dépendance externe à une file d'attente ou à Redis.
-- **Chrome headless** — intégré à l'image (Playwright,
-  `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) pour l'archivage des captures d'écran,
-  PDF et monoliths, et s'exécutant DANS le même processus que le serveur web.
-  `DISABLE_BROWSER` peut être défini pour ignorer toutes les tâches d'archivage
-  dépendant du navigateur, en guise de repli si Chrome headless se comporte mal dans
-  un environnement d'exécution en bac à sable.
+- **Worker d'archivage** — le worker en arrière-plan (exécuté via `concurrently`
+  aux côtés du serveur web) interroge directement PostgreSQL et traite les liens en file d'attente
+  par lots (`ARCHIVE_TAKE_COUNT`, par défaut `5`) — il n'y a pas de dépendance externe à une file d'attente
+  ou à Redis.
+- **Chrome sans interface graphique (Headless Chrome)** — inclus dans l'image (Playwright,
+  `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) pour l'archivage de captures d'écran, PDF et pages monolithiques, s'exécutant
+  DANS le même processus que le serveur web. `DISABLE_BROWSER`
+  peut être défini pour ignorer toutes les tâches d'archivage dépendant du navigateur en tant que solution de repli
+  si Chrome sans interface graphique se comporte mal dans un runtime cloisonné (sandboxé).
 
-Ajustements propres à chaque plateforme gérés par le point d'entrée :
+Ajustements spécifiques à la plateforme gérés par l'entrypoint :
 
-- **Cloud Run** — `DATABASE_URL` se connecte via `DB_IP` (l'IP privée réelle de
-  Cloud SQL) avec `sslmode=require` ; `NEXTAUTH_URL` est dérivé de
+- **Cloud Run** — `DATABASE_URL` se connecte via `DB_IP` (l'IP privée
+  réelle de Cloud SQL) avec `sslmode=require` ; `NEXTAUTH_URL` est dérivé de
   `CLOUDRUN_SERVICE_URL`.
-- **GKE** — `DATABASE_URL` se connecte via le sidecar Cloud SQL Auth Proxy sur
+- **GKE** — `DATABASE_URL` se connecte via le sidecar du proxy d'authentification Cloud SQL sur
   `127.0.0.1` avec `sslmode=disable` ; `NEXTAUTH_URL` est dérivé de
   `GKE_SERVICE_URL`.
 
@@ -182,29 +175,27 @@ Ajustements propres à chaque plateforme gérés par le point d'entrée :
 
 ## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-Linkwarden ne dispose d'aucun point de terminaison de contrôle de santé dédié
-confirmé ; les sondes par défaut ciblent donc `/` avec une fenêtre de démarrage
-généreuse pour absorber le démarrage à froid de Next.js ainsi que l'initialisation
-de Chrome headless/Playwright lors de la première requête.
+Linkwarden ne possède pas de point de terminaison de test de santé dédié confirmé, de sorte que les sondes par défaut
+ciblent `/` avec une généreuse période de démarrage pour accommoder le démarrage à froid de Next.js
+ainsi que l'initialisation de Chrome sans interface graphique / Playwright lors de la première requête.
 
-- **Cloud Run** utilise une sonde HTTP sur `/` avec une longue fenêtre de seuil
-  d'échec.
-- **GKE** utilise des sondes HTTP de démarrage et de vivacité sur le même chemin ;
-  le large seuil d'échec de la sonde de démarrage couvre les migrations Prisma du
-  premier démarrage ainsi que l'initialisation de Chrome.
+- **Cloud Run** utilise une sonde HTTP ciblant `/` avec une longue fenêtre
+  de seuil d'échec.
+- **GKE** utilise des sondes de démarrage / de vivacité HTTP ciblant le même chemin ; le seuil
+  d'échec étendu de la sonde de démarrage couvre les migrations Prisma du premier démarrage ainsi que l'initialisation de Chrome.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-Un bucket **Cloud Storage** dédié est déclaré ici et provisionné par le socle, qui
-accorde également l'accès au compte de service de la charge de travail. Les modules
-applicatifs (`Linkwarden_CloudRun`/`Linkwarden_GKE`) le montent par défaut en tant
-que volume GCS Fuse sur `/data/data` — le chemin vers lequel le code de stockage
-propre à Linkwarden résout `STORAGE_FOLDER` (vérifié sur la sortie compilée de
-l'image construite : `path.join(process.cwd(), "../..", STORAGE_FOLDER)`, que les
-processus web et worker résolvent tous deux vers la même racine `/data` bien qu'ils
-s'exécutent depuis des répertoires de travail différents). Listez le bucket avec :
+Un bucket **Cloud Storage** dédié est déclaré ici et provisionné par le
+socle, qui accorde également l'accès au compte de service de la charge de travail. Les modules Application
+(`Linkwarden_CloudRun`/`Linkwarden_GKE`) le montent en tant que volume GCS
+Fuse à l'emplacement `/data/data` par défaut — le chemin vers lequel le propre code de stockage
+de Linkwarden résout `STORAGE_FOLDER` (vérifié par rapport à la sortie compilée de l'image construite :
+`path.join(process.cwd(), "../..", STORAGE_FOLDER)`, vers lequel
+les processus web et worker résolvent tous deux la même racine `/data` bien qu'ils s'exécutent
+à partir de répertoires de travail différents). Listez le bucket avec :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
@@ -212,9 +203,7 @@ gcloud storage buckets list --project "$PROJECT"
 
 ---
 
-Pour la configuration propre à Linkwarden exposée à l'utilisateur (variables par
-groupe, sorties et manière d'explorer chaque service depuis la console et la CLI),
-consultez les guides des plateformes : **[Linkwarden_GKE](Linkwarden_GKE.md)** et
+Pour la configuration spécifique à Linkwarden destinée à l'utilisateur (variables par groupe, sorties et méthode pour explorer chaque service depuis la console et la CLI), consultez les guides de plateforme : **[Linkwarden_GKE](Linkwarden_GKE.md)** et
 **[Linkwarden_CloudRun](Linkwarden_CloudRun.md)**.
 
 <!-- related-guides -->
