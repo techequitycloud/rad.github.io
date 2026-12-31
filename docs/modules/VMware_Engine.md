@@ -157,7 +157,7 @@ Variables are grouped exactly as they appear on the deployment platform.
 
 | Variable | Default | Description |
 |---|---|---|
-| `project_id` | _(required)_ | Target Google Cloud project; must already exist and the deploying identity must hold `roles/owner`. |
+| `project_id` | _(required)_ | Target Google Cloud project; must already exist and the deploying identity must hold the roles that RAD's set-up script grants, or Owner. |
 | `tenant_id` | `demo` | Tenant identifier (1–20 lowercase letters, digits, hyphens). Declared for platform consistency only — this module does not reference it in any resource name. |
 | `region` | `us-west2` | Region for the private cloud and the network policy. |
 | `zone` | `us-west2-a` | Zone for the private cloud and jump host. Must lie within `region`. |

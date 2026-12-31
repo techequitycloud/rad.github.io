@@ -3,7 +3,7 @@ title: "Element sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Element sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Element_CloudRun.md @ 3ab7d334 sha256:6c30cb4f3054 -->
+<!-- translated-from: docs/labs/Element_CloudRun.md @ ce7fdd13 sha256:b15969ee1587 -->
 
 # Element sur Cloud Run — Guide de lab {#element-on-cloud-run--lab-guide}
 
@@ -76,7 +76,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécuter les commandes affichées en tant que propriétaire du projet, puis **Vérifier**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres — y compris tout ce qui concerne les labs de fonctionnalités — sont modifiés ensuite via **Mettre à jour** sur la page du déploiement après avoir coché **Activer le mode avancé**, qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
@@ -1415,7 +1415,7 @@ Celles-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 | `require_services_gcp_module` | voir `true` | **Non** | Impose que le module Services_GCP soit déployé avant ce module. Lorsque la valeur est vraie, le déploiement échoue au moment de la planification avec une erreur claire si aucun réseau VPC géré par Services_GCP n'est détecté dans le projet. Définissez sur faux pour autoriser un déploiement autonome avec des ressources préalables intégrées (inline). **Transmis par ce wrapper — aucun effet ici.** |
 | `shared_users` | voir `[]` | **Non** | Liste des utilisateurs qui peuvent afficher et déployer ce module indépendamment du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
 | `technical_support_users` | voir `[]` | **Non** | Liste des utilisateurs responsables de fournir le support technique pour ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Le portail de déploiement achemine les demandes de support pour ce module vers ces utilisateurs. Métadonnées uniquement. |
-| `resource_creator_identity` | voir `variables.tf` | Oui | E-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Doit disposer du rôle Propriétaire (Owner) dans le projet cible. (ex. : 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
+| `resource_creator_identity` | voir `variables.tf` | Oui | Adresse e-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Nécessite le rôle Editor et les quelques rôles d'administration que le script de préparation de RAD accorde dans le projet cible ; Owner n'est pas nécessaire. (par ex. 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
 | `impersonation_service_account` | voir `""` | Oui | E-mail du compte de service à usurper (emprunt d'identité) lors de l'appel des API GCP depuis des scripts shell. Requis pour les déploiements inter-projets où l'exécuteur Terraform ne dispose pas de permissions directes sur le projet. Laissez vide pour utiliser les identifiants de l'exécuteur. **Non transmis par ce wrapper — aucun effet ici.** |
 | `display_name` | voir `"Element"` | Oui | Nom lisible par l'homme pour l'application. Affiché dans l'UI de la plateforme et les tableaux de bord de surveillance. (ex. : 'Element') **Non transmis par ce wrapper — aucun effet ici.** |
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. Remplit la description du service Cloud Run. (ex. : 'Element Matrix web client') **Non transmis par ce wrapper — aucun effet ici.** |

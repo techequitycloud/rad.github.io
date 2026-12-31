@@ -3,7 +3,7 @@ title: "Hoppscotch on Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Hoppscotch sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Hoppscotch_CloudRun.md @ 3ab7d334 sha256:a186c04ea60e -->
+<!-- translated-from: docs/labs/Hoppscotch_CloudRun.md @ ce7fdd13 sha256:05431b38bfd9 -->
 
 # Hoppscotch sur Cloud Run — Guide de lab {#hoppscotch-on-cloud-run--lab-guide}
 
@@ -103,7 +103,7 @@ catalogue. Chaque étape n'a pas été relancée sur ce module. Chaque étape de
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Verify**) et d'octroyer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé pour vous par RAD ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par vous par RAD, guère plus que le nom du tenant et la région). Tous les autres paramètres — y compris l'ensemble des labs thématiques — se modifient ensuite à l'aide du bouton **Update** sur la page du déploiement, après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - Un navigateur moderne, pour utiliser Hoppscotch et surveiller son trafic réseau (outils de développement).
@@ -1475,7 +1475,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `require_services_gcp_module` | `true` | **Non** | Exige que le module Services_GCP soit déployé avant ce module. Lorsque la valeur est true, le déploiement échoue au moment de l'apply avec une erreur claire si aucun réseau VPC géré par Services_GCP n'est détecté dans le projet. Définissez sur false pour autoriser un déploiement autonome avec des ressources prérequises intégrées (inline). |
 | `shared_users` | `[]` | **Non** | Liste des utilisateurs qui peuvent afficher et déployer ce module indépendamment du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
 | `technical_support_users` | `[]` | **Non** | Liste des utilisateurs responsables de fournir un support technique pour ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Le portail de déploiement achemine les demandes de support pour ce module vers ces utilisateurs. Métadonnées uniquement. |
-| `resource_creator_identity` | voir `variables.tf` | Oui | E-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Doit disposer du rôle Propriétaire dans le projet cible (par exemple, 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com'). |
+| `resource_creator_identity` | voir `variables.tf` | Oui | Adresse e-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Nécessite le rôle Editor et les quelques rôles d'administration que le script de préparation de RAD accorde dans le projet cible ; Owner n'est pas nécessaire. (par ex. 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
 | `impersonation_service_account` | `""` | Oui | E-mail du compte de service à usurper (emprunt d'identité) lors de l'appel des API GCP à partir de scripts shell. Requis pour les déploiements inter-projets où l'exécutant Terraform ne dispose pas de permissions directes sur le projet. Laissez vide pour utiliser les propres identifiants de l'exécutant. |
 | `display_name` | `"Hoppscotch"` | Oui | Nom explicite de l'application. Affiché dans l'interface de la plateforme et les tableaux de bord de surveillance (par exemple, 'Hoppscotch'). |
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. Remplit la description du service Cloud Run (par exemple, 'Hoppscotch API development platform'). |

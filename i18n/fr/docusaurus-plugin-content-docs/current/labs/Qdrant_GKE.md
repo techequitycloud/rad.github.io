@@ -3,7 +3,7 @@ title: "Qdrant sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Qdrant sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Qdrant_GKE.md @ 3ab7d334 sha256:b266fe0e166a -->
+<!-- translated-from: docs/labs/Qdrant_GKE.md @ ce7fdd13 sha256:bb454ddbb417 -->
 
 # Qdrant sur GKE Autopilot — Guide de lab {#qdrant-on-gke-autopilot--lab-guide}
 
@@ -74,7 +74,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
   (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et
   `gcloud auth application-default login` terminés.
 - Les droits IAM **Project Owner** (ou équivalent) sur le projet, afin de pouvoir lire le cluster, les disques Compute, Secret Manager et Monitoring. `kubectl` nécessite au moins le rôle **Kubernetes Engine Developer** (la Tâche 2 utilise `kubectl port-forward`).
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Verify**) et d'octroyer le rôle **Owner** au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD, guère plus que le nom du tenant et la région). Tous les autres paramètres — y compris chaque paramètre des labs de fonctionnalités ci-dessous — sont modifiés ultérieurement à l'aide de **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre poste de travail.
@@ -143,7 +143,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisé comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
-| `project_id` | *(required)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez octroyer le rôle Owner au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe. (par ex., 'my-project-123') |
+| `project_id` | *(required)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Pour votre propre projet sur RAD, exécutez le script de préparation que RAD vous affiche : il donne au compte de déploiement les rôles dont il a besoin, jamais Owner. (par ex. 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans la nommant des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques en minuscules, sans tirets (par ex., prod, dev, t1) — la limite est imposée par la restriction de 30 caractères de l'ID de compte de service GCP. |
 
 ## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}

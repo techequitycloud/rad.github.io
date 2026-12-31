@@ -3,7 +3,7 @@ title: "Netdata sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Netdata sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Netdata_GKE.md @ 3ab7d334 sha256:fd4058687247 -->
+<!-- translated-from: docs/labs/Netdata_GKE.md @ ce7fdd13 sha256:3aaa7cea39c7 -->
 
 # Netdata sur GKE Autopilot — Guide de lab {#netdata-on-gke-autopilot--lab-guide}
 
@@ -82,7 +82,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée** et un quota régional `SSD_TOTAL_GB` pour un disque de 20 Gio (ou définir `stateful_pvc_storage_class = "rad-hdd-rwo"` pour utiliser un disque dur HDD).
 - **gcloud CLI** et **kubectl** installés, ainsi que la `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et `gcloud auth application-default login` terminés.
 - Le rôle IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet, afin de pouvoir lire le cluster, Secret Manager et Monitoring. `kubectl` nécessite au moins le rôle **Développeur Kubernetes Engine**.
-- **Vous venez avec votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation de déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de l'agent de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous venez avec votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres — y compris chaque réglage des labs de fonctionnalités ci-dessous — sont modifiés ultérieurement à l'aide de **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre poste de travail.
@@ -169,7 +169,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex. 'us-central1'). Utilisé comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
-| `project_id` | *(requis)* | **Non** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID de projet d'un projet GCP externe. Vous devez accorder le rôle Propriétaire (Owner) au compte de service de l'agent de projet GCP RAD lors du déploiement dans un projet externe. (par ex. 'my-project-123') |
+| `project_id` | *(requis)* | **Non** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Pour votre propre projet sur RAD, exécutez le script de préparation que RAD vous affiche : il donne au compte de déploiement les rôles dont il a besoin, jamais Owner. (par ex. 'my-project-123') |
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex. prod, dev, t1) — la limite supérieure est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
 ## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}

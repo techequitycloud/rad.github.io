@@ -3,7 +3,7 @@ title: "Kavita sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Kavita sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Kavita_CloudRun.md @ 3499d464 sha256:010631ec8821 -->
+<!-- translated-from: docs/labs/Kavita_CloudRun.md @ ce7fdd13 sha256:f9529cdd56fe -->
 
 # Kavita sur Cloud Run — Guide de lab {#kavita-on-cloud-run--lab-guide}
 
@@ -70,7 +70,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez en tant que propriétaire (Owner) du projet les commandes affichées, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
+- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de données (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Toutes les autres données — y compris tout ce qui concerne les labs de fonctionnalités — sont modifiées ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Un accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

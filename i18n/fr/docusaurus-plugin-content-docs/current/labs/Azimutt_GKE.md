@@ -3,7 +3,7 @@ title: "Azimutt sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Azimutt sur GKE Autopilot dans votre propre projet Google Cloud — mise en place guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Azimutt_GKE.md @ 3499d464 sha256:87fe98bdbf3a -->
+<!-- translated-from: docs/labs/Azimutt_GKE.md @ ce7fdd13 sha256:e1dd89336a16 -->
 
 # Azimutt sur GKE Autopilot — Guide de lab {#azimutt-on-gke-autopilot--lab-guide}
 
@@ -77,7 +77,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - **gcloud CLI** et **kubectl** installés, ainsi que `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et `gcloud auth application-default login` complétés.
 - Les droits IAM **Project Owner** (ou équivalent) sur le projet, afin de pouvoir lire les informations du cluster, de Cloud SQL,
   de Secret Manager et de Monitoring. `kubectl` nécessite au moins **Kubernetes Engine Developer**.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD, guère plus que le nom du tenant et la région). Tout autre paramètre — y compris chaque réglage des labs de fonctionnalités ci-dessous — se modifie ensuite à l'aide du bouton **Update** sur la page du déploiement, après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre poste de travail.

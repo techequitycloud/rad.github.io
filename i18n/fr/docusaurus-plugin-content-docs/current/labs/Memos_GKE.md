@@ -3,7 +3,7 @@ title: "Memos on GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Memos sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Memos_GKE.md @ 3ab7d334 sha256:8cc3abb30160 -->
+<!-- translated-from: docs/labs/Memos_GKE.md @ ce7fdd13 sha256:f080b53e5e8d -->
 
 # Memos on GKE Autopilot — Guide de lab {#memos-on-gke-autopilot--lab-guide}
 
@@ -75,7 +75,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
   (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et
   `gcloud auth application-default login` terminés.
 - Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet, afin de pouvoir lire le cluster, Cloud SQL, Secret Manager et Monitoring. `kubectl` requiert au moins le rôle **Développeur Kubernetes Engine**.
-- **Vous venez avec votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous venez avec votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Toute autre saisie — y compris chaque paramètre des labs de fonctionnalités ci-dessous — se modifie ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre poste de travail.

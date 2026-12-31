@@ -3,7 +3,7 @@ title: "Dolibarr on GKE Autopilot — Lab Guide"
 description: "Lab pratique : déployer Dolibarr sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Dolibarr_GKE.md @ 3ab7d334 sha256:ae6aa903d95c -->
+<!-- translated-from: docs/labs/Dolibarr_GKE.md @ ce7fdd13 sha256:38d1c5270bbf -->
 
 # Dolibarr on GKE Autopilot — Lab Guide {#dolibarr-on-gke-autopilot--lab-guide}
 
@@ -76,7 +76,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
   (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et
   `gcloud auth application-default login` complétés.
 - Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet, pour pouvoir lire le cluster, Cloud SQL, Secret Manager et Monitoring. `kubectl` nécessite au moins le rôle **Développeur Kubernetes Engine**.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification** (**Get verification code**), exécutez les commandes affichées en tant que propriétaire du projet, puis cliquez sur **Vérifier** (**Verify**)) et d'accorder le rôle **Propriétaire** (**Owner**) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Toutes les autres saisies — y compris l'ensemble des paramètres des labs de fonctionnalités ci-dessous — se modifient ensuite à l'aide de **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre station de travail.

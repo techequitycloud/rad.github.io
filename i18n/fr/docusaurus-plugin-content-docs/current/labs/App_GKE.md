@@ -3,7 +3,7 @@ title: "App GKE — Lab Guide"
 description: "Hands-on labs: deploy a baseline, then pick feature labs for every configuration group — each with an objective, tested settings, verification, pitfalls and revert steps — plus operations, observability and teardown."
 ---
 
-<!-- translated-from: docs/labs/App_GKE.md @ c54ac565 sha256:b7ff5367565b -->
+<!-- translated-from: docs/labs/App_GKE.md @ ce7fdd13 sha256:fab21f1a06f8 -->
 
 # App GKE — Lab Guide {#app-gke--lab-guide}
 
@@ -81,7 +81,7 @@ Le groupe 1 (projet et tenant) est couvert par la tâche 1 plutôt que par un la
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** et **kubectl** installés, ainsi que le **`gke-gcloud-auth-plugin`** (`gcloud components install gke-gcloud-auth-plugin`) afin que `kubectl` puisse s'authentifier auprès de GKE ; `gcloud auth login` et `gcloud auth application-default login` terminés.
 - Les autorisations IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet — vous avez besoin d'un accès de niveau `container.developer` au cluster pour exécuter les vérifications `kubectl`.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Verify**) et d'attribuer le rôle de **propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de données d'entrée (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Toutes les autres données d'entrée du guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — sont modifiées par la suite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à l'exécution (updates) n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

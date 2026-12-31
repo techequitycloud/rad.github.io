@@ -3,7 +3,7 @@ title: "Chroma sur GKE Autopilot"
 description: "Référence de configuration pour déployer Chroma sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Chroma_GKE.md @ 3ab7d334 sha256:0a510c44a18c -->
+<!-- translated-from: docs/modules/Chroma_GKE.md @ ce7fdd13 sha256:83feaeb91f9e -->
 
 # Chroma sur GKE Autopilot {#chroma-on-gke-autopilot}
 
@@ -277,7 +277,7 @@ Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(obligatoire)_ | Sélectionnez un projet existant sur la plateforme RAD ou entrez l'ID du projet d'un projet GCP externe. Vous devez accorder le rôle Propriétaire au compte de service de l'agent RAD GCP Project lors du déploiement dans un projet externe. (par exemple, 'my-project-123') |
+| `project_id` | _(obligatoire)_ | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Pour votre propre projet sur RAD, exécutez le script de préparation que RAD vous affiche : il donne au compte de déploiement les rôles dont il a besoin, jamais Owner. (par ex. 'my-project-123') |
 | `tenant_id` | `demo` | Spécifiez un identifiant unique de locataire ou de déploiement. Cela identifie de manière unique votre déploiement d'application et est utilisé dans la dénomination des ressources (1-7 caractères alphanumériques minuscules, pas de tirets — la limite de 7 caractères provient de la limite de 30 caractères de l'ID de compte de service de GCP). |
 | `region` | `us-central1` | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisé comme solution de repli lorsque la découverte du réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 

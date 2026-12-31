@@ -247,7 +247,7 @@ Variables are grouped exactly as they appear on the deployment platform.
 
 | Variable | Default | Description |
 |---|---|---|
-| `project_id` | _(uses default project)_ | Destination GCP project where the cluster and application are deployed. The provisioning service account must hold `roles/owner` in it. |
+| `project_id` | _(uses default project)_ | Destination GCP project where the cluster and application are deployed. The provisioning service account must hold the roles that RAD's set-up script grants in it, or Owner. |
 | `region` | `us-central1` | Region for the cluster, VPC, and all regional resources. Ensure quota is available. |
 | `tenant_id` | `demo` | Tenant identifier used in resource naming. Must be 1–20 characters, lowercase letters, digits and hyphens only — anything else fails validation at plan time. |
 

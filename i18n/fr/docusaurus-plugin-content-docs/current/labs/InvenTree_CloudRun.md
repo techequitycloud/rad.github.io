@@ -2,7 +2,7 @@
 title: "InvenTree sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez InvenTree sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
-<!-- translated-from: docs/labs/InvenTree_CloudRun.md @ 2ea88681 sha256:511092d02452 -->
+<!-- translated-from: docs/labs/InvenTree_CloudRun.md @ ce7fdd13 sha256:a80b5f134fe6 -->
 
 # InvenTree sur Cloud Run — Guide de lab {#inventree-on-cloud-run--lab-guide}
 
@@ -34,7 +34,7 @@ Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme
 - Un projet Google Cloud avec la **facturation activée**.
 - **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir le code de vérification**, exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier**) et d'attribuer le rôle **Propriétaire** au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de dimensionnement, de stockage et de version des tâches d'administration — se modifient ensuite via **Update** (mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

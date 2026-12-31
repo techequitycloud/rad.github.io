@@ -63,7 +63,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée**.
 - **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle de **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tout autre paramètre — y compris l'ensemble des éléments des labs de fonctionnalités — se modifie ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
@@ -1483,7 +1483,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | voir `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | voir `""` | **Non** | Cibler une instance spécifique au lieu de la découverte. |
 
-<!-- translated-from: docs/labs/Cloudreve_CloudRun.md @ 3ab7d334 sha256:333a1f4da39c -->
+<!-- translated-from: docs/labs/Cloudreve_CloudRun.md @ ce7fdd13 sha256:85e215b3c0eb -->
 
 ## Résumé {#summary}
 

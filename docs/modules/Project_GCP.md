@@ -35,7 +35,7 @@ Unlike every other module in this catalog, `Project GCP` is not meant to be run 
 
 ## Why a Separate Module, Applied by a Separate Identity
 
-Every other module in this catalog assumes a project-scoped deploying identity. `Project GCP` needs *organization or folder*-level IAM (org-scoped `orgpolicy.policyAdmin`/`iam.denyAdmin`, `serviceusage.serviceUsageAdmin`-class permissions to write API allowlists and quota preferences) — a materially different trust tier than anything downstream. It is designed to be applied by a platform admin impersonating a dedicated, impersonation-only service account (`rad-guardrails-admin` in this platform's own deployment), never wired to a Cloud Build trigger, Cloud Function, or Pub/Sub path a trainee action could reach. An identity that can both execute arbitrary Terraform on request *and* rewrite the org's own guardrails would defeat the reason the guardrails exist.
+Every other module in this catalog assumes a project-scoped deploying identity. `Project GCP` needs *organization or folder*-level IAM (org-scoped `orgpolicy.policyAdmin`/`iam.denyAdmin`, `serviceusage.serviceUsageAdmin`-class permissions to write API allowlists and quota preferences) — a materially different trust tier than anything downstream. It is applied by acting as a dedicated service account (`rad-guardrails-admin` in this platform's own deployment). On RAD, only this module's own build can do that: it runs under a separate build account, through triggers that run no other module. An identity that can both execute arbitrary Terraform on request *and* rewrite the org's own guardrails would defeat the reason the guardrails exist.
 
 ---
 

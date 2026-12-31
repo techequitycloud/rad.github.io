@@ -3,7 +3,7 @@ title: "Multi-Cluster Bank of Anthos on GKE — Lab Guide"
 description: "Lab pratique : déployer Multi-Cluster Bank of Anthos sur GKE Autopilot dans votre propre projet Google Cloud — configuration, vérification, opérations et suppression."
 ---
 
-<!-- translated-from: docs/labs/MC_Bank_GKE.md @ 2ea88681 sha256:c8727b9acb35 -->
+<!-- translated-from: docs/labs/MC_Bank_GKE.md @ ce7fdd13 sha256:bb63cd2d1d88 -->
 
 # Multi-Cluster Bank of Anthos on GKE — Lab Guide {#multi-cluster-bank-of-anthos-on-gke--lab-guide}
 
@@ -33,7 +33,7 @@ Le lab se concentre sur l'exploitation de la **plateforme GKE multicluster et de
 - Un projet Google Cloud avec la **facturation activée** et un quota régional suffisant pour plusieurs clusters GKE.
 - **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
 - Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Votre propre projet uniquement.** Ce module masque l'option **Projet GCP sur RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques du palier géré par RAD interdisent ; il se déploie donc toujours dans un projet que vous fournissez. Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD.
+- **Votre propre projet uniquement.** Ce module masque l'option **Projet GCP sur RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques du palier géré par RAD interdisent ; il se déploie donc toujours dans un projet que vous fournissez. Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres. Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de type Day-2 — se modifient par la suite en cliquant sur **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

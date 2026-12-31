@@ -3,7 +3,7 @@ title: "Project GCP — Garde-fous du bac à sable de niveau 0"
 description: "Référence de configuration pour le module RAD Project GCP — le module de niveau 0 qui définit la liste blanche des API, les plafonds de quotas et la création optionnelle de projets de bac à sable, appliqué avant Services GCP."
 ---
 
-<!-- translated-from: docs/modules/Project_GCP.md @ 2ea88681 sha256:7c6a0b4a1c36 -->
+<!-- translated-from: docs/modules/Project_GCP.md @ ce7fdd13 sha256:dc16d979f19e -->
 
 # Project GCP — Garde-fous du bac à sable de niveau 0 {#project-gcp--tier-0-sandbox-guardrails}
 
@@ -37,7 +37,7 @@ Contrairement à tous les autres modules de ce catalogue, `Project GCP` n'est pa
 
 ## Pourquoi un module séparé, appliqué par une identité séparée {#why-a-separate-module-applied-by-a-separate-identity}
 
-Tous les autres modules de ce catalogue supposent une identité de déploiement limitée au projet. `Project GCP` a besoin d'un IAM au niveau de l'*organisation ou du dossier* (`orgpolicy.policyAdmin`/`iam.denyAdmin` au niveau de l'organisation, permissions de classe `serviceusage.serviceUsageAdmin` pour écrire les listes blanches d'API et les préférences de quotas) — un niveau de confiance matériellement différent de tout ce qui se trouve en aval. Il est conçu pour être appliqué par un administrateur de plateforme empruntant l'identité (impersonation) d'un compte de service dédié exclusivement à cet usage (`rad-guardrails-admin` dans le cadre du propre déploiement de cette plateforme), jamais connecté à un déclencheur Cloud Build, une Cloud Function ou un chemin Pub/Sub qu'une action de participant pourrait atteindre. Une identité qui peut à la fois exécuter du Terraform arbitraire sur demande *et* réécrire les garde-fous de l'organisation elle-même anéantirait la raison d'être de ces garde-fous.
+Tous les autres modules de ce catalogue supposent une identité de déploiement limitée au projet. `Project GCP` a besoin d'un IAM au niveau de l'*organisation ou du dossier* (`orgpolicy.policyAdmin`/`iam.denyAdmin` au niveau de l'organisation, permissions de classe `serviceusage.serviceUsageAdmin` pour écrire les listes blanches d'API et les préférences de quotas) — un niveau de confiance matériellement différent de tout ce qui se trouve en aval. Il est appliqué sous l'identité d'un compte de service dédié (`rad-guardrails-admin` dans le cadre du propre déploiement de cette plateforme). Sur RAD, seul le build propre à ce module peut le faire : il s'exécute sous un compte de build distinct, via des déclencheurs qui n'exécutent aucun autre module. Une identité qui peut à la fois exécuter du Terraform arbitraire sur demande *et* réécrire les garde-fous de l'organisation elle-même anéantirait la raison d'être de ces garde-fous.
 
 ---
 

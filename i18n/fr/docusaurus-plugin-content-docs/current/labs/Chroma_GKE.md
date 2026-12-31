@@ -3,7 +3,7 @@ title: "Chroma sur GKE Autopilot — Guide de Lab"
 description: "Lab pratique : déployez Chroma sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Chroma_GKE.md @ 12d6f1a9 sha256:e0b487805d57 -->
+<!-- translated-from: docs/labs/Chroma_GKE.md @ ce7fdd13 sha256:0d1099ffc109 -->
 
 # Chroma sur GKE Autopilot — Guide de Lab {#chroma-on-gke-autopilot--lab-guide}
 
@@ -53,12 +53,7 @@ du temps.
 - **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login`
   terminés.
 - IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement, la boîte de
-  dialogue de confirmation de déploiement vous demande de prouver que vous le
-  contrôlez (**Obtenir le code de vérification**, exécutez les commandes affichées
-  en tant que propriétaire du projet, puis **Vérifier**) et de donner le rôle
-  **Owner** au compte de service de déploiement RAD. Un projet créé par RAD pour
-  vous n'a besoin d'aucun des deux.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne
   demande que la première page d'entrées (et, dans un projet créé par RAD pour
   vous, guère plus que le nom du locataire et la région). Toutes les autres

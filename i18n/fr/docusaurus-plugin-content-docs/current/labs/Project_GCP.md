@@ -3,7 +3,7 @@ title: "Project GCP — Guide de lab"
 description: "Lab pratique : déployez le module de garde-fous de niveau 0 Project GCP — listes d'API autorisées, plafonds de quota et création facultative d'un projet sandbox, appliqués avant Services GCP."
 ---
 
-<!-- translated-from: docs/labs/Project_GCP.md @ 1665a43e sha256:2b80dc25c14d -->
+<!-- translated-from: docs/labs/Project_GCP.md @ ce7fdd13 sha256:527c5e2ea452 -->
 
 # Project GCP — Guide de lab {#project-gcp--lab-guide}
 
@@ -212,7 +212,7 @@ gcloud projects get-iam-policy ${PROJECT} \
   --format="table(bindings.role)"
 ```
 
-**Résultat attendu :** exactement six rôles — `roles/editor`, `roles/resourcemanager.projectIamAdmin`, `roles/iam.serviceAccountAdmin`, `roles/servicenetworking.networksAdmin`, `roles/pubsub.admin`, `roles/run.admin` — et **pas** `roles/owner`.
+**Résultat attendu :** exactement sept rôles — `roles/editor`, `roles/resourcemanager.projectIamAdmin`, `roles/iam.serviceAccountAdmin`, `roles/servicenetworking.networksAdmin`, `roles/pubsub.admin`, `roles/run.admin`, `roles/secretmanager.admin` — et **pas** `roles/owner`.
 
 ### Étape 4.3 — Vérifier l'ensemble en lecture seule de l'utilisateur final {#step-43--confirm-the-end-users-read-only-bundle}
 

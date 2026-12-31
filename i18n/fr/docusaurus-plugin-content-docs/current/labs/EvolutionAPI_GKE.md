@@ -3,7 +3,7 @@ title: "Evolution API on GKE Autopilot \u2014 Lab Guide"
 description: "Hands-on lab: deploy Evolution API on GKE Autopilot in your own Google Cloud project \u2014 guided setup, verification, operations, observability, and teardown."
 ---
 
-<!-- translated-from: docs/labs/EvolutionAPI_GKE.md @ 3ab7d334 sha256:65c04c474895 -->
+<!-- translated-from: docs/labs/EvolutionAPI_GKE.md @ ce7fdd13 sha256:4c9c995f5eba -->
 
 # EvolutionAPI on GKE Autopilot — Lab Guide {#evolutionapi-on-gke-autopilot--lab-guide}
 
@@ -93,12 +93,7 @@ Ce lab a été conçu à partir de tests du code de socle partagé et de déploi
 - Les droits IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet, afin de
   pouvoir lire le cluster, Secret Manager et Monitoring. `kubectl` nécessite au moins le rôle
   **Développeur Kubernetes Engine**.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de
-  dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get
-  verification code** (obtenir le code de vérification), d'exécuter les commandes indiquées en tant
-  que Propriétaire du projet, puis de cliquer sur **Verify** (vérifier)) et d'attribuer le rôle
-  **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous
-  ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la
   première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant
   et la région). Toute autre saisie — y compris l'ensemble des paramètres des labs de fonctionnalités
