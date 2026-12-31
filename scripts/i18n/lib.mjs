@@ -49,14 +49,14 @@ export function frontMatter(text) {
 
 /**
  * Debris a small model leaves in French text and the English does not have: a
- * word in another script, a tag such as <bos> (which also breaks the build), a
- * placeholder of translate.mjs. Code is not looked at; it is compared elsewhere.
+ * word in another script, a tag such as <bos> or an open brace (both break the
+ * build: MDX reads them as code), a placeholder of translate.mjs. Code is not looked at; it is compared elsewhere.
  */
 export function debris(enText, frText) {
-  const plain = (t) => stripHtmlComments(splitFences(t).prose).replace(INLINE_CODE, ' ');
+  const plain = (t) => stripHtmlComments(splitFences(t).prose).replace(INLINE_CODE, ' ').replace(/\{#[^}\n]*\}|\{\/\*[\s\S]*?\*\/\}|\\\{/g, ' ');
   const en = plain(enText);
   const found = plain(frText).match(
-    /[\p{Script=Cyrillic}\p{Script=Han}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Greek}]+|<\/?[A-Za-z][\w-]*|[⟦⟧⟪⟫\uFFFD]/gu,
+    /[\p{Script=Cyrillic}\p{Script=Han}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Greek}]+|<\/?[A-Za-z][\w-]*|\{[^}\n]{0,40}|[⟦⟧⟪⟫\uFFFD]/gu,
   );
   return [...new Set(found ?? [])].filter((x) => !en.includes(x));
 }

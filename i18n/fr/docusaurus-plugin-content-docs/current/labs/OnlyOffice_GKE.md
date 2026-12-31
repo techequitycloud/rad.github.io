@@ -273,7 +273,7 @@ valeur rompt chaque intégration tant que chaque hôte n'est pas mis à jour.
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels l'accès au projet et aux alertes de surveillance doit être accordé. |
-| `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources. (par ex., {environment = "dev", team = "support"}) |
+| `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources. (par ex. &#123; environment = "dev", team = "support" }) |
 
 #### Step 1 — Configure {#step-1--configure}
 
