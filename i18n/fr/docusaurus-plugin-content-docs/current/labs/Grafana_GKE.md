@@ -1303,7 +1303,7 @@ La ligne de base ne comportait aucun de ces éléments. Grafana les ignore tous 
 
 #### Explore further {#explore-further-13}
 
-- Définir `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'جest le réglage approprié pour les applications qui n'utilisent pas Redis.
+- Définir `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le réglage approprié pour les applications qui n'utilisent pas Redis.
 - Pointer `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour un Redis managé.
 
 #### Watch out for {#watch-out-for-13}

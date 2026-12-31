@@ -7,7 +7,7 @@ description: "Référence de configuration partagée pour le module Komga — pa
 
 # Komga Common — Configuration d'application partagée {#komga-common--shared-application-configuration}
 
-`Komga_Common` est la **couche application partagée** pour Komga. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Komga sur laquelle s'appuient [Komga_GKE](Komga_GKE.md) et [Komga_CloudRun](Komga_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'هم important. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'interface de déploiement — mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
+`Komga_Common` est la **couche application partagée** pour Komga. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Komga sur laquelle s'appuient [Komga_GKE](Komga_GKE.md) et [Komga_CloudRun](Komga_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'est important. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'interface de déploiement — mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
 Pour l'infrastructure qui provisionne et exécute réellement Komga, consultez les guides de plateforme ([Komga_GKE](Komga_GKE.md), [Komga_CloudRun](Komga_CloudRun.md)) et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 

@@ -56,7 +56,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import {ROOT, frenchFor, readText, readMarker, sha12, markerLine, writeMarker, headCommit, analyse, englishIds, INLINE_CODE, multisetDiff, leftInEnglish} from './lib.mjs';
+import {ROOT, frenchFor, readText, readMarker, sha12, markerLine, writeMarker, headCommit, analyse, englishIds, INLINE_CODE, multisetDiff, leftInEnglish, debris} from './lib.mjs';
 import {checkFile} from './check.mjs';
 import {assemble, batches, buildMemory, joinBatch, splitBatch, unitProblems} from './units.mjs';
 
@@ -522,6 +522,8 @@ function pieceProblems(en, fr, sent, answer) {
     const d = multisetDiff(x, y);
     if (d.missing.length || d.extra.length) out.push(`${name} changed: missing ${list(d.missing)}; extra ${list(d.extra)}`);
   }
+  const odd = debris(en, fr);
+  if (odd.length) out.push(`it holds ${odd.slice(0, 3).join(' ')}, which is not in the English`);
   const left = leftInEnglish(fr);
   if (left.english >= 15) out.push(`these parts are still English, translate them: ${list(left.units)}`);
   return out;

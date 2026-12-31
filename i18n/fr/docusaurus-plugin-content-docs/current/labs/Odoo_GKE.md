@@ -975,7 +975,7 @@ Restaurez les objets de sonde par défaut présentés dans le tableau, `uptime_c
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Jobs Kubernetes ponctuels. Ils sont ajoutés aux `nfs-init` et `db-init` propres à Odoo ; un job portant l'un de ces noms remplace celui d'origine. Les champs incluent `needs_db` et `needs_secrets`. |
 | `cron_jobs` | `[]` | Oui | CronJobs Kubernetes `<service>-<name>`. |
-| `additional_services` | `[]` | **No** | Déploiements et services compagnons `<service>-<name>` dans l'espace de noms. La suppression d'une entrée dotée de ⟦I74⟧ supprime ce disque ainsi que ses données. |
+| `additional_services` | `[]` | **No** | Déploiements et services compagnons `<service>-<name>` dans l'espace de noms. La suppression d'une entrée dotée d'un volume persistant (persistent_volume) supprime ce disque ainsi que ses données. |
 
 #### Étape 1 — Configurer {#step-1--configure-9}
 

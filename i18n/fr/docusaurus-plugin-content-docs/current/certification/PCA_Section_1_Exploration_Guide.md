@@ -228,9 +228,9 @@ gcloud sql operations list --instance=<instance-name> --limit=5
 
 **Vérifiez vos acquis**
 <details>
-<summary>Q1 : Une entreprise doit déplacer une archive sur site (on-premises) de 400 Tio vers GCS via une liaison à 100 Mbit/s en l'espace d'un mois. Quelle approche de transfert faut-il retenir ?</summary>
+<summary>Q1 : Une entreprise doit déplacer une archive sur site (on-premises) de 400 To vers GCS via une liaison à 100 Mbit/s en l'espace d'un mois. Quelle approche de transfert faut-il retenir ?</summary>
 
-A : Transfer Appliance (matériel hors ligne). À 100 Mbit/s, le transfert de 400 Tio prendrait environ un an en ligne — ce qui dépasse largement la fenêtre impartie. Storage Transfer Service ou ⟦I159⟧ (dans le texte original : `gcloud storage`) ne conviennent aux transferts en ligne que lorsque le produit de la bande passante par le temps couvre le volume.
+A : Transfer Appliance (matériel hors ligne). À 100 Mbit/s, le transfert de 400 To prendrait environ un an en ligne — ce qui dépasse largement la fenêtre impartie. Storage Transfer Service ou `gcloud storage` ne conviennent aux transferts en ligne que lorsque le produit de la bande passante par le temps couvre le volume.
 </details>
 
 <details>

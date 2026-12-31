@@ -14,7 +14,7 @@
 // Exit code 1 if anything failed.
 import {readdirSync, statSync, existsSync} from 'node:fs';
 import path from 'node:path';
-import {ROOT, DOCS_FR, PAGES_FR, englishFor, analyse, englishIds, readMarker, readText, multisetDiff, leftInEnglish} from './lib.mjs';
+import {ROOT, DOCS_FR, PAGES_FR, englishFor, analyse, englishIds, readMarker, readText, multisetDiff, debris, leftInEnglish} from './lib.mjs';
 
 const walk = (dir) =>
   existsSync(path.join(ROOT, dir))
@@ -69,6 +69,9 @@ export function checkFile(frRel) {
       if (f.id !== ids[i]) errors.push(`heading ${i + 1} id {#${f.id ?? '—'}} should be {#${ids[i]}} ("${h.text.slice(0, 50)}")`);
     });
   }
+
+  const odd = debris(enText, frText);
+  if (odd.length) errors.push(`text that is not French and not in the English: ${odd.slice(0, 5).join(' ')}`);
 
   if (en.blocks.length !== fr.blocks.length) errors.push(`code block count ${fr.blocks.length}, English has ${en.blocks.length}`);
   else en.blocks.forEach((b, i) => b !== fr.blocks[i] && errors.push(`code block ${i + 1} differs from English`));

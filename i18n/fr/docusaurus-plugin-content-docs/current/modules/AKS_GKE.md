@@ -267,7 +267,7 @@ Enregistrez le nom de l'adhésion immédiatement après le déploiement ; chaque
 | `trusted_users` | les opérateurs qui ont besoin d'accès | Élevé | Omettre un opérateur l'empêche d'atteindre le cluster via la passerelle ; n'oubliez pas que l'identité qui déploie est toujours administratrice, et que les entrées ne peuvent pas être vides ou dupliquées. |
 | `node_count` | `3` (≥2 pour la haute disponibilité) | Moyen | `1` supprime la haute disponibilité — une défaillance ou un drainage de nœud unique met hors service les charges de travail du cluster et peut interrompre la connexion à la flotte ; des nombres très élevés font grimper le coût Azure. |
 | `vm_size` | `Standard_D2s_v3` | Moyen | Des SKU sous-dimensionnés provoquent des pressions sur le placement (scheduling) et des arrêts OOM (OOM kills) ; des SKU surdimensionnés augmentent le coût Azure ; certains SKU ne sont pas disponibles dans certaines régions. |
-| `azure_region` / `gcp_location` | régions prenant en charge respectivement AKS et les clusters rattachés | Moyen | Une région non prise en charge fait échouer le provisionnement ou le rattachement ; des régions déδparagées ajoutent une latence inter-région pour le trafic de gestion. |
+| `azure_region` / `gcp_location` | régions prenant en charge respectivement AKS et les clusters rattachés | Moyen | Une région non prise en charge fait échouer le provisionnement ou le rattachement ; des régions éloignées l'une de l'autre ajoutent une latence inter-région pour le trafic de gestion. |
 | API Google Cloud activées | laisser activées lors du teardown (par défaut) | Faible | Le module ne désactive délibérément pas les API lors de la suppression (destroy) pour éviter de perturber d'autres charges de travail dans le projet partagé. |
 
 ---

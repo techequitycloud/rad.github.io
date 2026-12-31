@@ -5,7 +5,7 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
-import {ROOT, analyse, frenchFor, leftInEnglish, multisetDiff, readMarker, readText, sha12, INLINE_CODE} from './lib.mjs';
+import {ROOT, analyse, debris, frenchFor, leftInEnglish, multisetDiff, readMarker, readText, sha12, INLINE_CODE} from './lib.mjs';
 
 /** Lossless: splitUnits(t).join('\n') === t. Blank lines are units of their own. */
 export function splitUnits(text) {
@@ -96,6 +96,8 @@ export function unitProblems(en, fr) {
     const d = multisetDiff(x, y);
     if (d.missing.length || d.extra.length) out.push(`${name} missing: ${d.missing.length}, added: ${d.extra.length}`);
   }
+  const odd = debris(en, fr);
+  if (odd.length) out.push(`it holds ${odd.slice(0, 3).join(' ')}, which is not in the English`);
   if (leftInEnglish(fr).units.length) out.push('it is still English');
   return out;
 }
