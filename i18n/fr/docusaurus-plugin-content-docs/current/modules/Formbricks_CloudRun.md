@@ -182,7 +182,7 @@ Le **boost de processeur au démarrage (Startup CPU Boost)** est toujours activ�
 
 Formbricks nécessite PostgreSQL. `Formbricks Common` corrige `database_type = "POSTGRES_15"`. Le module utilise `db_name` et `db_user` comme variables abrégées spécifiques à Formbricks.
 
-**Connexion par socket Unix :** `enable_cloudsql_volume` a pour valeur par défaut `true`. Formbricks se connecte à Cloud SQL PostgreSQL via le socket Unix Cloud SQL Auth Proxy (monté sur `cloudsql_volume_mount_path`, par défaut `/cloudsql`), injecté en tant que `DB_HOST`. Cela évite un échec de vérification de certificat qui se produit lorsque le client `pg` de Formbricks/Prisma se connecte directement en TCP sur IP privée avec `sslmode=require` face à l'AC non<bos>9 d'Cloud SQL. Ne définissez `enable_cloudsql_volume = false` que pour une connexion TCP sur IP directe dont vous savez qu'elle présente un certificat vérifiable.
+**Connexion par socket Unix :** `enable_cloudsql_volume` a pour valeur par défaut `true`. Formbricks se connecte à Cloud SQL PostgreSQL via le socket Unix Cloud SQL Auth Proxy (monté sur `cloudsql_volume_mount_path`, par défaut `/cloudsql`), injecté en tant que `DB_HOST`. Cela évite un échec de vérification de certificat qui se produit lorsque le client `pg` de Formbricks/Prisma se connecte directement en TCP sur IP privée avec `sslmode=require` face à l'autorité de certification non approuvée de Cloud SQL. Ne définissez `enable_cloudsql_volume = false` que pour une connexion TCP sur IP directe dont vous savez qu'elle présente un certificat vérifiable.
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|

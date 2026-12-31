@@ -1228,7 +1228,7 @@ Comparez avec la ligne de base (baseline), où Redis est désactivé et où aucu
 
 #### Explore further {#explore-further-12}
 
-- Définissez `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'جest le bon paramètre pour les applications qui n'utilisent pas Redis.
+- Définissez `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le bon paramètre pour les applications qui n'utilisent pas Redis.
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour un Redis géré.
 
 #### Watch out for {#watch-out-for-12}

@@ -153,7 +153,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Techniques durables pour les modes de défaillance les够 vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Formbricks.
+Techniques durables pour les modes de défaillance lesque vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Formbricks.
 
 - **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux. Formbricks exécute des migrations Prisma au démarrage du conteneur, de sorte que les échecs précoces apparaissent souvent dans les journaux sous forme d'erreurs de connexion à la base de données ou de migration.
   ```bash

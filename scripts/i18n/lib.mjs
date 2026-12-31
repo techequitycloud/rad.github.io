@@ -47,6 +47,20 @@ export function frontMatter(text) {
   return grayMatter(text, {language: 'yaml', engines: {javascript: noCode, js: noCode, coffee: noCode, json: noCode}});
 }
 
+/**
+ * Debris a small model leaves in French text and the English does not have: a
+ * word in another script, a tag such as <bos> (which also breaks the build), a
+ * placeholder of translate.mjs. Code is not looked at; it is compared elsewhere.
+ */
+export function debris(enText, frText) {
+  const plain = (t) => stripHtmlComments(splitFences(t).prose).replace(INLINE_CODE, ' ');
+  const en = plain(enText);
+  const found = plain(frText).match(
+    /[\p{Script=Cyrillic}\p{Script=Han}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Greek}]+|<\/?[A-Za-z][\w-]*|[⟦⟧⟪⟫\uFFFD]/gu,
+  );
+  return [...new Set(found ?? [])].filter((x) => !en.includes(x));
+}
+
 /** {source, commit, sha} from a French file's provenance marker, or null. */
 export function readMarker(text) {
   const m = text.match(MARKER);
