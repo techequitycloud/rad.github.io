@@ -9,10 +9,12 @@
 // the English: those are the defects that break the site or mislead a reader,
 // and they are mechanical to detect. Number and length differences are
 // WARNINGS, because French legitimately spells some numbers out and runs longer.
+// A page that was handed back in English FAILS too: its structure is right, so
+// nothing else here would notice.
 // Exit code 1 if anything failed.
 import {readdirSync, statSync, existsSync} from 'node:fs';
 import path from 'node:path';
-import {ROOT, DOCS_FR, PAGES_FR, englishFor, analyse, englishIds, readMarker, readText, multisetDiff} from './lib.mjs';
+import {ROOT, DOCS_FR, PAGES_FR, englishFor, analyse, englishIds, readMarker, readText, multisetDiff, leftInEnglish} from './lib.mjs';
 
 const walk = (dir) =>
   existsSync(path.join(ROOT, dir))
@@ -23,6 +25,9 @@ const walk = (dir) =>
     : [];
 
 const short = (xs) => xs.slice(0, 5).map((x) => JSON.stringify(x).slice(0, 80)).join(', ') + (xs.length > 5 ? ` (+${xs.length - 5})` : '');
+
+/** From this many untranslated words on, a page fails; below it is a warning (a heading, a name). */
+const ENGLISH_WORDS_MAX = 80;
 
 export function checkFile(frRel) {
   const errors = [];
@@ -81,6 +86,14 @@ export function checkFile(frRel) {
     if (ratio < 0.7) errors.push(`only ${Math.round(ratio * 100)}% of the English length -- truncated?`);
     else if (ratio > 2) warnings.push(`${Math.round(ratio * 100)}% of the English length`);
   }
+
+  // An untranslated page has the right structure, so only its words give it away.
+  const left = leftInEnglish(frText);
+  if (left.english >= ENGLISH_WORDS_MAX) errors.push(`${left.english} of ${left.total} words are still English: ${short(left.units)}`);
+  else if (left.english) warnings.push(`a few words are still English: ${short(left.units)}`);
+
+  const markers = frText.match(/translated-from:/g)?.length ?? 0;
+  if (markers > 1) errors.push(`${markers} translated-from markers, expected one`);
 
   const nums = multisetDiff(en.numbers, fr.numbers);
   if (nums.missing.length) warnings.push(`numbers not found in French: ${short(nums.missing)}`);
