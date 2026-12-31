@@ -3,7 +3,7 @@ title: "Kimai sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Kimai sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Kimai_CloudRun.md @ d8297b62 sha256:f85dd8c57c41 -->
+<!-- translated-from: docs/labs/Kimai_CloudRun.md @ 21814840 sha256:b96a05e14610 -->
 
 # Kimai sur Cloud Run — Guide de lab {#kimai-on-cloud-run--lab-guide}
 
@@ -11,35 +11,70 @@ description: "Lab pratique : déployez Kimai sur Cloud Run dans votre propre pro
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–60 minutes
+**Durée estimée :** parcours principal (Tâches 1 à 2) environ 35 à 50 minutes, la plus grande partie consistant à attendre le premier déploiement ; chaque lab de fonctionnalité 10 à 40 minutes ; l'ensemble des labs de bout en bout environ 7 à 8 heures.
 
-Kimai est une application de suivi du temps gratuite et open source, utilisée par les
-indépendants et les agences pour suivre les heures facturables, tenir des feuilles de
-temps et produire des rapports qui alimentent la facturation. Ce lab vous fait
-parcourir tout le cycle de vie opérationnel du module **Kimai on Cloud Run** sur
-Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien,
-l'observer, diagnostiquer les problèmes courants et le supprimer.
+Kimai est une application de suivi du temps open-source : feuilles de temps, clients, projets et
+activités, rapports et factures générés à partir du temps suivi. C'est une application Symfony
+(PHP) s'appuyant sur MySQL. Le module **Kimai on Cloud Run** la déploie en tant que service
+Cloud Run v2 (gen2) écoutant sur le port 8001, adossé à une base de données MySQL 8.0 sur
+Cloud SQL accessible via l'IP privée de l'instance. C'est un wrapper léger : les éléments
+spécifiques à Kimai proviennent de la configuration partagée de l'application Kimai — une
+image personnalisée légère construite dans Cloud Build `FROM kimai/kimai2` (2.77.0 pour `latest`, sinon la version
+que vous indiquez) dont le script de démarrage compose le fichier `DATABASE_URL` de Kimai à partir
+des variables `DB_*` de la plateforme, puis transmet le relais à la chaîne de démarrage
+d'origine sans modification ; les secrets `APP_SECRET` et du mot de passe du premier
+administrateur ; le job `db-init` qui crée la base de données MySQL et l'utilisateur ; et un
+bucket `storage` monté avec GCS Fuse sur `/opt/kimai/var/data`. Tout le reste — mise en réseau, secrets, jobs,
+sauvegardes, sécurité et surveillance — provient du socle App_CloudRun. L'image d'origine crée
+et met à jour elle-même le schéma de Kimai au démarrage ; il n'y a pas de job de migration
+séparé.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google
-Cloud**, et non sur les fonctionnalités du produit Kimai. Pour la liste complète des
-services provisionnés et de chaque paramètre de configuration (organisés par groupe),
-consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Kimai_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Ce lab concerne l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non
+les fonctionnalités de suivi du temps de Kimai. Il s'agit de plusieurs labs en un : tout le monde
+déploie et vérifie une base de référence, puis vous choisissez les labs de fonctionnalités qui vous
+intéressent dans le menu ci-dessous.
+
+### Comment ce lab est organisé {#how-this-lab-is-organised}
+
+- **Partie 1 — Socle (Tâches 1–2).** Déployez une base de référence avec les valeurs par défaut et vérifiez-la, y compris la première connexion en tant que super-administrateur de Kimai. Tout le monde fait cela.
+- **Partie 2 — Labs de fonctionnalités.** Un lab par groupe de variables sur le formulaire de déploiement, numéroté par groupe (Lab 4 = Groupe 4). Après la base de référence, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, son coût, son temps et ses prérequis, puis vous guide à travers les étapes de configuration → apply → vérification → exploration → retour arrière.
+- **Partie 3 — Exploitation, observabilité, dépannage et suppression (tâches 3 à 6).**
+
+### Ce qui a été testé et comment {#what-was-tested-and-how}
+
+Ce lab a été assemblé à partir de tests du code du socle partagé et de déploiements précédents de ce catalogue. Chaque étape n'a pas été exécutée à nouveau sur ce module. Chaque étape de *vérification* indique sur quoi elle repose :
+
+- *Vérifié sur* un autre module : l'étape y a été exécutée, et ce module utilise le même code de socle.
+- *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
+
+### Menu des labs {#lab-menu}
+
+| Lab | Groupe | Objectif (ce que vous serez capable de faire) | Temps | Ajoute un coût ? | Configuration externe |
+|---|---|---|---|---|---|
+| Tâche 1 | 1 | Déployer Kimai avec les valeurs par défaut, se connecter en tant que premier super-administrateur et trouver toutes les ressources créées | 35–50 min | Base de référence | Aucun |
+| [Lab 2](#lab-2--deployment-environment--isolation-group-2) | 2 | Ajouter des destinataires d'alertes et des libellés de coût, et exécuter Kimai sous son propre compte de service pour qu'aucune autre application ne puisse lire son `APP_SECRET` ou ses mots de passe | 20–25 min | Non | Isolation uniquement : un rôle IAM au niveau de l'organisation |
+| [Lab 3](#lab-3--application-identity-group-3) | 3 | Épingler `application_version`, définir l'e-mail de l'administrateur et la limite de mémoire PHP, et tracer la nouvelle image et révision | 15–20 min | Non | Aucun |
+| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Dimensionner le CPU/la mémoire, supprimer le démarrage à froid de Kimai et répartir le trafic entre les révisions | 30–40 min | Oui (instance always-on) | Aucun |
+| [Lab 5](#lab-5--ingress-vpc--iap-group-5) | 5 | Contrôler qui peut accéder à l'URL `run.app` et placer la connexion Google devant la page de connexion de Kimai | 15–30 min | Non | IAP uniquement : un écran de consentement OAuth |
+| [Lab 6](#lab-6--environment-variables--secrets-group-6) | 6 | Injecter des variables d'environnement en clair et via Secret Manager, observer le déplacement automatique d'une variable nommée comme un secret vers Secret Manager, et attribuer des libellés/annotations au service | 20–30 min | Non | Créer un secret (illustré) |
+| [Lab 7](#lab-7--backup--maintenance-group-7) | 7 | Reprogrammer la sauvegarde de la base de données, en effectuer une à la demande, voir ce qu'elle contient et parcourir sa restauration | 20-30 min | Faible | Un dump à restaurer (réalisé dans le lab) |
+| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Activer Binary Authorization et relire la politique ; suivre (ou exécuter) le pipeline GitHub → Cloud Build → Cloud Deploy | 20 min (BinAuthz) / 40+ min (CI/CD) | Non | **[Configuration externe requise]** pour la CI/CD : dépôt GitHub + jeton ou installation d'application |
+| [Lab 9](#lab-9--custom-initialisation--sql-group-9) | 9 | Préparer des scripts SQL ordonnés dans un bucket et faire exécuter ceux-ci par le module sur la base de données de l'application | 20–30 min | Non | Importer deux fichiers `.sql` (illustré) |
+| [Lab 10](#lab-10--cloud-armor-domains--artifact-registry-group-10) | 10 | Placer Kimai derrière un équilibreur de charge HTTPS mondial et un WAF sur un domaine nip.io ou personnalisé | 30–45 min | Oui (équilibreur de charge, Cloud Armor) | Domaine personnalisé uniquement : DNS que vous contrôlez |
+| [Lab 11](#lab-11--cloud-storage--nfs-group-11) | 11 | Ajouter un bucket et un point de montage GCS Fuse sans perdre le propre montage `storage` de Kimai, et prouver qu'un fichier survit à une nouvelle révision | 25 min | Petit | Options CMEK : un trousseau de clés KMS (créé automatiquement) |
+| [Lab 12](#lab-12--database-backend-group-12) | 12 | Trouver la base de données et les identifiants de l'application, y ajouter des alias de variables d'environnement et exécuter une rotation automatique des mots de passe de bout en bout | 30-40 min | Faible | Aucun |
+| [Lab 13](#lab-13--jobs--scheduled-tasks-group-13) | 13 | Ajouter votre propre job après le job intégré `db-init`, et ajouter un job planifié qui vérifie la page de connexion | 25 min | Petit | Aucun |
+| [Lab 14](#lab-14--observability--health-group-14) | 14 | Lire les sondes `/en/login` de Kimai, créer un test de disponibilité sur un chemin qui renvoie 200, et ajouter une règle d'alerte personnalisée | 20 min | Petit | Aucun |
+| [Lab 21](#lab-21--redis-cache-group-21) | 21 | Voir quelles variables Redis le module injecterait et pourquoi Kimai les ignore | 15 min | Non | Aucun |
+| [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20–30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il
-  provisionne.
-- Accéder au service en cours d'exécution, le vérifier et vous connecter avec le
-  compte administrateur créé à l'amorçage.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour,
-  gérer les secrets et les sauvegardes.
-- Observer le service avec Cloud Logging et Cloud Monitoring.
-- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Déployer Kimai depuis la plateforme RAD, se connecter en tant que premier super-administrateur et localiser chaque ressource provisionnée par le module.
+- Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en relisant le service, le job, le bucket, le secret ou la politique déployés.
+- Exploiter, observer, dépanner et supprimer le déploiement.
 
 ## Prérequis {#prerequisites}
 
@@ -48,13 +83,11 @@ ce lab ne reprend volontairement pas ce détail afin de rester exact dans la dur
   vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans
   le projet cible et, sinon, le provisionne avant ce module (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et
-  `gcloud auth application-default login`.
+- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
 - **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez en tant que propriétaire (Owner) du projet les commandes affichées, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement, après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- **Un accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le
-  projet.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de données (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Toutes les autres données — y compris tout ce qui concerne les labs de fonctionnalités — sont modifiées ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
 Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
 
@@ -63,113 +96,1500 @@ export PROJECT="<your-gcp-project-id>"
 export REGION="us-central1"          # the region you deploy into
 ```
 
+La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET` et `SQL_INSTANCE`.
+
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
+
+- **Mise à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les données indiquées par le lab et validez. La mise à jour exécute le même pipeline de plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
+- **Sécurité des mises à jour.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
+- **Le rejet au moment du plan (plan-time) est attendu et instructif.** Plusieurs labs vous demandent de soumettre volontairement une combinaison invalide (CDN sans Cloud Armor, IAP sans utilisateurs). La mise à jour échoue au stade du *plan* avec une erreur nommant la variable et rien n'est modifié — c'est le mécanisme de protection qui fonctionne.
+- **Un lab à la fois.** Appliquez, vérifiez, puis faites un **Revert** avant de commencer le lab suivant — sauf si un lab indique qu'un autre s'appuie sur lui. Une liste que vous transmettez (jobs, buckets, volumes) remplace la liste du formulaire ; pensez donc à répéter vos propres entrées précédentes ainsi que celles par défaut du formulaire. Les jobs et volumes intégrés du module restent, sauf si vous donnez à une entrée le même nom.
+- **Vérification par relecture de l'objet déployé.** Un apply réussi prouve uniquement que Terraform s'est terminé. Chaque étape de vérification (*Verify*) lit le service, le job, le bucket, le secret ou la stratégie en direct, ou teste le point de terminaison. Les tests de groupe sur ce module ont révélé plusieurs paramètres qui s'appliquaient proprement sans rien faire ; la relecture est le seul signal fiable.
+- **Les variables du groupe 0 ne s'affichent jamais sur le formulaire** — elles sont définies par la plateforme ou par un module conteneur. Voir l'[annexe](#appendix--group-0-platform-wiring-variables).
+
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Kimai (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et
-   passez en revue les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Kimai_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du
-   déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Kimai (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL
-   (MySQL 8.0) avec ses secrets Secret Manager (`APP_SECRET`, `ADMINPASS` et le mot de
-   passe de la base de données), le bucket Cloud Storage `storage`, construit l'image
-   d'enveloppe personnalisée qui compose `DATABASE_URL`, et exécute le job
-   d'initialisation `db-init` (qui crée la base de données, l'utilisateur et les
-   droits). Un premier déploiement prend environ **15–25 minutes** (la création de
-   Cloud SQL et le build de l'image en représentent l'essentiel).
+2. La plateforme compile l'image Kimai légère dans Cloud Build, crée le mot de passe de la base de données, les secrets `APP_SECRET` et du mot de passe de l'administrateur, crée les buckets `data` et `storage`, exécute le job `db-init` (il crée l'utilisateur et la base de données MySQL, accorde les privilèges et prouve ensuite que l'utilisateur de l'application peut se connecter, en effectuant de nouvelles tentatives jusqu'à trois fois), et démarre le service. Lors de son premier démarrage, l'image d'origine crée le schéma de Kimai et le compte super-administrateur. Les premiers déploiements prennent environ **20 à 35 minutes** (Cloud SQL et la compilation de l'image monopolisent l'essentiel du temps ; ces deux étapes sont ignorées lorsque `Services_GCP` fournit déjà l'instance et que l'image est mise en cache).
 
-3. Une fois l'opération terminée, repérez les ressources à l'aide de filtres
-   indépendants des noms (pour que les commandes fonctionnent quel que soit le suffixe
-   du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agnostiques quant aux noms, afin que les commandes continuent de fonctionner quel que soit le suffixe du déploiement :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
      --filter="metadata.name~kimai" --format="value(metadata.name)" --limit=1)
    SERVICE_URL=$(gcloud run services describe "$SERVICE" \
      --project="$PROJECT" --region="$REGION" --format="value(status.url)")
-   echo "Service: $SERVICE"
-   echo "URL:     $SERVICE_URL"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~cloudsql.*-$SERVICE$" --format="value(name)" --limit=1)
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~kimai-admin-password" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   SQL_INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
+   echo "Service: $SERVICE"; echo "URL: $SERVICE_URL"; echo "DB secret: $DB_SECRET"
+   echo "Admin secret: $ADMIN_SECRET"; echo "SQL instance: $SQL_INSTANCE"
    ```
+
+La configuration de base avec les valeurs par défaut : 1 vCPU / 2 GiB, passage à l'échelle à zéro (scale to zero) (`min_instance_count = 0`), une seule
+instance au plus, facturation du CPU basée sur les requêtes (ce wrapper n'expose pas
+`cpu_always_allocated`, la valeur par défaut du socle `false` s'applique donc), sondes de démarrage et de vivacité HTTP sur le port `/en/login` 8001, pas de socket Cloud SQL (`enable_cloudsql_volume = false` ; Kimai
+accède à MySQL via l'IP privée de l'instance), pas de partage NFS, pas de Redis, et trois buckets :
+`gcs-$SERVICE-data` (issu de la liste par défaut `storage_buckets`), `gcs-$SERVICE-storage` (celui de Kimai,
+monté sur `/opt/kimai/var/data`) et le `gcs-$SERVICE-backups` du socle.
+
+Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du déploiement) :
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `project_id` | *(obligatoire)* | **No** | L'ID du projet GCP dans lequel toutes les ressources du module sont déployées. Sélectionnez un projet existant sur la plateforme RAD ou entrez l'ID d'un projet GCP externe. Lors du déploiement dans un projet externe, vous devez accorder le rôle de propriétaire (Owner) au compte de service de l'agent du projet RAD GCP (par exemple, 'my-project-123'). |
+| `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
+| `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
+
+## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+
+1. Confirmez que Kimai est opérationnel. `/` effectue des redirections, vérifiez donc la page de connexion, qui est également celle appelée par les sondes :
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"                 # expect 200
+   curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}\n" "$SERVICE_URL/"       # a 302 redirect
+   ```
+
+   La page de connexion prouve que l'application PHP a démarré ; la connexion à l'étape 3 prouve qu'elle peut lire
+   MySQL.
+
+2. Vérifiez les paramètres transmis à Kimai au démarrage :
+
+   ```bash
+   gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
+     | python3 -c "import json,sys; e=json.load(sys.stdin)['spec']['template']['spec']['containers'][0]['env']; \
+   print({x['name']: x.get('value', '<secret>') for x in e if x['name'] in ('DB_IP','DB_NAME','DB_USER','DB_PASSWORD','ADMINMAIL','ADMINPASS','APP_SECRET','memory_limit')})"
+   ```
+
+   Attendu : `DB_IP` est l'IP privée de Cloud SQL ; `DB_NAME` et `DB_USER` sont les
+   noms préfixés par le tenant créés par le socle (et non `kimai`) ; `DB_PASSWORD`, `ADMINPASS` et `APP_SECRET` sont
+   des références de secret ; `ADMINMAIL = admin@example.com` ; `memory_limit = 512M`. `DATABASE_URL` ne
+   figure pas dans la révision : le script de démarrage la construit sous la forme
+   `mysql://<DB_USER>:<password>@<DB_IP>:3306/<DB_NAME>?charset=utf8mb4&serverVersion=8.0`,
+   en encodant le mot de passe pour les URL. Le mot de passe de base de données généré utilise uniquement des lettres, des chiffres et `_`,
+   de sorte qu'il ne contient jamais `%`, que Symfony interpréterait sinon comme le début d'une référence de paramètre.
+
+3. Connectez-vous. Ouvrez `$SERVICE_URL/en/login` et connectez-vous en tant qu'**`admin`** avec le mot de passe provenant
+   de Secret Manager :
+
+   ```bash
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Le script de démarrage du fournisseur crée ce super-administrateur lors du premier démarrage à partir de `ADMINMAIL` et
+   `ADMINPASS` ; le nom d'utilisateur est toujours `admin`. Modifiez le mot de passe dans Kimai (dans votre profil) après
+   la première connexion. Modifier ultérieurement le secret ou `admin_email` ne modifie pas un compte existant.
+
+4. Découvrez ce que le socle a créé d'autre :
+
+   ```bash
+   gcloud secrets list --project="$PROJECT" --filter="name~kimai" --format="value(name)"
+   # the DB password plus …-kimai-app-secret and …-kimai-admin-password
+   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
+   gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
+   ```
+
+   **Ne faites jamais pivoter `APP_SECRET` à la légère.** Symfony signe les sessions et autres tokens avec cette valeur ;
+   la remplacer déconnecte tous les utilisateurs.
+
+*Preuve de santé de l'application : enregistrement de test Cloud Run 2026-08-15, module 76, configuration par défaut
+PASS. La connexion de l'étape 3 n'y a pas été consignée.*
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Part 2 — Feature labs {#part-2--feature-labs}
 
-1. Vérifiez que le service est sain — la page de connexion de Kimai renvoie **HTTP 200** :
+### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
 
-   ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"   # expect 200
-   ```
+> **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
+> Kimai avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
-2. Récupérez dans Secret Manager les identifiants de l'administrateur créé à
-   l'amorçage — le nom d'utilisateur est toujours `admin` (codé en dur par l'image de
-   l'éditeur), et le mot de passe est le secret `ADMINPASS` généré automatiquement :
+**Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
+**Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-   ```bash
-   ADMINPASS_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~admin-password" --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$ADMINPASS_SECRET" --project="$PROJECT"
-   ```
+#### Settings in this group {#settings-in-this-group}
 
-3. Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous avec `admin` et le mot
-   de passe récupéré ci-dessus.
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `support_users` | `[]` | Yes | Adresses e-mail des utilisateurs disposant d'un accès IAM au projet et ajoutés en tant destinataires pour les alertes et notifications de surveillance. (ex. : ['admin@example.com', 'ops@example.com']) |
+| `resource_labels` | `{}` | Yes | Libellés clé-valeur appliqués à toutes les ressources créées par ce module. À utiliser pour appliquer des politiques de marquage organisationnelles telles que le centre de coûts, l'environnement ou l'équipe propriétaire. (ex. : &#123; env = "prod", team = "engineering" }) |
+| `dedicated_service_account_id` | `""` | **No** | Exécute cette application sous son PROPRE compte de service (cet identifiant de compte, de 6 à 30 caractères : lettres minuscules, chiffres et tirets) au lieu du compte partagé cloudrun-sa-&lt;tenant>. Le compte dédié n'obtient que les rôles réseau, client Cloud SQL et journalisation à l'échelle du projet, ainsi que l'accès aux secrets, buckets et jobs propres à cette application, de sorte qu'il ne peut pas lire les secrets des autres applications et vice-versa. À utiliser pour toute application exécutant des instructions influencées par des entrées non fiables, telles qu'un agent IA. Laisser vide conserve le compte partagé. Changer un déploiement en cours peut casser une application qui dépendait des attributions à l'échelle du projet du compte partagé. |
+| `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
+| `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-4. Créez un projet, une activité et une entrée de feuille de temps de test pour
-   confirmer l'écriture et la lecture de bout en bout sur la vraie base de données :
-   **Administration → Projects** (créez-en un), **Administration → Activities**
-   (créez-en une), puis enregistrez une entrée de feuille de temps associée depuis la
-   vue principale des feuilles de temps. Rechargez la page — ou redéployez — et
-   vérifiez que l'entrée est toujours présente.
+#### Step 1 — Configure {#step-1--configure}
+
+```hcl
+support_users                = ["<your-email>"]                     # alerts + project access
+resource_labels              = { environment = "lab", team = "timesheets" } # lowercase keys/values
+dedicated_service_account_id = "kimai-lab-sa"   # 6–30 chars: lowercase, digits, hyphens
+fence_enabled                = false            # true only if you hold the org-level roles
+fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
+```
+
+#### Step 2 — Apply {#step-2--apply}
+
+Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
+
+#### Step 3 — Verify {#step-3--verify}
+
+*Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+```bash
+# The revision runs as the dedicated account
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(spec.template.spec.serviceAccountName)"
+# expect: kimai-lab-sa@<your-project-id>.iam.gserviceaccount.com
+
+# Its project-level roles are the narrow set
+gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
+  --filter="bindings.members~kimai-lab-sa@" --format="value(bindings.role)"
+# expect roles such as cloudsql.client, compute.networkUser, logging.logWriter, vpcaccess.user
+
+# Labels landed
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format="value(metadata.labels)"
+gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(labels)"
+
+# Alert channels and policies for this service
+gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displayName)" | grep "$SERVICE"
+
+# Kimai still works under the new identity (secrets, MySQL and the storage bucket reachable)
+curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"   # expect 200
+```
+
+#### Explore further {#explore-further}
+
+- Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
+- Lisez la politique IAM du secret pour voir l'attribution par secret :
+  `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
+- **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
+
+#### Watch out for {#watch-out-for}
+
+- Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération
+  période creuse. Le réinitialiser ramène Kimai sur le compte partagé. Le compte dédié
+  nécessite également le montage du bucket `storage` pour continuer à fonctionner ; connectez-vous ensuite pour vérifier.
+- Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
+- `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
+
+#### Revert {#revert}
+
+```hcl
+dedicated_service_account_id = ""
+fence_enabled                = false
+fence_administrators         = []
+# keep support_users and resource_labels if you want alerts and labels for later labs
+```
+
+Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte partagé ; le compte dédié est supprimé par l'apply.
+
+---
+
+
+---
+
+### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+
+> **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
+
+**Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
+**Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
+
+#### Settings in this group {#settings-in-this-group-1}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `application_name` | `"kimai"` | **Non** | Identifiant interne de l'application. Utilisé comme nom de base pour le service Cloud Run, le référentiel Artifact Registry et les secrets Secret Manager. Doit être en minuscules et ne contenir aucun espace. (ex. : 'kimai', 'kimai-prod') |
+| `display_name` | `"Kimai"` | Oui | Nom lisible de l'application. Affiché dans l'interface de la plateforme, la console Cloud Run et les tableaux de bord de surveillance. (ex. : 'Kimai', 'Kimai Production') |
+| `description` | `"Kimai time tracking on Cloud Run"` | Oui | Brève description de l'objectif de l'application. Remplit le champ de description du service Cloud Run et la documentation de la plateforme. (ex. : 'Suivi du temps Kimai sur Cloud Run') |
+| `application_version` | `"latest"` | Oui | Version de Kimai à installer. 'latest' installe la version 2.77.0. N'importe quelle version de Kimai provenant de https://www.kimai.org/en/releases peut être spécifiée, telle que '2.76.0'. Une version plus récente met à niveau la base de données au démarrage suivant ; un retour en arrière nécessite une sauvegarde de la base de données. |
+| `php_memory_limit` | `"512M"` | Oui | memory_limit PHP appliqué au conteneur Kimai (le point d'entrée du fournisseur lit directement la variable d'environnement en minuscules 'memory_limit'). Doit être spécifié avec un suffixe d'unité. (ex. : '512M', '256M', '1G') |
+| `admin_email` | `"admin@example.com"` | Oui | Adresse e-mail du compte super-admin Kimai créé au premier démarrage. Le nom d'utilisateur est 'admin'. Utilisé une seule fois, pour un site dépourvu de tout compte. (ex. : 'admin@example.com') |
+| `enable_gcs_storage_volume` | `true` | **Non** | Monte le bucket GCS de stockage Kimai en tant que volume GCS FUSE sur /opt/kimai/var/data (factures et modèles importés). |
+
+**Ce que chaque paramètre fait réellement dans ce module.**
+
+- `application_version` sélectionne le tag `kimai/kimai2` à partir duquel l'image est construite, via
+  l'argument de build `KIMAI_VERSION` : `latest` (la valeur par défaut) installe la version 2.77.0, toute
+  autre valeur installe la version correspondante. Le module utilise délibérément son propre argument de build, de sorte que l'argument `APP_VERSION` du socle
+  ne peut pas l'écraser.
+- `php_memory_limit` devient la variable d'environnement en minuscules `memory_limit`, que le script de démarrage
+  du fournisseur écrit dans la configuration de PHP. Conservez un suffixe d'unité (`512M`, `1G`).
+- `admin_email` devient `ADMINMAIL`, utilisé avec `ADMINPASS` pour créer le compte `admin` lors du premier
+  démarrage uniquement.
+- `enable_gcs_storage_volume` (par défaut `true`) monte le bucket `storage` du module sur
+  `/opt/kimai/var/data` avec GCS Fuse. Il ne crée ni ne supprime le bucket ; le bucket existe
+  dans les deux cas. Consultez le lab 11 avant de modifier ce paramètre.
+- `display_name` est transmis au socle en tant que nom d'affichage et `description` devient la
+  description du service.
+
+#### Step 1 — Configure {#step-1--configure-1}
+
+```hcl
+display_name        = "Kimai (lab)"
+description         = "Kimai time tracking"
+# application_version = "<version>"       # only a release NEWER than the one installed
+php_memory_limit    = "1G"
+admin_email         = "<your-admin-email>" # affects a NEW deployment's first boot only
+```
+
+#### Step 2 — Apply {#step-2--apply-1}
+
+**Mise à jour** en mode avancé. Le changement de version lance Cloud Build (quelques minutes) et crée une
+nouvelle révision ; le script de démarrage du fournisseur met à jour le schéma de la base de données vers la nouvelle version avant que Kimai
+ne traite les requêtes. Les autres champs modifient
+l'environnement de la révision ou la description du service. Rien n'est détruit.
+
+#### Step 3 — Verify {#step-3--verify-1}
+
+*Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+```bash
+# The image the revision runs, and the build that produced it
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(spec.template.spec.containers[0].image)"
+gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="table(id,status,createTime)"
+
+# A new revision now serves 100% of traffic, with the new PHP limit
+gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="table(metadata.name,metadata.creationTimestamp,status.conditions[0].status)"
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A1 -E "memory_limit|ADMINMAIL"
+```
+
+Attendez-vous à une nouvelle référence d'image (ou empreinte/digest), une nouvelle révision à 100 %, `memory_limit: 1G`, et Kimai
+répondant toujours par `/en/login` avec le code 200. Vos feuilles de temps sont toujours là : elles résident dans Cloud SQL.
+
+#### Explore further {#explore-further-1}
+
+- Nouvel apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un
+  changement de version. Avec `latest`, lisez l'**empreinte (digest)** de l'image à partir de la révision plutôt que de faire confiance au tag (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
+
+#### Watch out for {#watch-out-for-1}
+
+- **Ne déplacez pas `application_version` vers une version antérieure.** Une version de Kimai plus récente met à niveau les tables ; une version plus ancienne
+  refuse ensuite de démarrer et l'indique dans les logs. Effectuez d'abord une sauvegarde (lab 7).
+- **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le
+  formulaire n'affiche pas d'avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; toute modification crée de toute pièce un service, une base de données, des buckets et des secrets flambant neufs tout en abandonnant les anciens.
+- `application_name` et `tenant_id` combinés doivent respecter la limite de 63 caractères pour les noms — un contrôle effectué lors du plan rejette les noms trop longs.
+
+#### Revert {#revert-1}
+
+```hcl
+display_name     = "Kimai"
+php_memory_limit = "512M"
+```
+
+Laissez `application_version` épinglé (revenir à `latest` déclenche un autre build et peut faire avancer
+la version), et configurez `admin_email` selon vos préférences — cela n'a d'effet que sur un nouveau déploiement.
+
+---
+
+
+---
+
+### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+
+> **Objectif :** dimensionner correctement Kimai, supprimer son démarrage à froid et procéder à un déploiement progressif en toute sécurité grâce au découpage du trafic.
+
+**Vous allez :** modifier le CPU et la mémoire · garder une instance active · étiqueter et répartir le trafic entre
+les révisions · voir quels champs d'exécution sont actifs.
+**Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active en
+permanence, et une instance minimale est facturée lorsqu'elle est inactive (au tarif d'inactivité réduit de Cloud Run pour le CPU basé sur les requêtes) · **Prérequis :** aucun.
+
+#### Settings in this group {#settings-in-this-group-2}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `deploy_application` | `true` | **Non** | Détermine si le service Cloud Run est déployé. Définissez sur false pour provisionner uniquement l'infrastructure sous-jacente (secrets, stockage, IAM) sans déployer le conteneur de l'application Kimai. Utile pour les déploiements par étapes ou les workflows privilégiant l'infrastructure en premier. |
+| `container_image_source` | `"custom"` | **Non** | Détermine la source de l'image de conteneur. Par défaut à 'custom' : le paramètre DATABASE_URL de Kimai doit être composé à l'exécution à partir des variables DB_* injectées par le socle (le mot de passe est un secret d'exécution, et Cloud Run n'interpole pas les références "$(VAR)"), de sorte que le module génère un wrapper de point d'entrée léger À PARTIR de l'image officielle kimai/kimai2 via Cloud Build. Ne remplacez par 'prebuilt' que si vous fournissez votre propre image qui gère déjà la composition de DATABASE_URL. (par ex. 'custom' ou 'prebuilt') |
+| `container_image` | `""` | Oui | URI complète de l'image de conteneur à déployer. Laissez vide pour utiliser le wrapper intégré du module par-dessus l'image officielle kimai/kimai2 au tag application_version. Ne remplacez par une URI d'image personnalisée que si vous créez la vôtre. (par ex. 'us-docker.pkg.dev/my-project/my-repo/kimai:latest') |
+| `cpu_limit` | `"1000m"` | Oui | Limite de CPU allouée à chaque instance de conteneur. Spécifiée en millicores (par ex. '1000m' = 1 vCPU). Kimai avec MySQL nécessite un minimum de 1 vCPU ; augmentez cette valeur pour les sites à fort trafic ou ceux effectuant un traitement intensif de plugins. (par ex. '1000m', '2000m') |
+| `memory_limit` | `"2Gi"` | Oui | Limite de mémoire allouée à chaque instance de conteneur. Spécifiée en Mi ou Gi. Kimai (PHP 8.x) nécessite un minimum de 512Mi ; 2Gi sont recommandés pour les sites de production dotés de plugins de mise en cache et de grandes bibliothèques de médias. (par ex. '2Gi', '4Gi') |
+| `min_instance_count` | `0` | Oui | Nombre minimal d'instances de conteneur Cloud Run à maintenir en activité à tout moment. Définissez sur 1 pour garantir que Kimai est toujours disponible sans délai de démarrage à froid. Définissez sur 0 pour activer la mise à l'échelle à zéro afin de réaliser des économies dans les environnements hors production. (par ex. 1) |
+| `cpu_always_allocated` | `false` | Oui | Conserver le processeur entre les requêtes (facturation basée sur les instances). Nécessaire pour le travail effectué par l'application sans requête : planificateurs, workers de file d'attente, jobs programmés. Valeur par défaut `false` : processeur uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
+| `max_instance_count` | `1` | Oui | Nombre maximal d'instances de conteneur Cloud Run autorisées à s'exécuter simultanément. Pour Kimai, limitez à 1 à moins que l'affinité de session et le stockage NFS partagé ne soient configurés pour prendre en charge les déploiements multi-instances. (par ex. 1) |
+| `container_port` | `8001` | Oui | Port TCP sur lequel l'application Kimai écoute à l'intérieur du conteneur. Cloud Run achemine le trafic HTTP entrant vers ce port. L'image de la variante Apache de Kimai écoute sur le port 8001 (confirmé par des tests de conteneur locaux). (par ex. 8001) |
+| `container_resources` | `null` | Yes | Limites structurées des ressources CPU et mémoire pour le conteneur. Lorsqu'il est défini, ce paramètre prévaut sur cpu_limit et memory_limit. Utile pour spécifier des requêtes de ressources en plus des limites afin d'obtenir un placement plus précis. Laissez à null pour utiliser directement cpu_limit et memory_limit. Exemple : &#123; cpu_limit = "1000m", memory_limit = "2Gi" }. |
+| `execution_environment` | `"gen2"` | Oui | `gen2` est requis pour NFS et GCS Fuse ; `gen1` avec l'un ou l'autre est rejeté lors du plan. |
+| `timeout_seconds` | `300` | Yes | Durée maximale en secondes que Cloud Run autorise pour l'exécution d'une requête avant de renvoyer un délai d'expiration (timeout) 504. Augmentez cette valeur pour les opérations de longue durée telles que les imports massifs CSV ou les mises à jour groupées de ressources. Plage valide : 0–3600. (par ex., 300) |
+| `enable_cloudsql_volume` | `false` | Oui | Monte l'instance Cloud SQL sur le service Cloud Run en tant que volume exposant un socket de domaine Unix (au niveau de cloudsql_volume_mount_path), permettant des connexions par socket sécurisées vers Cloud SQL MySQL. Requis lorsque Kimai se connecte à Cloud SQL via un chemin de socket. Désactivez uniquement en cas de connexion via TCP avec une IP directe. |
+| `service_annotations` | `{}` | Oui | Annotations personnalisées de style Kubernetes appliquées à la ressource de service Cloud Run. À utiliser pour une configuration avancée de Cloud Run non exposée en tant d'attribut Terraform de premier niveau. (par ex. &#123; "run.googleapis.com/cloudsql-instances" = "project:region:instance" }) |
+| `service_labels` | `{}` | Yes | Libellés personnalisés appliqués spécifiquement à la ressource de service Cloud Run. S'ajoutent à resource_labels et peuvent être utilisés pour l'attribution des coûts par service ou le regroupement opérationnel (par ex., &#123; category = "production", tier = "cms" }). |
+| `cloudsql_volume_mount_path` | `"/cloudsql"` | Oui | Chemin du système de fichiers à l'intérieur du conteneur où le socket Unix de Cloud SQL Auth Proxy est monté. La configuration de la base de données de l'application doit référencer ce chemin lors de l'utilisation de connexions par socket. Utilisé uniquement lorsque enable_cloudsql_volume est à true (ex. : '/cloudsql'). |
+| `container_protocol` | `"http1"` | Oui | Version du protocole HTTP utilisée par le service Cloud Run. Utilisez 'http1' pour le protocole HTTP/1.1 standard (valeur par défaut pour la plupart des applications) ou 'h2c' pour HTTP/2 en clair lorsque l'application le prend en charge (ex. : 'http1' ou 'h2c'). |
+| `enable_image_mirroring` | `true` | Oui | Met en miroir l'image de conteneur dans Artifact Registry avant le déploiement. Recommandé pour éviter les limites de taux de Docker Hub et améliorer la fiabilité des tirages dans les environnements de production. Désactivez uniquement si l'image est déjà disponible dans un registre privé. |
+| `traffic_split` | `[]` | Oui | Définit la répartition du trafic entre les révisions Cloud Run pour des déploiements canari (canary) ou bleu-vert. Chaque entrée attribue un pourcentage de trafic à une révision spécifique ou à la révision la plus récente. Le total de toutes les entrées doit être exactement égal à 100. Laissez vide pour envoyer tout le trafic vers la révision la plus récente. Exemple : [&#123; type = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent = 90 }, &#123; type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision = "app-00002", percent = 10 }]. |
+
+#### Step 1 — Configure {#step-1--configure-2}
+
+Il n'y a pas de champ `cpu_always_allocated` sur le formulaire de ce module ; la valeur par défaut du socle (CPU basé sur les requêtes) s'applique. Kimai effectue son travail lors des requêtes, il n'a donc pas besoin de CPU entre celles-ci.
+
+```hcl
+cpu_limit           = "2000m"   # 2 vCPU: faster large reports and exports
+memory_limit        = "2Gi"     # the module default; PHP's own cap is php_memory_limit (Lab 3)
+min_instance_count  = 1         # no cold start on the first page after idle
+max_instance_count  = 1         # keep one instance (see Watch out for)
+timeout_seconds     = 600       # long exports and invoice runs
+service_labels      = { tier = "timesheets" }
+service_annotations = { "lab/owner" = "<your-email>" }
+```
+
+#### Step 2 — Apply {#step-2--apply-2}
+
+Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
+
+#### Step 3 — Verify {#step-3--verify-2}
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
+  | grep -E "cpu:|memory:|minScale|maxScale|cpu-throttling|timeoutSeconds|tier:|lab/owner"
+```
+
+Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`,
+`cpu-throttling: 'true'` (basé sur les requêtes), `timeoutSeconds: 600`, ainsi que votre label et votre annotation.
+Confirmez ensuite qu'une instance reste active : attendez 20 minutes sans trafic et mesurez le temps de réponse d'une requête — elle devrait répondre bien en moins d'une seconde au lieu de subir un démarrage à froid.
+
+```bash
+time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"
+```
+
+*Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+#### Explore further {#explore-further-2}
+
+- **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
+
+  ```bash
+  gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION" --limit=2
+  ```
+
+  ```hcl
+  traffic_split = [
+    { type = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent = 10, tag = "canary" },
+    { type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision = "<previous-revision-name>", percent = 90, tag = "stable" },
+  ]
+  ```
+
+  Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ;
+  chaque balise obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, entraînent l'échec du plan.
+- **`container_resources`** (valeur par défaut `null`) remplace `cpu_limit` et `memory_limit` lorsqu'il est défini,
+  par exemple `{ cpu_limit = "2000m", memory_limit = "3Gi" }`. Utilisez l'un ou l'autre. *Code uniquement.*
+- Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
+
+#### Watch out for {#watch-out-for-2}
+
+- Maintenez `memory_limit` au-dessus de `php_memory_limit` en prévoyant de la marge pour les processus propres d'Apache ; Cloud Run de 2e génération refuse également les valeurs inférieures à 512Mi.
+- `container_port` doit rester à 8001 — l'image Apache de l'éditeur écoute sur ce port.
+- `execution_environment = "gen1"` est refusé lors du plan tant qu'un montage GCS Fuse est actif, et
+  Kimai en utilise toujours un (`storage`).
+- **Conservez `max_instance_count = 1`.** La description du module limite Kimai à une seule instance, sauf si la gestion des sessions entre plusieurs instances a été validée ; cela n'a pas été testé.
+- `min_instance_count = 1` est ce qui rend le test de disponibilité du Lab 14 possible ; revenir à 0 supprime le test de disponibilité.
+
+#### Revert {#revert-2}
+
+```hcl
+cpu_limit           = "1000m"
+memory_limit        = "2Gi"
+min_instance_count  = 0
+max_instance_count  = 1
+timeout_seconds     = 300
+traffic_split       = []
+service_labels      = {}
+service_annotations = {}
+```
+
+La restauration (revert) crée une révision supplémentaire et permet à nouveau au service de repasser à l'échelle à zéro.
+
+---
+
+
+---
+
+### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+
+> **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Kimai et exiger une connexion Google avant quiconque ne puisse voir la page de connexion de Kimai.
+
+**Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
+**Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
+
+#### Settings in this group {#settings-in-this-group-3}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `ingress_settings` | `"all"` | Oui | `all`, `internal`, `internal-and-cloud-load-balancing`. Forcé au dernier choix lorsque Cloud Armor/CDN est activé (Lab 17). |
+| `vpc_egress_setting` | `"PRIVATE_RANGES_ONLY"` | Oui | `PRIVATE_RANGES_ONLY` ou `ALL_TRAFFIC` via le VPC (et son Cloud NAT). |
+| `enable_iap` | `false` | **Non** | Active Identity-Aware Proxy (IAP) pour exiger une authentification par identité Google avant que les utilisateurs ne puissent accéder à l'application Kimai. Utilise l'intégration IAP native de Cloud Run — aucun équilibreur de charge requis. Utile pour restreindre l'accès administrateur aux seuls utilisateurs autorisés. Lorsque cette option est activée, configurez iap_authorized_users et iap_authorized_groups pour accorder l'accès. |
+| `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google. (par ex., ['user:alice@example.com']) |
+| `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'group:name@example.com'. Préférable aux utilisateurs individuels pour la gestion des accès au niveau d'une équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque l'IAP est activé. (par ex., ['group:engineering@example.com']) |
+
+#### Step 1 — Configure {#step-1--configure-3}
+
+Commencez par l'ingress (aucune configuration externe requise) :
+
+```hcl
+ingress_settings   = "internal"           # only VPC / Google-internal callers
+vpc_egress_setting = "PRIVATE_RANGES_ONLY"
+```
+
+#### Step 2 — Apply {#step-2--apply-3}
+
+Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
+
+#### Step 3 — Verify {#step-3--verify-3}
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="value(metadata.annotations['run.googleapis.com/ingress'])"   # expect internal
+curl -s "$SERVICE_URL/en/login" | grep -o "<title>[^<]*</title>"
+# expect: <title>404 Page not found</title>  (the internal-ingress rejection)
+```
+
+Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/en/login` renvoie 200.
+*Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+#### Explore further {#explore-further-3}
+
+- **IAP** (nécessite l'écran de consentement) :
+
+  ```hcl
+  enable_iap            = true
+  iap_authorized_users  = ["user:<your-email>"]
+  iap_authorized_groups = []
+  ```
+
+  Vérifiez : une requête non authentifiée vers `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"`
+  renvoie désormais **403**, tandis qu'un navigateur connecté en tant qu'utilisateur autorisé accède à la page de connexion Kimai.
+  `gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION"` indique
+  le service agent IAP en tant qu'invocateur et aucun `allUsers`.
+- **Mesures de protection, sans marque :** configurez `enable_iap = true` sans utilisateurs ou dans un projet sans
+  écran de consentement. Le plan échoue avant toute modification. C'est délibéré : l'activation d'IAP
+  supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Kimai accessible à
+  personne.
+- `vpc_egress_setting = "ALL_TRAFFIC"`chemine les appels sortants de Kimai (SMTP, téléchargements de plugins)
+  via Cloud NAT. Vérifiez que le service répond toujours par 200. Kimai accède à MySQL sur l'IP privée
+  dans les deux cas.
+
+#### Watch out for {#watch-out-for-3}
+
+- Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ;
+  page `Error 404 (Not Found)!!1` de Google = autorisation d'invocation manquante ; page 404 propre à Kimai =
+  chemin erroné.
+- L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
+- IAP ajoute une connexion en amont de Kimai ; Kimai requiert toujours sa propre authentification en aval, et les clients d'API
+  utilisant des jetons d'API Kimai doivent également passer par IAP.
+
+#### Revert {#revert-3}
+
+```hcl
+ingress_settings      = "all"
+vpc_egress_setting    = "PRIVATE_RANGES_ONLY"
+enable_iap            = false
+iap_authorized_users  = []
+iap_authorized_groups = []
+```
+
+La désactivation de l'IAP rétablit la liaison d'invoker public.
+
+---
+
+
+---
+
+### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+
+> **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
+
+**Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
+**Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
+
+#### Settings in this group {#settings-in-this-group-4}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `environment_variables` | `{}` | Oui | Variables d'environnement en texte clair injectées dans la révision Cloud Run à l'exécution. À utiliser pour la configuration non sensible de Kimai telle que les paramètres MAIL_* ou les indicateurs de fonctionnalités (feature flags). Pour les valeurs sensibles telles que les mots de passe de base de données ou les clés d'authentification, utilisez secret_environment_variables à la place. (par ex., &#123; WORDPRESS_DEBUG = "false", WP_MEMORY_LIMIT = "512M" }) |
+| `secret_environment_variables` | `{}` | Oui | Références de secrets Secret Manager injectées en tant que variables d'environnement dans la révision Cloud Run. Correspondance entre le nom de la variable d'environnement et le nom du secret Secret Manager. La valeur du secret est résolue au moment de l'exécution (runtime) ; le texte en clair n'est jamais stocké dans l'état Terraform (state). (par ex., &#123; WORDPRESS_DB_PASSWORD = "wp-db-password", WORDPRESS_AUTH_KEY = "wp-auth-key" }) |
+| `protect_sensitive_environment_variables` | `true` | Oui | Déplace toute entrée `environment_variables` non vide dont le nom ressemble à un identifiant (`…PASSWORD`, `…SECRET`, `…TOKEN`, `…API_KEY`, …) vers Secret Manager et l'injecte en tant que secret sous le même nom. Masqué dans les projets gérés par RAD. |
+| `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes, après la création ou la mise à jour d'un secret, avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0 à 300. (par ex., 30) |
+| `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
+
+#### Step 1 — Configure {#step-1--configure-4}
+
+Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
+
+```bash
+printf 'lab-demo-value' | gcloud secrets create lab-api-key --project="$PROJECT" \
+  --replication-policy=user-managed --locations="$REGION" --data-file=-
+```
+
+Définissez ensuite :
+
+```hcl
+environment_variables = {
+  LOG_LEVEL    = "info"                 # plain configuration
+  LAB_PASSWORD = "not-a-real-secret"    # credential-named: will be moved into Secret Manager
+}
+secret_environment_variables = { API_KEY = "lab-api-key" }               # existing secret by NAME
+service_annotations          = { "lab.example.com/owner" = "platform-team" }  # NOT run.googleapis.com/*
+service_labels               = { tier = "frontend" }
+secret_propagation_delay     = 45
+```
+
+#### Step 2 — Apply {#step-2--apply-4}
+
+**Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
+
+#### Step 3 — Verify {#step-3--verify-4}
+
+*Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+```bash
+# Plain vs secret-backed variables on the live revision
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A4 -E "LOG_LEVEL|LAB_PASSWORD|API_KEY"
+# expect LOG_LEVEL with a plain value; LAB_PASSWORD and API_KEY with valueFrom.secretKeyRef
+
+# The secret the module created for LAB_PASSWORD
+gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())"
+
+# The service account was granted access to your secret
+gcloud secrets get-iam-policy lab-api-key --project="$PROJECT" --format="table(bindings.role,bindings.members)"
+
+# Annotation and labels
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(metadata.annotations,metadata.labels)" | grep -E "lab.example.com|tier"
+```
+
+La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
+
+#### Explore further {#explore-further-4}
+
+- **Configurez Kimai lui-même.** Kimai lit son transport d'e-mails depuis `MAILER_URL` ; placez la
+  partie non secrète dans `environment_variables` et tout élément contenant un mot de passe dans
+  `secret_environment_variables`. *Code uniquement.*
+- Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
+- Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
+- Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
+
+#### Watch out for {#watch-out-for-4}
+
+- Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
+- Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
+- `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
+
+#### Revert {#revert-4}
+
+Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
+
+---
+
+### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+
+> **Objectif :** planifier les sauvegardes de la base de données, en lancer une à la demande et restaurer un dump dans la base de données.
+
+**Vous allez :** modifier le calendrier et la rétention des sauvegardes · exécuter une sauvegarde à la demande et retrouver le fichier · restaurer le dump de validation fourni avec le module et vérifier les données qu'il crée.
+**Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** une
+restauration nécessite un dump dans `gs://gcs-$SERVICE-backups/` ; ce lab en utilise un que vous effectuez vous-même, et la
+restauration s'exécute **directement sur la base de données active**.
+
+#### Settings in this group {#settings-in-this-group-5}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `backup_schedule` | `"0 2 * * *"` | Oui | Expression cron définissant le moment où le job automatisé de sauvegarde de la base de données et de NFS s'exécute. Utilise le format cron Unix standard en UTC. Laissez vide pour désactiver les sauvegardes planifiées. (ex. '0 2 * * *' pour tous les jours à 02:00 UTC, '0 */6 * * *' toutes les 6 heures) |
+| `backup_retention_days` | `7` | Oui | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives dans `gcs-$SERVICE-backups` : une fois qu'une nouvelle sauvegarde est terminée, il supprime les plus anciennes et conserve les trois plus récentes. Il ne s'agit pas d'une règle de cycle de vie du bucket. |
+| `enable_backup_import` | `false` | **Non** | Déclenche un job unique d'importation de base de données lors du déploiement. Lorsqu'elle est définie sur true, le module exécute un job Cloud Run pour restaurer le fichier de sauvegarde spécifié par backup_file à partir de la source définie par backup_source. Configurez backup_source, backup_file et backup_format avant d'activer. |
+| `backup_source` | `"gcs"` | **Non** | Système source à partir duquel le fichier de sauvegarde est récupéré pour l'importation. Utilisez 'gcs' pour importer depuis un chemin Cloud Storage, ou 'gdrive' pour importer depuis un identifiant de fichier Google Drive. GCS est recommandé en production pour de meilleures sécurité et performances. Utilisé uniquement lorsque enable_backup_import est à true. |
+| `backup_uri` | `""` | **Non** | Non utilisé. L'importation lit `backup_file` : un nom de fichier dans le bucket de sauvegardes, ou l'identifiant de fichier lorsque `backup_source = "gdrive"`. |
+| `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde à importer. Utilisez 'auto' pour détecter automatiquement le format à partir de l'extension du fichier (GCS uniquement). Pour les sources Google Drive, utilisez 'sql', 'tar' ou 'zip'. Utilisé uniquement lorsque enable_backup_import est à true (par ex., 'sql', 'gz', 'tar', 'auto') |
+
+**`backup_uri` ne fait rien.** L'import lit le fichier spécifié dans `backup_file` sur le formulaire (par défaut `backup.sql`)
+dans le bucket de sauvegardes du module.
+
+#### Step 1 — Configure {#step-1--configure-5}
+
+Modifiez d'abord uniquement le planning et la rétention, puis effectuez une sauvegarde :
+
+```hcl
+backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
+backup_retention_days = 21
+```
+
+#### Step 2 — Apply {#step-2--apply-5}
+
+**Update**. Modifie en place le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (environ 1 minute) ; le service n'est pas touché.
+
+#### Step 3 — Verify {#step-3--verify-5}
+
+```bash
+# Schedule and retention
+gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle    # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
+
+# Take a backup now and find the file (list recursively)
+gcloud run jobs execute "$SERVICE-db-export" --project="$PROJECT" --region="$REGION" --wait
+gcloud storage ls -r -l "gs://gcs-$SERVICE-backups/"
+```
+
+*Vérifié sur WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md), Lab 7), qui exécute le même code Socle sur le même chemin Cloud SQL pour MySQL ; non réexécuté sur ce module.* L'export y consistait en un `.tar.gz` contenant `database.sql` (un dump MySQL
+des tables de l'application) et `nfs_files/`, une copie du partage NFS. Kimai s'exécute sans NFS, attendez-vous donc
+uniquement au dump de la base de données ; les fichiers du bucket `storage` ne sont **pas** inclus dans la sauvegarde.
+
+**Restauration (optionnel, déploiements de lab uniquement).** Copiez le chemin de l'archive dans le bucket et appliquez
+une seconde mise à jour :
+
+```hcl
+enable_backup_import = true                          # restore once during this apply
+backup_source        = "gcs"
+backup_file          = "backups/<archive-name>.tar.gz"
+backup_format        = "tar.gz"
+```
+
+La restauration n'a pas été exécutée sur Kimai ou sur la référence MySQL — considérez-la comme *code uniquement*.
+
+#### Explore further {#explore-further-5}
+
+- Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
+- Sauvegardez également le bucket `storage`, par exemple à l'aide d'une copie de bucket planifiée ou du versioning d'objets
+  (Lab 11) ; la sauvegarde du module ne couvre que la base de données.
+
+#### Watch out for {#watch-out-for-5}
+
+- Une importation ne remplace jamais d'elle-même les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"*, et la mise à jour échoue. Restaurez sur un nouveau site. Pour remplacer les données intentionnellement, accordez l'autorisation ponctuelle mentionnée par l'erreur ; tout ce qui a été enregistré depuis la sauvegarde sera alors perdu. Le même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegardes l'en empêche. Définissez `enable_backup_import = false` une fois la restauration effectuée.
+- `backup_file` est un chemin à l'intérieur du bucket de sauvegardes, et non un URI. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
+- Un dump provenant d'une autre instance Kimai peut être lu ici, mais les sessions de ses utilisateurs et ses jetons "Se souvenir de moi" ont été
+  signés avec le `APP_SECRET` de cette instance et ne seront pas conservés.
+
+#### Revert {#revert-5}
+
+```hcl
+enable_backup_import  = false
+backup_schedule       = "0 2 * * *"
+backup_retention_days = 7
+```
+
+---
+
+
+---
+
+### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+
+> **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
+
+**Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
+**Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
+
+#### Settings in this group {#settings-in-this-group-6}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `enable_cicd_trigger` | `false` | Oui | Crée une connexion GitHub Cloud Build v2 et un déclencheur (trigger) de push. Nécessite `github_repository_url` (vérification au moment du plan) et un jeton ou un jeton stocké existant. |
+| `github_repository_url` | `""` | Oui | `https://github.com/ORG/REPO`. |
+| `github_token` | `""` | Oui | Personal Access Token (PAT) GitHub utilisé pour authentifier Cloud Build auprès du dépôt GitHub. Requis lorsque enable_cicd_trigger est à true. Pour le générer : GitHub Settings → Developer settings → Personal access tokens → Generate new token (classic). Portées requises : repo, admin:repo_hook, workflow, read:user, user:email, read:org. Exclusif avec github_app_installation_id. |
+| `github_app_installation_id` | `""` | Oui | ID d'installation de l'application Cloud Build GitHub, utilisé comme alternative à un Personal Access Token pour s'authentifier auprès de GitHub. Pour le trouver : GitHub Settings → Applications → Configure Google Cloud Build → copiez l'ID depuis l'URL (ex. .../installations/12345678). Exclusif avec github_token. Préféré pour les dépôts au niveau d'une organisation. |
+| `cicd_trigger_config` | voir `variables.tf` | Oui | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
+| `enable_cloud_deploy` | `false` | **Non** | Fait basculer le pipeline CI/CD des déploiements Cloud Build directs vers un pipeline Google Cloud Deploy géré avec des étapes de promotion définies. Permet une livraison progressive contrôlée avec des approbations facultatives entre les étapes. Lorsqu'il est activé, Cloud Build crée une release Cloud Deploy déployant automatiquement sur dev ; procédez à la promotion vers staging et prod via la console Cloud ou 'gcloud deploy releases promote'. Nécessite enable_cicd_trigger = true. |
+| `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Chaque étape crée une cible Cloud Deploy et le service Cloud Run associé. Les noms d'étapes deviennent des noms de profils Skaffold et doivent être uniques. Définissez require_approval = true pour imposer une validation manuelle avant la promotion. Utilisé uniquement lorsque enable_cloud_deploy est à true. Pipeline par défaut : dev → staging → prod (prod requiert une approbation). Exemple : [&#123; name = "dev", require_approval = false, auto_promote = true }, &#123; name = "prod", require_approval = true }]. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
+| `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
+
+#### Step 1 — Configure {#step-1--configure-6}
+
+Binary Authorization (pas de configuration externe) :
+
+```hcl
+enable_binary_authorization = true
+```
+
+`binauthz_evaluation_mode` est déclaré par ce module mais jamais transmis (Annexe), de sorte que le
+mode d'évaluation est celui défini par la politique de Binary Authorization du projet.
+
+CI/CD (externe — uniquement si vous disposez d'un dépôt et d'identifiants) :
+
+```hcl
+enable_cicd_trigger   = true
+github_repository_url = "https://github.com/<your-org>/<your-repo>"
+github_token          = "<your-github-pat>"        # or github_app_installation_id = "<installation-id>"
+cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
+```
+
+#### Step 2 — Apply {#step-2--apply-6}
+
+**Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
+
+#### Step 3 — Verify {#step-3--verify-6}
+
+*Binary Authorization vérifiée sur `App_CloudRun`* ; le pipeline GitHub est une configuration externe et ne fait pas partie de cet enregistrement. Non réexécuté sur ce module.
+
+```bash
+# Binary Authorization is set on the service (and on any additional_services sibling)
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i "binary-authorization"
+# expect run.googleapis.com/binary-authorization: default
+
+# The project policy and its evaluation mode
+gcloud container binauthz policy export --project="$PROJECT"
+gcloud container binauthz attestors list --project="$PROJECT"
+```
+
+Si vous avez configuré CI/CD :
+
+```bash
+gcloud builds triggers list --project="$PROJECT" --region="$REGION" --format="table(name,disabled)"
+# push a commit to the matching branch, then:
+gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="table(id,status,createTime)"
+```
+
+Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
+
+#### Explore further {#explore-further-6}
+
+- **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
+- **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
+
+#### Watch out for {#watch-out-for-6}
+
+- **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
+- Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
+- Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
+
+#### Revert {#revert-6}
+
+Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
+
+---
+
+### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+
+> **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
+
+**Vous allez :** préparer deux scripts interdépendant dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
+**Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les
+scripts. Ce lab utilise le bucket `gcs-$SERVICE-data` par défaut du module.
+
+#### Settings in this group {#settings-in-this-group-7}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `enable_custom_sql_scripts` | `false` | **Non** | Exécute des scripts SQL personnalisés à partir d'un bucket GCS sur la base de données de l'application après le provisionnement. Utile pour les migrations de bases de données Kimai, la création de tables personnalisées ou le chargement de données initiales (seed). Configurez le bucket source et le chemin à l'aide de custom_sql_scripts_bucket et custom_sql_scripts_path. |
+| `custom_sql_scripts_bucket` | `""` | Oui | Nom du bucket GCS contenant les scripts SQL à exécuter sur la base de données (sans le préfixe gs://). Le compte de service Cloud Run doit disposer d'un accès en lecture à ce bucket. Requis lorsque enable_custom_sql_scripts est à true. (ex. : 'my-sql-scripts-bucket') |
+| `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS à partir duquel les scripts SQL sont synchronisés et exécutés. Tous les fichiers .sql trouvés sous ce préfixe sont exécutés dans l'ordre lexicographique. Nommez les scripts avec des préfixes numériques pour contrôler l'ordre d'exécution (ex. : '001_schema.sql', '002_data.sql'). Requis lorsque enable_custom_sql_scripts est à true. (ex. : 'scripts/init/', 'migrations/v2/') |
+| `custom_sql_scripts_use_root` | `false` | Yes | Exécute les scripts SQL personnalisés en tant qu'utilisateur de base de données root au lieu de l'utilisateur de la base de données de l'application. À n'activer que lorsque les scripts nécessitent des privilèges élevés tels que la création d'utilisateurs, l'installation de plugins ou la modification du schéma système MySQL. Utilisé uniquement lorsque enable_custom_sql_scripts est true. |
+| `nfs_instance_name` | `""` | **Non** | Cible une VM NFS spécifique au lieu de l'auto-découverte. |
+| `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une VM NFS intégrée (mode autonome uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
+
+**`nfs_instance_name` et `nfs_instance_base_name`** font également partie de ce groupe. Ils choisissent le serveur
+NFS utilisé lorsque `enable_nfs = true` : une machine virtuelle existante par son nom, ou le nom de base pour celle que ce
+déploiement crée si aucune n'est trouvée. Kimai s'exécute avec NFS désactivé, ces deux paramètres sont donc inutilisés sauf si vous
+l'activez (Lab 11).
+
+#### Step 1 — Configure {#step-1--configure-7}
+
+Préparez deux scripts dont le second dépend du premier, de sorte qu'un ordre erroné provoquerait un échec explicite.
+Ils utilisent la syntaxe MySQL et leur propre table, et non celle de Kimai :
+
+```bash
+printf 'CREATE TABLE IF NOT EXISTS lab_order (id INT AUTO_INCREMENT PRIMARY KEY, note VARCHAR(100));\n' > 01-create.sql
+printf "INSERT INTO lab_order (note) VALUES ('ran second');\n" > 02-insert.sql
+gcloud storage cp 01-create.sql 02-insert.sql "gs://gcs-$SERVICE-data/sqlscripts/"
+```
+
+```hcl
+enable_custom_sql_scripts   = true
+custom_sql_scripts_bucket   = "gcs-<service>-data"     # paste the real bucket name ($SERVICE expanded)
+custom_sql_scripts_path     = "sqlscripts"
+custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
+```
+
+#### Step 2 — Apply {#step-2--apply-7}
+
+**Update**. Crée et exécute le job (~2 à 3 min).
+
+#### Step 3 — Verify {#step-3--verify-7}
+
+*Vérifié sur WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md), Lab 9), qui exécute le même code Socle sur le même chemin Cloud SQL pour MySQL ; non réexécuté sur ce module.*
+
+```bash
+gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
+  --format="table(metadata.name,status.succeededCount,status.failedCount)"
+gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-custom-sql\"" \
+  --project="$PROJECT" --limit=30 --format="value(textPayload)" | grep -E "Found|\.sql|CREATE|INSERT|ERROR"
+```
+
+Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` avant `02-insert.sql`, chacun étant signalé comme exécuté, et aucune erreur `doesn't exist`.
+
+#### Explore further {#explore-further-7}
+
+- Ajoutez `03-user.sql` avec `CREATE USER IF NOT EXISTS 'labreader'@'%' IDENTIFIED BY '<pw>';` et exécutez-le avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
+- Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
+
+#### Watch out for {#watch-out-for-7}
+
+- Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
+- `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
+- Ne modifiez pas les tables de Kimai de cette façon ; les migrations de Kimai gèrent ce schéma.
+
+#### Revert {#revert-7}
+
+Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
+
+---
+
+
+---
+
+### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+
+> **Objectif :** placer Kimai derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web
+> et d'un nom d'hôte avec un certificat géré.
+
+**Vous allez :** activer Cloud Armor (qui crée le load balancer et bascule le trafic entrant) · atteindre
+Kimai sur un nom d'hôte automatique `nip.io` · prouver que les sondes d'attaque XSS et par injection SQL sont bloquées.
+**Durée :** 30–45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
+
+#### Settings in this group {#settings-in-this-group-8}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `application_domains` | `[]` | Oui | Liste des noms de domaine personnalisés à associer à l'équilibreur de charge Cloud Armor. Le module provisionne des certificats SSL gérés par Google pour chaque domaine. Le DNS doit être configuré pour pointer vers l'IP de l'équilibreur de charge avant que les certificats ne puissent être provisionnés. Utilisé uniquement lorsque enable_cloud_armor est à true. (ex. : ['app.example.com', 'www.example.com']) |
+| `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS global pour mettre en cache les ressources statiques et les réponses API sur les emplacements de périphérie de Google. Réduit la latence pour les utilisateurs finaux et déleste le service Cloud Run. Utilisé uniquement lorsque enable_cloud_armor est à true. |
+| `max_images_to_retain` | `7` | Oui | Nombre maximal d'images de conteneur les plus récentes à conserver dans Artifact Registry pour ce déploiement. Sert de filet de sécurité — les images au-delà de ce nombre peuvent être supprimées par d'autres règles de nettoyage mais ne sont pas supprimées indépendamment. S'applique uniquement au référentiel créé de manière intégrée (inline) et est limité aux images de ce déploiement par nom de paquet. Définissez sur 0 pour désactiver la protection de rétention. (ex. : 7) |
+| `delete_untagged_images` | `true` | Oui | Lorsque défini sur true, supprime automatiquement les images de conteneur non étiquetées (couches orphelines et artefacts de build intermédiaires) du référentiel Artifact Registry créé de manière intégrée. N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées. (ex. : true)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 (valeur de Services_GCP). |
+| `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées du référentiel Artifact Registry créé de manière intégrée. Les images comprises dans le décompte max_images_to_retain sont toujours conservées quel que soit leur âge. N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées. Définissez sur 0 pour désactiver la suppression basée sur l'âge. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée. Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 (valeur de Services_GCP). |
+| `enable_cloud_armor` | `false` | **Non** | Active une règle de sécurité de pare-feu d'application web (WAF) Cloud Armor frontée par un équilibreur de charge HTTPS global. Offre une protection contre les menaces du Top 10 de l'OWASP, une atténuation des attaques DDoS et des contrôles de liste blanche/noire d'IP. Une fois activé, configurez application_domains avec vos noms de domaine personnalisés. |
+| `admin_ip_ranges` | `[]` | Oui | Liste des plages CIDR d'IP autorisées à contourner certaines restrictions réseau pour l'accès administratif. À utiliser pour mettre en liste blanche les plages d'IP du bureau ou du VPN pour un accès direct au service Cloud Run ou à Cloud SQL. (ex. : ['203.0.113.0/24', '198.51.100.0/24']) |
+
+#### Step 1 — Configure {#step-1--configure-8}
+
+```hcl
+enable_cloud_armor  = true
+admin_ip_ranges     = ["203.0.113.0/24"]   # replace with your office/VPN range
+application_domains = []                    # empty: use the automatic nip.io hostname
+enable_cdn          = false                 # see Watch out for
+```
+
+#### Step 2 — Apply {#step-2--apply-8}
+
+Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
+5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
+15 à 60 minutes supplémentaires.
+
+#### Step 3 — Verify {#step-3--verify-8}
+
+```bash
+LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
+LB_HOST="$(echo "$LB_IP" | tr . -).nip.io"; echo "https://$LB_HOST"
+
+# Policy exists and is ATTACHED to the backend (an unattached policy protects nothing)
+gcloud compute backend-services describe "$SERVICE-backend" --global --project="$PROJECT" \
+  --format="value(securityPolicy,enableCDN)"
+gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
+  --format="table(rules[].priority,rules[].action,rules[].match.config.srcIpRanges)"
+
+# Kimai through the load balancer (after the certificate is ACTIVE)
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/en/login"                      # 200
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/en/login?q=%3Cscript%3Ealert(1)%3C/script%3E"  # 403
+curl -s -o /dev/null -w "%{http_code}\n" "https://$LB_HOST/en/login?id=1%27%20OR%20%271%27=%271"          # 403
+
+# The run.app URL is now closed (ingress is LB-only)
+curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/en/login"                            # 404
+```
+
+Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le taux, et les deux URLs de sonde renvoient **403**.
+
+*Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+#### Explore further {#explore-further-8}
+
+- **Domaine personnalisé :** créez un enregistrement `A` pour `time.<your-domain>` pointant vers `LB_IP`, puis définissez
+  `application_domains = ["time.<your-domain>"]`. Surveillez le certificat avec
+  `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
+- Le trafic HTTP sur le port 80 redirige vers HTTPS tout en préservant l'hôte :
+  `curl -sI "http://$LB_HOST/en/login" | grep -i location`.
+- `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
+
+#### Watch out for {#watch-out-for-8}
+
+- **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
+  d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
+- Connectez-vous via le nom d'hôte du load balancer une fois Cloud Armor activé ; l'URL `run.app` est fermée.
+  Il n'a pas été vérifié (*code uniquement*) si Kimai génère chaque lien absolu (e-mail de réinitialisation de mot de passe, liens de facture) à partir de l'hôte transmis.
+- **Gardez le CDN désactivé.** Les pages de Kimai sont personnalisées par utilisateur et authentifiées ; la mise en cache en périphérie n'apporte rien.
+- Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
+- Ne combinez pas le CDN avec IAP (Lab 5).
+
+#### Revert {#revert-8}
+
+```hcl
+enable_cloud_armor  = false
+enable_cdn          = false
+admin_ip_ranges     = []
+application_domains = []
+```
+
+Le retour arrière (rollback) supprime l'équilibreur de charge, la règle, le certificat et l'IP, et rétablit l'accès entrant (ingress) à votre
+valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous avez créé.
+
+---
+
+
+---
+
+### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+
+> **Objectif :** ajouter un bucket et un point de montage GCS Fuse sans perdre le propre montage `storage` de Kimai,
+> et prouver qu'un fichier écrit dans un point de montage survit à un nouveau révision.
+
+**Vous allez :** ajouter un bucket et un point de montage aux côtés de `storage` · écrire un fichier et forcer une nouvelle révision · le relire · voir où atterrissent les propres fichiers de Kimai.
+**Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de référence.
+
+#### Settings in this group {#settings-in-this-group-9}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `create_cloud_storage` | `true` | **Non** | Commutateur principal pour `storage_buckets`. |
+| `storage_buckets` | voir `variables.tf` | **No** | Liste de buckets GCS à provisionner pour l'application. Chaque entrée définit un bucket avec un suffixe de nom (ajouté au projet et au nom de l'application), une classe de stockage, le versionnement, des règles de cycle de vie et des contrôles d'accès. Utilisé uniquement lorsque create_cloud_storage est true. Exemple : [&#123; name_suffix = "uploads", location = "US", storage_class = "STANDARD", force_destroy = true, versioning_enabled = false, public_access_prevention = "enforced" }]. |
+| `enable_nfs` | `false` | **Non** | Provisionne un dossier réseau partagé (NFS) et le monte dans le service Cloud Run en tant que volume persistant partagé. La persistance réelle de Kimai (factures et modèles importés) réside sur le bucket de stockage monté via GCS-FUSE à l'emplacement /opt/kimai/var/data — NFS n'est pas nécessaire et est désactivé par défaut. Nécessite l'environnement d'exécution gen2. |
+| `nfs_mount_path` | `"/var/lib/kimai"` | **Non** | Chemin du système de fichiers à l'intérieur du conteneur où le volume NFS est monté. Kimai conserve ses fichiers téléchargés et ses données d'exécution sous /var/lib/kimai. Utilisé uniquement lorsque enable_nfs est à true. (ex. : '/var/lib/kimai') |
+| `gcs_volumes` | `[]` | **No** | Liste des buckets GCS à monter en tant que volumes de système de fichiers à l'intérieur du conteneur à l'aide de GCS Fuse. Chaque entrée spécifie le nom du bucket, le chemin de montage dans le conteneur et des options de montage facultatives. Nécessite l'environnement d'exécution gen2. Exemple : [&#123; name = "wp-uploads", bucket_name = "my-wp-uploads", mount_path = "/var/www/html/wp-content/uploads", readonly = false }]. |
+| `manage_storage_kms_iam` | `false` | **Non** | Crée le trousseau de clés CMEK du projet / `storage-key` s'il est absent et accorde au compte de service les droits de chiffrement/déchiffrement sur celui-ci. |
+| `enable_artifact_registry_cmek` | `false` | **Non** | Crée une clé KMS pour Artifact Registry et l'accorde à l'identité de service du registre. **[Externe]** dans le sens où elle modifie l'état KMS du projet. |
+
+**Où Kimai conserve ses données.** Les feuilles de temps, les clients, les projets, les utilisateurs et les paramètres se trouvent dans MySQL.
+Les fichiers que Kimai écrit sous `/opt/kimai/var/data` (le module les décrit comme des modèles de facture importés) vont dans le bucket `gcs-$SERVICE-storage` via le point de montage GCS
+Fuse que `enable_gcs_storage_volume` ajoute. `gcs-$SERVICE-data` provient de la liste
+`storage_buckets` par défaut et Kimai ne l'utilise pas. NFS est désactivé, et la valeur par défaut `/var/lib/kimai` de `nfs_mount_path`
+n'est pas l'emplacement où Kimai écrit : activer NFS avec ce chemin monte un partage que Kimai
+ne touche jamais.
+
+**Vos propres points de montage sont ajoutés à ceux du module.** Le socle associe votre liste `gcs_volumes` et celle du
+module par `name`. Seule une entrée nommée `storage` remplace le point de montage de Kimai, n'utilisez donc pas ce
+nom. Laissez `enable_gcs_storage_volume` sur `true` (Groupe 3). *À lire dans le code.*
+
+#### Step 1 — Configure {#step-1--configure-9}
+
+```hcl
+create_cloud_storage = true
+storage_buckets = [
+  { name_suffix = "data" },                                   # keep the default bucket
+  { name_suffix = "media", storage_class = "STANDARD" },      # a new bucket for the extra mount
+]
+gcs_volumes = [
+  # A new mount; bucket_name empty = derived from the storage_buckets entry "media"
+  { name = "media", bucket_name = "", mount_path = "/mnt/gcs-media", readonly = false },
+]
+```
+
+#### Step 2 — Apply {#step-2--apply-9}
+
+Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec les deux points de montage. Le bucket `storage` est un
+préréglage du module et est conservé. Environ 3 à 5 minutes.
+
+#### Step 3 — Verify {#step-3--verify-9}
+
+*Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+```bash
+gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
+# expect …-data, …-storage, …-media and …-backups
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
+  | grep -E "bucketName|mountPath"
+# expect gcs-$SERVICE-storage at /opt/kimai/var/data and gcs-$SERVICE-media at /mnt/gcs-media
+```
+
+**Écrire-redémarrer-lire.** Écrivez un objet dans le nouveau bucket, forcez une nouvelle révision et confirmez que
+l'objet est toujours présent :
+
+```bash
+echo "lab file $(date -u)" | gcloud storage cp - "gs://gcs-$SERVICE-media/lab.txt"
+gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --update-env-vars=LAB_RESTART="$(date +%s)"
+gcloud storage cat "gs://gcs-$SERVICE-media/lab.txt"     # the same text
+```
+
+Le point de montage est le bucket, le contenu survit donc à toutes les révisions. (La **Mise à jour** suivante supprime à nouveau
+la variable `LAB_RESTART`, ce qui est sans conséquence.)
+
+#### Explore further {#explore-further-9}
+
+- **Voir ce que Kimai a écrit lui-même.** `gcloud storage ls -r "gs://gcs-$SERVICE-storage/"` liste ce
+  que Kimai a placé sous `/opt/kimai/var/data`. Importez un modèle de facture dans Kimai, relistez, forcez
+  une révision et vérifiez que le modèle est toujours proposé. Non exécuté sur ce module.
+- `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
+
+#### Watch out for {#watch-out-for-9}
+
+- Ne nommez pas une entrée `gcs_volumes` `storage` : cela remplacerait le point de montage de Kimai. Avec un autre chemin, les nouveaux
+  fichiers atterrissent sur le disque du conteneur et disparaissent lors de la révision suivante ou de la mise à l'échelle à zéro ; sans les options
+  `uid=33`/`gid=33`, Kimai ne peut pas enregistrer ses fichiers.
+- La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
+  vaut true par défaut).
+- Ne déplacez pas le stockage de Kimai vers NFS en activant `enable_nfs` : le chemin par défaut `nfs_mount_path`
+  n'est pas le chemin des données de Kimai.
+
+#### Revert {#revert-9}
+
+```hcl
+gcs_volumes     = []
+storage_buckets = [{ name_suffix = "data", location = "" }]
+```
+
+Cela supprime `gcs-$SERVICE-media` . Le propre point de montage `storage` du module reste en place.
+
+---
+
+
+---
+
+### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+
+> **Objectif :** trouver et utiliser l'identité de base de données de l'application, l'exposer sous les noms attendus par une application et faire pivoter son mot de passe automatiquement sans perturber l'application.
+
+**Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique des mots de passe et l'exécuter de bout en bout.
+**Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
+
+#### Settings in this group {#settings-in-this-group-10}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `database_type` | `"MYSQL_8_0"` | **Non** | Moteur de base de données Cloud SQL à provisionner. Kimai utilise MySQL. Utilisez 'MYSQL' ou 'MYSQL_8_0' pour des déploiements à version épinglée, ou 'NONE' pour ignorer le provisionnement de la base de données. |
+| `db_name` | `"kimai"` | Oui | Nom de la base de données à créer dans l'instance Cloud SQL MySQL. Injecté dans Kimai en tant que variable d'environnement DB_DATABASE. (ex. : 'kimai', 'kimai_prod') Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `"kimai"` | Oui | Nom d'utilisateur de la base de données créé pour l'application Kimai. Injecté dans l'application en tant que variable d'environnement DB_USERNAME. (ex. : 'kimai', 'kimai_svc') Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `database_password_length` | `32` | **Non** | Longueur du mot de passe généré (16–64). La modifier sur un déploiement en cours d'exécution interrompt la connexion à la base de données — voir la section *Points de vigilance*. |
+| `enable_auto_password_rotation` | `false` | Oui | Déploie un job automatisé de rotation du mot de passe de la base de données à l'aide de Cloud Run et Eventarc. Lorsqu'il est activé, le mot de passe de la base de données est renouvelé selon la planification définie par secret_rotation_period, et la nouvelle valeur est propagée à l'application via Secret Manager. Nécessite que secret_rotation_period soit défini. |
+| `rotation_propagation_delay_sec` | `90` | Oui | Nombre de secondes à attendre après un événement de rotation du mot de passe de la base de données avant de redémarrer le service Cloud Run pour prendre en compte la nouvelle valeur du secret. Permet à la réplication de Secret Manager de se terminer avant que l'application ne se reconnecte. (ex. : 90) |
+| `db_host_env_var_name` | `"DB_IP"` | Oui | Nom de variable d'environnement supplémentaire pour exposer l'hôte de la base de données aux côtés de la variable standard DB_HOST. Le point d'entrée Cloud de Kimai compose l'URL DATABASE_URL spécifiquement à partir de DB_IP (alias vers l'IP privée Cloud SQL brute sur Cloud Run — un hôte simple sans deux-points, contrairement au format de répertoire de socket de DB_HOST, qui casserait l'analyse de l'autorité de l'URL). (par ex. 'DB_IP') |
+
+**`db_name` et `db_user` ne nomment rien.** Leur texte de formulaire indique qu'ils sont injectés sous les noms `DB_DATABASE` et `DB_USERNAME` ; ce n'est pas le cas. Le module socle crée la base de données MySQL et l'utilisateur sous des noms dérivés du nom du service (les tirets deviennent des underscores) et les injecte sous les noms `DB_NAME` et `DB_USER`, que le script de démarrage de Kimai place dans `DATABASE_URL`. Laissez ces deux champs sur leurs valeurs par défaut.
+
+**`db_host_env_var_name` a pour valeur par défaut `DB_IP`, et vous devez l'y laisser.** Le script de démarrage construit `DATABASE_URL` à partir de `DB_IP`, et la description de ce champ par le module le qualifie de porteur de charge. Démontez plutôt les alias avec les autres champs.
+
+#### Step 1 — Configure {#step-1--configure-10}
+
+```hcl
+db_user_env_var_name           = "MYAPP_DB_USER"
+db_name_env_var_name           = "MYAPP_DB_NAME"
+db_port_env_var_name           = "MYAPP_DB_PORT"
+db_password_env_var_name       = "MYAPP_DB_PASSWORD"
+enable_auto_password_rotation  = true
+rotation_propagation_delay_sec = 120
+```
+
+#### Step 2 — Apply {#step-2--apply-10}
+
+**Mise à jour**. Ajoute les alias (une nouvelle révision) ainsi que le job de rotation, le service de répartition, le déclencheur Eventarc et un compte de service de rotation dédié (environ 4 minutes).
+
+#### Step 3 — Verify {#step-3--verify-10}
+
+```bash
+# The database and user the foundation really created
+gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT" --format="value(name)" | grep -v _schema
+gcloud sql users list --instance="$SQL_INSTANCE" --project="$PROJECT" --format="value(name)"
+
+# Aliases next to the canonical variables
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A2 -E "DB_IP|DB_NAME|DB_USER|MYAPP_"
+```
+
+Attendez-vous à une base de données et un utilisateur nommés d'après le service, `MYAPP_DB_USER` / `MYAPP_DB_NAME` égaux à `DB_USER` / `DB_NAME`, et `MYAPP_DB_PASSWORD` en tant que référence de secret. Kimai ignore les alias.
+
+À présent, effectuez une rotation du mot de passe de bout en bout :
+
+```bash
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(name,state,createTime)"   # before
+gcloud run jobs execute "$SERVICE-pw-rotator" --project="$PROJECT" --region="$REGION" --wait
+gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-pw-rotator\"" \
+  --project="$PROJECT" --limit=20 --format="value(textPayload)" | grep -E "Step|Rotation complete"
+gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(name,state,createTime)"   # after
+```
+
+Attendez-vous à `=== Rotation complete. New=… Old=… ===` et à une nouvelle version `ENABLED` avec la précédente `DISABLED`. *Vérifié sur WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md), Lab 12), qui exécute le même code du module socle sur le même chemin Cloud SQL pour MySQL ; non réexécuté sur ce module.* Mesuré pour MySQL : l'application ne récupère qu'après un redémarrage. Kimai lit le mot de passe une seule fois, lorsque son script de démarrage construit `DATABASE_URL`, forcez donc vous-même une nouvelle révision : `gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" --update-env-vars=ROTATION_CHECK="$(date +%s)"`, puis reconnectez-vous (une page qui lit MySQL).
+
+#### Explore further {#explore-further-10}
+
+- Vérifiez qu'aucun autre élément n'utilise l'ancien mot de passe : `gcloud sql users list` indique un seul utilisateur pour le service, et l'ancienne version du secret reste `DISABLED` (conservée pour un retour arrière, non utilisée).
+
+#### Watch out for {#watch-out-for-10}
+
+- **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien. Pour rétablir la situation, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
+- **Ne modifiez pas `database_type`.** Le formulaire propose `POSTGRES` et `NONE`, mais le script de démarrage construit toujours une URL `mysql://` ; Kimai ne démarrerait pas.
+- `enable_cloudsql_volume = true` (Groupe 4) monte le socket mais Kimai ne l'utilise jamais : le script de démarrage se connecte toujours à `DB_IP` via TCP.
+- **La rotation ne touche jamais à `APP_SECRET` ni au mot de passe administrateur.**
+
+#### Revert {#revert-10}
+
+Remettez les quatre champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis faites un apply. Le job de rotation, le répartiteur, le déclencheur et le compte de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
+
+---
+
+
+---
+
+### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+
+> **Objectif :** ajouter vos propres jobs ponctuels et récurrents autour de Kimai sans perdre le
+> job essentiel `db-init` du module.
+
+**Vous allez :** enchaîner votre propre job après le job intégré `db-init` · ajouter un job nocturne qui vérifie la page de connexion · exécuter le job planifié à la demande.
+**Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
+
+#### Settings in this group {#settings-in-this-group-11}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés une seule fois pendant ou après le déploiement pour initialiser l'application. Les utilisations courantes incluent la configuration de la base de données Kimai et la configuration initiale. Chaque job s'exécute séquentiellement dans l'ordre indiqué, sauf si depends_on_jobs est spécifié. Définissez execute_on_apply = true pour exécuter le job à chaque apply Terraform. Exemple : [&#123; name = "db-init", image = "mysql:8.0", command = ["/bin/sh"], execute_on_apply = true }]. |
+| `cron_jobs` | `[]` | Oui | Liste des tâches récurrentes planifiées déployées en tant que jobs Cloud Run déclenchés par Cloud Scheduler. Chaque entrée définit le conteneur du job, le planning au format cron, les limites de ressources et les montages de volumes NFS ou GCS facultatifs. Définissez paused = true pour désactiver un job sans le supprimer. Exemple : [&#123; name = "db-backup", schedule = "0 2 * * *", image = "mysql:8.0", command = ["/bin/sh"] }]. |
+
+**Le job par défaut du module.** Avec `initialization_jobs` vide, la configuration de Kimai fournit un job, `db-init` : image `mysql:8.0-debian`, script `scripts/db-init.sh` issu de la configuration de l'application Kimai, `execute_on_apply = true`, jusqu'à trois nouvelles tentatives. Il crée l'utilisateur s'il est absent et réinitialise son mot de passe au secret actuel, crée la base de données, accorde les privilèges, puis prouve que l'utilisateur de l'application peut se connecter — de sorte qu'une inéquation de mot de passe fait échouer le job plutôt que l'application.
+
+#### Step 1 — Configure {#step-1--configure-11}
+
+```hcl
+initialization_jobs = [
+  { # your job, chained after db-init
+    name = "lab-marker", description = "Print a marker after db-init"
+    image = "alpine:3.19", depends_on_jobs = ["db-init"], execute_on_apply = true
+    command = ["/bin/sh", "-c"]
+    args = ["echo 'lab init job ran' && date -u"]
+    cpu_limit = "1000m", memory_limit = "512Mi"   # Cloud Run Jobs floor: 1 vCPU / 512Mi
+  },
+]
+cron_jobs = [{
+  name = "login-check", schedule = "17 3 * * *", image = "curlimages/curl:8.8.0"
+  command = ["/bin/sh", "-c"]
+  args = ["curl -sf <service-url>/en/login > /dev/null && echo login-ok"]
+  cpu_limit = "1000m", memory_limit = "512Mi"
+}]
+```
+
+Collez `$SERVICE_URL` à la place de `<service-url>`.
+
+#### Step 2 — Apply {#step-2--apply-11}
+
+Crée `$SERVICE-lab-marker`, `$SERVICE-login-check` et le déclencheur du planificateur, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
+
+#### Step 3 — Verify {#step-3--verify-11}
+
+*Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+```bash
+for J in db-init lab-marker; do
+  gcloud run jobs executions list --job="$SERVICE-$J" --project="$PROJECT" --region="$REGION" \
+    --limit=1 --format="value(name,status.succeededCount,status.completionTime)"
+done
+gcloud logging read "resource.labels.job_name=\"$SERVICE-db-init\"" --project="$PROJECT" \
+  --limit=20 --format="value(textPayload)" | grep -E "App user connection verified|DB Init complete"
+gcloud logging read "resource.labels.job_name=\"$SERVICE-lab-marker\"" --project="$PROJECT" \
+  --limit=10 --format="value(textPayload)"                       # "lab init job ran" + a timestamp
+
+gcloud scheduler jobs describe "$SERVICE-login-check-trigger" --location="$REGION" --project="$PROJECT" \
+  --format="value(schedule,state)"
+gcloud scheduler jobs run "$SERVICE-login-check-trigger" --location="$REGION" --project="$PROJECT"
+# after a minute:
+gcloud logging read "resource.labels.job_name=\"$SERVICE-login-check\"" --project="$PROJECT" \
+  --limit=10 --format="value(textPayload)"                       # login-ok
+```
+
+Résultat attendu : les deux jobs d'initialisation ont réussi dans l'ordre de la chaîne, `db-init` a enregistré `App user connection verified.`, le planificateur est `ENABLED` avec votre cron, et l'exécution manuelle enregistre `login-ok`.
+
+#### Explore further {#explore-further-11}
+
+- Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
+- Exécuter une commande de console Kimai en tant que job en utilisant l'image propre au service (laissez `image` vide) — par exemple `command = ["/opt/kimai/bin/console"]`, `args = ["kimai:version"]`. Le job obtient les mêmes variables `DB_*` mais **pas** `DATABASE_URL`, que seul le script de démarrage du service construit, de sorte que les commandes nécessitant la base de données ne la trouveront pas. *Code uniquement.*
+
+#### Watch out for {#watch-out-for-11}
+
+- Les jobs répertoriés dans `initialization_jobs` s'exécutent **en plus** du job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
+- `script_path` est relatif au répertoire du module, tel qu'indiqué.
+- Les jobs d'initialisation contournent le point d'entrée du conteneur de Kimai ; ce sont des conteneurs simples avec votre commande.
+- Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
+
+#### Revert {#revert-11}
+
+```hcl
+initialization_jobs = []
+cron_jobs           = []
+```
+
+Le paramètre par défaut du module revient ; vos jobs et le déclencheur sont supprimés.
+
+---
+
+
+---
+
+### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+
+> **Objectif :** comprendre les sondes de Kimai, configurer un test de disponibilité qui vous envoie des alertes, et ajouter votre propre alerte de métrique.
+
+**Vous allez :** inspecter les sondes en direct · créer un test de disponibilité sur `/en/login` · ajouter une alerte de volume de requêtes.
+**Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
+
+#### Settings in this group {#settings-in-this-group-12}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage Cloud Run, qui détermine quand le conteneur Kimai est prêt à recevoir du trafic après son démarrage. Kimai sert sa page de connexion sur /en/login avec le code 200 une fois prêt — confirmé par des tests en conteneur local. Exemple : &#123; enabled = true, type = "HTTP", path = "/en/login", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 15, failure_threshold = 20 }. |
+| `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité Cloud Run, qui vérifie périodiquement si le conteneur Kimai en cours d'exécution est sain. Kimai sert sa page de connexion sur /en/login avec le code 200. Exemple : &#123; enabled = true, type = "HTTP", path = "/en/login", initial_delay_seconds = 60, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }. |
+| `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring qui envoie périodiquement des requêtes HTTP à l'application Kimai depuis plusieurs régions du monde. Déclenche une alerte si le point de terminaison devient injoignable. Les valeurs check_interval et timeout doivent être exprimées en secondes avec le suffixe 's'. Exemple : &#123; enabled = true, path = "/", check_interval = "60s", timeout = "10s" }. |
+| `alert_policies` | `[]` | Oui | Règles d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
+
+**What the probes are.** Both probes are HTTP `GET /en/login` on port 8001: the startup probe
+first checks after 30 s, then every 15 s with 20 failures allowed (about five and a half minutes
+for the first boot's schema creation); the liveness probe checks every 30 s after 60 s. The
+login page needs no session, so an unauthenticated probe gets a 200.
+
+**Modifiez le chemin du test de disponibilité.** `uptime_check_config` utilise par défaut le chemin `/`, auquel Kimai
+répond par une redirection **302** ; un test de disponibilité n'accepte par défaut que les réponses 2xx, si bien qu'un test
+sur `/` signalerait comme indisponible un Kimai en bonne santé. Utilisez `/en/login`.
+
+#### Step 1 — Configure {#step-1--configure-12}
+
+```hcl
+min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
+uptime_check_config = { enabled = true, path = "/en/login", check_interval = "60s", timeout = "10s" }
+alert_policies = [{
+  name               = "kimai-request-volume"
+  metric_type        = "run.googleapis.com/request_count"
+  comparison         = "COMPARISON_GT"
+  threshold_value    = 10
+  duration_seconds   = 300
+  aggregation_period = "300s"
+}]
+```
+
+#### Step 2 — Apply {#step-2--apply-12}
+
+Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte.
+Environ 3 à 5 minutes.
+
+#### Step 3 — Verify {#step-3--verify-12}
+
+*Vérifié sur `Odoo_CloudRun`* pour le test de disponibilité et la règle d'alerte ; non réexécuté sur ce module.
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
+  | grep -E "startupProbe|livenessProbe|httpGet|path:|periodSeconds|initialDelaySeconds|failureThreshold"
+gcloud monitoring uptime list-configs --project="$PROJECT" \
+  --format="table(displayName,httpCheck.path,monitoredResource.labels.host,period)" | grep "$SERVICE"
+gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displayName,enabled)" | grep "$SERVICE"
+```
+
+Résultat attendu : les deux sondes sur `/en/login` ; un test de disponibilité `$SERVICE-uptime-check` sur `/en/login`
+visant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une règle
+`$SERVICE-kimai-request-volume`. Dans la console, **Monitoring → Tests de disponibilité** affiche en quelques minutes
+la réussite du test depuis plusieurs régions.
+
+#### Explore further {#explore-further-12}
+
+- Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est voulu — un
+  test ciblant un service passant à zéro instance signalera soit qu'il est hors service pendant son sommeil, soit le maintiendra chaud
+  et le facturera discrètement comme toujours actif.
+- Modifiez `startup_probe_config` (annexe) et constatez que rien ne change sur la révision : les champs de sonde
+  actifs de ce module sont `startup_probe` et `liveness_probe`.
+
+#### Watch out for {#watch-out-for-12}
+
+- Ne dirigez pas une sonde ou un test de disponibilité vers `/` (une redirection) ni vers une page authentifiée (une
+  redirection vers la page de connexion). N'utilisez pas `/healthz` pour un test de disponibilité : le frontal de Cloud Run
+  répond lui-même à ce chemin.
+- Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
+  `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
+
+#### Revert {#revert-12}
+
+```hcl
+uptime_check_config = { enabled = false, path = "/" }
+alert_policies      = []
+min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
+```
+
+---
+
+
+---
+
+### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+
+> **Objectif :** voir exactement ce que le module indique à l'application concernant Redis et l'impact de la configuration d'un mot de passe.
+
+**Ce que vous allez faire :** lire les variables Redis injectées · changer le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
+**Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
+
+#### Settings in this group {#settings-in-this-group-13}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `enable_redis` | `false` | **Non** | Active Redis. Kimai n'a pas d'intégration Redis native (son cache par défaut est le système de fichiers local) — la valeur par défaut est donc false. |
+| `redis_host` | `""` | Oui | Nom d'hôte ou adresse IP du serveur Redis utilisé par l'application pour la mise en cache. Obligatoire lorsque enable_redis vaut true. Laissez vide pour utiliser la configuration Redis par défaut. Remplacez par un hôte Redis externe tel qu'une instance Memorystore. (p. ex. '10.0.0.5', 'redis.example.internal') |
+| `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis écoute. Doit correspondre au port configuré sur l'instance Redis. L'application l'utilise pour les opérations de cache. (p. ex. '6379') |
+| `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laisser vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements en production utilisant Memorystore avec l'authentification activée, définir cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie pouvant être stockée dans l'état Terraform, restreignez l'accès à cet état. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que simple variable d'environnement, et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
+
+**Kimai n'utilise pas Redis.** Comme l'indique le formulaire, son cache est le système de fichiers local, et il ne lit
+aucune des variables `REDIS_*` ; ce lab montre seulement ce que le socle injecterait. Laissez
+`enable_redis = false` en utilisation normale. Avec `enable_redis = true` et sans `redis_host`, le
+socle fait pointer `REDIS_HOST` vers le serveur NFS partagé ; un serveur NFS détectable doit donc exister.
+
+#### Step 1 — Configure {#step-1--configure-13}
+
+```hcl
+enable_redis = true
+redis_port   = "6380"                     # changes only what is injected; it does not reconfigure Redis
+redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
+```
+
+#### Step 2 — Apply {#step-2--apply-13}
+
+**Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
+
+#### Step 3 — Verify {#step-3--verify-13}
+
+*Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
+
+Lisez les variables avant et après :
+
+```bash
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+  --format="yaml(spec.template.spec.containers[0].env)" | grep -A3 REDIS
+```
+
+| `redis_auth` | Injecté |
+|---|---|
+| `""` (référence) | `REDIS_HOST` = IP de la VM NFS, `REDIS_PORT` = 6379, `REDIS_URL` = `redis://<ip>:6379` |
+| défini | `REDIS_HOST`, `REDIS_PORT` = 6380, `REDIS_AUTH` en tant que référence de secret — **pas de `REDIS_URL`** |
+
+`REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
+
+#### Explore further {#explore-further-13}
+
+- Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
+
+#### Watch out for {#watch-out-for-13}
+
+- Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
+- `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
+- Définissez `enable_redis = false` pour les applications qui n'utilisent pas Redis.
+
+#### Revert {#revert-13}
+
+```hcl
+enable_redis = false
+redis_port   = "6379"
+redis_auth   = ""
+```
+
+Les variables `REDIS_*` et le secret d'authentification sont supprimés.
+
+---
+
+### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+
+> **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
+
+**Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
+**Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
+
+#### Settings in this group {#settings-in-this-group-14}
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `enable_vpc_sc` | `false` | Oui | Active l'application du périmètre VPC Service Controls pour ce déploiement. Lorsque cette option est définie sur true, l'accès aux API GCP est restreint aux requêtes provenant de l'intérieur du périmètre VPC-SC configuré, ce qui empêche l'exfiltration de données. Nécessite un périmètre VPC-SC existant dans le projet. |
+| `vpc_cidr_ranges` | `[]` | Oui | Plages CIDR pour le niveau d'accès réseau ; vide = détecter les sous-réseaux du VPC. |
+| `vpc_sc_dry_run` | `true` | Oui | Journaliser les violations sans les bloquer. Conserver `true` jusqu'à ce que les journaux soient propres. |
+| `organization_id` | `""` | Oui | ID d'organisation numérique ; requis pour les projets imbriqués dans des dossiers. |
+| `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud (Cloud Audit Logs) détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement ADMIN_WRITE par défaut. Recommandé pour les environnements sensibles en matière de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
+
+#### Step 1 — Configure {#step-1--configure-14}
+
+```hcl
+enable_audit_logging = true
+enable_vpc_sc        = true
+vpc_sc_dry_run       = true              # observe, never enforce on first enable
+vpc_cidr_ranges      = ["10.0.0.0/8"]
+admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips when empty
+# organization_id    = "<your-org-id>"   # required if the project sits under a folder
+```
+
+#### Step 2 — Apply {#step-2--apply-14}
+
+**Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
+
+#### Step 3 — Verify {#step-3--verify-14}
+
+*Journalisation d'audit et chemin d'omission de VPC-SC vérifiés sur `App_CloudRun`* ; non réexécutés sur ce module.
+
+```bash
+# Audit logging is real
+gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
+# expect allServices with ADMIN_READ, DATA_READ, DATA_WRITE, plus secretmanager and cloudkms entries
+
+# Did a perimeter actually get created?
+gcloud access-context-manager policies list --organization="<your-org-id>" 2>/dev/null
+gcloud access-context-manager perimeters list --policy="<policy-id>" 2>/dev/null | grep -i "$PROJECT"
+```
+
+Comparez avec les sorties du déploiement sur la page de déploiement RAD : `vpc_sc_enabled`, `vpc_sc_perimeter_name`, `vpc_sc_dry_run_mode`, `audit_logging_enabled`. Lorsque VPC-SC a été ignoré, `vpc_sc_enabled = false` et `vpc_sc_perimeter_name` sont vides **bien que vous ayez défini `enable_vpc_sc = true`** — le module rapporte ce qui s'est réellement passé, et non ce qui a été demandé. Fiez-vous à la sortie et à la liste des périmètres, et non à l'entrée.
+
+Si un périmètre en mode simulation (dry-run) existe, lisez ses refus potentiels :
+
+```bash
+gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"' \
+  --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
+```
+
+#### Explore further {#explore-further-14}
+
+- Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
+
+#### Watch out for {#watch-out-for-14}
+
+- `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
+- Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
+
+#### Revert {#revert-14}
+
+```hcl
+enable_vpc_sc        = false
+enable_audit_logging = false
+admin_ip_ranges      = []
+```
 
 ---
 
 ## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente qui est saine) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max et en
-   cliquant sur **Update** sur la page de détails du déploiement — le module gère la
-   spécification du service ; la mise à l'échelle est donc une modification de
-   configuration, et non une modification manuelle via `gcloud` (une modification
-   manuelle serait annulée lors du prochain apply).
+2. **Mettre à l'échelle** en modifiant les valeurs de l'instance min/max et en cliquant sur **Update** (Mettre à jour) sur la page des détails du déploiement. Le module gère la spécification du service, la mise à l'échelle est donc une modification de configuration et non une modification manuelle `gcloud` (une modification manuelle serait annulée lors du prochain apply). Voir le Lab 4.
 
-3. **Mettez à jour la version de l'application** en modifiant `application_version`
-   dans la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est
-   construite `FROM kimai/kimai2:<version>-apache` et une nouvelle révision est
-   déployée. `kimai:install` se réexécute sans risque sur le schéma existant au premier
-   démarrage du nouveau conteneur — aucune étape de migration manuelle n'est nécessaire.
+3. **Mettre à jour la version de l'application** en modifiant l'entrée de version via **Update** sur la page des détails du déploiement ; une nouvelle image est construite ou mise en miroir et une nouvelle révision est déployée. Voir le Lab 3.
 
-4. **Gérez les secrets et les sauvegardes :**
+4. **Gérer les secrets, le stockage et les jobs :**
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~kimai"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + scheduled backup jobs
+   gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name.basename())"
+   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"   # init + scheduled jobs
+   gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"
    ```
 
-5. **Ouvrez une session sur la base de données** pour l'inspection ou la maintenance :
+5. **Relancer un job de base de données** lorsque les identifiants et la base de données se désynchronisent (par exemple après un changement de longueur de mot de passe) : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Les jobs d'initialisation avec `execute_on_apply = true` se relancent également à chaque **Update**.
 
-   ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
-   # Role and database are tenant-prefixed (e.g. kimaidemo426161cf) — not the bare app name.
-   DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
-     --format="value(name)" --filter="name~^kimai" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
-   ```
+6. **Effectuer une sauvegarde avant des modifications risquées** : `gcloud run jobs execute "$SERVICE-db-export" --project="$PROJECT" --region="$REGION" --wait` (Lab 7).
 
-6. **Configurez un jeton d'API ou des utilisateurs supplémentaires.** Connecté avec le
-   compte administrateur, allez dans **Profile → API access** pour générer un jeton
-   d'API destiné aux intégrations de suivi du temps, ou dans **Administration → Users**
-   pour inviter des collègues (l'inscription en libre-service est désactivée par
-   défaut).
+7. **Ouvrir une session de base de données** pour inspection ou maintenance. L'instance partagée disposant généralement uniquement d'une IP privée, utilisez **Cloud SQL Studio** dans la console (base de données et utilisateur `$SERVICE`, mot de passe depuis `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`). Si l'instance possède une IP publique, `gcloud sql connect "$SQL_INSTANCE" --project="$PROJECT" --user="$SERVICE" --database="$SERVICE"` fonctionne également.
+
+8. **Attention aux quotas régionaux.** Un service "always-on" (toujours actif) mobilise le quota de processeur Cloud Run 24h/24 et 7j/7. Réduisez l'échelle avec `min_instance_count = 0` via **Update** ; n'utilisez jamais `gcloud run services update --scaling=0`, qui bloque définitivement le service à zéro instance tout en continuant à rapporter `Ready`.
 
 ---
 
@@ -179,91 +1599,164 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
+   # a job's logs
+   gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-db-init\"" \
+     --project="$PROJECT" --limit=50 --format="value(timestamp,textPayload)"
    ```
 
-   Filtre du Logs Explorer :
-   `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
+   Filtres de l'explorateur de journaux :
+   `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"` et
+   `resource.type="cloud_run_job" AND resource.labels.job_name="<service>-<job>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le
-   nombre de requêtes, leur latence, le nombre d'instances (comportement de mise à
-   l'échelle) ainsi que l'utilisation du CPU et de la mémoire. Le module peut
-   provisionner un **test de disponibilité** (uptime check)
-   (`uptime_check_config.enabled = true`) ; s'il est activé, vérifiez qu'il est au vert
-   sous Monitoring → Uptime checks, et examinez Alerting → Policies.
+2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances (comportement de mise à l'échelle) et l'utilisation du processeur / de la mémoire. Le module crée des règles d'alerte sur le processeur et la mémoire lorsque la surveillance est configurée (`support_users`, `alert_policies` ou un test de disponibilité). Un **test de disponibilité** n'existe que si vous l'avez activé **et** que le service maintient au moins une instance chaude (Lab 14) ; vérifiez qu'il est au vert sous Surveillance (Monitoring) → Tests de disponibilité (Uptime checks), et examinez Alertes (Alerting) → Règles (Policies).
+
+3. **Piste d'audit** — avec `enable_audit_logging = true` (Lab 22), les entrées d'accès aux données pour les secrets et KMS apparaissent sous **Journaux → Explorateur de journaux (Logging → Logs Explorer)** avec `logName:"cloudaudit.googleapis.com%2Fdata_access"`.
 
 ---
 
 ## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus
-probablement. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas
-d'une version de Kimai à l'autre.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
-- **Révision en mauvaise santé / le service ne répond pas :** inspectez la dernière
-  révision et ses journaux à la recherche d'erreurs de démarrage, et vérifiez que les
-  variables d'environnement et les secrets ont été résolus. La sonde de démarrage
-  (startup probe) cible `GET /en/login` avec un seuil généreux de 20 tentatives pour
-  couvrir l'exécution de `kimai:install` au premier démarrage.
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses journaux pour détecter les erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont été résolus. Un mauvais `container_port` ou une sonde de vivacité sur un chemin que l'application ne dessert pas empêche la révision d'être prête, tandis que le trafic reste sur la révision précédente.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Erreurs de connexion à la base de données au premier démarrage.** Vérifiez que le
-  job `db-init` s'est terminé avec succès avant que le propre `kimai:install` de
-  l'application (qui s'exécute à chaque démarrage du conteneur) n'ait eu l'occasion de
-  s'exécuter :
+- **404 sans journaux de conteneur :** lisez le titre de la page (Lab 5) — 404 de l'application, 404 de Google (`run.invoker` manquant ou chemin géré par le frontal comme `/healthz`), ou 404 du trafic entrant (`404 Page not found`). Vérifiez `gcloud run services get-iam-policy "$SERVICE" …` pour `allUsers` avant de suspecter l'application.
+- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL est `RUNNABLE`, que le
+  secret du mot de passe de la base de données existe et est accessible au compte de service, et que le job d'initialisation est terminé. `password authentication failed` après un apply qui a modifié `database_password_length` signifie que le secret et la base de données ont divergé — réexécutez `$SERVICE-db-create`.
+- **Échec du job d'initialisation :** listez les exécutions et lisez les journaux de celle qui a échoué :
   ```bash
-  gcloud run jobs executions list --job="${SERVICE}-db-init" \
-    --project="$PROJECT" --region="$REGION"
+  gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
+  gcloud run jobs executions list --job="$SERVICE-db-init" --project="$PROJECT" --region="$REGION"
   ```
-  Si le conteneur de l'application ne démarre pas en raison d'une erreur de base de
-  données, vérifiez que `DB_IP` a été correctement résolu — il doit s'agir de l'adresse
-  IP privée de l'instance Cloud SQL sur Cloud Run (ce module n'utilise pas le socket de
-  l'Auth Proxy).
-- **Hypothèse de port erronée.** Si vous comparez ce déploiement à une documentation ou
-  à une autre installation de Kimai qui suppose le port 80, notez que la variante
-  d'image `:apache` de ce module écoute sur le port **8001** — ce qui a été confirmé par
-  des tests locaux et un déploiement réel. `container_port` doit indiquer `8001`.
-- **Échec du build de l'image :** consultez l'historique Cloud Build pour lire le
-  journal du build en échec — le build compile la fine image d'enveloppe
-  `FROM kimai/kimai2`.
-- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service
-  d'exécution.
-- **Mot de passe administrateur oublié :** il n'est pas perdu — `ADMINPASS` est un
-  secret Secret Manager persistant, réinjecté et réappliqué au compte `admin` à chaque
-  démarrage du conteneur (de manière idempotente : récupérer à nouveau le secret et, si
-  nécessaire, redémarrer le service donne toujours une connexion fonctionnelle) :
-  ```bash
-  gcloud secrets versions access latest --secret="$ADMINPASS_SECRET" --project="$PROJECT"
-  ```
+  Si vous avez fourni `initialization_jobs` sans `db-init`, la configuration de la base de données ne s'exécute plus.
+- **L'application a perdu son URL Redis :** le paramétrage de `redis_auth` supprime `REDIS_URL` (Lab 21).
+- **Test de disponibilité en échec sur un service sain :** il sonde `/healthz` via le frontal ; utilisez un chemin desservi par l'application (Lab 14). Aucun test de disponibilité du tout : le service passe à zéro instance.
+- **Données manquantes après un redémarrage :** prouvez où l'application écrit avec une opération écriture-redémarrage-lecture (Lab 11) — un point de montage sur le mauvais chemin a l'air sain et reste vide.
+- **Les sondes WAF renvoient toujours 200 :** les règles Cloud Armor prennent 5 à 10 minutes pour prendre effet après l'apply (Lab 10).
+- **Le plan échoue sur IAP, la barrière (fence) ou une combinaison de fonctionnalités :** lisez le message — ces gard-fous se déclenchent avant qu'aucun changement ne soit effectué (Labs 5, 2, 10).
+- **Échec de la construction ou de la mise en miroir de l'image :** consultez l'historique de Cloud Build pour voir le journal du build en échec sous Cloud Build → Historique (History).
+- **403 / Erreurs de permission :** vérifiez les rôles IAM du compte de service d'exécution et assurez-vous que tous les secrets référencés existent dans Secret Manager. Si une barrière est active, toute identité extérieure à `fence_administrators` est rejetée par conception.
+- **`Quota exceeded` / 503 sans journaux lors d'un démarrage à froid (cold start) :** le quota de processeur Cloud Run régional est saturé par les services toujours actifs (always-on) ; réduisez l'échelle des autres avec `min_instance_count = 0` et patientez quelques minutes.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
 ## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash**
-(**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement
-du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la
-plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en
-conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le
-déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD
-oublie le déploiement). La suppression retire tout ce que le module a créé — le service
-Cloud Run, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS et
-les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le
-Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le cluster Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+
+Les labs de fonctionnalités peuvent laisser derrière eux des éléments que le module ne gère pas — supprimez-les vous-même :
+
+| Laissé par | Quoi | Comment le supprimer |
+|---|---|---|
+| Lab 5 | La marque OAuth / l'écran de consentement | ne peut pas être supprimé ; sans danger |
+| Lab 6 | Le secret `lab-api-key` que vous avez créé | `gcloud secrets delete lab-api-key --project="$PROJECT"` |
+| Lab 8 | L'attestateur Binary Authorization / la clé KMS créée par le module si absente | ressources de projet partagées ; à conserver ou à supprimer délibérément |
+| Lab 9 | Fichiers locaux `01-create.sql` / `02-insert.sql` (les copies du bucket partent avec le bucket) | supprimer localement |
+| Lab 10 | Enregistrement A DNS pour un domaine personnalisé | à supprimer chez votre fournisseur DNS |
+| Lab 22 | Une politique d'accès VPC-SC réutilisée depuis l'organisation | appartient à l'organisation ; non supprimée |
+
+Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau peu de temps après la suppression du service, GCP est encore en train de libérer les réservations d'IP sans serveur du service — attendez 20 à 30 minutes et relancez **Delete**.
 
 ---
 
+### Kimai-specific notes for Tasks 3–6 {#kimai-specific-notes-for-tasks-36}
+
+- **Mise à niveau de Kimai.** Fixez `application_version` sur une version précise (Lab 3) ; l'image est reconstruite à partir de
+  cette version et le script de démarrage met à jour le schéma au démarrage suivant. Effectuez d'abord une
+  sauvegarde (Lab 7) et ne revenez pas à une version plus ancienne.
+- **La révision ne devient jamais prête.** Lisez le journal de la révision. Une erreur de connexion Doctrine qui nomme
+  l'hôte de la base de données signifie que `DB_IP` est vide ou injoignable (vérifiez `vpc_egress_setting` et que
+  `db_host_env_var_name` vaut toujours `DB_IP`) ; `Access denied for user` signifie que le mot de passe et la
+  base de données ont divergé (réexécutez `$SERVICE-db-create`, ou `$SERVICE-db-init`, qui réapplique le
+  mot de passe puis teste la connexion).
+- **Fichiers téléversés disparus après un redémarrage.** Vérifiez que le montage `storage` est toujours présent sur la révision
+  (Lab 11) : une entrée `gcs_volumes` de votre part nommée `storage` le remplace, et
+  `enable_gcs_storage_volume = false` le supprime.
+- **Test de disponibilité en échec alors que Kimai fonctionne.** Il sonde `/`, qui redirige (Lab 14).
+- **Suppression.** Supprimer le déploiement supprime la base de données de Kimai et le bucket
+  `storage`. Effectuez d'abord un export (Lab 7) et copiez le bucket si vous avez besoin de ses fichiers.
+
+
+## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+
+Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
+
+**Déclaré mais non transmis par ce wrapper.** `main.tf` ne les transmet jamais, donc dans ce module
+ils n'ont aucun effet, peu importe la ligne : `binauthz_evaluation_mode`, `max_revisions_to_retain`,
+`service_url_env_var_name`, `application_display_name` et `application_description` (utilisez
+`display_name` et `description`), `container_build_config` (le build provient de la configuration
+Kimai), `network_name`, `nfs_volume_name`, `sql_instance_name`, `sql_instance_base_name`,
+`application_database_name`, `application_database_user`, `enable_postgres_extensions`,
+`postgres_extensions`, `enable_mysql_plugins`, `mysql_plugins`, `additional_services`,
+`additional_containers`, `startup_probe_config`, `health_check_config`,
+`prereq_subnet_cidr_override`, `job_execution_wait_timeout` et `module_writable_secret_ids`.
+
+| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+|---|---|---|---|
+| `module_description` | voir `variables.tf` | **Non** | Décrit l'objectif du module. Utilisé pour la documentation et l'affichage dans l'interface. Ne pas modifier, sauf en cas de personnalisation du module. (ex. : "Kimai : déployer le système de suivi du temps Kimai sur Google Cloud Run avec Cloud SQL géré, réseau sécurisé et mise à l'échelle sans serveur.") |
+| `module_documentation` | voir `variables.tf` | **Non** | URL pointant vers la documentation externe de ce module. Affichée dans l'interface de la plateforme comme référence d'aide. Métadonnées uniquement. (ex. : 'https://docs.radmodules.dev/docs/modules/Kimai_CloudRun') |
+| `module_dependency` | `["Services_GCP"]` | **Non** | Répertorie les autres modules de la plateforme qui doivent être déployés avant celui-ci. Utilisé par la plateforme pour imposer l'ordre de déploiement. Métadonnées uniquement (par ex. ['Services_GCP']). |
+| `requires_services` | voir `variables.tf` | **Non** | Correspondance explicite des ressources approvisionnées par Services_GCP dont ce module a besoin, indépendamment des valeurs par défaut actuelles des variables propres à Services_GCP. La plateforme lit cette correspondance (et non module_services, qui est une liste lisible par l'homme pour l'interface de confirmation de déploiement) pour décider quels basculements create_* de Services_GCP doivent être activés lors de l'approvisionnement automatique ou de la mise à jour du déploiement Services_GCP partagé pour le projet de destination. Les clés reflètent 1:1 les noms des variables booléennes de Services_GCP. create_redis et create_filestore_nfs doivent rester faux pour le chemin de déploiement automatisé : la machine virtuelle NFS+Redis Compute Engine gratuite (create_network_filesystem) est ce que chaque déploiement automatisé obtient ; passer à Cloud Memorystore/Filestore managé est une optimisation manuelle post-déploiement, et non quelque chose qu'une chaîne de dépendances automatisée doit demander de son propre chef. |
+| `module_services` | see `variables.tf` | **No** | Liste les services GCP activés ou consommés par ce module. Utilisé pour la documentation et la visibilité des services de la plateforme. Métadonnées uniquement. (e.g., ["Cloud Run", "Cloud SQL (MySQL 8.0)", "Secret Manager"]) |
+| `credit_cost` | `75` | **No** | Nombre de crédits de la plateforme consommés lors du déploiement de ce module. Utilisé par le système de facturation de la plateforme. Métadonnées uniquement. (p. ex., 100) |
+| `require_credit_purchases` | `false` | **Non** | Impose une vérification du solde de crédits avant le déploiement. Si le paramètre est défini sur vrai (true), les utilisateurs doivent disposer de suffisamment de crédits pour déployer ce module. Métadonnées uniquement. |
+| `enable_purge` | `true` | **Non** | N'a aucun effet. La suppression d'un déploiement supprime toujours ses ressources, y compris la base de données et les fichiers. Effectuez d'abord une sauvegarde. |
+| `public_access` | `true` | **Non** | Contrôle si ce module est visible par tous les utilisateurs de la plateforme. Définissez sur vrai (true) pour qu'il soit répertorié publiquement dans le catalogue ; faux le restreint aux seuls utilisateurs autorisés. Métadonnées uniquement. |
+| `require_services_gcp_module` | `true` | **Non** | Garantit que le module Services_GCP est déployé avant ce module. Lorsque le paramètre est défini sur vrai (true), le déploiement échoue au moment du plan avec une erreur explicite si aucun réseau VPC géré par Services_GCP n'est détecté dans le projet. Définissez sur faux (false) pour autoriser un déploiement autonome avec des ressources prérequises intégrées (inline). |
+| `shared_users` | `[]` | **Non** | Liste des utilisateurs qui peuvent afficher et déployer ce module indépendamment du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
+| `technical_support_users` | `[]` | **Non** | Liste des utilisateurs responsables de fournir le support technique pour ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Le portail de déploiement achemine les demandes de support pour ce module vers ces utilisateurs. Métadonnées uniquement. |
+| `resource_creator_identity` | voir `variables.tf` | Oui | Adresse e-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Doit se voir attribuer le rôle Propriétaire (idéalement limité dans le temps et conditionnel) dans le projet cible. Remplacez cette valeur par un compte de service spécifique au projet pour les déploiements en production (par ex. 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com'). |
+| `impersonation_service_account` | `""` | Oui | Adresse e-mail du compte de service dont il faut emprunter l'identité lors de l'appel des API GCP à partir de scripts shell (scripts de découverte, mise en miroir des images, configuration NFS, etc.). Requis pour les déploiements inter-projets où l'exécuteur Terraform ne dispose pas de permissions directes sur le projet. Laissez vide pour utiliser les propres identifiants de l'exécuteur (par ex. 'deployer@my-project.iam.gserviceaccount.com'). |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | Mode d'application pour la politique Binary Authorization. Utilisez 'ALWAYS_ALLOW' (par défaut) pour la configuration initiale, 'REQUIRE_ATTESTATION' pour imposer des images signées, ou 'ALWAYS_DENY' pour un verrouillage complet. Utilisé uniquement lorsque enable_binary_authorization est défini sur vrai (true) et que Services_GCP n'a pas préconfiguré la politique. Non référencé — le paramétrage de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `max_revisions_to_retain` | `7` | Oui | Nombre maximal de révisions Cloud Run à conserver après chaque déploiement. Les révisions plus anciennes dépassant cette limite sont automatiquement supprimées. Les révisions qui desservent activement du trafic ne sont jamais supprimées. Définissez sur 0 pour désactiver le nettoyage (par ex. 7). Non référencé — le paramétrage de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `db_user_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'utilisateur. |
+| `db_name_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le nom de la base de données. |
+| `db_port_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le port. |
+| `service_url_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'URL du service (`CLOUDRUN_SERVICE_URL`). |
+| `additional_containers` | `[]` | Oui | Conteneurs SIDECAR intégrés au pod (in-pod), ajoutés au MÊME service Cloud Run que l'application principale (révision multi-conteneur), partageant localhost et le cycle de vie du pod — distincts des services additionnels (services séparés). À utiliser pour les sidecars que l'application doit atteindre via un protocole non HTTP/loopback que la communication de service à service de Cloud Run ne peut pas transporter, par exemple une base de données MongoDB à laquelle l'application se connecte sur 127.0.0.1:27017. Le conteneur principal (entrée) démarre après chaque sidecar dont startup_tcp_port est défini. mount_nfs monte le volume Filestore partagé (nécessite enable_nfs=true) à l'emplacement nfs_mount_path, par exemple pour un répertoire de données de base de données. Exemple : [&#123; name="mongo", image="mongo:7", args=["--dbpath","/data/db"], mount_nfs=true, nfs_mount_path="/data/db", startup_tcp_port=27017 }]. |
+| `additional_services` | `[]` | Yes | Services Cloud Run séparés nommés `$SERVICE-<name>`. Leur URL est injectée dans le conteneur principal sous la forme `<NAME>_URL` (ou `output_env_var_name`). L'entrée par défaut est interne uniquement. |
+| `application_database_name` | `"crappdb"` | Yes | **Inerte.** La base de données est toujours nommée d'après `$SERVICE` (les tirets sont remplacés par des underscores). |
+| `application_database_user` | `"crappuser"` | Yes | **Inerte.** L'utilisateur est toujours nommé d'après `$SERVICE`. |
+| `application_description` | voir `variables.tf` | Yes | Description enregistrée sur le service Cloud Run. |
+| `application_display_name` | `"App_CloudRun Application"` | Yes | Nom lisible par l'humain pour l'UI de la plateforme et les tableaux de bord. |
+| `backup_file` | `"backup.sql"` | **Non** | Un simple **nom de fichier** — le module construit `gs://gcs-$SERVICE-backups/<file>` lui-même. |
+| `container_build_config` | see `variables.tf` | Oui | Chemin/contenu du Dockerfile, contexte, `build_args`, référentiel cible, `base_image` pour le build personnalisé. |
+| `db_password_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire contenant le mot de passe (même secret que `DB_PASSWORD`). |
+| `enable_mysql_plugins` | `false` | Oui | Identique à ci-dessus pour les plugins MySQL. |
+| `enable_postgres_extensions` | `false` | Oui | Validation uniquement lors du déploiement direct de `App_CloudRun` — les extensions ne sont installées que lorsqu'un module wrapper les fournit. |
+| `health_check_config` | voir `variables.tf` | Yes | Sonde de vivacité ; redémarre le conteneur après `failure_threshold` (3) échecs toutes les `period_seconds` (30) secondes. |
+| `job_execution_wait_timeout` | `900` | Oui | Nombre maximal de secondes pendant lesquelles un déploiement attend l'exécution d'un job d'initialisation ou de configuration de base de données avant d'abandonner. Limite les provisionneurs qui exécutent des jobs via `gcloud run jobs execute --wait`, de sorte qu'un job bloqué fait échouer l'apply rapidement au lieu de se bloquer jusqu'à l'expiration du délai maximal externe du build. Définissez cette valeur au moins sur les durées de timeout du job multipliées par (max_retries + 1), plus une marge. |
+| `module_writable_secret_ids` | `{}` | Oui | ID des secrets Secret Manager pour lesquels le compte de service de la charge de travail a besoin d'un accès secretVersionAdder (écriture). Définis par les modules d'application dont les hooks de post-installation réécrivent des valeurs dans SM. Laissez vide lors d'un déploiement autonome. |
+| `mysql_plugins` | `[]` | Oui | Liste des plugins MySQL à installer dans la base de données de l'application après l'approvisionnement. Nécessite enable_mysql_plugins = true et un database_type de type MySQL. Plugins courants : 'audit_log' (journalisation d'audit pour la conformité), 'validate_password' (application de la robustesse des mots de passe). Vérifiez la disponibilité des plugins pour votre version spécifique de MySQL dans Cloud SQL avant l'activation. Non référencé — la liste des plugins est dérivée de la configuration du module d'application (local.selected_module.mysql_plugins) lors d'un appel depuis un module wrapper, et non directement de cette variable. Le paramétrage de cette variable lors du déploiement autonome d'App_CloudRun n'a aucun effet sur le déploiement. |
+| `network_name` | `""` | Oui | VPC auquel se connecter ; vide = découvrir le réseau `Services_GCP`. |
+| `nfs_volume_name` | `"nfs-data-volume"` | Oui | Nom du volume utilisé sur la révision. |
+| `postgres_extensions` | `[]` | Oui | Liste des extensions PostgreSQL à installer dans la base de données de l'application après l'approvisionnement via un job Cloud Run. Nécessite enable_postgres_extensions = true et un database_type de type PostgreSQL. Extensions courantes : 'postgis' (géospatial), 'uuid-ossp' (génération d'UUID), 'pg_trgm' (recherche textuelle par trigrammes), 'pgcrypto' (fonctions cryptographiques). Non référencé — la liste des extensions est dérivée de la configuration du module d'application (local.selected_module.postgres_extensions) lors d'un appel depuis un module wrapper, et non directement de cette variable. Le paramétrage de cette variable lors du déploiement autonome d'App_CloudRun n'a aucun effet sur le déploiement. |
+| `prereq_subnet_cidr_override` | `""` | **Non** | CIDR du sous-réseau principal du VPC **intégré** (mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle `Services_GCP`, ce lab ne le modifie donc pas. |
+| `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
+| `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'effectuer une découverte. |
+| `startup_probe_config` | voir `variables.tf` | Yes | Porte d'accès avant qu'une instance ne reçoive du trafic. Champs : `type` (HTTP/TCP), `path`, `initial_delay_seconds` (10), `timeout_seconds` (5), `period_seconds` (10), `failure_threshold` (10). |
+
 ## Récapitulatif {#summary}
 
-| Tâche | Type | Résultat |
-|---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (MySQL 8.0), les secrets, le bucket de stockage, et exécute le job `db-init` |
-| 2 — Accéder et vérifier | Manuel | Le contrôle de santé renvoie 200 sur `/en/login` ; connexion en tant que `admin` avec le secret `ADMINPASS` généré ; création d'une entrée de feuille de temps de test |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer les secrets/sauvegardes, accéder à la base, configurer l'API/les utilisateurs |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de base de données, de port et de build |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| Partie | Ce que vous avez fait |
+|---|---|
+| Lab 2 — Environnement de déploiement et isolation | Ajouter des destinataires d'alertes et des libellés de coûts, et exécuter Kimai avec son propre compte de service afin qu'aucune autre application ne puisse lire ses `APP_SECRET` ou ses mots de passe |
+| Lab 3 — Identité de l'application | Épingler `application_version`, définir l'e-mail de l'administrateur et la limite de mémoire PHP, et tracer la nouvelle image et révision |
+| Lab 4 — Exécution et mise à l'échelle | Dimensionner le CPU et la mémoire, supprimer le démarrage à froid de Kimai et répartir le trafic entre les révisas |
+| Lab 5 — Ingrédients, VPC et IAP | Contrôler qui peut accéder à l'URL `run.app` et placer la connexion Google devant la page de connexion de Kimai |
+| Lab 6 — Variables d'environnement et secrets | Injecter des variables d'environnement en clair et provenant de Secret Manager, observer le déplacement automatique d'une variable nommée d'après ses identifiants vers Secret Manager, et ajouter des libellés et des annotations au service |
+| Lab 7 — Backup & Maintenance | Reprogrammez la sauvegarde de la base de données, effectuez-en une à la demande, visualisez son contenu et suivez la procédure de restauration |
+| Lab 8 — CI/CD et intégration GitHub | Activer Binary Authorization et relire la stratégie ; parcourir (ou exécuter) le pipeline GitHub → Cloud Build → Cloud Deploy |
+| Lab 9 — Initialisation personnalisée et SQL | Préparer des scripts SQL ordonnés dans un bucket et demander au module de les exécuter sur la base de données de l'application |
+| Lab 10 — Cloud Armor, domaines et Artifact Registry | Placer Kimai derrière un équilibreur de charge HTTPS global et un WAF sur un domaine nip.io ou personnalisé |
+| Lab 11 — Cloud Storage et NFS | Ajouter un bucket et un point de montage GCS Fuse sans perdre le montage `storage` de Kimai, et prouver qu'un fichier survit à une nouvelle révision |
+| Lab 12 — Database Backend | Trouvez la base de données et les identifiants de l'application, ajoutez des alias de variables d'environnement pour ceux-ci et exécutez une rotation automatique des mots de passe de bout en bout |
+| Lab 13 — Jobs et tâches planifiées | Ajouter votre propre job après le job `db-init` intégré, et ajouter un job planifié qui vérifie la page de connexion |
+| Lab 14 — Observabilité et santé | Lire les sondes `/en/login` de Kimai, créer un test de disponibilité sur un chemin qui renvoie 200, et ajouter une stratégie d'alerte personnalisée |
+| Lab 21 — Cache Redis | Voir quelles variables Redis le module injecterait et pourquoi Kimai les ignore |
+| Lab 22 — VPC Service Controls et journaux d'audit | Activer les journaux d'audit détaillés, tenter de configurer un périmètre VPC-SC et vérifier s'il a réellement été créé |

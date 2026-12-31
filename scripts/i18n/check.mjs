@@ -70,6 +70,10 @@ export function checkFile(frRel) {
     });
   }
 
+  // Placeholders translate.mjs uses for code; the model sometimes invents one.
+  const tokens = frText.match(/[⟦⟪][^⟧⟫\n]*[⟧⟫]/g);
+  if (tokens) errors.push(`leftover placeholder: ${tokens.slice(0, 5).join(' ')}`);
+
   if (en.blocks.length !== fr.blocks.length) errors.push(`code block count ${fr.blocks.length}, English has ${en.blocks.length}`);
   else en.blocks.forEach((b, i) => b !== fr.blocks[i] && errors.push(`code block ${i + 1} differs from English`));
 

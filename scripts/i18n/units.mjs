@@ -96,6 +96,7 @@ export function unitProblems(en, fr) {
     const d = multisetDiff(x, y);
     if (d.missing.length || d.extra.length) out.push(`${name} missing: ${d.missing.length}, added: ${d.extra.length}`);
   }
+  if (/[⟦⟧⟪⟫]/.test(fr)) out.push('it holds a token that is not in the English');
   if (leftInEnglish(fr).units.length) out.push('it is still English');
   return out;
 }
