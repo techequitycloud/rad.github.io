@@ -3,7 +3,7 @@ title: "Module de configuration partagée Listmonk Common"
 description: "Référence de la configuration partagée du module Listmonk — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Listmonk_Common.md @ 3055034 sha256:25267d45483b -->
+<!-- translated-from: docs/modules/Listmonk_Common.md @ cd6b5825 sha256:1459e0c60770 -->
 
 # Module de configuration partagée Listmonk Common {#listmonk-common-shared-configuration-module}
 
@@ -49,18 +49,18 @@ L'objet de configuration applicative transmis au module de plateforme via `appli
 | Champ | Valeur / Description |
 |---|---|
 | `app_name` | `"listmonk"` |
-| `application_version` | Tag de version (par défaut : `"latest"`) |
+| `application_version` | Tag de version (par défaut : `"v6.2.0"`) |
 | `container_image` | `"listmonk/listmonk"` (image Docker Hub) |
 | `image_source` | `"custom"` — une image wrapper personnalisée est construite par défaut |
 | `enable_image_mirroring` | `var.enable_image_mirroring` (par défaut `true`) — met l'image en miroir dans Artifact Registry |
-| `container_build_config` | `dockerfile_path = "Dockerfile"`, `context_path = "."`, `build_args = {}` (vide — le Dockerfile code en dur `FROM listmonk/listmonk:latest` et ne lit pas `application_version` comme argument de build) |
+| `container_build_config` | `dockerfile_path = "Dockerfile"`, `context_path = "."`, `build_args = { LISTMONK_VERSION = application_version }`, `latest` étant mappé sur la version testée `v6.2.0`. Il sélectionne la version `listmonk/listmonk`. Le socle ajoute également `APP_VERSION` |
 | `container_port` | `9000` |
 | `database_type` | `"POSTGRES_15"` — Listmonk exige PostgreSQL |
 | `db_name` | Nom de la base de données (par défaut : `"listmonk"`) |
 | `db_user` | Utilisateur de la base de données (par défaut : `"listmonk"`) |
 | `enable_cloudsql_volume` | Indique s'il faut monter le sidecar Cloud SQL Auth Proxy (par défaut : `true`) |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` |
-| `gcs_volumes` | Liste des montages de volumes GCS Fuse (vide par défaut) |
+| `gcs_volumes` | Liste des montages de volumes GCS Fuse. Contient toujours le montage du bucket `uploads` sur `/listmonk/uploads`, suivi de l'entrée `gcs_volumes`. Le montage par défaut est omis lorsqu'une entrée de saisie, NFS ou un disque persistant se trouve à cet emplacement |
 | `container_resources` | CPU : `1000m`, mémoire : `512Mi` |
 | `environment_variables` | Variables d'environnement de configuration de Listmonk (voir §7) |
 | `secret_environment_variables` | `{ DB_PASSWORD = <database password secret id> }` — fusionnée avec les éventuelles `var.secret_environment_variables`. Le mot de passe administrateur et le jeton d'API sont exposés séparément via la sortie `secret_ids`, et non via ce champ. |
@@ -86,9 +86,13 @@ Deux sorties supplémentaires (non secrètes) permettent de raccorder les consom
 
 ### `storage_buckets` {#storage_buckets}
 
-`Listmonk Common` ne provisionne pas de bucket GCS par défaut. La sortie `storage_buckets` est une liste vide par défaut. Les modules wrapper (`Listmonk CloudRun`, `Listmonk GKE`) gèrent directement le provisionnement des buckets GCS via les variables `storage_buckets` et `gcs_volumes`.
+La sortie `storage_buckets` contient la définition d'un bucket avec `name_suffix = "uploads"`. Le module de plateforme le crée en tant qu'`gcs-<application_name><prefix>-uploads` dans la région du déploiement.
 
-Si vous souhaitez provisionner un bucket de téléversements, configurez `storage_buckets` dans le module wrapper et montez le bucket obtenu via `gcs_volumes` sur `/listmonk/uploads`.
+`config.gcs_volumes` monte ce bucket sur `/listmonk/uploads` par défaut, de sorte que les fichiers importés dans Media soient écrits dans le bucket et survivent à un redémarrage. Testé sur de vrais sites Cloud Run et GKE le 25 décembre 2026 : le fichier était toujours présent, identique, après un redémarrage et après un nouvel apply. Avec le code précédent, le fichier disparaissait après un redémarrage.
+
+Les entrées de l'entrée `gcs_volumes` sont ajoutées au point de montage par défaut ; un volume supplémentaire ne le supprime pas. Le point de montage par défaut n'est omis que si un autre élément occupe déjà `/listmonk/uploads` : une entrée `gcs_volumes` avec ce chemin de montage, ou un chemin répertorié dans `other_mount_paths` (les wrappers transmettent le chemin de montage NFS et, sur GKE, le chemin de montage du disque persistant). Les fichiers importés sont alors conservés sur ce montage à la place. Vérifié dans un plan, pas sur un site en cours d'exécution.
+
+> **Sites existants : téléchargez vos fichiers importés avant la mise à jour.** Les fichiers importés avant ce changement se trouvent à l'intérieur du conteneur et non dans le bucket. La mise à jour remplace le conteneur et ils sont perdus. Rien ne les copie. Téléchargez-les d'abord depuis la page Média (Media), puis importez-les à nouveau après la mise à jour.
 
 ---
 
@@ -99,12 +103,12 @@ Si vous souhaitez provisionner un bucket de téléversements, configurez `storag
 | Variable | Type | Valeur par défaut | Description |
 |---|---|---|---|
 | `application_name` | `string` | `"listmonk"` | Nom de l'application. Utilisé comme préfixe du secret du mot de passe administrateur. |
-| `application_version` | `string` | `"latest"` | Tag de l'image Docker Listmonk. Définissez une version précise (par ex. `"v3.0.0"`) pour des déploiements de production épinglés. |
+| `application_version` | `string` | `"v6.2.0"` | La version de Listmonk à builder. `latest` désigne la version testée `v6.2.0`. Un tag qui n'existe pas fait échouer le build. Une version plus récente peut mettre à jour la base de données au démarrage, effectuez donc une sauvegarde au préalable. |
 | `display_name` | `string` | `"Listmonk"` | Nom d'affichage lisible. |
 | `description` | `string` | `"Listmonk is a self-hosted newsletter and mailing list manager"` | Description de l'application. Utilisée dans la description du job `db-init`. |
 | `db_name` | `string` | `"listmonk"` | Nom de la base de données PostgreSQL. Doit correspondre à `application_database_name` dans le module wrapper. |
 | `db_user` | `string` | `"listmonk"` | Utilisateur applicatif PostgreSQL. Doit correspondre à `application_database_user` dans le module wrapper. |
-| `admin_username` | `string` | `"listmonk"` | Déclarée mais actuellement inutilisée par `main.tf` — le nom d'utilisateur du super-administrateur injecté est codé en dur à `"admin"` via `LISTMONK_ADMIN_USER`, quelle que soit la valeur de cette variable. |
+| `admin_username` | `string` | `"admin"` | Nom de connexion du premier administrateur, utilisé uniquement lors de la configuration d'un nouveau site. 3 caractères minimum. |
 | `api_username` | `string` | `"rad-api"` | Nom de l'utilisateur d'API programmatique auto-réparé, injecté dans `users` à chaque démarrage. Associé au secret déterministe `api_token` afin que les consommateurs en aval ne détiennent jamais un jeton périmé. |
 | `cpu_limit` | `string` | `"1000m"` | Limite de CPU du conteneur. |
 | `memory_limit` | `string` | `"512Mi"` | Limite de mémoire du conteneur. |
@@ -127,7 +131,7 @@ Si vous souhaitez provisionner un bucket de téléversements, configurez `storag
 | `tenant_id` | `string` | `"demo"` | Identifiant de l'environnement de déploiement. |
 | `region` | `string` | `"us-central1"` | Région GCP du déploiement des ressources. |
 | `labels` | `map(string)` | `{}` | Libellés appliqués aux ressources créées (secrets). |
-| `gcs_volumes` | `list(object)` | `[]` | Montages de volumes GCS Fuse (name, bucket_name, mount_path, readonly, mount_options). |
+| `gcs_volumes` | `list(object)` | `[]` | montages de volume GCS Fuse (name, bucket_name, mount_path, readonly, mount_options). Ajoutés au point de montage par défaut du bucket `uploads` sur `/listmonk/uploads`. Une entrée avec ce chemin de montage prend sa place. |
 
 ---
 
@@ -167,9 +171,9 @@ Comportement de `db-init.sh` :
 6. Vérifie que l'utilisateur applicatif peut se connecter à la base de données.
 7. Signale l'arrêt du Cloud SQL Proxy une fois terminé.
 
-**Listmonk gère lui-même l'installation du schéma.** Le job `db-init` crée uniquement la base de données et l'utilisateur — il n'exécute aucune migration SQL. Au premier démarrage, Listmonk détecte une base de données vierge et exécute automatiquement `--install` pour créer les tables, les index, les données initiales et l'utilisateur administrateur défini par `LISTMONK_ADMIN_USER` (codé en dur à `"admin"`, indépendamment de la variable `admin_username` — voir la note du §5 ci-dessus) / `LISTMONK_ADMIN_PASSWORD`.
+**Listmonk gère lui-même l'installation du schéma.** Le job `db-init` crée uniquement la base de données et l'utilisateur — il n'exécute pas de migrations SQL. Au premier démarrage, Listmonk détecte une base de données vierge et exécute automatiquement `--install` pour créer les tables, les index, les données initiales (seed data) et l'administrateur défini par `LISTMONK_ADMIN_USER` (depuis `admin_username`, valeur par défaut `admin`) / `LISTMONK_ADMIN_PASSWORD`.
 
-Remplacez `initialization_jobs` par une liste non vide pour substituer des jobs personnalisés à ce job par défaut. Chaque job personnalisé doit spécifier au moins l'un des éléments `command`, `args` ou `script_path`.
+Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. Chaque job personnalisé doit spécifier au moins l'un des éléments suivants : `command`, `args` ou `script_path`.
 
 ---
 
@@ -200,7 +204,7 @@ Listmonk lit sa configuration depuis des variables d'environnement en notation �
 | `LISTMONK_db__port` | `"5432"` | Port PostgreSQL |
 | `LISTMONK_db__ssl_mode` | `"disable"` | Mode SSL de la connexion via le Cloud SQL Auth Proxy (le proxy gère TLS) |
 | `LISTMONK_upload__provider` | `"filesystem"` | Fournisseur de stockage des téléversements. `"filesystem"` stocke les fichiers sur le chemin monté |
-| `LISTMONK_upload__filesystem__upload_path` | `"/listmonk/uploads"` | Chemin de stockage des téléversements. Montez un volume GCS Fuse sur ce chemin pour la persistance |
+| `LISTMONK_upload__filesystem__upload_path` | `"/listmonk/uploads"` | Chemin où les imports sont stockés. Le bucket `uploads` est monté à ce chemin par défaut |
 
 > **`LISTMONK_db__user` / `LISTMONK_db__database` ne sont volontairement PAS définies.** Le socle crée l'utilisateur et la base de données sous des noms propres au tenant et injecte `DB_USER`/`DB_NAME` ; le point d'entrée ne les fait correspondre que si elles ne sont pas définies. Les prérégler sur `"listmonk"` écrase les vrais noms et provoque `password authentication failed for user listmonk`.
 
@@ -222,7 +226,7 @@ Tous les fichiers associés se trouvent dans `scripts/`. Le répertoire `scripts
 
 ### `Dockerfile` {#dockerfile}
 
-Encapsule l'image officielle `listmonk/listmonk:latest` (Alpine) — le tag est codé en dur et non paramétré à partir de `application_version` :
+Encapsule l'image officielle `listmonk/listmonk` (Alpine) ; `application_version` sélectionne la version (`latest` signifie `v6.2.0`) :
 - `apk add postgresql-client` — `psql` est requis par le point d'entrée pour définir `app.root_url` et injecter l'utilisateur d'API.
 - Copie `entrypoint.sh` vers `/entrypoint.sh` (`chmod +x`).
 - Définit le répertoire de travail sur `/listmonk` et utilise `/entrypoint.sh` comme ENTRYPOINT.
@@ -233,7 +237,7 @@ S'exécute avant `exec ./listmonk` pour configurer l'environnement d'exécution 
 
 **1. Correspondance des variables de base de données** — fait correspondre les variables `DB_HOST`/`DB_USER`/`DB_NAME`/`DB_PASSWORD` injectées par la plateforme aux variables `LISTMONK_db__*` **uniquement lorsqu'elles ne sont pas définies** (de sorte que les noms propres au tenant du socle l'emportent). Les hôtes de socket Unix Cloud SQL (`/...`) définissent `ssl_mode=disable`.
 
-**2. Installation idempotente du schéma** — exécute `./listmonk --install --idempotent --yes` à chaque démarrage. `--idempotent` est **obligatoire** : un simple `--install --yes` est destructeur (il supprime et recrée toutes les tables à chaque démarrage, effaçant les abonnés) ; avec cette option, l'installation est sans effet une fois la base configurée (`skipping install as database appears to be already setup`).
+**2. Installation idempotente du schéma** — exécute `./listmonk --install --idempotent --yes` à chaque démarrage. `--idempotent` est **obligatoire** : un `--install --yes` brut est destructeur (supprime et recrée toutes les tables à chaque démarrage, effaçant les abonnés) ; avec lui, l'installation est une opération neutre (no-op) une fois la base de données configurée (`skipping install as database appears to be already setup`). Il exécute ensuite `./listmonk --upgrade --yes`, qui applique les mises à jour de base de données en attente et ne fait rien lorsque la base de données est à jour. Sans cela, la version 6.2.0 refuse de démarrer sur une base de données 5.1.0 (`there are 3 pending database upgrade(s)`).
 
 **3. URL racine publique** — définit `settings.app.root_url` dans la base de données sur `CLOUDRUN_SERVICE_URL`/`GKE_SERVICE_URL` (un paramètre en base, et non une surcharge par variable d'environnement), afin que les liens publics ne pointent pas vers `localhost:9000`.
 
@@ -253,10 +257,10 @@ Script de création de la base de données et de l'utilisateur PostgreSQL. Voir 
 |---|---|---|
 | Injection des secrets | `App CloudRun` injecte nativement `LISTMONK_ADMIN_PASSWORD` depuis Secret Manager au démarrage de la révision | `App GKE` utilise le Secrets Store CSI Driver pour monter les secrets de Secret Manager comme variables d'environnement dans les pods |
 | `DB_HOST` | Chemin du socket du Cloud SQL Auth Proxy (socket Unix sous `/cloudsql`) | Adresse IP privée de Cloud SQL (connexion TCP) |
-| `min_instance_count` | Par défaut `0` (mise à l'échelle à zéro, associée à `cpu_always_allocated = true` pour qu'un envoi de campagne asynchrone se termine au réveil de l'instance) | Par défaut `1` (un pod toujours en cours d'exécution) |
+| `min_instance_count` | Par défaut `1` (un conteneur toujours actif, associé à `cpu_always_allocated = true`, afin que les campagnes planifiées démarrent et s'envoient sur un site inactif) | Par défaut `1` (toujours un pod en cours d'exécution) |
 | Sondes de santé | Sonde de démarrage Cloud Run **TCP** sur le port 9000 ; sonde de vivacité désactivée (Cloud Run n'offre pas d'option de vivacité TCP et `/api/health` renvoie 403 à une sonde HTTP) | Sondes Kubernetes `tcpSocket` de démarrage et de vivacité sur le port 9000 via `App GKE` |
 | Affinité de session | Gérée au niveau de Cloud Run | Service Kubernetes avec `sessionAffinity: "ClientIP"` pour un routage cohérent des sessions d'administration |
-| Persistance des téléversements | Volume GCS Fuse via `gcs_volumes` (Cloud Run Gen2) | GCS Fuse CSI Driver via `gcs_volumes` (natif GKE) |
+| Persistance des imports | Bucket `uploads` monté par défaut en tant que volume GCS Fuse (Cloud Run Gen2) | Bucket `uploads` monté par défaut avec le pilote GCS Fuse CSI (natif GKE) |
 
 ---
 
@@ -333,7 +337,7 @@ Accédez à **Cloud Run** → sélectionnez le service Listmonk → **onglet YAM
 
 **Interface d'administration de Listmonk**
 
-Après le déploiement, l'interface d'administration de Listmonk est accessible à l'URL du service Cloud Run (issue de la sortie `service_url` ou de la console **Cloud Run**). Accédez à la racine `/` — Listmonk y sert directement l'interface d'administration. Connectez-vous avec le nom d'utilisateur `admin` (codé en dur via `LISTMONK_ADMIN_USER`, indépendamment de la variable `admin_username`) et le mot de passe issu de Secret Manager.
+Après le déploiement, l'interface d'administration de Listmonk est accessible à l'URL du service Cloud Run (depuis la sortie `service_url` ou la console **Cloud Run**). Accédez au chemin racine `/` — Listmonk sert l'interface d'administration directement. Connectez-vous avec le nom d'utilisateur `admin` (ou la valeur de `admin_username`) et le mot de passe provenant de Secret Manager.
 
 Depuis l'interface d'administration, vérifiez :
 - **Settings → General** : confirme l'adresse de l'application et l'URL racine.

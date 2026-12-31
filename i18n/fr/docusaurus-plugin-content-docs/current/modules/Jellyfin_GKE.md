@@ -3,11 +3,11 @@ title: "Jellyfin sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Jellyfin sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Jellyfin_GKE.md @ d8297b62 sha256:563aeb8134ef -->
+<!-- translated-from: docs/modules/Jellyfin_GKE.md @ cd6b5825 sha256:46d557de8701 -->
 
 # Jellyfin sur GKE Autopilot {#jellyfin-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellyfin_GKE.png" alt="Jellyfin sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellyfin_GKE.png" alt="Jellyfin on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Jellyfin est un serveur multimédia auto-hébergé gratuit et open-source (GPLv2)
 pour diffuser vos propres films, émissions de télévision, musique, photos et
@@ -74,7 +74,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un que RAD gère uniquement pour la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart utilisent conviennent). Google affirme que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de Jellyfin couvre sa configuration, pas vos fichiers multimédias, qui se trouvent sur le partage NFS et ne sont pas détruits individuellement par ce chemin — mais copiez tout ce qui est irremplaçable avant de supprimer tout de même.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. L'export nocturne de Jellyfin couvre sa configuration, et non vos fichiers multimédias qui résident sur le partage NFS et ne sont pas détruits individuellement par cette méthode — copiez tout de même tout ce qui est irremplaçable avant la suppression.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre solution : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -108,8 +108,8 @@ relie un ensemble ciblé de services Google Cloud :
 | Persistance | Persistent Disk (PVC de bloc) | `/config` sur un PVC par pod — le stockage recommandé pour SQLite + cache de transcodage |
 | Base de données | SQLite interne (embarquée) | Pas de Cloud SQL — Jellyfin conserve tout l'état dans des fichiers SQLite sous `/config` |
 | Stockage d'objets / de fichiers | Cloud Storage (GCS FUSE) / Filestore (NFS) | Optionnel, pour les grandes médiathèques |
-| Secrets | Secret Manager | Clé API auto-générée optionnelle ; pas de secrets cryptographiques obligatoires |
-| Ingress | Cloud Load Balancing | ClusterIP par défaut ; domaine personnalisé optionnel + certificat géré |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` ; clé API optionnelle |
+| Ingress | Cloud Load Balancing | Public par défaut via une passerelle (Gateway) avec HTTPS sur `<reserved-ip>.nip.io` ; domaine personnalisé facultatif |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
@@ -126,14 +126,8 @@ relie un ensemble ciblé de services Google Cloud :
   réel offre la sémantique de système de fichiers correcte dont SQLite et le
   cache de transcodage ont besoin — la configuration recommandée pour un
   serveur multimédia.
-- **Le conteneur écoute sur le port 8096.** Le port web/API de Jellyfin est
-  défini par Jellyfin_Common. L'interface utilisateur web et l'assistant de
-  configuration de première exécution sont servis à `/web` (et
-  `/`) ; `GET /health` renvoie `Healthy` (200, non
-  authentifié).
-- **Il n'y a pas de identifiants par défaut.** Lors du premier accès, l'assistant
-  de configuration crée le compte administrateur et ajoute des médiathèques.
-  Rien n'est utilisable avant cela.
+- **Le conteneur écoute sur le port 8096.** Le port web/API de Jellyfin est défini par Jellyfin_Common. L'interface utilisateur web est accessible sur `/web` (et `/`) ; `GET /health` renvoie `Healthy` (200, non authentifié).
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec l'administrateur `admin` et un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site existant conserve ses comptes et ses mots de passe ; pour lui, ce secret n'est pas utilisé.
 - **Réplica unique.** `min_instance_count = 1` / `max_instance_count = 1` — une
   bibliothèque SQLite partagée sur un volume. **Ne pas exécuter plusieurs
   réplicas** ; les écritures concurrentes sur un seul fichier SQLite corrompent
@@ -141,10 +135,7 @@ relie un ensemble ciblé de services Google Cloud :
 - **NFS est optionnel, pour les grandes bibliothèques.** `enable_nfs = false` par
   défaut. Activez-le pour monter un volume Filestore partagé pour une grande
   collection multimédia qui dépasse la capacité d'un seul PVC.
-- **L'authentification par clé API est optionnelle et désactivée par défaut.**
-  `enable_api_key = false`. L'authentification principale est le compte
-  administrateur créé par l'assistant ; les clés API par application sont
-  créées dans l'application sous **Tableau de bord → Clés API**.
+- **L'authentification par clé API est optionnelle et désactivée par défaut.** `enable_api_key = false`. L'authentification principale repose sur le compte utilisateur et le mot de passe ; les clés API par application sont créées dans l'application sous **Dashboard → API Keys**.
 
 > **GKE vs Cloud Run — GKE est le serveur multimédia de production.**
 > **GKE (ce module)** exécute Jellyfin en tant que StatefulSet avec un véritable
@@ -223,49 +214,31 @@ volume Filestore partagé.
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 Voir [App_GKE](App_GKE.md) pour les options CMEK et le pilote CSI GCS FUSE.
 
-### D. Configuration de première exécution et la médiathèque {#d-first-run-setup--the-media-library}
+### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
 
-Lors du premier accès, Jellyfin sert un **assistant de configuration**
-interactif à `/web` (et `/`) qui crée le
-compte administrateur, définit la langue préférée et vous permet d'ajouter des
-médiathèques (Films, TV, Musique, Photos). Rien n'est authentifié ou utilisable
-tant que vous n'avez pas terminé l'assistant — il n'y a pas d'identifiants par
-défaut.
+L'assistant de configuration est déjà terminé à l'ouverture de Jellyfin. Connectez-vous sur `/web` (ou `/`) en tant que
+`admin` avec le mot de passe du secret indiqué dans la sortie `admin_password_secret`, modifiez-le et ajoutez
+les bibliothèques de médias (Films, Séries, Musique, Photos) dans le **Dashboard** (tableau de bord).
 
 Les médiathèques pointent vers des chemins à l'intérieur du conteneur : le PVC
 de bloc à `/config`, un montage NFS optionnel pour les grandes
 collections, ou des volumes GCS FUSE supplémentaires.
 
-- **Accéder à l'assistant / à l'interface utilisateur web :**
+- **Accéder à l'interface web :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"      # external IP / hostname
+  kubectl get svc,gateway -n "$NAMESPACE"      # external IP / hostname
   kubectl port-forward -n "$NAMESPACE" statefulset/<service-name> 8096:8096
   # then open http://localhost:8096/web
   ```
 
 ### E. Secret Manager et la clé API optionnelle {#e-secret-manager--the-optional-api-key}
 
-Jellyfin ne nécessite **aucun secret cryptographique obligatoire** — il n'y a
-pas de clé de chiffrement, de JWT ou de mot de passe maître à gérer. Lorsque
-`enable_api_key = true`, le module génère une valeur aléatoire de 32
-caractères et la stocke dans Secret Manager sous le nom `secret-<prefix>-<app>-api-key`
-(affichée comme la sortie `jellyfin_api_key_secret_id`). **Bug connu :** la valeur est
-fournie via `explicit_secret_values` sous la clé `QDRANT__SERVICE__API_KEY` — le
-propre commentaire `main.tf` du module le documente même comme
-"convention de configuration imbriquée `__` de Jellyfin", mais
-Jellyfin n'a pas une telle convention ; c'est un reste de copier-coller hérité
-de Qdrant_GKE. Rien dans le conteneur Jellyfin ne lit cette variable
-d'environnement (ou toute autre) pour l'authentification par clé API, donc
-aujourd'hui `enable_api_key = true` ne matérialise qu'un Secret Kubernetes
-inutilisé — il ne permet **pas** aux appelants externes de s'authentifier. La
-seule façon d'obtenir une clé API utilisable est dans l'application sous
-**Tableau de bord → Clés API** ; l'authentification principale reste le compte
-administrateur de l'assistant.
+Le module génère toujours un secret : le mot de passe du premier administrateur (`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il n'est lu que tant que le site n'a pas d'administrateur : modifier le secret ne modifie pas le mot de passe dans Jellyfin, et un mot de passe modifié dans Jellyfin n'est pas réécrit. Il n'y a pas de clé de chiffrement ni de JWT à gérer. Lorsque `enable_api_key = true`, le module génère une valeur aléatoire de 32 caractères et la stocke dans Secret Manager sous la forme `secret-<prefix>-<app>-api-key` (restituée via la sortie `jellyfin_api_key_secret_id`). **Bug connu :** la valeur est transmise via `explicit_secret_values` sous la clé `QDRANT__SERVICE__API_KEY` — le commentaire `main.tf` du module le documente même comme la « convention de configuration imbriquée `__` de Jellyfin », mais Jellyfin ne possède aucune convention de ce type ; il s'agit d'un reste de copier-coller hérité de Qdrant_GKE. Rien dans le conteneur Jellyfin ne lit cette variable d'environnement (ni aucune autre) pour l'authentification par clé API, de sorte qu'aujourd'hui `enable_api_key = true` matérialise seulement un Secret Kubernetes inutilisé — il ne **permet pas** aux appelants externes de s'authentifier. La seule façon d'obtenir une clé API utilisable est de l'acquérir dans l'application sous **Dashboard → API Keys** ; l'authentification principale reste les comptes utilisateurs.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -278,16 +251,12 @@ Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CS
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
-Par défaut `service_type = ClusterIP`, le serveur multimédia reste dans le cluster.
-Définissez `service_type = LoadBalancer` pour une adresse IP externe, ou activez un
-domaine personnalisé avec un certificat géré par Google via l'API Kubernetes
-Gateway. Une adresse IP statique peut être réservée afin que l'adresse survive
-aux redéploiements.
+Par défaut, une Gateway publique avec HTTPS sur `<reserved-ip>.nip.io` mène au site (`enable_custom_domain = true`) ; le Service sous-jacent est `ClusterIP`. Définissez `application_domains` pour utiliser votre propre domaine. Pour garder le site interne, configurez `enable_custom_domain = false` et `service_type = "ClusterIP"`.
 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -315,22 +284,14 @@ et des politiques d'alerte optionnels sont disponibles.
   sous `/config` la première fois qu'il démarre. Laissez
   `initialization_jobs` vide, sauf si vous avez des tâches de chargement de
   données personnalisées.
-- **L'assistant de première exécution crée l'administrateur.** L'assistant de
-  configuration `/web` vous guide dans la création du compte
-  administrateur et l'ajout de bibliothèques. Tant qu'il n'est pas terminé, le
-  serveur n'a pas d'utilisateurs ni de contenu.
+- **Première connexion.** Connectez-vous en tant que `admin` avec le mot de passe généré, modifiez-le et ajoutez
+  les bibliothèques. Si le conteneur ne peut pas déterminer s'il existe un administrateur, il s'arrête
+  et redémarre au lieu d'ouvrir le site.
 - **`/config` est la source unique de vérité — persistez-la.** Tout
   l'état de la bibliothèque se trouve sur le PVC de bloc. La suppression du PVC
   efface la bibliothèque, les plugins et les utilisateurs. Le StatefulSet
   maintient le PVC lié à l'identité du pod lors des redémarrages.
-- **L'image personnalisée est un wrapper léger.** Le Dockerfile est
-  `ARG JELLYFIN_VERSION=10.10.3` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, de sorte que la
-  Fondation le met en miroir dans Artifact Registry (`enable_image_mirroring = true`)
-  et définit `imagePullPolicy = Always` pour l'image mise en miroir.
-  `application_version = "latest"` se résout en `10.10.3` épinglé via
-  l'argument de build `JELLYFIN_VERSION` spécifique à l'application — il
-  n'est **pas** écrasé par l'injection générique `APP_VERSION` de la
-  Fondation.
+- **L'image personnalisée est un wrapper léger.** Le Dockerfile est `ARG JELLYFIN_VERSION=10.10.7` / `FROM jellyfin/jellyfin:${JELLYFIN_VERSION}`, de sorte que le socle (Foundation) le met en miroir dans Artifact Registry (`enable_image_mirroring = true`) et définit `imagePullPolicy = Always` pour l'image mise en miroir. `application_version = "latest"` se résout vers le `10.10.7` épinglé via l'argument de build `JELLYFIN_VERSION` spécifique à l'application — il n'est **pas** écrasé par l'injection générique `APP_VERSION` du socle (Foundation).
 - **fsGroup pour un PVC inscriptible par le groupe.** Jellyfin s'exécute en tant
   qu'UID 1000 / GID 2000 ; `stateful_fs_group = 3000` (la valeur par défaut du
   chart Helm de Jellyfin) garantit que le PVC est inscriptible par le groupe.
@@ -375,8 +336,14 @@ standards.
 |---|---|---|
 | `application_name` | `jellyfin` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Jellyfin Media Server` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
-| `application_version` | `latest` | Tag de l'image Jellyfin ; `latest` épingle à `10.10.3` via l'argument de build `JELLYFIN_VERSION`. |
+| `application_version` | `latest` | Tag de l'image Jellyfin ; `latest` épingle sur `10.10.7` via l'argument de build `JELLYFIN_VERSION`. |
 | `enable_api_key` | `false` | Générer une clé API aléatoire dans Secret Manager. Recommandé lorsque l'application est accessible en dehors de l'espace de noms. |
+
+> **Avant la mise à jour vers 10.10.7.** Avec `application_version = "latest"`, un site effectue cette étape lors de sa prochaine
+> mise à jour. Faites d'abord une sauvegarde : la nouvelle version modifie les données du site, et la version 10.10.3 pourrait ne pas être capable
+> de les lire ensuite. Pour faire un retour arrière, installez un nouveau site avec `application_version = "10.10.3"` et restaurez
+> cette sauvegarde dedans. Cette voie de retour arrière n'a pas été testée.
+> La mise à jour d'un ancien site a été testée sur Cloud Run, pas sur GKE.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -410,7 +377,7 @@ standards.
 | `workload_type` | `null` → `StatefulSet` | Se résout en StatefulSet lorsque `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Mode d'affinité de session pour le service. |
 | `namespace_name` | `""` | Auto-généré lorsque vide à partir de `application_name` + `tenant_id`. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` est requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster décide des tags de ses machines. |
 | `termination_grace_period_seconds` | `60` | Secondes après SIGTERM avant SIGKILL — permet aux écritures en cours de se vider. |
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
 
@@ -421,11 +388,20 @@ standards.
 | `stateful_pvc_enabled` | `true` | Activer le modèle PVC. **Recommandé `true` pour Jellyfin** — se résout automatiquement en StatefulSet. |
 | `stateful_pvc_size` | `20Gi` | Taille du PVC par pod ; taille pour contenir `/config` (SQLite, métadonnées, cache de transcodage). |
 | `stateful_pvc_mount_path` | `/config` | Chemin de montage du conteneur pour le PVC (répertoire de configuration/persistance de Jellyfin). |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, qui maintient le volume hors du quota strict `SSD_TOTAL_GB` ; utiliser `standard-rwo` (PD équilibré, SSD) ou `premium-rwo` pour des IOPS plus élevées — voir le tableau des pièges ci-dessous. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | Disque dur `pd-standard`, qui maintient le volume hors du quota strict `SSD_TOTAL_GB` ; utilisez `standard-rwo` (Balanced PD, SSD) ou `premium-rwo` pour des IOPS plus élevées — voir le tableau des pièges ci-dessous. |
 | `stateful_headless_service` | `null` | Service sans tête pour des noms DNS de pod stables. |
 | `stateful_pod_management_policy` | `null` → `OrderedReady` | Redémarrages ordonnés sécurisés pour Jellyfin. |
 | `stateful_update_strategy` | `null` → `RollingUpdate` | Stratégie de mise à jour. |
 | `stateful_fs_group` | `3000` | fsGroup du pod pour que le PVC soit inscriptible par le groupe (Jellyfin UID 1000 / GID 2000). |
+
+**Pourquoi `rad-hdd-rwo` et non `standard`.** La propre classe `standard` de GKE n'est pas utilisée : elle appartient à
+l'ancien pilote de disque in-tree, et un disque créé avec celui-ci ne peut pas prendre de snapshot, de sorte que la sauvegarde des fichiers
+ne peut pas fonctionner. `rad-hdd-rwo` est une classe créée par le socle : il s'agit toujours d'un disque dur (`pd-standard`), un
+par cluster, partagé par tous les sites, et il subsiste lorsqu'un site est supprimé. Un site créé avant ce
+changement conserve son disque `standard` : la classe d'un disque ne peut pas être modifiée, et le module ignore une
+modification de ce paramètre sur un site existant. Son job de sauvegarde échoue en une demi-minute environ avec un
+message qui indique la cause et le remède et se termine par « THIS SITE HAS NO BACKUP ». Le remède consiste en un nouveau
+site, les données étant déplacées par les propres fonctions d'export et d'import de l'application. (Validé sur Radicale ; non exécuté sur Jellyfin.)
 
 ### Groupe 8 — Quota de ressources {#group-8--resource-quota}
 
@@ -468,6 +444,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -506,7 +484,7 @@ uniquement pour la compatibilité ; laisser aux valeurs par défaut.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC) du volume `/config`. |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer un instantané `/config` lors du déploiement (valeur par défaut `tar`). |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | options de restauration | Restaurer une sauvegarde de fichiers du disque `/config` dans un nouveau site (voir [App_GKE](App_GKE.md), Groupe 17). `backup_uri` n'est pas transmis au socle. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -528,6 +506,9 @@ uniquement pour la compatibilité ; laisser aux valeurs par défaut.
 | `enable_iap` | `false` | Exiger la connexion Google devant Jellyfin. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor et CDN {#group-21--cloud-armor--cdn}
 
@@ -576,6 +557,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`admin`). |
 
 ---
 
@@ -592,7 +574,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `stateful_pvc_enabled` | `true` | Critique | Sans PVC persistant, `/config` est éphémère et la bibliothèque est perdue à chaque redémarrage du pod. |
 | `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent dans une seule bibliothèque SQLite et la corrompent. |
 | `workload_type` vs `stateful_pvc_enabled` | Laisser `workload_type` non défini | Critique | `Deployment` + `stateful_pvc_enabled = true` échoue au moment du plan ; laisser non défini pour une résolution automatique en StatefulSet. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf lors d'une restauration | Critique | Sur un site en cours d'utilisation, l'étape de restauration trouve des fichiers sur le disque et s'arrête avec une erreur, et le pod ne démarre pas. À n'utiliser que pour restaurer dans un nouveau site. |
 | `stateful_pvc_size` | Taille de la bibliothèque | Élevé | Un PVC sous-dimensionné se remplit pendant la mise en cache des métadonnées/transcodage et bloque le serveur. |
 | `stateful_fs_group` | `3000` | Élevé | Un mauvais fsGroup rend le PVC non inscriptible par Jellyfin (UID 1000 / GID 2000) — le démarrage échoue. |
 | `memory_limit` | `1Gi` (augmenter pour les grandes bibliothèques) | Élevé | Trop peu de mémoire tue le pod par manque de mémoire (OOM-kill) lors de la numérisation ou du transcodage d'une grande bibliothèque. |
@@ -602,7 +584,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `enable_api_key` | Laisser `false` ; non fonctionnel actuellement | Moyen | Le secret généré est livré sous forme de `QDRANT__SERVICE__API_KEY` (un reste de copier-coller de Qdrant_GKE) — Jellyfin ne le lit jamais, il ne matérialise donc qu'un Secret Kubernetes inutilisé. Créez plutôt des clés API dans l'application sous Tableau de bord → Clés API. |
 | `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser le pod unique pendant la maintenance, interrompant les flux. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour récupérer un instantané de bibliothèque plus ancien. |
-| `stateful_pvc_storage_class` | `standard` (HDD, par défaut) | Moyen | Jellyfin est une application média/SQLite — un `standard-rwo` basé sur SSD utilise le quota régional strict de `SSD_TOTAL_GB`, et la mise à l'échelle à zéro NE libère PAS le PVC. Gardez le HDD sauf si vous avez besoin des IOPS du SSD. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (disque dur, valeur par défaut) | Moyen | Jellyfin est une application multimédia/SQLite — `standard-rwo` sur base SSD consomme le quota régional strict `SSD_TOTAL_GB`, et le scale-to-zero ne libère PAS le PVC. Conservez le disque dur (HDD) sauf si vous avez besoin des IOPS du SSD. |
 
 ---
 

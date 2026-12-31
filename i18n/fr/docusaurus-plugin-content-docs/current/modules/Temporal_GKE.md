@@ -3,11 +3,11 @@ title: "Temporal sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Temporal sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Temporal_GKE.md @ b1ed9c9 sha256:f94d8e3ed147 -->
+<!-- translated-from: docs/modules/Temporal_GKE.md @ cd6b5825 sha256:99a280aa704a -->
 
 # Temporal sur GKE Autopilot {#temporal-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Temporal_GKE.png" alt="Temporal sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Temporal_GKE.png" alt="Temporal on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Temporal est un moteur d'orchestration de workflows open source utilisé par des
 organisations comme Stripe, Netflix, Coinbase et HashiCorp pour construire des
@@ -144,14 +144,26 @@ sandbox qui convient à la plupart des utilisations d'étude/démo). Google affi
 que la plupart des services sont de nouveau pleinement fonctionnels dans les 36
 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-jours. Si l'historique de votre workflow est important pour vous, copiez une
-sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de
-supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a
-pas d'importance.
+**Cette application ne fait l'objet d'aucune sauvegarde nocturne.** Le module ne crée aucun job de sauvegarde pour elle, car les bases de données de Temporal ne sont pas gérées comme celles du module. Elles sont uniquement couvertes par les sauvegardes automatiques du serveur Cloud SQL, qui accompagnent le projet. Si l'historique de vos workflows vous importe, exportez les bases de données de Temporal vers un emplacement extérieur au projet avant de le supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
+
+**Exporter et restaurer manuellement les bases de données.** Temporal en possède deux : la principale et une dédiée à la recherche, dont le nom se termine par `_visibility`. Elles sont indissociables, arrêtez donc Temporal en premier et copiez les deux. `NS` est l'espace de noms du site, `INSTANCE` l'instance Cloud SQL, et `BUCKET` un de vos buckets dans lequel le compte de service de cette instance a le droit d'écrire et de lire.
+
+```bash
+kubectl get deployment "$NS" -n "$NS" -o json \
+  | jq -r '.spec.template.spec.containers[0].env[] | select(.name | test("DBNAME$|^POSTGRES_USER$")) | "\(.name)=\(.value)"'
+kubectl scale deployment "$NS" -n "$NS" --replicas=0     # Temporal stops; wait until its pod is gone
+gcloud sql export sql "$INSTANCE" "gs://$BUCKET/temporal.sql.gz" --database="$DBNAME"
+gcloud sql export sql "$INSTANCE" "gs://$BUCKET/temporal_visibility.sql.gz" --database="$VISIBILITY_DBNAME"
+kubectl scale deployment "$NS" -n "$NS" --replicas=1     # only if the site stays
+```
+
+Pour les restaurer dans un nouveau site :
+
+1. Déployez-le avec `deploy_application = false`. Cela crée les deux bases de données, encore vides, et ne démarre pas Temporal. Temporal ne doit pas encore avoir démarré, car son premier démarrage les remplit.
+2. Importez les deux fichiers avec `gcloud sql import sql "$INSTANCE" FILE --database=NAME --user=USER`. `USER` est le `POSTGRES_USER` du nouveau site. Les noms des bases de données et de cet utilisateur se terminent par les lettres et chiffres propres au nouveau site ; consultez-les donc dans l'instance.
+3. Configurez `deploy_application = true` et effectuez une mise à jour.
+
+Testé le 30 décembre 2026 avec Temporal 1.25.0, dans le même projet et tenant : l'espace de noms et son workflow en cours étaient présents, et un nouveau workflow a pu être démarré.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -171,9 +183,7 @@ s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppressi
 de Temporal alors que quelque chose d'autre partage le projet n'économise que la
 part de calcul propre à cette application.
 
-Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à
-l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière
-sauvegarde avant de supprimer si vous voulez la conserver.
+Préservez d'abord les données : cette application ne dispose d'aucune sauvegarde nocturne. Exportez vous-même les bases de données de Temporal avant la suppression si vous souhaitez les conserver ; les étapes sont décrites ci-dessus, sous la section « There is no nightly backup of this app ».
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -266,7 +276,7 @@ qui lance les quatre services Temporal dans un seul conteneur.
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à
@@ -294,8 +304,8 @@ automatiquement dans la configuration de Temporal.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive session to inspect schemas and data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, les noms des bases de données, l'utilisateur et le secret
@@ -376,16 +386,13 @@ disponibilité et des stratégies d'alerte optionnels sont disponibles.
 
 ## 3. Comportement de l'application Temporal {#3-temporal-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** `Temporal_GKE`
-  code en dur `initialization_jobs = []` — aucun job Kubernetes ne s'exécute avant le
-  démarrage du pod serveur. Le rôle PostgreSQL de Temporal et les deux bases de
-  données sont créés directement par les ressources Terraform
-  `Temporal_Common` de `google_sql_user`/`google_sql_database` via l'API Cloud SQL Admin.
-  L'image `temporalio/auto-setup` exécute ensuite toutes les migrations de schéma lors
-  de son premier démarrage (voir [Temporal_Common](Temporal_Common.md) §6 pour
-  la description complète, y compris les scripts de bootstrapping
-  `temporal-db-init.sh` et `schema-init.sh` qui sont livrés avec les modules mais ne
-  sont actuellement connectés à aucun job).
+- **Configuration de la base de données au premier déploiement.** `Temporal_GKE` intègre en dur `initialization_jobs = []`
+  — aucun job Kubernetes ne s'exécute avant que le pod du serveur ne démarre. Le rôle PostgreSQL
+  de Temporal et les deux bases de données sont créés directement par les ressources Terraform
+  `google_sql_user`/`google_sql_database` de `Temporal_Common` via l'API Cloud SQL Admin.
+  L'image `temporalio/auto-setup` exécute ensuite toutes les migrations de schéma lors de son tout premier
+  démarrage (voir [Temporal_Common](Temporal_Common.md) §6 pour une description détaillée,
+  y compris le script `schema-init.sh`, fourni avec le module mais non rattaché à un job).
 - **Initialisation du schéma à chaque démarrage.** `auto-setup` détecte la
   version actuelle du schéma au démarrage. Si le schéma est déjà à jour, le
   démarrage se poursuit immédiatement. Si des migrations en attente existent,
@@ -537,6 +544,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 NFS n'est pas requis pour Temporal. Voir [App_GKE](App_GKE.md) pour les
@@ -578,8 +587,8 @@ pour l'image Temporal mise en miroir. Voir [App_GKE](App_GKE.md).
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30-90 pour la production/conformité. |
+| `backup_schedule` | `0 2 * * *` | Aucun effet sur Temporal : le socle ne gère aucune base de données pour lui (`database_type = "NONE"`) et le site ne dispose d'aucun disque, disque partagé ou bucket propre ; aucun job de sauvegarde n'est donc créé. Les bases de données de Temporal sont couvertes par les sauvegardes de l'instance Cloud SQL elle-même. |
+| `backup_retention_days` | `7` | Aucun effet ici : il s'agit de l'âge après lequel un job de sauvegarde supprime ses propres archives, et ce site ne comporte aucun job de sauvegarde. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -589,9 +598,9 @@ Non applicable pour Temporal. Voir [App_GKE](App_GKE.md).
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés + certificat géré. |
+| `enable_custom_domain` | `false` | Provisionner un Ingress pour les noms d'hôtes personnalisés + un certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
-| `reserve_static_ip` | `true` | IP externe stable sur les redéploiements (utile uniquement avec `LoadBalancer`). |
+| `reserve_static_ip` | `false` | IP externe fixe lors des redéploiements (utile uniquement avec `LoadBalancer`). |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -600,7 +609,10 @@ Non applicable pour Temporal. Voir [App_GKE](App_GKE.md).
 | `enable_iap` | `false` | IAP n'est pas recommandé pour Temporal gRPC — utilisez `enable_network_segmentation` à la place. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -673,7 +685,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `elasticsearch_url` | `host:port` ou `http://host:port` | Élevé | Requis lorsque `enable_elasticsearch = true` ; une valeur vide provoque un crash immédiat au démarrage. |
 | `service_type` | `ClusterIP` (interne) | Moyen | Exposer Temporal Frontend comme `LoadBalancer` sans politique réseau permet à tout hôte externe de soumettre des workflows. |
 | `enable_pod_disruption_budget` | `true` | Moyen | Sans PDB, les mises à niveau de nœuds GKE peuvent expulser tous les pods Temporal simultanément, interrompant toutes les exécutions de workflow en cours. |
-| `backup_schedule` | `0 2 * * *` | Moyen | Un calendrier vide ou désactivé ne laisse aucune voie de récupération en cas de défaillance de Cloud SQL. |
+| `backup_schedule` | `0 2 * * *` | Faible | Ne crée aucun job de sauvegarde sur Temporal. La récupération suite à une panne Cloud SQL dépend des sauvegardes de l'instance elle-même (Services_GCP), et non de ce paramètre. |
 | `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peut bloquer les mises à niveau de nœuds (un seul pod ne peut pas être expulsé). |
 | `stateful_pvc_enabled` | `false` | Moyen | Temporal stocke tout l'état dans Cloud SQL ; les PVC n'apportent aucun avantage et peuvent provoquer des échecs de planification Autopilot. |
 

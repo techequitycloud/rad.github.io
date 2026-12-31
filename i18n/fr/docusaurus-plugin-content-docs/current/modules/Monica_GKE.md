@@ -3,11 +3,11 @@ title: "Monica sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Monica sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Monica_GKE.md @ d8297b62 sha256:14d02e73d2f4 -->
+<!-- translated-from: docs/modules/Monica_GKE.md @ cd6b5825 sha256:dc9de7f473ad -->
 
 # Monica sur GKE Autopilot {#monica-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Monica_GKE.png" alt="Monica sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Monica_GKE.png" alt="Monica on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Monica est une application open source de gestion des relations personnelles (PRM) — un
 « CRM personnel » pour organiser la façon dont vous restez en contact avec vos amis, votre famille et
@@ -82,12 +82,7 @@ admise comme la création d'un nouveau projet, de sorte que votre solde de créd
 seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des
 services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez
-le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors
-du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -196,8 +191,8 @@ les privilèges ; le point d'entrée du conteneur exécute ensuite les migration
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe
@@ -229,6 +224,7 @@ activé utilise l'IP de la VM du serveur NFS comme point de terminaison Redis (l
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the injected Redis env in the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS_HOST
@@ -260,7 +256,7 @@ Par défaut, la charge de travail est exposée via une IP externe de Cloud Load 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -291,22 +287,18 @@ Monitoring. Des vérifications de disponibilité et des stratégies d'alerte fac
   exécute `php artisan migrate --force` à chaque démarrage de pod — il n'y a pas de job de migration
   séparé. Le schéma est créé au premier démarrage (après `db-init`) et mis à niveau
   automatiquement lorsque vous mettez à jour `application_version`.
+- **Le planificateur de Monica s'exécute en tant que job planifié.** L'image officielle ne lance qu'Apache, le module crée donc le job `monica-scheduler` (un CronJob Kubernetes), qui exécute `php artisan schedule:run` selon la planification définie dans `scheduler_schedule` (par défaut `0 * * * *`). Il envoie les e-mails de rappel et de contact et exécute le nettoyage quotidien de Monica. Définissez `scheduler_schedule = ""` pour le désactiver.
 - **`APP_KEY` est immuable après le premier démarrage.** Il est généré une fois et écrit dans
   Secret Manager. Le modifier corrompt définitivement tous les champs de base de données chiffrés et
   invalide chaque session — ne le faites pivoter que lors d'une fenêtre de maintenance planifiée avec un
   plan de rechiffrement complet des données.
-- **Configuration initiale dans l'interface utilisateur.** Monica n'a **pas d'identifiants par défaut**. Accédez à l'
-  URL du LoadBalancer externe : un visiteur non authentifié est redirigé vers la page d'
-  inscription/configuration. Le premier compte que vous créez devient l'administrateur.
-  Inscrivez-vous avec `admin@techequity.cloud` pour les déploiements RAD.
+- **Compte propriétaire.** Le job de configuration le crée avant que le site ne soit en ligne ; il n'y a rien à enregistrer. Connectez-vous avec l'adresse indiquée dans la sortie `owner_email` et le mot de passe provenant du secret dans `owner_password_secret` (`gcloud secrets versions access latest --secret=<name>`), puis modifiez le mot de passe dans les paramètres de Monica.
+- **Comptes de démonstration sur les sites installés avant le 27 décembre 2026.** Ces sites ont également reçu deux comptes de démonstration dont les mots de passe sont publics. La prochaine mise à jour attribue à chacun d'eux un mot de passe aléatoire, à moins que quelqu'un ne l'ait déjà modifié. Les comptes restent dans la base de données ; personne ne peut s'y connecter. Si quelqu'un avait enregistré des contacts avec un compte de démonstration, le propriétaire ne les voit pas : la personne qui gère le projet Google Cloud peut définir un nouveau mot de passe pour ce compte dans la base de données de Monica, s'y connecter et copier les contacts.
 - **Les téléchargements de fichiers sont partagés entre les pods.** Les photos/documents téléchargés se trouvent sous
   le répertoire `storage/` de Laravel. NFS est activé par défaut, de sorte que le volume est partagé et durable ;
   le bucket GCS `monica-uploads` est également provisionné. Les déploiements basés sur NFS utilisent la
   stratégie `Recreate` pour éviter que deux pods ne se disputent le même volume.
-- **Chemin de santé.** La sonde de démarrage est **TCP** sur `/` (passe dès qu'Apache
-  lie le port) et la sonde de vivacité est **HTTP** `GET /` (la page d'accueil de Monica
-  renvoie `200`). Prévoyez une fenêtre généreuse au premier démarrage pour le démarrage d'Apache plus l'
-  initialisation `php artisan migrate --force`.
+- **Chemin de santé.** La sonde de démarrage est **TCP** (réussie dès qu'Apache lie le port) et la sonde de vivacité est **HTTP** `GET /login`. Prévoyez une large marge pour le premier démarrage (laissez le temps à Apache de démarrer en plus du `php artisan migrate --force` initial).
 - **Mettre à jour `APP_URL` après que l'IP soit connue.** L'URL prédite est injectée au moment de la planification ;
   définissez `APP_URL` sur l'URL du LoadBalancer externe ou du domaine personnalisé via
   `environment_variables` afin que les liens absolus et les redirections se résolvent correctement.
@@ -338,6 +330,13 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `min_instance_count` | `1` | GKE n'a pas de mise à l'échelle à zéro ; garder à 1 pour un CRM personnel. |
 | `max_instance_count` | `1` | Un seul réplica est suffisant. |
 | `enable_cloudsql_volume` | `true` | Side-car Cloud SQL Auth Proxy ; `DB_HOST` est remplacé par `127.0.0.1`. |
+
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `scheduler_schedule` | `0 * * * *` | Fréquence d'exécution du programmateur de Monica (`php artisan schedule:run`) : e-mails de rappel et de prise de contact, nettoyage quotidien. Laisser vide pour désactiver. |
+| `cron_jobs` | `[]` | Vos propres tâches planifiées, ajoutées après le programmateur de Monica. |
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -373,6 +372,15 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
 
 ---
+
+### Group 17 — Backup & Restore {#group-17--backup--restore}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `APP_KEY` : les secrets d'authentification à deux facteurs des utilisateurs et les mots de passe des abonnements aux carnets d'adresses. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde enregistre son empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit tout en indiquant la marche à suivre. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est créée qu'au moment de la génération du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Keys after a restore ».
 
 ## 5. Sorties {#5-outputs}
 

@@ -3,11 +3,11 @@ title: "LangFlow sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de LangFlow sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LangFlow_GKE.md @ d8297b62 sha256:cfbf78c1a910 -->
+<!-- translated-from: docs/modules/LangFlow_GKE.md @ cd6b5825 sha256:424f808c8d99 -->
 
 # LangFlow sur GKE Autopilot {#langflow-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LangFlow_GKE.png" alt="LangFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LangFlow_GKE.png" alt="LangFlow on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LangFlow est un constructeur visuel open source, low-code, pour les agents et workflows d'IA,
 basé sur LangChain — vous assemblez des chaînes de modèles de langage, des pipelines RAG et des agents en
@@ -87,14 +87,7 @@ en continu.
   individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification,
   pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de LangFlow
-  sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé
-  par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez
-  le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez personnalisé LangFlow et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-  Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le
-  workflow de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable
-  à l'intérieur, cela n'a pas d'importance.
+- **Une réelle lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de LangFlow sont écrites dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logique Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé LangFlow et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive, ou vers un bucket hors du projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -197,7 +190,7 @@ minimal et maximal de réplicas.
 - **CLI :**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl describe hpa -n "$NAMESPACE"          # current vs target utilisation
   ```
 
@@ -217,8 +210,8 @@ autorisations.
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~langflow"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -233,7 +226,7 @@ fonctionnalité future ne le nécessite.
 
 - **CLI (uniquement si activé) :**
   ```bash
-  kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
+  kubectl exec -n "$NAMESPACE" statefulset/<service-name> -- env | grep -i redis
   ```
 
 ### D. Secret Manager {#d-secret-manager}
@@ -263,7 +256,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe de Clo
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -400,7 +393,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `true` | Garder activé — le PVC à `stateful_pvc_mount_path` (`/data`) est le répertoire de configuration de LangFlow, où résident les fichiers téléchargés. |
+| `stateful_pvc_enabled` | `true` | Activé — la PVC à l'adresse `stateful_pvc_mount_path` (`/data`) est le répertoire de configuration de LangFlow, où résident les fichiers importés. Sans le disque et sans NFS, LangFlow s'exécute, mais chaque fichier importé est perdu lorsque le pod est remplacé ; les fichiers déjà présents sur un disque que vous désactivez ne sont plus trouvés. |
 | `stateful_pvc_size` / `stateful_pvc_mount_path` / `stateful_pvc_storage_class` | _(défini)_ | Taille et montage du PVC par pod ; le chemin de montage (par défaut `/data`) est également passé comme `LANGFLOW_CONFIG_DIR`. |
 | `stateful_headless_service` / `stateful_pod_management_policy` / `stateful_update_strategy` | _(défini)_ | Comportement du StatefulSet (uniquement si activé). |
 
@@ -453,6 +446,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
 `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -500,9 +495,28 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde Cloud SQL automatisé (UTC). |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) de la sauvegarde : le CronJob `SERVICE-files-export` sauvegarde la base de données, puis le disque `/data`. |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `LANGFLOW_SECRET_KEY` : les identifiants et clés d'API enregistrés dans LangFlow (variables globales, clés dans les flux). Elle ne figure pas dans une sauvegarde effectuée depuis cette version ; les plus anciennes la contiennent, voir ci-dessous. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { LANGFLOW_SECRET_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Keys after a restore ».
+
+**Les sauvegardes plus anciennes contiennent la clé.** LangFlow écrit sa clé en clair dans le fichier `secret_key` parmi ses données, et les sauvegardes effectuées
+avant cette version l'ont copiée. La clé se trouve dans une telle archive sous le chemin `nfs_files/secret_key`, à côté de la
+base de données : quiconque peut lire l'archive peut ouvrir tous les identifiants enregistrés dans LangFlow. Les sauvegardes effectuées depuis excluent ce fichier,
+et le journal du job de sauvegarde le signale ; LangFlow recrée le fichier lors de son prochain démarrage. Pour les plus anciennes :
+
+- Identifiez les archives qui la contiennent : `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep nfs_files/secret_key`
+- Restreignez l'accès au bucket de sauvegardes, ainsi qu'à tout emplacement où vous avez copié une archive.
+- Effectuez d'abord une nouvelle sauvegarde. Supprimez ensuite les anciennes archives dont vous n'avez plus besoin :
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. Une archive supprimée peut encore être récupérée pendant un certain temps,
+  car le bucket conserve les fichiers supprimés. Le job de sauvegarde supprime également les archives de plus de `backup_retention_days`,
+  mais il conserve toujours les trois plus récentes.
+- Si une personne qui n'aurait pas dû consulter une archive a pu le faire, modifiez les mots de passe et les jetons des comptes
+  enregistrés dans LangFlow. Ne modifiez pas `LANGFLOW_SECRET_KEY` lui-même : ce qui y est enregistré ne pourrait plus être lu.
+
+**La sauvegarde contient la base de données et le disque.** LangFlow possède sa propre base de données SQL et son propre disque (`/data`, les fichiers importés). `db-export` prend uniquement en charge la base de données, pas ce disque. Il existe donc un seul planning, le CronJob `SERVICE-files-export` : il sauvegarde d'abord la base de données, puis prend un instantané du disque et l'archive. Les deux archives portent le même nom, `backups/backup-TIME.tar.gz` et `disk-backups/backup-TIME.tar.gz`. Le CronJob `SERVICE-db-export` reste présent, mais suspendu ; un job créé manuellement à partir de celui-ci sauvegarde uniquement la base de données. Pour effectuer une sauvegarde immédiate : `kubectl -n NAMESPACE create job manual-1 --from=cronjob/SERVICE-files-export`. Une restauration sur un nouveau site nécessite les deux archives dans son bucket de sauvegardes ; la première étape du pod `files-import` restaure le disque à partir de l'archive portant le même nom, et le pod ne démarre pas si elle est absente (un objet vide `disk-backups/backup-TIME.none` lui permet de continuer sans le disque). Voir [App_GKE](App_GKE.md), Groupe 17. Validé sur Vaultwarden ; non exécuté sur LangFlow.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
@@ -519,7 +533,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 | `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Balises réseau de nœud/pod ; `nfsserver` requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine lui-même les balises de ses machines. |
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
@@ -534,6 +548,9 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -588,6 +605,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : langflow_username, valeur par défaut admin). |
 
 ---
 
@@ -603,7 +621,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `LANGFLOW_SECRET_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rompt définitivement toutes les informations d'identification stockées intégrées dans un flux — elles ne peuvent pas être déchiffrées et doivent être ressaisies. |
 | `application_database_name` / `application_database_user` | Définir une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les flux et informations d'identification. |
 | `database_type` | `POSTGRES_15` | Critique | LangFlow nécessite PostgreSQL 15 ; tout autre moteur empêche le démarrage. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans source de sauvegarde valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans source de sauvegarde valide fait échouer le job d'importation. Sans l'archive de disque portant le même nom, le pod ne démarre pas ; sur un site en cours d'utilisation, l'étape de restauration s'arrête, car elle n'écrase jamais de fichiers existants. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
 | `LANGFLOW_SUPERUSER_PASSWORD` (auto-généré) | Récupérer depuis Secret Manager | Élevé | C'est la connexion administrateur ; la perdre signifie qu'il n'y a aucun moyen de se connecter tant qu'elle n'est pas réinitialisée. |
 | `max_instance_count` | `1` | Élevé | LangFlow conserve l'état de session/flux en cours de traitement ; la mise à l'échelle au-delà de 1 divise l'état entre les pods et provoque un comportement incohérent. |

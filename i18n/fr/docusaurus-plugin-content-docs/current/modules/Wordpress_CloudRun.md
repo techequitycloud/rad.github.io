@@ -3,11 +3,11 @@ title: "WordPress sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de WordPress sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wordpress_CloudRun.md @ d8297b62 sha256:c5bd398b63b8 -->
+<!-- translated-from: docs/modules/Wordpress_CloudRun.md @ cd6b5825 sha256:d2214eca295f -->
 
 # WordPress sur Google Cloud Run {#wordpress-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wordpress_CloudRun.png" alt="WordPress sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wordpress_CloudRun.png" alt="WordPress on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 WordPress est le système de gestion de contenu le plus populaire au monde, alimentant plus de 43 % de tous les sites web à l'échelle mondiale. Ce module déploie WordPress sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -69,12 +69,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart
 des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé WordPress et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une faille réelle : les sauvegardes nocturnes sont écrites dans un bucket au sein du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression différée Cloud Storage, telle que configurée par le module). Par conséquent, ne comptez pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé WordPress et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket situé en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -116,7 +111,7 @@ WordPress s'exécute en tant que conteneur PHP/Apache sur Cloud Run v2. Le dépl
 | Base de données | Cloud SQL pour MySQL 8.0 | Requis — WordPress ne prend pas en charge PostgreSQL |
 | Fichiers partagés | Filestore (NFS) | Répertoire `wp-content` (téléchargements, plugins, thèmes) partagé entre toutes les instances |
 | Stockage d'objets | Cloud Storage | Un bucket média `wp-uploads` dédié |
-| Cache | Redis | Cache d'objets optionnel ; activé par défaut pour réduire la charge de la base de données |
+| Cache | Redis | Point de terminaison fourni par défaut ; utilisé uniquement après l'installation d'un plugin de cache d'objets |
 | Secrets | Secret Manager | Mot de passe de base de données auto-généré et huit clés et sels d'authentification WordPress |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
@@ -126,7 +121,10 @@ WordPress s'exécute en tant que conteneur PHP/Apache sur Cloud Run v2. Le dépl
 - **NFS est requis pour un site fonctionnel.** WordPress stocke les médias téléchargés, les plugins installés et les thèmes actifs sous `wp-content/`. Sans volume NFS partagé, chaque révision Cloud Run efface tous les plugins, thèmes et téléchargements — rendant WordPress sur Cloud Run non fonctionnel pour tout site réel.
 - **La sonde de démarrage est TCP, pas HTTP.** WordPress peut ne pas encore répondre aux requêtes HTTP pendant l'initialisation de la base de données au premier démarrage ; une sonde TCP vérifie uniquement que le port d'Apache est ouvert.
 - **`WP_HOME` et `WP_SITEURL` sont définis automatiquement** à partir de l'URL de service Cloud Run prédite (`CLOUDRUN_SERVICE_URL`), de sorte que WordPress génère des liens absolus corrects et évite les boucles de redirection.
-- **Les migrations de base de données s'exécutent au démarrage de chaque instance** via le job `db-init` ; les mises à niveau de version appliquent automatiquement les modifications de schéma.
+- **Mettez à niveau WordPress avec `application_version` et non depuis sa page d'administration.** Le cœur de WordPress réside sur le propre disque du conteneur ; seule la partie `wp-content` se trouve sur le volume partagé. Une mise à niveau du cœur effectuée depuis l'interface de WordPress serait annulée au redémarrage suivant, tandis que sa base de données resterait mise à jour. Le module désactive donc les mises à niveau du cœur dans WordPress, qu'elles soient automatiques ou manuelles, et l'indique dans **Tableau de bord → Mises à jour**. Les mises à jour de plugins, de thèmes et de traductions continuent de fonctionner et sont conservées.
+- **Vous êtes responsable des correctifs de sécurité de WordPress.** Ils ne s'installent plus automatiquement. Lorsqu'une annonce est publiée sur [wordpress.org](https://wordpress.org/news/category/releases/), définissez `application_version` sur cette version exacte (par exemple `7.2`) et effectuez un apply ; l'image est reconstruite et le site redémarre avec celle-ci. Ne définissez jamais une version antérieure à celle que le site exécute déjà. Pour revenir au comportement de mise à jour natif de WordPress, définissez `WORDPRESS_ALLOW_CORE_UPDATES = "true"` dans `environment_variables`, tout en sachant que les mises à jour ne dureront alors que jusqu'au prochain redémarrage.
+- **Redis : veillez à ce qu'il reste accessible une fois qu'un plugin de cache est activé.** Lorsque *Redis Object Cache* est activé, WordPress affiche une page d'erreur si Redis devient injoignable. Désactivez le cache dans le plugin, ou supprimez `wp-content/object-cache.php`, avant de supprimer Redis. Les clés comportent un préfixe par installation et la fonction *Flush Cache* efface uniquement les clés de ce site ; ainsi, plusieurs sites et applications peuvent partager une même instance Redis. D'autres plugins de cache d'objets n'ont pas été testés et risquent d'effacer l'intégralité du cache.
+- **La mise à niveau de la base de données relève de WordPress.** Après le déploiement d'une nouvelle version, WordPress met à niveau ses tables lorsqu'un administrateur ouvre `/wp-admin` pour la première fois et confirme *Update WordPress Database*. Le job `db-init` crée uniquement la base de données et l'utilisateur.
 - Les **clés et sels d'authentification** WordPress sont auto-générés et stockés dans Secret Manager ; vous ne les définissez jamais en texte clair.
 - **Cloud Run gen2 est requis** pour les montages de volume NFS.
 
@@ -159,7 +157,8 @@ WordPress stocke toutes les données du site (articles, utilisateurs, paramètre
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -171,7 +170,7 @@ Le répertoire `wp-content` de WordPress est mappé sur un partage **Filestore (
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/        # bucket name is in the Outputs
   ```
@@ -180,11 +179,12 @@ Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
 ### D. Cache d'objets Redis {#d-redis-object-cache}
 
-Redis prend en charge le cache d'objets de WordPress via le plugin **WP Redis**, stockant les résultats des requêtes de base de données coûteuses en mémoire. Lorsque `redis_host` est laissé vide et que NFS est activé, l'IP du serveur NFS est utilisée comme point de terminaison Redis (le modèle de déploiement partagé par défaut).
+Le module fournit un point de terminaison Redis (`WP_REDIS_HOST`, `WP_REDIS_PORT`) ainsi que l'extension PHP `redis`, mais **WordPress ne met rien en cache dans Redis tant que vous n'avez pas installé et activé un plugin de cache d'objets**, par exemple *Redis Object Cache*. Lorsque `redis_host` est laissé vide et que NFS est activé, l'adresse IP du serveur NFS est utilisée comme point de terminaison Redis (modèle de déploiement partagé par défaut).
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -243,6 +243,29 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
 
+### Après une restauration sur un nouveau site : images et liens dans les anciens posts {#after-a-restore-into-a-new-site-pictures-and-links-in-old-posts}
+
+En l'absence de domaine personnel, un nouveau site se voit attribuer une nouvelle adresse. Le site restauré l'utilise directement, mais WordPress stocke des adresses complètes au sein des articles. Par conséquent, les images et les liens des articles rédigés avant la restauration continuent de pointer vers l'**ancien** site. Tout fonctionne correctement tant que l'ancien site reste actif. Le jour de sa suppression, ces images disparaissent, bien que les fichiers soient également présents sur le nouveau site. Si vous utilisez votre propre domaine configuré sur le nouveau site, aucune action n'est requise.
+
+Avant de supprimer l'ancien site :
+
+1. Effectuez une sauvegarde du nouveau site.
+2. Dans ses pages d'administration, ajoutez le plugin **Better Search Replace** et activez-le.
+3. Ouvrez **Tools (Outils) → Better Search Replace**. Recherchez l'ancienne adresse, par exemple `https://OLD-ADDRESS`, et remplacez-la par la nouvelle, toutes deux sans barre oblique (slash) à la fin. Sélectionnez toutes les tables.
+4. Exécutez l'opération une première fois en cochant **Run as dry run** (Mode simulation) et vérifiez le nombre d'occurrences trouvées, puis exécutez-la sans cette option.
+5. Ouvrez quelques anciens articles et vérifiez d'où proviennent leurs images.
+
+Ne remplacez pas l'adresse à l'aide de requêtes SQL brutes : WordPress conserve certains paramètres sous forme de listes incluant la longueur de chaque texte, et cette structure est corrompue lorsque la longueur change. Le plugin réécrit ces données correctement.
+
+### Setting up a new site: the setup password {#setting-up-a-new-site-the-setup-password}
+
+WordPress ne dispose d'aucun administrateur tant qu'un utilisateur n'a pas complété sa page de configuration, et la première personne à le faire devient propriétaire du site. Par conséquent, ce module demande d'abord un **mot de passe de configuration**. Vous en avez besoin une seule fois :
+
+1. Lisez le secret nommé par la sortie `setup_password_secret` (il se termine par `-setup-password`), par exemple dans la console Google Cloud sous **Secret Manager**.
+2. Ouvrez `/wp-admin/install.php` sur votre site, saisissez le mot de passe de configuration et choisissez votre propre nom d'administrateur et mot de passe.
+
+Les sites déjà configurés n'ont besoin de rien et ne remarquent rien. La page demande également le mot de passe si la base de données est vide un instant, par exemple lors d'un retour arrière. Cette protection fait partie de l'image que ce module build ; une image personnelle ne l'a pas.
+
 ---
 
 ## 4. Variables de configuration {#4-configuration-variables}
@@ -270,8 +293,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `application_name` | `wordpress` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Wordpress` | Nom convivial affiché dans la Console. Note : ce module utilise `display_name` (pas `application_display_name`). |
-| `description` | `Wordpress CMS on Cloud Run` | Description du service. |
-| `application_version` | `latest` | Tag de version de l'image WordPress. Utilisez une version épinglée (par exemple `6.7.1`) en production. |
+| `description` | `Wordpress CMS on Cloud Run`. Non affiché dans le formulaire : ce paramètre n'a aucun effet et n'apparaît nulle part. | Description du service. |
+| `application_version` | `latest` | Version de WordPress à builder. `latest` installe la version avec laquelle ce module est testé (7.2) ; indiquez une version exacte (par ex. `7.2`) pour choisir la vôtre. |
 | `php_memory_limit` | `512M` | `memory_limit` PHP intégré au moment du build. Augmenter pour les charges de travail de plugins lourdes. |
 | `upload_max_filesize` | `64M` | Taille maximale d'un seul fichier téléchargé. Doit être ≤ `post_max_size`. |
 | `post_max_size` | `64M` | Taille maximale de toutes les données POST. Doit être ≥ `upload_max_filesize`. |
@@ -314,7 +337,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Note : ce module utilise `backup_uri` (URI GCS complet ou ID de fichier Drive). |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -322,6 +345,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -343,7 +368,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Volume Filestore partagé pour `wp-content` de WordPress (garder activé). |
-| `nfs_mount_path` | `/var/www/html/wp-content` | Chemin de montage à l'intérieur du conteneur. Le script de démarrage crée un lien symbolique `wp-content` ici. |
+| `nfs_mount_path` | `/var/www/html/wp-content` | Chemin de montage à l'intérieur du conteneur. WordPress y lit et écrit directement `wp-content`. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Bucket média / buckets supplémentaires / montages GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -352,8 +377,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixe — ne pas modifier. WordPress nécessite MySQL. |
-| `db_name` | `wp` | Nom de la base de données. **Immuable après le premier déploiement.** Note : ce module utilise `db_name` (pas `application_database_name`). |
-| `db_user` | `wp` | Utilisateur de l'application. **Immuable après le premier déploiement.** Note : ce module utilise `db_user` (pas `application_database_user`). |
+| `db_name` | `wp` | Nom de la base de données. Remarque : ce module utilise `db_name` (et non `application_database_name`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `wp` | Utilisateur de l'application. Remarque : ce module utilise `db_user` (et non `application_database_user`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement supplémentaires pour les détails de connexion. |
@@ -406,6 +431,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `setup_password_secret` | Secret contenant le mot de passe d'installation, nécessaire une seule fois pour configurer un nouveau site. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données (sensible). |
 | `storage_buckets` | Buckets Cloud Storage créés. |
@@ -431,11 +457,11 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critique | WordPress nécessite MySQL ; PostgreSQL/`NONE` empêche le démarrage. |
 | `enable_nfs` | `true` | Critique | Sans NFS, chaque nouvelle révision Cloud Run efface tous les plugins, thèmes et téléchargements de médias — WordPress est non fonctionnel pour tout site réel. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données WordPress. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent Cloud Run gen2 ; le passage à gen1 provoque une erreur de montage de volume et un échec de démarrage du service. |
-| `container_image_source` | `custom` | Élevé | L'image WordPress personnalisée connecte le lien symbolique NFS et le socket Cloud SQL. L'utilisation de `prebuilt` avec l'image WordPress vanilla interrompt la connectivité du socket Cloud SQL. |
-| `nfs_mount_path` | `/mnt/nfs` (ne pas modifier après le déploiement) | Élevé | Le script de démarrage crée un lien symbolique `wp-content` vers ce chemin ; le modifier après le déploiement rompt le lien symbolique. |
+| `container_image_source` | `custom` | Élevé | L'image WordPress personnalisée configure le socket Cloud SQL, les paramètres de la base de données et les limites PHP. Utiliser `prebuilt` avec l'image WordPress standard rompt la connectivité au socket Cloud SQL. |
+| `nfs_mount_path` | `/var/www/html/wp-content` (ne pas modifier) | Élevé | Le partage est monté directement sur `wp-content`. Tout autre chemin laisse les dossiers uploads, plugins et themes sur le propre disque du conteneur, et ils sont perdus en cas de redémarrage. |
 | `startup_probe` | TCP (par défaut) | Élevé | Une sonde HTTP peut échouer lors de l'initialisation de la base de données au premier démarrage. Ne pas réduire `failure_threshold` en dessous de 10. |
 | `memory_limit` | `2Gi` | Élevé | WordPress avec des plugins populaires (WooCommerce, Elementor) nécessite au moins 2 Gio ; une mémoire insuffisante provoque des erreurs fatales PHP. |
 | `enable_redis` | `true` | Moyen | Plusieurs instances avec des caches en mémoire isolés provoquent des requêtes de base de données redondantes. |

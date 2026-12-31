@@ -3,11 +3,11 @@ title: "Rallly sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Rallly sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Rallly_GKE.md @ d8297b62 sha256:1eae748c3745 -->
+<!-- translated-from: docs/modules/Rallly_GKE.md @ cd6b5825 sha256:32f4a3bc5097 -->
 
 # Rallly sur GKE Autopilot {#rallly-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Rallly_GKE.png" alt="Rallly sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Rallly_GKE.png" alt="Rallly on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Rallly est une application open source auto-hébergée de planification de réunions et de sondages de groupe —
 une alternative respectueuse de la vie privée à Doodle — construite avec Next.js et Prisma. Ce module
@@ -79,12 +79,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google dit que la plupart
 des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez
-le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-projet) avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -132,10 +127,11 @@ ciblé de services Google Cloud :
   fenêtre de maintenance — la rotation de `SECRET_PASSWORD` invalide les données précédemment chiffrées,
   et la rotation de `NEXTAUTH_SECRET` invalide toutes les sessions actives et les liens de connexion
   en cours.
-- **La connexion à Rallly est sans mot de passe et basée sur l'e-mail.** Les utilisateurs s'inscrivent et se connectent en
-  recevant un lien/code de vérification, de sorte qu'une configuration SMTP fonctionnelle est effectivement
-  requise avant que quiconque puisse se connecter. Sur cette variante, `smtp_host` est vide par défaut ;
-  définissez `smtp_host`, `smtp_user` et `smtp_password` pour activer l'e-mail.
+- **La connexion à Rallly est sans mot de passe et basée sur les e-mails.** Les utilisateurs se connectent en recevant un lien/code de vérification, de sorte qu'une configuration SMTP fonctionnelle est pratiquement requise avant que quiconque puisse se connecter. Sur cette variante, `smtp_host` est vide par défaut ; configurez `smtp_host`, `smtp_user` et `smtp_password` pour activer les e-mails.
+- **Les inscriptions sont fermées et l'administrateur est créé pour vous.**
+  `registration_open = false` définit `REGISTRATION_ENABLED = "false"`. Sur un site sans
+  compte, le job `rallly-first-admin` crée l'administrateur avec l'adresse indiquée dans
+  `admin_email`. Utilisez une adresse à laquelle vous avez accès. Les invités répondent aux sondages sans compte.
 - **L'URL de base publique doit être définie pour l'accès externe.** `NEXT_PUBLIC_BASE_URL` /
   `NEXTAUTH_URL` proviennent de `base_url`. Définissez-la sur l'URL du LoadBalancer externe ou du domaine
   personnalisé une fois connue, afin que les liens d'invitation et de connexion résolvent l'adresse que les utilisateurs visitent.
@@ -189,8 +185,8 @@ schéma Prisma au démarrage.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données (`rallly`), l'utilisateur (`rallly`) et le secret Secret Manager
@@ -237,7 +233,7 @@ sur l'URL externe afin que les liens d'invitation et de connexion de Rallly corr
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -274,6 +270,16 @@ Monitoring. Des vérifications de disponibilité et des politiques d'alerte facu
 - **Connexion par e-mail sans mot de passe.** Rallly authentifie les utilisateurs via des liens/codes de vérification envoyés par e-mail.
   Sans un relais SMTP fonctionnel, les utilisateurs ne peuvent pas recevoir d'e-mails de connexion et
   ne peuvent effectivement pas se connecter. Confirmez les paramètres SMTP dans le pod en cours d'exécution après le déploiement.
+- **Première connexion.** Avant que le site ne soit créé, le job `rallly-first-admin` applique les
+  migrations de base de données et, si aucun compte n'existe, ajoute l'administrateur. Définissez `admin_email` sur
+  une adresse à laquelle vous avez accès et configurez le serveur de messagerie, puis choisissez **Login**, saisissez cette
+  adresse et entrez le code reçu par e-mail. Avec l'adresse `admin@example.com` par défaut, vous ne pouvez pas
+  recevoir le code.
+- **Ajout de personnes.** Les inscriptions sont fermées (`registration_open = false`). Définissez ce paramètre sur `true`
+  et appliquez avec **Update** pour permettre aux utilisateurs de s'inscire, puis remettez-le à `false`. Les invités
+  répondent aux sondages sans compte dans les deux cas.
+- **Sites existants.** Les comptes existants continuent de fonctionner ; seules les nouvelles inscriptions s'arrêtent. Le job
+  n'ajoute aucun administrateur à un site qui possède déjà un compte.
 - **L'URL de base publique nécessite l'adresse IP externe.** Définissez `base_url` (ou `environment_variables`
   `NEXT_PUBLIC_BASE_URL`) sur l'URL du LoadBalancer externe ou du domaine personnalisé une fois que l'adresse IP
   est attribuée, afin que les liens d'invitation et de connexion se résolvent correctement :
@@ -283,7 +289,7 @@ Monitoring. Des vérifications de disponibilité et des politiques d'alerte facu
   ```
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/status` — le point de terminaison d'état public et non authentifié de Rallly.
   Laissez du temps au premier démarrage pour l'étape de migration Prisma (la sonde de démarrage par défaut fournit un délai initial de 30 secondes plus une fenêtre de 20 tentatives, avec un intervalle de 15 secondes).
-- **Inspecter l'exécution du job :**
+- **Inspecter l'exécution du job** (`db-init`, `rallly-first-admin`) :
   ```bash
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<job-name>
@@ -303,6 +309,8 @@ spécifiques ou notables pour Rallly sont listés ; toutes les autres entrées s
 |---|---|---|
 | `application_name` | `rallly` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag de l'image Rallly (`lukevella/rallly`) ; épingler à une version spécifique en production. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur du site. Rallly n'utilise pas de mots de passe : les utilisateurs se connectent avec un code envoyé par e-mail. Utilisez donc une adresse à laquelle vous avez accès et configurez un serveur de messagerie (smtp_host). Sur un site sans compte, le module crée cet administrateur. (par ex. 'you@example.com') |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer eux-mêmes un compte sur Rallly. Valeur par défaut : false (seuls les comptes existants peuvent se connecter). La participation à un sondage ne nécessite aucun compte et fonctionne toujours. Définissez sur true pour permettre aux utilisateurs de s'inscrire. |
 
 ### Groupe 3 — Exécution et mise à l'échelle {#group-3--runtime--scaling}
 
@@ -339,8 +347,8 @@ spécifiques ou notables pour Rallly sont listés ; toutes les autres entrées s
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `rallly` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `rallly` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `rallly` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `rallly` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_type` | `POSTGRES_15` | Fixe — Rallly nécessite PostgreSQL 15. |
 
 ### Groupe 13 — Système de fichiers et observabilité {#group-13--filesystem--observability}
@@ -383,7 +391,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et d'importation (facultatif). |
+| `initialization_jobs` / `db_import_job` | Noms des jobs d'installation (`db-init`, `rallly-first-admin`) et d'importation (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
@@ -406,16 +414,21 @@ localiser et d'explorer les ressources en cours d'exécution.
 |---|---|---|---|
 | `SECRET_PASSWORD` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Sa rotation invalide les données précédemment chiffrées et les sessions actives. |
 | `NEXTAUTH_SECRET` (auto-généré) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Sa rotation invalide toutes les sessions actives et les liens de connexion par e-mail en cours. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit toutes les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_type` | `POSTGRES_15` | Critique | Rallly ne prend en charge que PostgreSQL 15 ; tout autre moteur interrompt le démarrage. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `smtp_host` / `smtp_user` / `smtp_password` | Définir pour activer l'e-mail | Élevé | Sans un relais SMTP fonctionnel, les e-mails de connexion ne sont jamais envoyés et les utilisateurs ne peuvent pas se connecter. |
+| `admin_email` | Une adresse à laquelle vous avez accès | Élevé | Les codes de connexion sont envoyés à cette adresse. Avec l'adresse `admin@example.com` par défaut, personne ne peut se connecter en tant qu'administrateur. |
+| `registration_open` | `false` | Élevé | Tant qu'il est défini sur `true`, toute personne pouvant accéder au site et recevoir des e-mails peut créer un compte. |
 | `base_url` | URL du LoadBalancer externe / du domaine personnalisé | Élevé | Si laissé vide, les liens d'invitation et de connexion ne se résolvent pas à l'adresse que les utilisateurs visitent. |
 | `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour la connectivité PostgreSQL ; une protection au moment de la planification le bloque avec `database_type = NONE`. |
 | `min_instance_count` / `max_instance_count` | `min ≤ max` | Élevé | Une plage inversée crée une configuration HPA conflictuelle ; la protection de validation la rejette. |
 | `enable_redis` | `false` | Moyen | Rallly n'utilise pas Redis ; son activation sans `redis_host` ou NFS est rejetée par la protection de validation. |
 | Synchronisation `startup_probe` | Conserver la valeur par défaut généreuse | Moyen | Une fenêtre trop courte peut faire échouer la sonde pendant la migration Prisma au premier démarrage. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après un restauration.** Une partie des données conservées par cette application dépend d'une clé générée par ce module et stockée dans un secret du site (la sortie `data_key_secrets` indique son nom) — `SECRET_PASSWORD` : les secrets des webhooks et des identifiants de connexion stockés. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde indique son nom dans son journal. Une restauration ne s'interrompt pas en son absence : avec une autre clé, tout le reste est présent, seule cette partie manque. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site restauré lors de son premier déploiement : `restore_data_keys = { SECRET_PASSWORD = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
 
 ---
 

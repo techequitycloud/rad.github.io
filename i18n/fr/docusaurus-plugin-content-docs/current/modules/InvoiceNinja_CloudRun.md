@@ -3,13 +3,32 @@ title: "Invoice Ninja sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Invoice Ninja sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/InvoiceNinja_CloudRun.md @ d8297b62 sha256:50a434fccc65 -->
+<!-- translated-from: docs/modules/InvoiceNinja_CloudRun.md @ cd6b5825 sha256:2c8fac47e018 -->
 
 # Invoice Ninja sur Google Cloud Run {#invoice-ninja-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/InvoiceNinja_CloudRun.png" alt="Invoice Ninja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/InvoiceNinja_CloudRun.png" alt="Invoice Ninja on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module `modules/InvoiceNinja_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Invoice Ninja et les modèles opérationnels pour le déploiement d'Invoice Ninja sur Google Cloud Run (v2).
+
+> **Les factures récurrentes et les relances s'exécutent également lorsque personne n'utilise le site.** Cloud Run n'attribue de processeur au conteneur que lorsqu'il répond à une requête, et l'arrête lorsque personne ne le visite. Le planificateur d'Invoice Ninja s'exécute à l'intérieur du conteneur et reste inactif entre deux requêtes. Un job Cloud Scheduler (`<service>-webcron`) appelle donc l'adresse `/webcron` d'Invoice Ninja chaque minute, avec une clé générée. Cet appel réveille le site et exécute les tâches en attente : factures récurrentes, relances, paiements automatiques et avis de retard. Vous définissez la fréquence avec `scheduler_schedule` ; une valeur vide désactive cette fonction, et ces tâches attendent alors qu'un utilisateur ouvre le site.
+> Cloud Scheduler doit pouvoir joindre le site (`ingress_settings = 'all'`, valeur par défaut).
+> L'appel reste ouvert jusqu'à la fin des tâches qu'il a amorcées, 55 secondes au maximum. Mesuré le 28 décembre 2026 : généralement 0,04 seconde, 3 secondes au maximum lors d'une demi-heure calme, 15 secondes avec trois factures échues. Sur un site inactif, cela représente environ 38 secondes de temps facturé par heure, soit grossièrement 1,50 $ US par mois (estimation, valeur non prélevée sur une facture).
+
+> **Un site existant se voit attribuer ce job planifié lors de sa prochaine mise à jour, sans action de votre part.** Cela coûte environ 1,50 $ US par mois sur un site inactif (prix public, calculé). Il existe deux façons de le désactiver, avant la mise à jour ou ultérieurement : définir `scheduler_schedule` comme vide, ce qui supprime le job, ou sur `0 0 29 2 *`, ce qui le fait s'exécuter uniquement le 29 février.
+> 
+> **Avant de mettre à jour un site plus ancien : les tâches en retard sont envoyées à vos clients.** Invoice Ninja n'ignore pas ce qui a été manqué pendant que personne n'utilisait le site (vérifié dans son code, 5.14.1).
+> - *Factures récurrentes :* une facture pour chaque date manquée, à raison d'une par heure, chacune datée du jour de son émission.
+>   Si l'option « arrêter en cas d'impayé » est activée, aucune facture n'est générée tant qu'une facture précédente demeure impayée, et le système ne rattrape pas l'ensemble des dates.
+> - *Paiements automatiques :* chaque facture échue dotée d'un paiement automatique et d'un mode de paiement enregistré est débitée lors du prochain run quotidien. Une facture générée tardivement peut être réglée immédiatement.
+> - *Relances :* une relance manquée est envoyée si elle était due au cours du dernier mois, à raison d'une par jour et par facture, avec les frais de retard le cas échéant.
+> 
+> Veillez donc à configurer `scheduler_schedule = ""` pour la mise à jour. Si le formulaire refuse une valeur vide (non testé), utilisez `0 0 29 2 *` : la prochaine exécution aura lieu le 29 février 2028. Examinez ensuite ces trois emplacements, puis interrompez ou modifiez ce qui ne doit pas être envoyé :
+> 1. *Factures récurrentes* (*Recurring Invoices*) : les factures actives dont la prochaine date d'envoi est passée.
+> 2. *Factures* (*Invoices*) : les factures impayées avec paiement automatique activé, pour les clients disposant d'un mode de paiement enregistré.
+> 3. *Paramètres, modèles et relances* (*Settings, Templates & Reminders*) : les relances activées et leurs frais de retard.
+> 
+> Ce n'est qu'ensuite que vous pourrez rétablir `scheduler_schedule` à `* * * * *`. Ne laissez pas le site ouvert plus longtemps que nécessaire avant cette étape : tant qu'il est utilisé, les tâches peuvent également démarrer.
 
 ---
 
@@ -59,7 +78,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart utilisent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de la base de données et des documents téléchargés d'Invoice Ninja est conservée dans ce bucket ; copiez-la d'abord si vous souhaitez un instantané restaurable au-delà des 30 jours du projet.
+Une réelle lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'export nocturne de la base de données et des documents importés par Invoice Ninja est conservé dans ce bucket ; copiez-le au préalable si vous souhaitez disposer d'un instantané restaurable au-delà des 30 jours propres au projet.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -86,10 +105,10 @@ Invoice Ninja est une plateforme de facturation professionnelle open-source util
 **Capacités clés :**
 *   **Calcul** : Cloud Run v2 (Gen2), conteneur Laravel PHP + nginx, 2 vCPU / 2 Gi par défaut. `min_instance_count = 0` par défaut (mise à l'échelle à zéro, identique à la valeur par défaut de la fondation `App_CloudRun`) — remplacez par `1` pour maintenir une instance chaude et éviter la latence de démarrage à froid lors du traitement des factures.
 *   **Persistance des données** : Cloud SQL **MySQL 8.0** (pas PostgreSQL). Volumes GCS via GCS Fuse pour les PDF de factures partagés, les logos clients et les documents téléchargés. NFS activé en option pour le stockage persistant partagé.
-*   **Génération de PDF** : Invoice Ninja intègre snappdf (Chromium sans tête) à `/usr/local/bin/chrome`. La génération de PDF est gourmande en CPU et en mémoire — 2 vCPU / 2 Gi est le minimum recommandé.
+*   **Génération de PDF** (*PDF Generation*) : Invoice Ninja intègre snappdf (Chromium sans interface) à l'adresse `/usr/bin/chromium`. La génération de PDF est intensive en processeur et en mémoire — un minimum recommandé de 2 vCPU / 2 Go.
 *   **Sécurité** : Hérite de Cloud Armor WAF, IAP, Binary Authorization et VPC Service Controls de `App CloudRun`. Le secret `APP_KEY` est auto-généré par `InvoiceNinja Common` et stocké dans Secret Manager.
 *   **File d'attente et cache** : Redis **activé par défaut** (`enable_redis = true`) — Invoice Ninja utilise Redis pour `QUEUE_CONNECTION`, `CACHE_DRIVER` et `SESSION_DRIVER`. La génération de PDF en arrière-plan et la mise en file d'attente des e-mails nécessitent Redis en production.
-*   **CI/CD** : Image `invoiceninja/invoiceninja:5` pré-construite déployée par défaut (`container_image_source = 'prebuilt'`). Pipeline d'images personnalisées Cloud Build disponible.
+*   **CI/CD** : Image préconstruite `invoiceninja/invoiceninja:5.14.1-1` déployée par défaut (`container_image_source = 'prebuilt'`). Pipeline d'image personnalisée Cloud Build disponible.
 *   **Fiabilité** : Les sondes de santé ciblent `/` avec un délai initial généreux de 90 secondes et un seuil d'échec de 30 tentatives pour s'adapter à l'initialisation PHP d'Invoice Ninja et aux migrations de base de données au premier démarrage.
 
 **Identité du projet et de l'application**
@@ -102,8 +121,8 @@ Invoice Ninja est une plateforme de facturation professionnelle open-source util
 | `resource_labels` | 2 | `map(string)` | `{}` | Libellés appliqués à toutes les ressources provisionnées. |
 | `application_name` | 3 | `string` | `'invoiceninja'` | Nom de ressource de base. Ne pas modifier après le déploiement initial. |
 | `application_display_name` | 3 | `string` | `'Invoice Ninja'` | Nom lisible par l'homme affiché dans la console GCP. |
-| `application_description` | 3 | `string` | `'Invoice Ninja - Open-source invoicing platform'` | Description du service Cloud Run. |
-| `application_version` | 3 | `string` | `'5'` | Balise de version de l'image Invoice Ninja. Incrémenter pour déployer une nouvelle version. |
+| `application_description` | 3 | `string` | `'Invoice Ninja - Open-source invoicing platform'`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il n'apparaît nulle part. | Description du service Cloud Run. |
+| `application_version` | 3 | `string` | `"latest"` | Version à installer. `latest` et l'ancienne valeur enregistrée `5` installent la version testée 5.14.1-1. Vous pouvez également saisir une version 5.x exacte. |
 
 **Architecture enveloppe :** `InvoiceNinja CloudRun` appelle `InvoiceNinja Common` pour construire un objet `application_config` contenant des variables d'environnement spécifiques à Invoice Ninja, la configuration de la sonde, et les définitions de job `db-init` et `artisan-migrate`. Le module injecte `DB_CONNECTION=mysql` et la configuration du générateur de PDF snappdf automatiquement. `module_storage_buckets` contient le bucket de stockage GCS provisionné par `InvoiceNinja Common`. `scripts_dir` est résolu en `abspath("${module.invoiceninja_app.path}/scripts")` au moment de l'apply.
 
@@ -133,7 +152,7 @@ Invoice Ninja est une application Laravel PHP avec Chromium intégré pour la g�
 
 **Le boost CPU au démarrage** est toujours activé (codé en dur dans `App CloudRun`).
 
-**Image du conteneur :** `container_image_source` utilise par défaut `'prebuilt'`, déployant directement l'image officielle `invoiceninja/invoiceninja:5`. Définissez sur `'custom'` pour construire une image modifiée à l'aide de Cloud Build avec un Dockerfile personnalisé à partir de `InvoiceNinja_Common`.
+**Image de conteneur :** `container_image_source` utilise par défaut `'prebuilt'`, ce qui déploie directement l'image officielle `invoiceninja/invoiceninja:5.14.1-1`. Définissez cette valeur sur `'custom'` pour compiler une image modifiée à l'aide de Cloud Build avec un Dockerfile personnalisé provenant de `InvoiceNinja_Common`.
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
@@ -141,14 +160,14 @@ Invoice Ninja est une application Laravel PHP avec Chromium intégré pour la g�
 | `container_image_source` | 4 | `'prebuilt'` | `'prebuilt'` déploie l'image officielle. `'custom'` construit via Cloud Build. |
 | `container_image` | 4 | `""` | Remplace l'URI de l'image. Laissez vide pour l'image Invoice Ninja par défaut. |
 | `min_instance_count` | 4 | `0` | Instances minimales en cours d'exécution (mise à l'échelle à zéro par défaut). Définissez `1` pour éviter la latence de démarrage à froid lors du traitement des factures. |
-| `max_instance_count` | 4 | `3` | Instances maximales en cours d'exécution. Agit comme un plafond de coût. |
+| `max_instance_count` | 4 | `1` | Nombre maximal d'instances en cours d'exécution. Sert de plafond de coûts. Valeur par défaut 1 : chaque conteneur exécute le planificateur d'Invoice Ninja, de sorte qu'avec plus d'une instance, les factures récurrentes et les relances risquent d'être traitées plusieurs fois. |
 | `cpu_limit` | 4 | `'2000m'` | CPU par instance. 2 vCPU minimum pour la génération de PDF avec Chromium. |
 | `memory_limit` | 4 | `'2Gi'` | Mémoire par instance. 2 Gi minimum pour Chromium ; 4 Gi recommandés pour la production. |
 | `container_port` | 4 | `80` | Invoice Ninja écoute sur le port 80 via nginx. |
 | `execution_environment` | 4 | `'gen2'` | Gen2 requis pour les montages NFS et GCS Fuse. |
 | `timeout_seconds` | 4 | `300` | Durée maximale de la requête. Augmentez pour la génération de PDF ou l'exportation de rapports. |
 | `enable_cloudsql_volume` | 4 | `true` | Monte le socket du proxy d'authentification Cloud SQL. |
-| `cpu_always_allocated` | 4 | `false` | Facturation basée sur les requêtes par défaut (coût-premier, s'associe à `min_instance_count=0`). **Compromis :** la file d'attente/planificateur Laravel s'arrête lorsqu'il est inactif, de sorte que les factures récurrentes et les e-mails planifiés ne se déclenchent pas — externalisez-les via Cloud Scheduler en atteignant le point de terminaison cron, ou définissez `true` avec `min_instance_count >= 1` pour un fonctionnement continu. |
+| `cpu_always_allocated` | 4 | `false` | Facturation basée sur les requêtes par défaut (priorité aux coûts, s'associe à `min_instance_count=0`). La file d'attente Laravel et le planificateur à l'intérieur du conteneur s'arrêtent en cas d'inactivité ; le job Cloud Scheduler (`scheduler_schedule`, §3.E) réveille le site et exécute les tâches en attente. Configurez `true` avec `min_instance_count >= 1` pour un fonctionnement en continu. |
 | `traffic_split` | 4 | `[]` | Allocation de trafic canari/bleu-vert basée sur un pourcentage. |
 | `service_annotations` | 4 | `{}` | Annotations Cloud Run avancées. |
 | `service_labels` | 4 | `{}` | Libellés appliqués au service Cloud Run. |
@@ -175,10 +194,8 @@ Invoice Ninja nécessite **MySQL 8.0**. PostgreSQL, SQL Server et d'autres moteu
 | `application_database_name` | 12 | `'invoiceninja'` | Nom de la base de données MySQL. **Ne pas modifier après le déploiement initial.** |
 | `application_database_user` | 12 | `'invoiceninja'` | Utilisateur de l'application MySQL. Mot de passe auto-généré et stocké dans Secret Manager. |
 | `database_password_length` | 12 | `32` | Longueur du mot de passe auto-généré. Plage : 16–64. |
-| `enable_auto_password_rotation` | 12 | `false` | Rotation automatisée des mots de passe sans interruption. |
+| `enable_auto_password_rotation` | 12 | `false` | Rotation automatisée du mot de passe sans interruption. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Secondes à attendre après la rotation avant de redémarrer le service. |
-
-> `db_name` et `db_user` sont transmis à `InvoiceNinja Common` pour injection dans le `application_config`. Ceux-ci s'alignent avec `application_database_name` et `application_database_user` dans le chemin de provisionnement de Cloud SQL — les deux doivent être définis sur la même valeur.
 
 ### C. Stockage (NFS et GCS) {#c-storage-nfs--gcs}
 
@@ -194,7 +211,7 @@ Invoice Ninja nécessite **MySQL 8.0**. PostgreSQL, SQL Server et d'autres moteu
 | `storage_buckets` | 11 | `[{ name_suffix = "data" }]` | Buckets GCS à provisionner. |
 | `gcs_volumes` | 11 | `[]` | Buckets GCS à monter via GCS Fuse (nécessite `gen2`). Chaque entrée : `name`, `bucket_name`, `mount_path`, `readonly`, `mount_options`. |
 | `manage_storage_kms_iam` | 11 | `false` | Crée un trousseau de clés/clé KMS CMEK et active CMEK sur tous les buckets de stockage. |
-| `enable_artifact_registry_cmek` | 11 | `false` | Crée une clé KMS Artifact Registry pour le chiffrement d'images au repos. |
+| `enable_artifact_registry_cmek` | 11 | `false` | Crée une clé KMS Artifact Registry pour le chiffrement des images au repos. |
 
 ### D. Réseau {#d-networking}
 
@@ -202,12 +219,12 @@ Cloud Run utilise Direct VPC Egress pour atteindre l'IP interne de Cloud SQL. Co
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `ingress_settings` | 5 | `'all'` | `'all'` — Internet public ; `'internal'` — VPC uniquement ; `'internal-and-cloud-load-balancing'` — force le trafic via l'équilibreur de charge HTTPS. |
+| `ingress_settings` | 5 | `'all'` | `'all'` — Internet public ; `'internal'` — VPC uniquement ; `'internal-and-cloud-load-balancing'` — force le trafic via l'équilibreur de charge HTTPS (*HTTPS Load Balancer*). L'appel Cloud Scheduler pour les factures récurrentes et les relances (`scheduler_schedule`) nécessite `'all'`. |
 | `vpc_egress_setting` | 5 | `'PRIVATE_RANGES_ONLY'` | Acheminement du trafic RFC 1918 uniquement via le VPC. `'ALL_TRAFFIC'` achemine tout le trafic sortant via le VPC. |
 
 ### E. Initialisation et amorçage {#e-initialization--bootstrap}
 
-Deux jobs Cloud Run sont provisionnés par `InvoiceNinja Common` lorsque `initialization_jobs` est laissé comme liste vide par défaut (`[]`) :
+Deux jobs Cloud Run sont provisionnés par `InvoiceNinja Common` :
 
 **1. `db-init`** — Utilise l'image `mysql:8.0-debian`. Opérations idempotentes :
 1. Se connecte à Cloud SQL MySQL via le socket Unix du proxy d'authentification.
@@ -215,14 +232,17 @@ Deux jobs Cloud Run sont provisionnés par `InvoiceNinja Common` lorsque `initia
 3. Crée la base de données `invoiceninja` si elle n'existe pas.
 4. Accorde à l'utilisateur `invoiceninja` tous les privilèges sur la base de données.
 
-**2. `artisan-migrate`** — Utilise l'image de l'application Invoice Ninja. Exécute les migrations de base de données Laravel, y compris la création initiale du schéma et les données d'amorçage (`artisan migrate --seed`). Dépend de la réussite de `db-init`. `execute_on_apply = true` afin qu'il s'exécute à chaque déploiement pour appliquer les modifications de schéma des mises à niveau de version.
+**2. `artisan-migrate`** — Utilise l'image de l'application Invoice Ninja. Exécute les migrations de base de données Laravel, y compris la création initiale du schéma et les données de remplissage (seed data) (`artisan migrate` et `artisan db:seed`). Dépend de la fin réussie de `db-init`. `execute_on_apply = true` de sorte qu'il s'exécute à chaque déploiement pour appliquer les modifications de schéma issues des mises à niveau de version.
+
+**Travail planifié (timed work) :** les factures récurrentes, les rappels, les paiements automatiques et les avis de retard sont déclenchés par un job Cloud Scheduler nommé `<service>-webcron`, et non par un Cloud Run Job. Il appelle l'adresse `/webcron` d'Invoice Ninja avec une clé générée provenant de Secret Manager. Conservez la valeur par défaut de chaque minute : Invoice Ninja ne lance que ce qui est échu dans la minute en cours. La clé fait partie de l'adresse, elle apparaît donc dans le journal des requêtes ; elle ne peut que démarrer la planification.
 
 Des tâches cron récurrentes supplémentaires peuvent être définies via `cron_jobs` :
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | Jobs Cloud Run à exécution unique. Laissez vide pour que `InvoiceNinja Common` fournisse les jobs par défaut `db-init` et `artisan-migrate`. |
+| `initialization_jobs` | 13 | `[]` | Cloud Run Jobs ponctuels (one-shot). `InvoiceNinja Common` fournit les jobs `db-init` et `artisan-migrate` par défaut. |
 | `cron_jobs` | 13 | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
+| `scheduler_schedule` | 13 | `'* * * * *'` | Fréquence à laquelle Cloud Scheduler appelle `/webcron` (expression cron, UTC). L'appel réveille le site et exécute le travail échu : factures récurrentes, rappels, paiements automatiques et avis de retard. Conservez chaque minute. Une valeur vide le désactive. Nécessite `ingress_settings = 'all'`. |
 
 ---
 
@@ -247,13 +267,15 @@ Lorsque `enable_iap = true`, l'intégration IAP native de Cloud Run est activée
 | `iap_authorized_users` | 5 | `[]` | Utilisateurs/comptes de service ayant accès. Format : `'user:email'` ou `'serviceAccount:sa@...'`. |
 | `iap_authorized_groups` | 5 | `[]` | Groupes Google ayant accès. Format : `'group:name@example.com'`. |
 
+> Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de bloquer temporairement l'accès aux autres. Plus d'informations dans [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
+
 ### C. Autorisation binaire {#c-binary-authorization}
 
-Lorsque `enable_binary_authorization = true`, Cloud Run impose que les images déployées portent une attestation cryptographique valide.
+Avec `enable_binary_authorization = true`, l'image est signée et Cloud Run vérifie les images par rapport à la politique du projet. Avec la politique par défaut (`ALWAYS_ALLOW`), cela ne bloque rien.
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Applique l'attestation d'image. Nécessite une politique d'autorisation binaire et un attestateur préconfigurés dans le projet. |
+| `enable_binary_authorization` | 8 | `false` | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (`ALWAYS_ALLOW`) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestation. La politique s'applique à l'ensemble du projet et se configure dans `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. Contrôles de service VPC {#d-vpc-service-controls}
 
@@ -292,7 +314,7 @@ Lorsque `enable_cdn = true` (nécessite `enable_cloud_armor = true`), Cloud CDN 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
 | `enable_cdn` | 10 | `false` | Active Cloud CDN sur le backend de l'équilibreur de charge HTTPS. N'est efficace que lorsque `enable_cloud_armor = true`. |
-| `max_images_to_retain` | 10 | `7` | Nombre maximal d'images de conteneurs récentes à conserver dans Artifact Registry. |
+| `max_images_to_retain` | 10 | `7` | Nombre maximal d'images de conteneur récentes à conserver dans Artifact Registry. |
 | `delete_untagged_images` | 10 | `true` | Supprime automatiquement les images non taguées (pendantes) d'Artifact Registry. |
 | `image_retention_days` | 10 | `30` | Jours après lesquels les images sont éligibles à la suppression. |
 
@@ -314,7 +336,7 @@ Lorsque `enable_cicd_trigger = true`, une connexion GitHub Cloud Build et un dé
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `enable_cicd_trigger` | 8 | `false` | Provisionne un déclencheur GitHub Cloud Build. |
+| `enable_cicd_trigger` | 8 | `false` | Provisionne un déclencheur Cloud Build GitHub. |
 | `github_repository_url` | 8 | `""` | URL HTTPS complète du dépôt GitHub. |
 | `github_token` | 8 | `""` | PAT GitHub (`repo`, étendues `admin:repo_hook`). Requis lors du premier apply. Sensible. |
 | `github_app_installation_id` | 8 | `""` | ID d'installation de l'application GitHub (préféré pour les dépôts d'organisation). |
@@ -326,7 +348,7 @@ Lorsque `enable_cloud_deploy = true` (nécessite `enable_cicd_trigger = true`), 
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline Cloud Deploy. Nécessite `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline Cloud Deploy. Nécessite `enable_cicd_trigger = true`. Chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Étapes de promotion ordonnées. Chaque : `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -335,9 +357,11 @@ Lorsque `enable_cloud_deploy = true` (nécessite `enable_cicd_trigger = true`), 
 
 ### A. Mise à l'échelle et concurrence {#a-scaling--concurrency}
 
-`min_instance_count = 0` par défaut (mise à l'échelle à zéro, correspondant à la valeur par défaut de la fondation `App_CloudRun`) — définissez sur `1` pour maintenir une instance chaude en permanence. `max_instance_count = 3` offre une mise à l'échelle horizontale pendant les périodes de pointe de traitement des factures ou d'exportation par lots. Les deux valeurs sont configurables par l'utilisateur.
+`min_instance_count = 0` par défaut (mise à l'échelle à zéro, ce qui correspond à la valeur par défaut du socle `App_CloudRun`) — définissez sur `1` pour maintenir une instance active (warm) à tout moment. `max_instance_count = 1` par défaut : chaque conteneur exécute le planificateur d'Invoice Ninja, de sorte qu'avec plus d'un réplica, les factures récurrentes et les rappels peuvent être traités plusieurs fois. Les deux valeurs sont configurables par l'utilisateur ; n'augmentez le maximum que si vous l'acceptez.
 
-Invoice Ninja utilise une file d'attente basée sur Redis, de sorte que plusieurs instances peuvent traiter différents jobs de file d'attente sans conflit. Les sessions sont stockées dans Redis lorsque `enable_redis = true`, ce qui rend la mise à l'échelle horizontale sûre.
+Les factures récurrentes et les rappels ne nécessitent pas d'instance active : le job Cloud Scheduler réveille le site et exécute le travail échu (`scheduler_schedule`, §3.E).
+
+Les sessions et les files d'attente sont stockées dans Redis lorsque `enable_redis = true`, ce qui permet de les partager si vous exécutez plusieurs instances. Ce n'est pas le cas du planificateur : chaque instance exécute le sien.
 
 ### B. Répartition du trafic {#b-traffic-splitting}
 
@@ -368,7 +392,7 @@ c'est-à-dire **TCP / 60s de délai initial / 36 tentatives** (540 secondes de t
 | `startup_probe` | 14 | `{ enabled=true, type="HTTP", path="/", initial_delay_seconds=90, timeout_seconds=10, period_seconds=15, failure_threshold=30 }` | **Inerte** — `main.tf` remplace inconditionnellement cette valeur par une sonde `TCP` codée en dur (`initial_delay_seconds=60`, `failure_threshold=36`) quelle que soit la valeur de cette variable. Voir ci-dessus. |
 | `liveness_probe` | 14 | `{ enabled=true, type="HTTP", path="/", initial_delay_seconds=120, timeout_seconds=10, period_seconds=30, failure_threshold=3 }` | Sonde de vivacité. Le conteneur est redémarré après `failure_threshold` échecs consécutifs. `main.tf` code en dur cette valeur aux mêmes valeurs, de sorte que la valeur par défaut déclarée correspond à la sonde déployée. |
 | `uptime_check_config` | 14 | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring (désactivé par défaut). Lorsqu'il est activé, des alertes notifient `support_users` si inaccessible. |
-| `alert_policies` | 14 | `[]` | Politiques d'alerte métrique Cloud Monitoring. |
+| `alert_policies` | 14 | `[]` | Stratégies d'alerte métriques Cloud Monitoring. |
 
 ### D. Rotation automatique des mots de passe {#d-auto-password-rotation}
 
@@ -403,7 +427,7 @@ Lorsque `enable_redis = true` et `redis_host` ne sont pas fournis, le module uti
 | `enable_redis` | 21 | `true` | Active Redis. Requis pour la génération de PDF en arrière-plan et la mise en file d'attente des e-mails en production. |
 | `redis_host` | 21 | `""` | Nom d'hôte ou adresse IP du serveur Redis. Laissez vide pour utiliser l'adresse IP du serveur NFS. |
 | `redis_port` | 21 | `'6379'` | Port TCP du serveur Redis (chaîne). |
-| `redis_auth` | 21 | `""` | Mot de passe d'authentification Redis. Sensible — jamais stocké dans l'état. |
+| `redis_auth` | 21 | `""` | Mot de passe AUTH Redis. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform. |
 
 ### B. SMTP et e-mail {#b-smtp--email}
 
@@ -434,10 +458,10 @@ secret_environment_variables = {
 
 ### C. Génération de PDF (snappdf / Chromium) {#c-pdf-generation-snappdf--chromium}
 
-Invoice Ninja intègre snappdf avec un exécutable Chromium sans interface graphique à `/usr/local/bin/chrome`. Les variables d'environnement suivantes sont définies automatiquement par `InvoiceNinja Common` :
+Invoice Ninja intègre snappdf avec un exécutable Chromium sans tête (headless) à l'adresse `/usr/bin/chromium`. Les variables d'environnement suivantes sont définies automatiquement par `InvoiceNinja Common` :
 
 - `PDF_GENERATOR=snappdf`
-- `SNAPPDF_EXECUTABLE_PATH=/usr/local/bin/chrome`
+- `SNAPPDF_EXECUTABLE_PATH=/usr/bin/chromium`
 
 **Exigences en matière de CPU et de mémoire pour la génération de PDF :** Chromium génère un processus distinct pour chaque rendu PDF. Sous une charge concurrente (plusieurs clients visualisant des factures simultanément), chaque génération de PDF peut consommer jusqu'à 500 Mo de RAM et 1 vCPU. L'allocation par défaut de 2 vCPU / 2 Gi prend en charge environ 2 à 4 rendus PDF simultanés. Augmentez `memory_limit` à `'4Gi'` pour les environnements de facturation à volume élevé.
 
@@ -449,10 +473,13 @@ Lorsque `enable_backup_import = true`, un job Cloud Run dédié restaure une sau
 |---|---|---|---|
 | `backup_schedule` | 7 | `'0 2 * * *'` | Expression Cron (UTC) pour les sauvegardes quotidiennes automatisées. |
 | `backup_retention_days` | 7 | `7` | Jours de rétention des fichiers de sauvegarde dans GCS. |
-| `enable_backup_import` | 7 | `false` | Déclenche une restauration unique lors de l'apply. Définissez `false` après une importation réussie. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (URI GCS complet) ou `'gdrive'` (ID de fichier Drive). |
-| `backup_uri` | 7 | `""` | URI GCS complet (par exemple, `'gs://my-bucket/invoiceninja-2024-01.sql'`) ou ID de fichier Google Drive. |
+| `enable_backup_import` | 7 | `false` | Déclenche une restauration ponctuelle lors du premier apply. Définissez `false` après une importation réussie. **Restaure uniquement dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans le journal du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
+| `restore_data_keys` | `{}` | dictionnaire de nom de clé à valeur | Uniquement lors du premier déploiement d'un site sur lequel vous effectuez une restauration : les clés du site qui a généré la sauvegarde. Voir ci-dessous. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (le bucket des sauvegardes) ou `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Non utilisé. L'importation lit `backup_file` depuis le bucket de sauvegardes du module. |
 | `backup_format` | 7 | `'sql'` | Format du fichier de sauvegarde. Options : `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `APP_KEY` : les identifiants des passerelles de paiement et les autres champs chiffrés enregistrés dans Invoice Ninja. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est créée que lors de la génération du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ### E. Observabilité et alertes {#e-observability--alerting}
 
@@ -474,8 +501,9 @@ Les comportements suivants sont appliqués automatiquement par `InvoiceNinja Clo
 |---|---|---|
 | **MySQL 8.0 requis** | `database_type = "MYSQL_8_0"` par défaut | L'application Laravel d'Invoice Ninja cible exclusivement MySQL. |
 | **APP_KEY auto-générée** | `InvoiceNinja Common` génère et injecte via `secret_environment_variables` | Une clé de chiffrement Laravel aléatoire de 32 octets encodée en base64 est générée une fois et stockée dans Secret Manager. Elle n'est PAS régénérée lors des applys ultérieurs. |
-| **Générateur de PDF snappdf** | `PDF_GENERATOR=snappdf` et `SNAPPDF_EXECUTABLE_PATH=/usr/local/bin/chrome` injectés automatiquement | Chromium est intégré dans le conteneur `invoiceninja/invoiceninja:5`. |
-| **TRUSTED_PROXIES=*** | Injecté automatiquement | Requis pour que le proxy inverse de Cloud Run transmette correctement les adresses IP des clients et les en-têtes HTTPS à Laravel. |
+| **Travail planifié sur un site inactif** | Job Cloud Scheduler `<service>-webcron`, `scheduler_schedule = '* * * * *'` | Appelle `/webcron` avec une clé générée. Exécute les factures récurrentes, les rappels, les paiements automatiques et les avis de retard même lorsque personne n'utilise le site. Créé uniquement tant que `scheduler_schedule` n'est pas vide. |
+| **Générateur PDF snappdf** | `PDF_GENERATOR=snappdf` et `SNAPPDF_EXECUTABLE_PATH=/usr/bin/chromium` injectés automatiquement | Chromium est inclus dans le conteneur `invoiceninja/invoiceninja:5.14.1-1`. |
+| **TRUSTED_PROXIES** | Laisser non défini | Défini au démarrage : les équilibreurs de charge de Google, l'adresse d'origine des requêtes Cloud Run et la propre adresse publique du site. Invoice Ninja voit ainsi l'adresse propre de chaque visiteur et `https`. Une valeur personnalisée est conservée. Avec `*`, tous les visiteurs situés derrière un équilibreur de charge ne comptent que pour un seul. |
 | **DB_CONNECTION=mysql** | Injecté automatiquement | Sélection du pilote de base de données Laravel. |
 | **Redis requis pour les files d'attente** | `enable_redis = true` par défaut | Les jobs en arrière-plan d'Invoice Ninja (génération de PDF, e-mail) échouent silencieusement ou expirent sans Redis. |
 | **Jobs db-init + artisan-migrate par défaut** | Fournis par `InvoiceNinja Common` lorsque `initialization_jobs = []` | La base de données, l'utilisateur et le schéma MySQL sont créés automatiquement. `artisan-migrate` s'exécute à chaque apply pour gérer les mises à niveau de version. |
@@ -503,7 +531,7 @@ Après le déploiement, accédez à ces emplacements dans la console GCP pour ex
 - Cliquez sur une exécution individuelle pour diffuser ses journaux — recherchez la sortie de migration de Laravel confirmant les tables créées ou ignorées.
 
 **Cloud SQL**
-- Accédez à **SQL** → sélectionnez l'instance Cloud SQL MySQL 8.0 (nommée `app<name><deploymentid>` ou similaire).
+- Accédez à **SQL** → sélectionnez l'instance Cloud SQL MySQL 8.0 (sortie `database_instance_name`, généralement une instance partagée telle que `cloudsql-<resource_prefix>-mysql`).
 - **Vue d'ensemble** : affiche l'utilisation du CPU, de la mémoire et du stockage. Le modèle de requête d'Invoice Ninja est à forte lecture (génération de rapports) — surveillez les IOPS de lecture.
 - **Onglet Connexions** : confirme les connexions actives depuis le proxy d'authentification Cloud Run. Chaque instance Cloud Run maintient un pool de connexions via le sidecar.
 - **Bases de données** : vérifiez que la base de données `invoiceninja` existe et a été créée par le job `db-init`.
@@ -513,21 +541,22 @@ Après le déploiement, accédez à ces emplacements dans la console GCP pour ex
 **Secret Manager**
 - Accédez à **Sécurité** → **Secret Manager**.
 - Trouvez les secrets suivants (le préfixe varie selon le déploiement) :
-  - `app<name><id>-db-password` — le mot de passe de l'utilisateur MySQL d'Invoice Ninja.
-  - `app<name><id>-db-root-password` — le mot de passe root MySQL utilisé par `db-init`.
-  - `app<name><id>-app-key` — la clé de chiffrement `APP_KEY` de Laravel.
+  - `secret-<database instance>-<service name>` — le mot de passe de l'utilisateur MySQL d'Invoice Ninja.
+  - `secret-<database instance>-root-password` — le mot de passe root MySQL utilisé par `db-init`.
+  - `secret-<resource_prefix>-invoiceninja-app-key` — la clé de chiffrement `APP_KEY` de Laravel.
+  - un secret se terminant par `-webcron-secret` : la clé de l'adresse `/webcron` (`WEBCRON_SECRET`), utilisée par le job Cloud Scheduler. Il n'existe que tant que `scheduler_schedule` n'est pas vide.
 - Cliquez sur n'importe quel secret pour afficher les versions, l'historique d'accès et la configuration de rotation.
 - **Onglet Versions** : confirmez que la dernière version est `ENABLED`. Une version `DESTROYED` ou `DISABLED` entraîne l'échec d'Invoice Ninja au démarrage avec une erreur d'accès au secret.
 
 **Cloud Storage**
 - Accédez à **Cloud Storage** → **Buckets**.
-- Trouvez le bucket `app<name><id>-data` provisionné pour le stockage des documents Invoice Ninja.
+- Recherchez le bucket `gcs-<service name>-storage` provisionné pour le stockage des documents Invoice Ninja.
 - Parcourez le contenu du bucket pour voir les logos des clients téléchargés, les pièces jointes des factures et les fichiers PDF générés.
-- Vérifiez les règles de **Cycle de vie** pour confirmer que les stratégies de rétention des sauvegardes sont appliquées.
+- Vérifiez les règles de **Cycle de vie** (Lifecycle) : le module en ajoute une qui supprime les versions d'objets remplacés ou supprimés après 30 jours. La rétention des sauvegardes ne relève pas d'une règle de cycle de vie ; le job de sauvegarde supprime ses propres anciennes archives.
 
 **Artifact Registry**
 - Accédez à **Artifact Registry** → **Dépôts**.
-- Trouvez le dépôt pour ce déploiement. L'image `invoiceninja/invoiceninja:5` (ou une build personnalisée) y est stockée après la mise en miroir.
+- Recherchez le dépôt (repository) pour ce déploiement. L'image `invoiceninja/invoiceninja:5.14.1-1` (ou un build personnalisé) y est stockée après la mise en miroir.
 - Affichez les balises d'image, les valeurs de digest et les résultats d'analyse de vulnérabilité.
 - Vérifiez que la stratégie de nettoyage supprime les images non balisées et les images au-delà de `max_images_to_retain`.
 
@@ -540,7 +569,7 @@ Après le déploiement, accédez à ces emplacements dans la console GCP pour ex
 
 ## 11. Exploration avec gcloud {#11-exploring-with-gcloud}
 
-Utilisez ces commandes pour inspecter et dépanner le déploiement Invoice Ninja depuis la ligne de commande. Remplacez `PROJECT_ID`, `REGION`, `SERVICE_NAME` et `DEPLOYMENT_ID` par vos valeurs réelles.
+Utilisez ces commandes pour inspecter et dépanner le déploiement Invoice Ninja depuis la ligne de commande. Remplacez `PROJECT_ID`, `REGION` et `SERVICE_NAME` par vos valeurs réelles (consultez [App_CloudRun](App_CloudRun.md#finding-your-sites-names)).
 
 **Inspecter le service Cloud Run**
 ```bash
@@ -551,14 +580,14 @@ gcloud run services list \
   --format="table(metadata.name,status.url,status.conditions[0].status)"
 
 # Describe the Invoice Ninja service in full detail
-gcloud run services describe invoiceninja-DEPLOYMENT_ID \
+gcloud run services describe SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
   --format=yaml
 
 # Show the current revision serving traffic
 gcloud run revisions list \
-  --service=invoiceninja-DEPLOYMENT_ID \
+  --service=SERVICE_NAME \
   --project=PROJECT_ID \
   --region=REGION \
   --format="table(metadata.name,status.conditions[0].type,spec.containers[0].image)"
@@ -568,7 +597,7 @@ gcloud run revisions list \
 ```bash
 # Tail Invoice Ninja application logs
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="invoiceninja-DEPLOYMENT_ID"' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME"' \
   --project=PROJECT_ID \
   --limit=100 \
   --format="table(timestamp,severity,textPayload)" \
@@ -576,14 +605,14 @@ gcloud logging read \
 
 # Filter for errors only
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="invoiceninja-DEPLOYMENT_ID" AND severity>=ERROR' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME" AND severity>=ERROR' \
   --project=PROJECT_ID \
   --limit=50 \
   --format="table(timestamp,textPayload)"
 
 # Watch for Chromium/PDF generation events
 gcloud logging read \
-  'resource.type="cloud_run_revision" AND resource.labels.service_name="invoiceninja-DEPLOYMENT_ID" AND textPayload=~"pdf|chromium|snappdf"' \
+  'resource.type="cloud_run_revision" AND resource.labels.service_name="SERVICE_NAME" AND textPayload=~"pdf|chromium|snappdf"' \
   --project=PROJECT_ID \
   --limit=20 \
   --format="table(timestamp,textPayload)"
@@ -599,14 +628,14 @@ gcloud run jobs list \
 
 # View recent executions of the artisan-migrate job
 gcloud run jobs executions list \
-  --job=invoiceninja-DEPLOYMENT_ID-artisan-migrate \
+  --job=SERVICE_NAME-artisan-migrate \
   --project=PROJECT_ID \
   --region=REGION \
   --format="table(metadata.name,status.conditions[0].type,status.conditions[0].lastTransitionTime)"
 
 # Stream logs from the most recent artisan-migrate execution
 gcloud logging read \
-  'resource.type="cloud_run_job" AND resource.labels.job_name="invoiceninja-DEPLOYMENT_ID-artisan-migrate"' \
+  'resource.type="cloud_run_job" AND resource.labels.job_name="SERVICE_NAME-artisan-migrate"' \
   --project=PROJECT_ID \
   --limit=100 \
   --format="table(timestamp,textPayload)" \
@@ -736,20 +765,20 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `resource_labels` | 2 | `{}` | Libellés appliqués à toutes les ressources provisionnées. |
 | `application_name` | 3 | `'invoiceninja'` | Nom de ressource de base. Ne pas modifier après le déploiement initial. |
 | `application_display_name` | 3 | `'Invoice Ninja'` | Nom lisible par l'homme affiché dans la console GCP. |
-| `application_description` | 3 | `'Invoice Ninja - Open-source invoicing platform'` | Description du service. |
-| `application_version` | 3 | `'5'` | Balise d'image de conteneur Invoice Ninja. |
+| `application_description` | 3 | `'Invoice Ninja - Open-source invoicing platform'`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il n'apparaît nulle part. | Description du service. |
+| `application_version` | 3 | `"latest"` | Version à installer. `latest`, ainsi que l'ancienne valeur enregistrée `5`, installent la version testée 5.14.1-1. Vous pouvez également saisir une version 5.x exacte. |
 | `deploy_application` | 4 | `true` | Définissez `false` pour un déploiement uniquement d'infrastructure. |
 | `container_image_source` | 4 | `'prebuilt'` | `'prebuilt'` (image officielle) ou `'custom'` (Cloud Build). |
 | `container_image` | 4 | `""` | Remplace l'URI de l'image. Laissez vide pour l'image Invoice Ninja par défaut. |
 | `min_instance_count` | 4 | `0` | Instances minimales (mise à l'échelle à zéro par défaut). Définissez `1` pour maintenir Invoice Ninja actif. |
-| `max_instance_count` | 4 | `3` | Instances maximales. Agit comme un plafond de coût. |
+| `max_instance_count` | 4 | `1` | Nombre maximal d'instances. Sert de plafond de coût. Valeur par défaut 1 : chaque conteneur exécute le planificateur d'Invoice Ninja, de sorte qu'avec plus d'un réplica, les factures récurrentes et les relances peuvent être traitées plusieurs fois. |
 | `cpu_limit` | 4 | `'2000m'` | CPU par instance. 2 vCPU minimum pour la génération de PDF. |
 | `memory_limit` | 4 | `'2Gi'` | Mémoire par instance. 2 Gi minimum pour Chromium. |
 | `container_port` | 4 | `80` | Port Nginx d'Invoice Ninja. |
 | `execution_environment` | 4 | `'gen2'` | Gen2 requis pour les montages NFS et GCS Fuse. |
 | `timeout_seconds` | 4 | `300` | Durée maximale de la requête. Augmentez pour la génération de PDF. |
 | `enable_cloudsql_volume` | 4 | `true` | Monte le socket Unix du proxy d'authentification Cloud SQL. |
-| `cpu_always_allocated` | 4 | `false` | Facturation basée sur les requêtes par défaut. Voir §3.A pour le compromis file d'attente/planificateur. |
+| `cpu_always_allocated` | 4 | `false` | Facturation basée sur les requêtes par défaut. Voir le §3.A pour la file d'attente et le planificateur, et `scheduler_schedule` pour le travail planifié. |
 | `cloudsql_volume_mount_path` | 4 | `'/cloudsql'` | Chemin du conteneur pour le socket Unix du proxy d'authentification. |
 | `container_protocol` | 4 | `'http1'` | `'http1'` ou `'h2c'`. |
 | `enable_image_mirroring` | 4 | `true` | Met en miroir l'image Invoice Ninja dans Artifact Registry. |
@@ -769,9 +798,9 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `secret_rotation_period` | 6 | `'2592000s'` | Fréquence de notification de rotation de Secret Manager. |
 | `backup_schedule` | 7 | `'0 2 * * *'` | Expression Cron (UTC) pour les sauvegardes automatisées. |
 | `backup_retention_days` | 7 | `7` | Jours de rétention des fichiers de sauvegarde dans GCS. |
-| `enable_backup_import` | 7 | `false` | Déclenche une restauration unique lors de l'apply. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (URI complet) ou `'gdrive'` (ID de fichier). |
-| `backup_uri` | 7 | `""` | URI GCS complet ou ID de fichier Google Drive. |
+| `enable_backup_import` | 7 | `false` | Déclenche une restauration unique lors de l'apply. **Ne restaure que dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique explicitement l'autorisation ponctuelle qui remplace les données. |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (le bucket des sauvegardes) ou `'gdrive'` (Google Drive). |
+| `backup_uri` | 7 | `""` | Non utilisé. L'importation lit `backup_file` depuis le bucket de sauvegardes du module. |
 | `backup_format` | 7 | `'sql'` | Format de sauvegarde. Options : `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`. |
 | `enable_cicd_trigger` | 8 | `false` | Provisionne un déclencheur Cloud Build GitHub. |
 | `github_repository_url` | 8 | `""` | URL HTTPS complète du dépôt GitHub. |
@@ -780,7 +809,7 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Configuration avancée du déclencheur Cloud Build. |
 | `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline de livraison progressive Cloud Deploy. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Étapes de promotion Cloud Deploy ordonnées. |
-| `enable_binary_authorization` | 8 | `false` | Applique l'attestation d'image lors du déploiement. |
+| `enable_binary_authorization` | 8 | `false` | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (`ALWAYS_ALLOW`) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestation. La politique s'applique à l'ensemble du projet et se configure dans `Services_GCP` (`binauthz_evaluation_mode`). |
 | `enable_custom_sql_scripts` | 9 | `false` | Exécute des scripts SQL depuis GCS après le provisionnement. |
 | `custom_sql_scripts_bucket` | 9 | `""` | Bucket GCS contenant les scripts SQL. |
 | `custom_sql_scripts_path` | 9 | `""` | Préfixe de chemin dans le bucket. |
@@ -797,7 +826,7 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `enable_nfs` | 11 | `true` | Provisionne le stockage partagé NFS. Nécessite `gen2`. |
 | `nfs_mount_path` | 11 | `'/mnt/nfs'` | Chemin du conteneur où NFS est monté. |
 | `nfs_instance_name` | 9 | `""` | Nom d'une VM GCE NFS existante. Laissez vide pour la découverte automatique. |
-| `nfs_instance_base_name` | 9 | `'app-nfs'` | Nom de base pour la VM NFS intégrée. L'ID de déploiement est ajouté. |
+| `nfs_instance_base_name` | 9 | `'app-nfs'` | Nom de base pour la VM NFS intégrée. L'identifiant de déploiement y est ajouté. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est découvert ou créé par la plateforme. |
 | `gcs_volumes` | 11 | `[]` | Buckets GCS à monter via GCS Fuse. |
 | `manage_storage_kms_iam` | 11 | `false` | Crée une clé KMS CMEK et active CMEK sur les buckets de stockage. |
 | `enable_artifact_registry_cmek` | 11 | `false` | Crée une clé KMS Artifact Registry pour le chiffrement des images au repos. |
@@ -809,6 +838,7 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `rotation_propagation_delay_sec` | 12 | `90` | Secondes à attendre après la rotation avant de redémarrer le service. |
 | `initialization_jobs` | 13 | `[]` | Jobs Cloud Run ponctuels. Laissez vide pour les valeurs par défaut `db-init` et `artisan-migrate`. |
 | `cron_jobs` | 13 | `[]` | Jobs Cloud Run planifiés récurrents. |
+| `scheduler_schedule` | 13 | `'* * * * *'` | Fréquence à laquelle Cloud Scheduler appelle `/webcron` pour exécuter les factures récurrentes, les relances, les paiements automatiques et les avis de retard. Laisser vide désactive cette fonction. |
 | `startup_probe` | 14 | `{ path="/", initial_delay_seconds=90, failure_threshold=30, ... }` | **Inerte** — la valeur par défaut déclarée ici n'est jamais déployée ; `main.tf` remplace inconditionnellement par une sonde `type="TCP"`, `initial_delay_seconds=60`, `failure_threshold=36` codée en dur. Voir §7C. |
 | `liveness_probe` | 14 | `{ path="/", initial_delay_seconds=120, failure_threshold=3, ... }` | Sonde de vivacité. `main.tf` la code en dur avec les mêmes valeurs que la valeur par défaut déclarée, elle est donc effectivement toujours celle-ci. |
 | `uptime_check_config` | 14 | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring (désactivé par défaut). |
@@ -845,6 +875,7 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `container_image` | Image de conteneur utilisée pour le déploiement. |
 | `cicd_enabled` | Indique si le pipeline CI/CD est activé. |
 | `github_repository_url` | URL du dépôt GitHub connecté pour le CI/CD. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec invoiceninja_admin_email, valeur par défaut admin@example.com). |
 
 ---
 
@@ -864,6 +895,7 @@ Toutes les variables configurables par l'utilisateur exposées par `InvoiceNinja
 | `redis_host` | `""` (se résout automatiquement en IP NFS) | **Élevé** | Si `enable_nfs = false` et `redis_host` restent vides avec `enable_redis = true`, Invoice Ninja ne peut pas se connecter à Redis au démarrage. L'application démarrera mais les jobs de file d'attente échoueront silencieusement. |
 | `enable_nfs` | `true` | **Élevé** | Invoice Ninja écrit les documents téléchargés, les logos des clients et les données mises en cache dans le système de fichiers du conteneur. Sans NFS, les fichiers téléchargés sur une instance sont invisibles pour les autres, et tous les téléchargements d'utilisateurs sont perdus à chaque nouveau déploiement de révision Cloud Run. |
 | `min_instance_count` | `0` (par défaut) — définissez `1` pour la production | **Moyen** | La mise à l'échelle à zéro par défaut provoque des démarrages à froid. L'initialisation PHP-FPM d'Invoice Ninja + la vérification de la migration de la base de données prend 10 à 30 secondes. Les clients accédant aux liens de facture pendant le démarrage à froid reçoivent des erreurs de délai d'attente. |
+| `scheduler_schedule` | `"* * * * *"` | **Élevé** | Laisser vide ou utiliser une valeur `ingress_settings` autre que `"all"` signifie que les factures récurrentes, les relances, les paiements automatiques et les avis de retard attendent qu'un utilisateur ouvre le site. Un calendrier plus rare rate du travail : Invoice Ninja ne lance que ce qui est dû dans la minute courante. |
 | `container_image_source` | `"prebuilt"` | **Faible** | L'image officielle `invoiceninja/invoiceninja` est prête pour la production. Le passage à `"custom"` nécessite un Dockerfile valide dans `InvoiceNinja_Common/scripts/` — si la build échoue, aucune nouvelle révision n'est déployée. |
 | `invoiceninja_admin_email` | `"admin@example.com"` | **Moyen** | L'e-mail de l'administrateur doit être une adresse valide et accessible. L'utilisation de l'espace réservé par défaut empêche l'administrateur de recevoir les notifications système et bloque les flux de réinitialisation de mot de passe initiaux. |
 | `mail_from_address` | `"ninja@example.com"` | **Élevé** | Les e-mails de livraison de factures envoyés depuis un domaine non vérifié sont susceptibles d'être rejetés par les serveurs de messagerie des clients ou marqués comme spam. Configurez un domaine d'expéditeur vérifié avant d'envoyer des factures aux clients. |

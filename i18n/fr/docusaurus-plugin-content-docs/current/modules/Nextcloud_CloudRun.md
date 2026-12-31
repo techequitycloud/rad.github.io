@@ -3,11 +3,11 @@ title: "Nextcloud sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Nextcloud sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Nextcloud_CloudRun.md @ d8297b62 sha256:f88b9136a858 -->
+<!-- translated-from: docs/modules/Nextcloud_CloudRun.md @ cd6b5825 sha256:289e24b8382a -->
 
 # Nextcloud sur Google Cloud Run {#nextcloud-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Nextcloud_CloudRun.png" alt="Nextcloud sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Nextcloud_CloudRun.png" alt="Nextcloud on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Nextcloud est la principale plateforme auto-hébergée de synchronisation de fichiers et de
 collaboration, à laquelle font confiance 400 millions d'utilisateurs dans plus de 100 000
@@ -117,14 +117,7 @@ un projet saisonnier — que de le faire fonctionner en continu.
   adapté à la plupart des utilisations d'étude et de démo). Google indique que la
   plupart des services sont entièrement opérationnels dans les 36 heures suivant une
   restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes
-  sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas**
-  protégé par la suppression logicielle de Cloud Storage, il est donc très probable
-  qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-  récupérable pendant 30 jours. Si vous avez personnalisé Nextcloud et que vous
-  souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un
-  bucket en dehors du projet) avant de supprimer. Pour une installation par défaut
-  sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Un vrai manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Nextcloud et souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut sans données irremplaçables, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -249,7 +242,8 @@ classement `utf8mb4`.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe
@@ -271,7 +265,7 @@ reconstruit localement sur chaque instance à partir des secrets de Secret Manag
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<nc-data-bucket>/
   ```
@@ -289,6 +283,7 @@ l'adresse IP du serveur NFS est utilisée comme point de terminaison Redis par d
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -349,6 +344,11 @@ des politiques d'alerte facultatifs.
 - **Configuration de la base de données au premier déploiement.** Un job
   d'initialisation crée la base de données et l'utilisateur Nextcloud avec le jeu de
   caractères `utf8mb4` avant le démarrage du service. Il est idempotent.
+- **Les tâches de fond s'exécutent via un job planifié.** Le module crée le job `nextcloud-cron`
+  (un job Cloud Run déclenché par Cloud Scheduler), qui exécute la commande `cron.php` de Nextcloud via
+  le script de démarrage selon la planification définie dans `scheduler_schedule` (par défaut `*/15 * * * *`) :
+  notifications, nettoyage de la corbeille et des anciennes versions, expiration des partages, analyses de fichiers et e-mails d'activité. Son exécution bascule également le mode des tâches de fond de Nextcloud sur « Cron ». Sans ce job, elles ne s'exécutent que lorsque quelqu'un ouvre une page (mode AJAX). Le job nécessite le disque partagé
+  (`enable_nfs`) ; définissez `scheduler_schedule = ""` pour le désactiver.
 - **`occ maintenance:install` au premier démarrage.** Au tout premier démarrage, Nextcloud
   exécute sa routine d'installation de manière synchrone avant qu'Apache ne commence à
   servir. Cela peut prendre plusieurs minutes sur une instance Cloud SQL à froid. La
@@ -375,6 +375,40 @@ des politiques d'alerte facultatifs.
   canonique.
 - **Connexion administrateur.** Le nom d'utilisateur administrateur initial est
   configurable ; le mot de passe est récupéré de Secret Manager (voir §2.E).
+
+### Settings and apps {#settings-and-apps}
+
+Avec le stockage partagé (`enable_nfs = true`, la valeur par défaut), ces éléments survivent aux redémarrages et aux mises à jour :
+
+- les paramètres modifiés dans Nextcloud, tels que le serveur de messagerie, et les paramètres configurés avec `occ config:system:set` ;
+- apps you install from the app store.
+
+Si le dossier partagé est vide alors que la base de données contient des utilisateurs avec des fichiers, le site ne démarre pas et la version en cours est conservée.
+Restaurez le dossier et relancez un déploiement. Pour continuer sans les fichiers, définissez `NEXTCLOUD_START_WITHOUT_FILES = "true"` dans
+`environment_variables`.
+
+Le module lui-même configure la base de données, Redis, l'adresse du site, les domaines de confiance qu'il connaît et le mode maintenance à chaque démarrage.
+**Lorsque vous mettez à jour un site à partir d'une version antérieure de ce module**, les paramètres et les applications sont perdus une dernière fois, car ils se trouvaient dans l'ancien conteneur. Avant de déployer, notez les paramètres que vous avez modifiés (par exemple le serveur de messagerie) et les noms des applications provenant de la boutique d'applications. Ensuite, saisissez à nouveau les paramètres et installez les applications ; les données des applications se trouvent dans la base de données et sont toujours présentes. Lors de nos tests, les utilisateurs connectés le sont restés pendant la mise à jour.
+
+### Upgrading Nextcloud {#upgrading-nextcloud}
+
+Nextcloud ne peut être mis à jour que d'une version majeure à la fois, et il est impossible de revenir en arrière. Un site en 31 passe à 32, puis 33, 34 et 35.
+
+1. **Effectuez une sauvegarde** de la base de données et du dossier partagé.
+2. Définissez `application_version` sur une version exacte de la version majeure suivante (par exemple `36.0.1`) et déployez.
+3. Vérifiez le site : connectez-vous, ouvrez un fichier et consultez les applications que vous utilisez.
+4. Répétez l'opération jusqu'à atteindre la version souhaitée.
+
+Le job `nextcloud-upgrade` vérifie la version et met à jour la base de données avant que la nouvelle version ne serve les requêtes. Les visiteurs voient une page de maintenance. Dans le lab, avec peu de données, cela a pris 3 à 4 minutes par étape. Les grands sites prennent plus de temps ; choisissez un moment calme.
+
+| What you deploy | What happens |
+|---|---|
+| La version majeure suivante | Le site est mis à jour |
+| Un correctif plus récent de la même version | La base de données est également mise à jour, si nécessaire |
+| Une release qui en saute une, ou une plus ancienne | Le déploiement échoue avec le motif correspondant, et la version en cours d'exécution est conservée |
+| Rien de défini, ou `latest` | Signifie **35.0.4**. Un site en version 34 est mis à niveau ; un site plus ancien échoue comme ci-dessus, vous devez donc définir vous-même une release exacte de sa version majeure suivante |
+
+Si une mise à jour est interrompue, la page de maintenance reste affichée. Déployez à nouveau la même version pour la terminer.
 
 ---
 
@@ -406,8 +440,8 @@ son comportement standard.
 |---|---|---|
 | `application_name` | `nextcloud` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Nextcloud` | Nom convivial affiché dans la Console. |
-| `description` | `Nextcloud self-hosted collaboration and file sharing platform` | Description du service Cloud Run. |
-| `application_version` | `31` | Tag de version de l'image Nextcloud. |
+| `description` | `Nextcloud self-hosted collaboration and file sharing platform`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il n'est affiché nulle part. | Description du service Cloud Run. |
+| `application_version` | `35.0.4` | Release Nextcloud, par exemple `35.0.4`. Nextcloud ne peut être mis à niveau que d'une seule version majeure à la fois et ne peut pas revenir en arrière : un site en version 31 doit être déployé avec la version 32, puis 33, et ainsi de suite. Un déploiement qui saute une release échoue avec un message, et la version en cours d'exécution est conservée. Effectuez d'abord une sauvegarde de la base de données. `latest` signifie 35.0.4. Pour passer à une release plus récente de la même version majeure, définissez son numéro exact (par exemple `35.0.5`) ; `35` seul suit chaque nouvelle release 35.x sans test. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -447,7 +481,7 @@ son comportement standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -455,6 +489,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -480,7 +516,7 @@ provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires à provisionner. |
 | `enable_nfs` | `true` | Volume Filestore partagé pour la configuration et les données Nextcloud. **Nécessite gen2.** |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. Les données utilisateur vont à `<nfs_mount_path>/nextcloud-data`. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(défini)_ | Instance NFS existante / nom de base pour une instance intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `gcs_volumes` | `[]` | Buckets GCS à monter via GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -489,8 +525,8 @@ provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixe — ne pas modifier. |
-| `db_name` | `nextcloud` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `nextcloud` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `nextcloud` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `nextcloud` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement supplémentaires sous lesquels les détails de connexion sont injectés. |
@@ -499,14 +535,15 @@ provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs `db-init` et `nextcloud-upgrade` intégrés. |
+| `scheduler_schedule` | `*/15 * * * *` | Fréquence d'exécution des jobs d'arrière-plan de Nextcloud (`cron.php`) via le job `nextcloud-cron` : notifications, nettoyage de la corbeille et des anciennes versions, expiration des partages, analyses de fichiers et e-mails d'activité. Nécessite `enable_nfs`. Laisser vide pour désactiver. Chaque exécution est facturée pour au moins une minute de 1 vCPU et 1 Go. Nextcloud recommande toutes les 5 minutes, ce qui coûte trois fois plus cher. |
 | `cron_jobs` | `[]` | Jobs Cloud Run récurrents déclenchés par Cloud Scheduler. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | `{ path="/status.php", initial_delay_seconds=60, failure_threshold=40 }` | Permet jusqu'à ~10 minutes pour le premier démarrage `occ maintenance:install`. |
+| `startup_probe` | `{ path="/status.php", initial_delay_seconds=5, failure_threshold=60 }` | Allows up to ~10 minutes for first-boot `occ maintenance:install`. |
 | `liveness_probe` | `{ path="/status.php", initial_delay_seconds=120, failure_threshold=3 }` | Redémarre l'instance après 3 échecs consécutifs. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique. |
@@ -578,6 +615,7 @@ d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : nextcloud_admin_user, admin par défaut). |
 
 ---
 
@@ -591,9 +629,9 @@ d'explorer les ressources en cours d'exécution.
 | `database_type` | `MYSQL_8_0` | Critique | Nextcloud nécessite MySQL ; d'autres moteurs interrompent le job d'initialisation et le démarrage. |
 | `enable_nfs` | `true` | Critique | Sans stockage partagé, tous les fichiers utilisateur et `config.php` sont perdus à chaque démarrage à froid. |
 | `enable_cloudsql_volume` | `true` | Critique | Nextcloud se connecte via un socket Unix ; la suppression du sidecar interrompt toutes les connexions à la base de données. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `application_domains` | inclure tous les noms d'hôtes d'accès | Critique | Nextcloud bloque les requêtes provenant de domaines non listés avec "Accès via un domaine non fiable". |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `execution_environment` | `gen2` | Critique | Les montages NFS nécessitent la gen2 ; la gen1 ne peut pas monter NFS et le service ne démarre pas. |
 | `enable_redis` | `true` | Élevé | Avec plus d'une instance, les verrous de fichiers deviennent obsolètes et les écritures concurrentes renvoient HTTP 503. |
 | `redis_host` | `""` ou IP explicite | Élevé | Pas de point de terminaison Redis valide lorsque NFS est désactivé et qu'aucun hôte n'est défini. |

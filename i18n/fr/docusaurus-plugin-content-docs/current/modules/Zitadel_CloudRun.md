@@ -3,11 +3,11 @@ title: "Zitadel sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Zitadel sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Zitadel_CloudRun.md @ d8297b62 sha256:38f9dbc81b69 -->
+<!-- translated-from: docs/modules/Zitadel_CloudRun.md @ cd6b5825 sha256:73540d119b54 -->
 
 # Zitadel sur Google Cloud Run {#zitadel-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zitadel_CloudRun.png" alt="Zitadel sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zitadel_CloudRun.png" alt="Zitadel on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zitadel est une plateforme open source de gestion des identités et des accès (IAM)
 native du cloud, offrant OpenID Connect, OAuth 2.0, SAML et la gestion des utilisateurs/organisations. Ce
@@ -73,11 +73,11 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
 le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Zitadel et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve
+les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas
+sur lui une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé Zitadel et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un
+bucket hors du projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable,
 cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
@@ -132,8 +132,8 @@ ensemble ciblé de services Google Cloud :
 - **`ZITADEL_MASTERKEY` est générée automatiquement et immuable.** Elle fait exactement 32
   octets et chiffre toutes les données sensibles au repos. **Ne la faites jamais pivoter après le premier démarrage** —
   cela rendrait illisibles les données précédemment chiffrées (secrets clients, matériel de clé).
-- **Zitadel exécute sa propre configuration + migrations.** Le conteneur démarre avec
-  `zitadel start-from-init`, qui crée le schéma et applique les migrations
+- **Zitadel exécute sa propre configuration et ses propres migrations.** Le conteneur exécute d'abord
+  `zitadel init` et `zitadel setup`, qui créent le schéma et appliquent les migrations
   de manière idempotente au premier démarrage — il n'y a pas de job de migration séparé.
 - **Un administrateur de première instance est créé au premier démarrage.** L'organisation `ZITADEL` et l'administrateur
   humain `zitadel-admin` sont initialisés avec un mot de passe généré à partir de Secret Manager
@@ -195,7 +195,8 @@ rôle avec `CREATEDB`/`CREATEROLE` ; Zitadel crée ensuite son propre schéma vi
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~zitadel"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs).
@@ -268,14 +269,36 @@ Monitoring, avec des vérifications de disponibilité et des politiques d'alerte
   la base de données de l'application et un rôle avec `LOGIN CREATEDB CREATEROLE`, puis
   accorde des privilèges sur la base de données et le schéma `public`. Le job peut être réexécuté en toute sécurité. Il
   ne crée **pas** le schéma de Zitadel — Zitadel le fait lui-même.
-- **Configuration + migrations au démarrage.** Le conteneur exécute `zitadel start-from-init`, qui
-  crée le schéma et applique les migrations de manière idempotente à chaque démarrage. La mise à niveau de la
+- **Configuration et migrations au démarrage.** Le conteneur exécute `zitadel init` et `zitadel setup` avant
+  `zitadel start` : ils créent le schéma et appliquent les migrations de manière idempotente à chaque démarrage. La mise à niveau de la
   version de l'application applique les modifications de schéma sans étape de migration séparée.
+- **Version 4, avec les pages de connexion intégrées à Zitadel.** Le module installe la version 4 et conserve
+  ses pages de connexion intégrées (`/ui/login`). Les pages plus récentes de Zitadel (« Login V2 ») nécessitent un deuxième
+  service que le module n'installe pas, n'activez donc pas la fonctionnalité `loginV2` dans la
+  Console : la connexion mènerait alors à une page absente.
+- **Mise à jour d'un site depuis la version 2 ou 3.** `application_version = "latest"` installe la version 4 sur un
+  nouveau site uniquement. Un site existant reste sur sa version majeure (`v2.71.19` ou `v3.4.15`), et la formule l'indique.
+  Pour le déplacer, faites une sauvegarde, puis définissez `application_version` à `v4.23.2`. Après cela,
+  `latest` le maintient sur la version 4. Chaque mise à jour demande à la fois le libellé `zitadel-major` sur le secret avec la
+  clé principale et le site en cours d'exécution. S'ils ne concordent pas, ou si aucun ne donne de réponse, `latest` est refusé et vous devez nommer
+  la version. C'est également le cas après un passage à la version 4 qui a échoué : le libellé indique `to-4` jusqu'à ce qu'une mise à jour ait
+  vu la version 4 desservir le site.
+  Zitadel ne prend cela en charge que par le biais de la version 3.4 ; le conteneur exécute donc d'abord les
+  étapes de base de données de la version 3.4, une seule fois, puis lance la version 4. Vous n'avez pas besoin d'installer la version 3.4 vous-même.
+  Les utilisateurs, les projets et les applications demeurent. Tout le monde devra peut-être se connecter une fois de plus,
+  car la version 4 signe ses jetons avec de nouvelles clés
+  ([avis de Zitadel](https://zitadel.com/docs/support/advisory/a10017)). Il n'y a pas de retour en arrière possible vers la
+  version 2 autrement qu'par une sauvegarde, alors prenez-en une d'abord.
+- **Licence.** Depuis la version 3, Zitadel est sous licence AGPL 3.0 (la version 2 était sous Apache 2.0). Son exécution
+  telle quelle ne vous demande rien ; quiconque modifie son code et le propose à d'autres via un réseau
+  doit leur proposer le code modifié.
 - **`ZITADEL_MASTERKEY` est immuable après le premier démarrage.** Elle est générée une fois (exactement
   32 octets) et écrite dans Secret Manager. La modifier rend toutes les données précédemment chiffrées
   illlisibles. Ne la touchez que lors d'une migration planifiée et comprise.
-- **Administrateur de première exécution.** Connectez-vous avec le nom d'utilisateur `zitadel-admin` (par défaut) et le mot de passe
-  de Secret Manager :
+- **Administrateur du premier lancement.** Connectez-vous avec le nom de connexion complet `zitadel-admin@zitadel.<external domain>` (sur un
+  site sans son propre domaine, il s'agit de l'hôte dans son adresse ; le nom court seul reçoit la réponse « User could not be
+  found ») et le mot de passe
+  provenant de Secret Manager :
   ```bash
   gcloud secrets versions access latest \
     --secret="secret-<resource_prefix>-zitadel-admin-password" --project "$PROJECT"
@@ -326,7 +349,7 @@ spécifiques ou notables pour Zitadel sont listés ; toutes les autres entrées 
 |---|---|---|
 | `application_name` | `zitadel` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Zitadel` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image Zitadel ; mappé à un tag épinglé (`v2.71.0`) lorsque `latest`. Épinglez explicitement en production. |
+| `application_version` | `latest` | Tag d'image Zitadel. `latest` est le `v4.23.2` épinglé pour un nouveau site ; un site existant reste sur sa version majeure. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -370,6 +393,9 @@ spécifiques ou notables pour Zitadel sont listés ; toutes les autres entrées 
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde Cloud SQL automatisé (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `ZITADEL_MASTERKEY` : tout ce que Zitadel conserve de manière chiffrée (clés de signature, secrets des fournisseurs de connexion et des applications, secrets de double facteur). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique comment procéder. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { ZITADEL_MASTERKEY = "..." }`. Une clé n'est prise qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne change rien. **Une sauvegarde de la version 2 ou 3 que vous restaurez dans un nouveau site sur `latest` se termine en version 4** ; le site d'origine de la sauvegarde n'est pas touché. Pour rester sur l'ancienne version, nommez-la dans `application_version` lors du premier déploiement. Détails : le guide App_CloudRun, « Clés après une restauration ».
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -377,6 +403,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -403,8 +431,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | PostgreSQL uniquement (13/14/15). MySQL est rejeté au moment de la planification. |
-| `db_name` | `zitadel` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `zitadel` | Utilisateur de la base de données de l'application (octroyé `CREATEDB`/`CREATEROLE`). Immuable après le premier déploiement. |
+| `db_name` | `zitadel` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `zitadel` | Utilisateur de base de données de l'application (doté de `CREATEDB`/`CREATEROLE`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 
@@ -467,6 +495,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : zitadel-admin). |
 
 ---
 
@@ -481,13 +510,13 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 |---|---|---|---|
 | `ZITADEL_MASTERKEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend toutes les données précédemment chiffrées (secrets clients, matériel de clé) définitivement illisibles. |
 | `database_type` | `POSTGRES_15` | Critique | Zitadel ne prend en charge que PostgreSQL ; MySQL/autre est rejeté au moment de la planification, et un moteur incorrect interrompt le démarrage. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit toutes les données d'identité. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans source de sauvegarde valide fait échouer le job d'importation. |
 | `ZITADEL_EXTERNALDOMAIN` | Correspondre au navigateur/hôte | Critique | S'il ne correspond pas à l'hôte que les utilisateurs atteignent, l'émetteur OIDC et les redirections de la console sont incorrects et chaque connexion/échange de jetons échoue. Définissez-le explicitement derrière un domaine personnalisé. |
 | `enable_cloudsql_volume` | `true` | Élevé | Le socket du proxy d'authentification est requis pour la connectivité PostgreSQL ; sa désactivation avec une base de données configurée est bloquée par une garde au moment de la planification. |
 | `ingress_settings` | `all` | Élevé | `internal` bloque la console et tous les clients OIDC/OAuth externes. |
 | `enable_iap` | uniquement pour les consoles privées | Élevé | IAP nécessite une connexion Google pour toutes les requêtes, bloquant les clients OIDC/machine et les points de terminaison de jetons. |
-| `application_version` | Épingler une version | Élevé | `latest` correspond à un tag épinglé aujourd'hui, mais l'épinglage explicite évite les migrations surprises lors du redéploiement. |
+| `application_version` | Épingler une version | Élevé | `latest` reste sur la version majeure du site ; nommer une version 4 sur un site en version 2 ou 3 modifie sa base de données de manière définitive, faites donc une sauvegarde au préalable. |
 | `memory_limit` | `4Gi` | Moyen | Un réglage trop bas risque un OOM sous charge ; gen2 impose également un plancher de 512 MiB. |
 | `min_instance_count` | `1` | Moyen | `0` (mise à l'échelle à zéro) ajoute une latence de démarrage à froid aux requêtes de jetons/connexion après l'inactivité. |
 | `enable_nfs` | `false` (par défaut) | Faible | Zitadel ne stocke aucun état sur disque ; l'activer n'ajoute qu'un montage NFS inutilisé. |

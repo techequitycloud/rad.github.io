@@ -3,11 +3,11 @@ title: "Ollama sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Ollama sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Ollama_CloudRun.md @ d8297b62 sha256:cbb9e6356e95 -->
+<!-- translated-from: docs/modules/Ollama_CloudRun.md @ cd6b5825 sha256:d3de7d100f8a -->
 
 # Ollama sur Google Cloud Run {#ollama-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ollama_CloudRun.png" alt="Ollama sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ollama_CloudRun.png" alt="Ollama on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ollama est un serveur d'inférence LLM open source qui sert de grands modèles de langage — Llama,
 Mistral, Gemma, Phi et autres — via une API REST. Ce module déploie Ollama sur **Cloud
@@ -81,12 +81,11 @@ rien.** Cela convient bien mieux à Ollama dont vous n'avez besoin qu'occasionne
   pendant lequel Ollama a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement.
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
-  projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable
-  qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-  jours. Si vous avez personnalisé Ollama et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive,
-  ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Il n'y a pas de sauvegarde nocturne par défaut.** `backup_schedule` est vide. Avec un planning, les modèles
+  sont copiés dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours
+  (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois
+  le projet supprimé. Les modèles peuvent être téléchargés à nouveau ; si vous avez créé les vôtres,
+  copiez-les hors du projet avant la suppression.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -102,8 +101,9 @@ en avez besoin.**
 - **La majeure partie du coût de fonctionnement est généralement la base de données et toute VM de fichier/cache partagée.** Elles ne s'arrêtent que
   lorsque rien d'autre dans le projet ne les utilise, donc la suppression d'Ollama alors que quelque chose d'autre partage le
   projet n'économise que la partie calcul propre à cette application.
-- **Conservez vos données en premier.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées
-  avec lui, donc copiez la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
+- **Conservez vos données en premier.** Il n'y a pas de sauvegarde nocturne par défaut : copiez
+  les modèles que vous avez créés vous-mêmes hors du bucket de modèles avant la suppression. Les
+  modèles provenant d'une bibliothèque publique peuvent être téléchargés à nouveau.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -184,6 +184,12 @@ Les poids des modèles Ollama sont stockés dans un bucket GCS dédié (nommé
 `<resource_prefix>-models`) et montés dans le conteneur via **GCS Fuse** à `/mnt/gcs`.
 La variable d'environnement `OLLAMA_MODELS` est définie sur `/mnt/gcs/ollama/models` afin qu'Ollama
 découvre et mette en cache les modèles à cet endroit.
+
+**Un seul Ollama par locataire.** Le nom du bucket de modèles contient le locataire mais pas le nom de l'application. Un deuxième
+Ollama pour le même locataire, sur Cloud Run ou sur GKE, est refusé avec `RAD_NAME_IN_USE`, et un autre
+`application_name` n'y change rien : attribuez un autre `tenant_id` au deuxième. Cela s'applique également à une
+restauration dans un nouveau site. Restaurez sous un autre `tenant_id`, ou extrayez la sauvegarde du
+bucket de sauvegardes, supprimez l'ancien site et installez-le à nouveau.
 
 - **Console :** Cloud Storage → Buckets → sélectionnez le bucket de modèles pour parcourir les fichiers de modèles téléchargés.
 - **CLI :**
@@ -316,7 +322,7 @@ spécifiques ou notables pour Ollama sont listés ; toute autre entrée est hér
 | `timeout_seconds` | `3600` | Durée maximale de la requête. L'inférence de grands modèles peut être lente ; 3600 s est le maximum de Cloud Run. |
 | `container_protocol` | `http1` | Version du protocole HTTP. |
 | `traffic_split` | `[]` | Allocation de trafic entre les révisions pour les déploiements canary. Toutes les entrées doivent totaliser 100. |
-| `enable_image_mirroring` | `true` | Mettre en miroir `ollama/ollama` vers Artifact Registry pour éviter les limites de débit de Docker Hub. |
+| `enable_image_mirroring` | `true` | Mettre en miroir `ollama/ollama` vers Artifact Registry pour éviter les limites de taux de Docker Hub. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le module décide si l'image est copiée. |
 
 ### Groupe 5 — Accès et réseau {#group-5--access--networking}
 
@@ -341,8 +347,14 @@ spécifiques ou notables pour Ollama sont listés ; toute autre entrée est hér
 
 ### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
-Non applicable pour Ollama — les poids des modèles sont stockés de manière durable dans GCS. Ces variables sont
-présentes uniquement pour la compatibilité d'interface. Voir [App_CloudRun](App_CloudRun.md).
+Rarement nécessaire pour Ollama — les poids des modèles sont stockés de manière durable dans GCS et peuvent être récupérés à nouveau.
+Il n'y a pas de base de données, le socle crée donc le job `SERVICE-files-export`, qui copie
+le bucket de modèles dans `files/models/` du bucket de sauvegardes. `backup_schedule` est `""` ici, donc
+rien ne le lance ; un planning stocke chaque modèle deux fois. `enable_backup_import` copie le
+bucket de modèles en sens inverse depuis `files/models/` du bucket de sauvegardes vers un **nouveau** site dont le bucket
+ne contient aucun fichier ; sur un site en cours d'exécution avec des modèles dans le bucket, ou sans une telle copie, le job
+`SERVICE-files-import` s'arrête avec une erreur et ne modifie rien. Voir *Un site qui ne comporte que
+des buckets* dans [App_CloudRun](App_CloudRun.md). *Lu à partir du code ; non exécuté en direct.*
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -351,11 +363,13 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Instance NFS et initialisation personnalisée {#group-9--nfs-instance--custom-initialization}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide et définir `default_model` pour utiliser le job de tirage de modèle auto-généré. Fournir une liste non vide pour le remplacer entièrement. |
+| `initialization_jobs` | `[]` | Laissez vide et configurez `default_model` pour utiliser le job de récupération de modèle généré automatiquement. Les jobs que vous ajoutez s'exécutent en même temps que ceux intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs Cloud Run récurrents déclenchés par Cloud Scheduler. |
 
 ### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
@@ -440,7 +454,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `environment_variables.OLLAMA_KEEP_ALIVE` | `24h` (injecté automatiquement) | Moyen | La valeur par défaut d'Ollama (`5m`) évince les modèles de la mémoire, provoquant des délais de rechargement de 30 à 60 s. Le module injecte `24h` automatiquement. |
 | `environment_variables.OLLAMA_ORIGINS` | restreindre pour l'utilisation du navigateur | Moyen | La politique CORS par défaut d'Ollama accepte toute origine. Restreindre aux origines d'interface utilisateur spécifiques lorsqu'elle est exposée via un équilibreur de charge. |
 | `gcs_volumes` options de montage | inclure `implicit-dirs` | Moyen | Sans `implicit-dirs`, les listes de répertoires GCS Fuse échouent et Ollama ne peut pas découvrir les modèles mis en cache. |
-| `enable_image_mirroring` | `true` | Moyen | Désactivation des tirages depuis Docker Hub, qui est soumis à des limites de débit. Garder `true` en production. |
+| `enable_image_mirroring` | `true` | Moyen | Désactivation des récupérations depuis Docker Hub, qui est soumis à une limite de taux. Conservez `true` en production. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le module décide si l'image est copiée. |
 
 ---
 

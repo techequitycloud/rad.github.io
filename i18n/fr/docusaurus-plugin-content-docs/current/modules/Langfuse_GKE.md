@@ -3,11 +3,11 @@ title: "Langfuse sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Langfuse sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Langfuse_GKE.md @ d8297b62 sha256:01aaf47f2996 -->
+<!-- translated-from: docs/modules/Langfuse_GKE.md @ cd6b5825 sha256:0140e886a779 -->
 
 # Langfuse sur GKE Autopilot {#langfuse-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Langfuse_GKE.png" alt="Langfuse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Langfuse_GKE.png" alt="Langfuse on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Langfuse est une plateforme open source (licence MIT) d'ingénierie et d'observabilité LLM — traçage, gestion des invites, évaluations et métriques pour les applications basées sur de grands modèles linguistiques. Ce module déploie Langfuse sur **GKE Autopilot** sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
@@ -59,7 +59,7 @@ Si Langfuse s'exécute dans **un projet géré par RAD pour vous**, vous avez un
 - **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL ou le calcul propre à Langfuse un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Langfuse sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage. Il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Langfuse et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme pour le workflow de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Un vrai manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Langfuse sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que définie par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Langfuse et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut qui ne contient rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -92,11 +92,15 @@ Langfuse s'exécute comme une charge de travail web Next.js. Ce module déploie 
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Langfuse v2 (Postgres uniquement) est épinglé.** L'image est construite `FROM langfuse/langfuse:2` via l'ARG de build `LANGFUSE_VERSION` ; `application_version = "latest"` se résout en `2`.
+- **Langfuse v2 (Postgres uniquement) est épinglé.** L'image est compilée `FROM langfuse/langfuse:2.95.11`
+  via l'argument de build `LANGFUSE_VERSION` (ARG) ; `application_version = "latest"` se résout en `2.95.11`.
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche d'application partagée ; la sélection de tout autre moteur interrompt le démarrage.
 - **`NEXTAUTH_SECRET` et `SALT` sont générés automatiquement** et stockés dans Secret Manager, matérialisés dans l'espace de noms et injectés en tant que variables d'environnement. La validation d'environnement zod de Langfuse refuse de démarrer sans les deux — `NEXTAUTH_SECRET` signe les JWT de session, `SALT` hache les clés API.
 - **Les migrations Prisma s'exécutent à chaque démarrage.** Le point d'entrée cloud compose `DATABASE_URL` à partir des variables `DB_*` injectées, puis passe la main au démarrage propre de Langfuse, qui exécute `prisma migrate deploy`. Le job `db-init` ne crée que le rôle et la base de données.
-- **Le premier utilisateur à s'inscrire devient le propriétaire.** `AUTH_DISABLE_SIGNUP = "false"` est injecté ; il n'y a pas de credential admin pré-initialisé.
+- **L'inscription est fermée et l'administrateur est créé pour vous.** `registration_open = false`
+  définit `AUTH_DISABLE_SIGNUP = "true"`. Au premier démarrage, Langfuse crée le compte dans
+  `admin_email` et une organisation nommée Main. Le mot de passe se trouve dans Secret Manager (sortie
+  `admin_password_secret`).
 - **L'affinité de session est `ClientIP` par défaut** afin que les requêtes d'un client atteignent le même pod.
 - **Un minimum de 1 réplica est maintenu** (GKE n'a pas de mise à l'échelle à zéro) ; un PodDisruptionBudget maintient le service disponible pendant les mises à niveau de nœuds.
 - **Pas de Redis.** Langfuse v2 utilise une file d'attente et un cache basés sur PostgreSQL ; `enable_redis` reste `false`.
@@ -133,7 +137,8 @@ Langfuse stocke toutes les données d'application (traces, observations, scores,
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=langfuse --database=langfuse --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
@@ -171,7 +176,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe de Clo
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -195,7 +200,20 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy et crée de manière idempotente le rôle d'application et la base de données, et accorde les privilèges. Il ne crée **pas** de tables — le job peut être réexécuté en toute sécurité.
 - **Migrations Prisma au démarrage.** Le point d'entrée cloud compose `DATABASE_URL` et délègue au démarrage propre de Langfuse, qui exécute `prisma migrate deploy` avant de lancer le serveur. La mise à niveau de la version de l'application applique les modifications de schéma sans étape de migration distincte.
 - **`NEXTAUTH_SECRET` et `SALT` sont immuables après le premier démarrage.** Ils sont générés une fois et écrits dans Secret Manager. La modification de `NEXTAUTH_SECRET` invalide toutes les sessions actives ; la modification de `SALT` invalide définitivement toutes les clés API existantes (les clients SDK reçoivent alors `401`). Ne faites pivoter que pendant une fenêtre de maintenance planifiée.
-- **Le premier utilisateur est le propriétaire.** Lors de la première visite, la page d'inscription de Langfuse crée le compte initial, qui devient le propriétaire de l'instance. Après l'intégration, définissez `AUTH_DISABLE_SIGNUP = "true"` dans `environment_variables` pour empêcher toute inscription en libre-service ultérieure.
+- **Première connexion.** Langfuse crée l'administrateur lors de son premier démarrage, avec une organisation
+  nommée Main. Connectez-vous avec l'adresse indiquée dans `admin_email` (par défaut `admin@example.com`) et le
+  mot de passe généré :
+  ```bash
+  gcloud secrets versions access latest --project "$PROJECT" --secret=<admin_password_secret output>
+  ```
+  Langfuse utilise ce mot de passe uniquement lors de la création du compte. Un mot de passe modifié ultérieurement dans
+  Langfuse est conservé, et le secret ne correspond alors plus à ce dernier.
+- **Ajout de personnes.** L'inscription est fermée (`registration_open = false`), et Langfuse ne peut pas ajouter de
+  personne ne disposant pas d'un compte. Définissez `registration_open = true` et faites un apply avec **Update**, laissez la
+  personne s'inscrire, puis remettez le paramètre à `false`.
+- **Sites existants.** Les comptes existants continuent de fonctionner ; seules les nouvelles inscriptions sont bloquées. Lors de son prochain démarrage,
+  Langfuse ajoute également le compte administrateur et l'organisation Main. Un compte qui possède déjà
+  l'adresse indiquée dans `admin_email` conserve son mot de passe.
 - **IP externe pour l'ingestion.** Le `service_type = LoadBalancer` par défaut expose une IP externe afin que les clients SDK de votre application LLM puissent POSTer des traces. Définissez `NEXTAUTH_URL` sur l'URL externe après l'attribution de l'IP du LoadBalancer ou du domaine personnalisé :
   ```bash
   kubectl patch deploy <service-name> -n "$NAMESPACE" \
@@ -235,14 +253,16 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `langfuse` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Langfuse Helpdesk` | Nom lisible par l'homme affiché dans la Console. **Problème de clone-rot connu dans la source** (copié d'un modèle d'application de support technique) — à remplacer par `"Langfuse"` pour un déploiement réel. |
 | `application_description` | `Langfuse Open-source Helpdesk on GKE Autopilot` | Brève description. Même problème de clone-rot que `application_display_name` — à remplacer pour un déploiement réel. |
-| `application_version` | `2` | Tag d'image Langfuse. Épinglé à la ligne v2 (Postgres uniquement). |
+| `application_version` | `2.95.11` | Version de Langfuse à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `2.95.11`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `2` suit chaque nouvelle version sans test et n'est pas recommandé. |
+| `admin_email` | `admin@example.com` | Adresse e-mail avec laquelle l'administrateur se connecte. Langfuse crée ce compte lors de son premier démarrage, avec une organisation nommée Main ; le mot de passe se trouve dans Secret Manager (sortie admin_password_secret). Un compte possédant déjà cette adresse conserve son mot de passe (par ex., 'vous@example.com'). |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer eux-mêmes un compte sur Langfuse. Par défaut, false : seul l'administrateur possède un compte. Langfuse ne peut pas ajouter de personne ne disposant pas d'un compte ; pour en ajouter une, définissez ce paramètre sur true, laissez-la s'inscrire, puis rétablissez-le. Les comptes existants continuent de fonctionner dans les deux cas. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | Langfuse construit une image wrapper légère à partir de `langfuse/langfuse:2`. |
+| `container_image_source` | `custom` | Langfuse construit une image de surcouche légère à partir de `langfuse/langfuse:2.95.11`. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "4Gi" }` | Limites et requêtes CPU/mémoire ; minimum 2 GiB de mémoire. |
 | `min_instance_count` | `1` | Réplicas minimum ; GKE n'a pas de mise à l'échelle à zéro. |
 | `max_instance_count` | `5` | Réplicas maximum (limite supérieure HPA). |
@@ -255,7 +275,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Ne définissez pas `NEXTAUTH_SECRET`, `SALT` ou `DATABASE_URL` ici. Définissez `AUTH_DISABLE_SIGNUP = "true"` ici après l'intégration. |
+| `environment_variables` | `{}` | Paramètres supplémentaires sans secret. Ne définissez pas `NEXTAUTH_SECRET`, `SALT` ou `DATABASE_URL` ici. Ouvrez ou fermez les inscriptions avec `registration_open`, et non avec `AUTH_DISABLE_SIGNUP` ici. |
 | `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
@@ -267,7 +287,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
 | `workload_type` | `Deployment` (auto) | `Deployment` (par défaut sans état) ou `StatefulSet`. |
 | `session_affinity` | `ClientIP` | Routage persistant pour que les requêtes d'un client atteignent le même pod. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` est requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods ; `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `termination_grace_period_seconds` | `60` | Secondes à attendre après SIGTERM avant SIGKILL. |
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
 
@@ -321,6 +341,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -363,7 +385,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30-90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `SALT` : les hachages de toutes les clés d'API des projets Langfuse (une clé d'API n'est acceptée que si son hachage calculé avec ce sel correspond à celui stocké). Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit en indiquant la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SALT = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -388,6 +413,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `enable_iap` | `false` | Exiger la connexion Google devant Langfuse. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -424,6 +452,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'administrateur. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
@@ -453,13 +482,13 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `NEXTAUTH_SECRET` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter invalide toutes les sessions actives, forçant une reconnexion immédiate pour tout le monde. |
 | `SALT` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter invalide de manière permanente toutes les clés API existantes — chaque client SDK les utilisant obtient `401` jusqu'à ce qu'elles soient reconfigurées. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données de trace. |
-| `application_version` | `2` (ligne v2) | Critique | Une balise v3 pointe le build vers une image nécessitant ClickHouse + Redis + S3 que ce module ne provisionne pas — le pod ne démarre pas. |
+| `application_version` | `2.95.11` (ligne v2) | Critique | Version de Langfuse à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `2.95.11`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `2` suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans sauvegarde valide fait échouer le job d'importation. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 Gio) | Élevé | En dessous de 2 Gio, Langfuse est tué par OOM (Out Of Memory) pendant les migrations au premier démarrage ou sous charge d'ingestion. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, les sessions de l'interface utilisateur peuvent rebondir entre les pods. |
 | `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la garde de validation rejette les valeurs invalides. Maintenir 1 assure que l'ingestion est toujours disponible. |
 | `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour la connectivité PostgreSQL ; sa désactivation est bloquée par une garde de validation au moment du plan. |
-| `AUTH_DISABLE_SIGNUP` (`"false"` auto-injecté) | Désactiver après le premier propriétaire | Élevé | Laisser l'inscription ouverte permet à quiconque ayant l'URL de créer un compte. |
+| `registration_open` | `false` ; `true` uniquement pendant l'inscription d'une personne | Élevé | Tant que ce paramètre est `true`, n'importe quelle personne disposant de l'URL peut créer un compte. |
 | `enable_iap` | uniquement lorsque l'ingestion SDK n'est pas nécessaire | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris l'ingestion de traces SDK. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
 | `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser tous les pods simultanément pendant la maintenance. |

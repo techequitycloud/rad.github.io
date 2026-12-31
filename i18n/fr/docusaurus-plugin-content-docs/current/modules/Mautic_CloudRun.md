@@ -3,11 +3,11 @@ title: "Mautic sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Mautic sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Mautic_CloudRun.md @ d8297b62 sha256:c34b0af3b2bd -->
+<!-- translated-from: docs/modules/Mautic_CloudRun.md @ cd6b5825 sha256:683e6c16164a -->
 
 # Mautic sur Google Cloud Run {#mautic-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mautic_CloudRun.png" alt="Mautic sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mautic_CloudRun.png" alt="Mautic on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mautic est une plateforme open source d'automatisation du marketing pour les
 campagnes e-mail, la gestion des contacts, les pages de destination et la
@@ -29,6 +29,7 @@ répéter ici.
 ## Ce que coûte Mautic sur RAD, et comparaison {#what-mautic-costs-on-rad-and-how-that-compares}
 
 **Le module Cloud Run de Mautic sur RAD coûte environ 102 $ US par mois dans votre propre projet, sans licence par contact.** RAD facture 110 crédits une fois par déploiement dans votre propre projet (99 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. Mautic se déploie également sur GKE Autopilot pour environ 150 $ US par mois — voir le [guide GKE](Mautic_GKE.md) si vous avez besoin qu'il s'exécute là-bas. Si vous n'en avez besoin qu'occasionnellement, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars au lieu de cela — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -69,6 +70,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
   GCP Compute Engine e2-standard-2 (~49 $ US/mois) est dans la fourchette, mais vous
   gérez vous-même MySQL, la délivrabilité des e-mails, les sauvegardes et les mises à jour.
 
+
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Mautic s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va
@@ -95,13 +97,8 @@ presque rien.** Cela convient bien mieux à Mautic dont vous n'avez besoin qu'oc
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours
   dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'évaluation conviennent). Google
   indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont
-  écrits dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même
-  si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Mautic et
-  souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-  d'importance.
+- **Un seul vrai manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réitérée Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Mautic et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -117,6 +114,7 @@ déployer à nouveau lorsque vous en avez besoin.**
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes sont stockées dans un bucket à l'intérieur du déploiement et sont
   supprimées avec celui-ci, alors copiez la dernière sauvegarde avant de supprimer si vous souhaitez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose
@@ -131,7 +129,9 @@ déployer à nouveau lorsque vous en avez besoin.**
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par
 carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle ; [HubSpot](https://www.hubspot.com/pricing/marketing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -141,7 +141,7 @@ connecte un ensemble ciblé de services Google Cloud :
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
 | Calcul | Cloud Run v2 | Service PHP/Apache, 2 vCPU / 4 Gio par défaut, autoscaling basé sur les requêtes (scale-to-zero) |
-| Base de données | Cloud SQL pour MySQL 8.0 | Obligatoire — Mautic ne prend pas en charge PostgreSQL |
+| Base de données | Cloud SQL for MySQL 8.4 | Obligatoire — Mautic ne prend pas en charge PostgreSQL |
 | Fichiers partagés | Filestore (NFS) | Médias téléchargés partagés entre toutes les instances (montés dans le service) |
 | Stockage d'objets | Cloud Storage | Un bucket média dédié |
 | Cache et sessions | Redis | Activé par défaut |
@@ -150,13 +150,8 @@ connecte un ensemble ciblé de services Google Cloud :
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **MySQL 8.0 est obligatoire.** La sélection de PostgreSQL ou `NONE` interrompt le démarrage.
-- **Les sondes sont redirigées loin de la page de connexion.** Apache émet une
-  redirection HTTP→HTTPS 301 une fois que `HTTPS=on`/`MAUTIC_SITE_URL` sont définis, ce qui
-  interrompt une sonde de type HTTP contre `/index.php/s/login`. Le module remplace la sonde de
-  démarrage par **TCP** (vérification de port ouvert, délai initial de 60 s) et la
-  sonde de vivacité par **HTTP `/healthz`** (un fichier statique qu'Apache sert sans
-  redirection, délai initial de 120 s).
+- **MySQL 8.4 est obligatoire.** Sélectionner PostgreSQL ou `NONE` empêche le démarrage.
+- **Les sondes sont configurées pour ne plus pointer vers la page de connexion.** Apache émet une redirection 301 HTTP→HTTPS dès que `HTTPS=on`/`MAUTIC_SITE_URL` sont définis, ce qui fait échouer une sonde de type HTTP vers `/index.php/s/login`. Le module remplace la sonde de démarrage par **TCP** (vérification d'ouverture de port toutes les 5 s) et la sonde de vivacité par **HTTP `/healthz`** (un fichier statique servi par Apache sans redirection, avec un délai initial de 120 s).
 - **`HTTPS=on` et une URL de service prédite sont injectées** afin que Mautic génère
   des liens absolus corrects et évite les boucles de redirection HTTP→HTTPS derrière
   le frontal Cloud Run (les mêmes redirections que les remplacements de sonde
@@ -172,6 +167,20 @@ connecte un ensemble ciblé de services Google Cloud :
   automatiquement.
 - Le **mot de passe administrateur** de Mautic est généré et stocké dans Secret
   Manager.
+
+### Mise à niveau depuis Mautic 5 ou 6 {#upgrading-from-mautic-5-or-6}
+
+- **Mautic 7 nécessite MySQL 8.4 ou une version ultérieure.** Sur un serveur plus ancien, la mise à jour s'arrête dans le job d'installation, avant que le site en cours d'exécution ne soit remplacé, et les journaux du job indiquent la marche à suivre. L'ancienne version continue de servir le trafic, mais ses jobs planifiés restent en pause jusqu'à votre intervention.
+- Pour passer le serveur à la version 8.4, définissez `mysql_database_version` dans `Services_GCP`. Ce paramètre est partagé par toutes les applications MySQL du locataire et ne peut pas faire l'objet d'une rétrogradation ; effectuez donc une sauvegarde et vérifiez ces applications au préalable. Ce module ne met jamais le serveur à niveau pour vous.
+- Pour rester sur Mautic 5 ou 6, définissez `application_version` sur la version dont vous disposez.
+- Mautic 5 peut passer directement à la version 7. Effectuez d'abord une sauvegarde de la base de données : il n'y a pas de retour arrière possible, hormis une restauration.
+- Les e-mails et les pages créés avec l'ancien « constructeur classique » (legacy builder) doivent être refaits : Mautic 6 l'a supprimé. Mautic 7 a également supprimé les mises à jour depuis le navigateur ; utilisez `application_version`.
+
+### Restauration d'une sauvegarde {#restoring-a-backup}
+
+Suivez les deux étapes décrites sous `enable_backup_import` dans le [guide App_CloudRun](App_CloudRun.md). Un Mautic restauré conserve les utilisateurs, les mots de passe, les contacts, les paramètres et les fichiers importés de l'ancien site. **Saisissez à nouveau les identifiants des plugins** (par exemple Twilio) : ils sont chiffrés avec une clé propre à chaque déploiement, et le journal du job d'installation indique ceux qu'il n'a pas pu lire.
+
+Après trois mots de passe erronés, Mautic 7 bloque ce nom d'utilisateur pendant 30 minutes, mais uniquement pour la propre adresse du visiteur : Apache la récupère depuis `X-Forwarded-For`, en faisant confiance uniquement aux proxys de Google.
 
 ---
 
@@ -200,20 +209,17 @@ révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL for MySQL 8.4 {#b-cloud-sql-for-mysql-84}
 
-Mautic stocke toutes les données de l'application dans une instance Cloud SQL
-pour MySQL 8.0 gérée. Le service se connecte en privé via le **proxy d'authentification
-Cloud SQL** sur un socket Unix (pas d'adresse IP publique). Lors du premier
-déploiement, un Job d'initialisation crée la base de données et l'utilisateur de
-l'application.
+Mautic stocke toutes les données de l'application dans une instance gérée Cloud SQL for MySQL 8.4. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'adresse IP publique). Lors du premier déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application.
 
 - **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -232,7 +238,7 @@ existant déclenche un cycle de dépendance Terraform.
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/        # bucket name is in the Outputs
   ```
@@ -247,15 +253,16 @@ entre les instances.
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
+Les clés de chaque déploiement commencent par le nom de sa base de données, ce qui permet à plusieurs déploiements de partager une même instance Redis.
+
 ### E. Secret Manager {#e-secret-manager}
 
-Le mot de passe administrateur de Mautic et le mot de passe de la base de
-données sont stockés dans Secret Manager et injectés dans le service au moment
-de l'exécution.
+Le mot de passe administrateur de Mautic, la clé secrète de Mautic et le mot de passe de la base de données sont stockés dans Secret Manager et injectés dans le service au moment de l'exécution.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -265,6 +272,8 @@ de l'exécution.
   ```
 
 Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
+
+Ne modifiez pas la clé secrète (`…-secret-key`) : Mautic chiffre les identifiants des plugins avec celle-ci, et une nouvelle clé rendrait illisibles ceux qui ont été sauvegardés.
 
 ### F. Réseau et entrée {#f-networking--ingress}
 
@@ -304,11 +313,9 @@ disponibilité et des politiques d'alerte optionnels.
 - **Migrations au démarrage.** Chaque instance exécute les migrations de Mautic
   au démarrage, de sorte que la mise à niveau de la version applique
   automatiquement les modifications de schéma.
-- **Commandes planifiées (essentielles).** Les campagnes, la file d'attente
-  d'e-mails et les mises à jour de segments de Mautic sont pilotées par des
-  commandes planifiées ; sans elles, les campagnes ne se déclenchent jamais et
-  aucun e-mail n'est envoyé. Mautic n'a pas de planificateur intégré, elles
-  s'exécutent donc en tant que jobs Cloud Run planifiés :
+- **Paramètres enregistrés dans les pages d'administration.** Mautic les écrit dans un fichier unique, que le module conserve sur le volume NFS partagé (`.mautic-settings/`, jamais servi aux visiteurs). Ils survivent aux redémarrages et aux mises à jour, et chaque instance ainsi que chaque commande planifiée lit le même fichier. La base de données, l'URL du site, la clé et les valeurs Redis proviennent de la plateforme et priment toujours sur ce fichier. Si `enable_nfs = false` est défini, les paramètres enregistrés sont perdus à chaque redémarrage.
+- **Mise à jour à partir d'une version de ce module antérieure à décembre 2026.** Les paramètres enregistrés dans les pages d'administration depuis le dernier redémarrage n'étaient présents que sur le disque propre de l'instance et sont perdus lors de la mise à jour, comme lors de tout redémarrage. Notez-les au préalable depuis **Settings → Configuration** (Paramètres → Configuration). Tout le monde doit se reconnecter une fois de plus, et les identifiants de plugins enregistrés sont rechiffrés avec la nouvelle clé ; le journal du job `mautic-install` indique ceux qui doivent être saisis à nouveau.
+- **Commandes planifiées (essentielles).** Les campagnes, les segments, les e-mails de segment, les rapports et les importations de Mautic sont pilotés par des commandes planifiées ; sans elles, aucune campagne ne se déclenche et aucun e-mail n'est envoyé. Mautic ne disposant pas de planificateur interne, ces commandes s'exécutent sous forme de Cloud Run Jobs planifiés :
 
   | Commande | Objectif | Cadence |
   |---|---|---|
@@ -316,12 +323,26 @@ disponibilité et des politiques d'alerte optionnels.
   | `mautic:campaigns:update` | Reconstruire l'appartenance à la campagne | toutes les 15 min (`:05`, `:20`, …) |
   | `mautic:campaigns:trigger` | Déclencher les événements de campagne planifiés | toutes les 15 min (`:10`, `:25`, …) |
 
-  Ces trois sont planifiées par le module lui-même, décalées pour ne jamais se
-  chevaucher, et s'exécutent via `mautic-cron.sh` (qui mappe les paramètres de la base de
-  données comme le fait le conteneur web et attend le proxy Cloud SQL). Tout ce
-  que Mautic offre d'autre — par exemple `mautic:queue:process` si vous mettez en file d'attente
-  des e-mails, ou `mautic:maintenance:cleanup` — est ajouté via `cron_jobs`, qui est ajouté aux trois
-  intégrés.
+  Ces trois commandes sont échelonnées afin de ne pas démarrer en même temps.
+
+  Les autres tâches planifiées de Mautic s'exécutent dans un quatrième job, `timed-commands` (`scheduler_schedule`, toutes les 15 minutes à `:13`, `:28`, etc.). Il les exécute les unes après les autres, et une exécution qui constate que la précédente est toujours en cours se termine immédiatement :
+
+  | Commande | Objet |
+  |---|---|
+  | `mautic:messages:send` | E-mails retenus par une règle de fréquence du contact |
+  | `mautic:broadcasts:send` | E-mails de segment dotés d'une date de publication |
+  | `mautic:reports:scheduler` | Rapports envoyés selon un calendrier |
+  | `mautic:import` | Importations de contacts « en arrière-plan » (nécessite `enable_nfs`, car le job lit le fichier depuis le disque partagé) |
+
+  Une exécution est facturée pour une durée minimale d'une minute ; l'ensemble des exécutions d'un mois coûte environ 4 $ US (prix tarif).
+
+  Une exécution traite toutes les importations en attente, en commençant par la plus ancienne ; au bout de dix minutes, elle n'en lance plus de nouvelles et l'exécution suivante prend le relais.
+
+  **Mise à jour d'un site existant.** Rien de tout cela ne s'exécutait auparavant. Afin qu'aucun ancien mailing ne parte par surprise, le premier run ignore tout e-mail de segment dont la date de publication est passée et tout message déjà retenu ; son journal les liste. Pour envoyer tout de même un tel e-mail, donnez-lui une nouvelle date de publication. Les rapports et les imports en arrière-plan en attente s'exécutent. Un import mis en file d'attente avant la mise à jour a pu perdre son fichier : cette exécution du job se solde par un échec, une seule fois, et l'import est marqué comme échoué. Téléchargez à nouveau le fichier. Définissez `scheduler_schedule = ""` pour désactiver ce job.
+
+  Tous les jobs s'exécutent via `mautic-cron.sh`, qui mappe les paramètres de base de données de la même manière que le conteneur web et attend le proxy Cloud SQL.
+  Non inclus, ajoutez-les via `cron_jobs` si vous les utilisez : `mautic:email:sendwinner` (tests A/B),
+  `mautic:email:fetch` (une boîte aux lettres surveillée), `mautic:maintenance:cleanup`.
 
   Inspectez les jobs et leurs exécutions :
   ```bash
@@ -365,8 +386,8 @@ Mautic sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `application_name` | `mautic` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Mautic` | Nom convivial affiché dans la console. |
-| `application_description` | `Mautic - Open-source marketing automation platform` | Description du service. |
-| `application_version` | `5` | Tag de version de l'image Mautic. |
+| `application_description` | `Mautic - Open-source marketing automation platform`. Non affiché dans le formulaire : ce paramètre n'a aucun effet et n'apparaît nulle part. | Description du service. |
+| `application_version` | `7.2.4` | Tag de version de l'image Mautic. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -408,7 +429,10 @@ Mautic sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après un restore.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `MAUTIC_SECRET_KEY` : les identifiants des plugins et des intégrations enregistrés dans Mautic. Elle ne se trouve pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et un restore sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { MAUTIC_SECRET_KEY = "..." }`. Une clé n'est créée qu'au moment de la fabrication du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_CloudRun, « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -417,11 +441,13 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Instance NFS et SQL personnalisé {#group-9--nfs-instance--custom-sql}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(défini)_ | Instance NFS existante / nom de base pour une instance intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | désactivé | Exécuter SQL à partir d'un bucket GCS après le provisionnement. |
 
 ### Groupe 10 — Domaine, CDN, Cloud Armor et rétention d'images {#group-10--domain-cdn-cloud-armor--image-retention}
@@ -446,7 +472,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `MYSQL_8_0` | Fixe — ne pas modifier. |
+| `database_type` | `MYSQL_8_4` | Fixe — ne pas modifier. |
 | `application_database_name` | `mautic` | Nom de la base de données. Immuable après le premier déploiement. |
 | `application_database_user` | `mautic` | Utilisateur de l'application. Immuable après le premier déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
@@ -458,13 +484,14 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job de configuration de base de données intégré. |
-| `cron_jobs` | `[]` | Jobs planifiés supplémentaires, ajoutés aux trois commandes Mautic que le module planifie lui-même (§3). |
+| `scheduler_schedule` | `13,28,43,58 * * * *` | Fréquence d'exécution du job pour les e-mails de segments, les messages retenus, les rapports et les imports en arrière-plan (§3). Vide le désactive ; les trois autres jobs continuent. |
+| `cron_jobs` | `[]` | Jobs planifiés supplémentaires, ajoutés à ceux que le module planifie lui-même (§3). |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` / `startup_probe_config` | Remplacé par TCP (vérification de port ouvert), délai initial de 60 s | Sonde de démarrage — TCP évite la redirection Apache HTTP→HTTPS 301 qui interrompt une sonde HTTP. |
+| `startup_probe` / `startup_probe_config` | Remplacé par TCP (vérification d'ouverture de port), testé toutes les 5 s pendant un maximum de 10 minutes | Sonde de démarrage — TCP évite la redirection HTTP→HTTPS 301 d'Apache qui perturbe une sonde HTTP. |
 | `liveness_probe` / `health_check_config` | Remplacé par HTTP `/healthz`, délai initial de 120 s | Sonde de vivacité — `/healthz` est un fichier statique servi sans redirection. |
 | `uptime_check_config` | désactivé (`enabled = false`, chemin `/`) | Test de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique. |
@@ -476,7 +503,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | `enable_redis` | `true` | Utiliser Redis pour la mise en cache/les sessions. |
 | `redis_host` | `""` | Point de terminaison Redis. |
 | `redis_port` | `6379` | Port Redis. |
-| `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
+| `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). Mautic 7 ne peut pas en utiliser un qui contient `%`. |
 
 ### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
@@ -492,7 +519,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 |---|---|---|
 | `mautic_admin_username` | `admin` | Connexion administrateur initiale. |
 | `mautic_admin_email` | `admin@example.com` | E-mail administrateur — **définir une adresse réelle**. |
-| `mailer_from_name` | `Mautic` | Nom d'affichage sur les e-mails de campagne sortants. |
+| `mailer_from_name` | `Mautic` | Nom affiché sur l'e-mail de campagne sortant. La valeur initiale ; une modification ultérieure dans les pages d'administration l'emporte, tout comme une modification ultérieure ici. |
 | `mailer_from_email` | `mautic@example.com` | Adresse d'expéditeur — **utiliser un domaine avec SPF/DKIM valide**. |
 
 ---
@@ -524,6 +551,7 @@ d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : mautic_admin_username, admin par défaut). |
 
 ---
 
@@ -534,11 +562,11 @@ d'explorer les ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| `database_type` | `MYSQL_8_0` | Critique | Mautic nécessite MySQL ; PostgreSQL/`NONE` interrompt le démarrage. |
-| Commandes planifiées intégrées (§3) | laisser en place | Critique | Aucune campagne ne se déclenche sans elles ; ajouter le traitement de la file d'attente d'e-mails via `cron_jobs` si vous mettez en file d'attente des e-mails. |
+| `database_type` | `MYSQL_8_4` | Critique | Mautic nécessite MySQL ; PostgreSQL/`NONE` provoque un échec au démarrage. |
+| Commandes planifiées intégrées (§3) | laisser en place | Critique | Aucune campagne ne se déclenche sans elles. Les e-mails sont envoyés immédiatement, sans mise en file d'attente, sauf si vous configurez vous-même une file d'attente. |
 | `enable_nfs` | `true` | Critique | Sans stockage partagé, les téléchargements sont perdus entre les instances/redémarrages. |
 | `application_database_name` / `_user` | définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `startup_probe` | TCP, pas HTTP (valeur par défaut du module) | Élevé | Une sonde HTTP contre `/index.php/s/login` échoue : Apache redirige en 301 les vérifications de santé HTTP simples de Cloud Run une fois `HTTPS=on` défini, de sorte que la sonde ne voit jamais un 200. Le module remplace `startup_probe` par TCP et `liveness_probe` par HTTP `/healthz` pour éviter cela. |
 | `enable_redis` | `true` | Élevé | Plusieurs instances avec des caches isolés entraînent une incohérence. |
 | `memory_limit` | ≥ `2Gi` | Élevé | Trop peu de mémoire provoque des OOM PHP lors des importations/envois. |

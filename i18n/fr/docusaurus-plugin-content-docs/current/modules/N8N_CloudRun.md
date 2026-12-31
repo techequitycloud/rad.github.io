@@ -3,11 +3,11 @@ title: "n8n sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de n8n sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/N8N_CloudRun.md @ d8297b62 sha256:2e00afb85c10 -->
+<!-- translated-from: docs/modules/N8N_CloudRun.md @ cd6b5825 sha256:cea22b6bb334 -->
 
 # n8n sur Google Cloud Run {#n8n-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_CloudRun.png" alt="n8n sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_CloudRun.png" alt="n8n on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail "fair-code" qui connecte des API, des bases de données et des services avec un éditeur de nœuds visuel. Ce module déploie n8n sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -57,7 +57,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce dont cela a besoin : vous devez être propriétaire du projet (pas un projet que RAD gère uniquement pour la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -85,14 +85,21 @@ n8n s'exécute en tant que conteneur Node.js sur Cloud Run v2. Le déploiement r
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — n8n utilise PostgreSQL pour toutes les données de flux de travail et d'informations d'identification |
 | Fichiers partagés | Filestore (NFS) | Données de fichiers binaires partagées entre toutes les instances ; sert également de point de terminaison Redis par défaut |
 | Stockage d'objets | Cloud Storage | Un bucket de données dédié |
-| File d'attente et coordination | Redis | Activé par défaut ; active le mode file d'attente n8n pour la mise à l'échelle horizontale |
-| Secrets | Secret Manager | Clé de chiffrement et espace réservé au mot de passe SMTP générés automatiquement |
+| Queue & coordination | Redis | Adresse transmise à n8n ; utilisée uniquement si vous configurez vous-même le mode file d'attente (queue) |
+| Secrets | Secret Manager | Clé de chiffrement générée automatiquement, mot de passe du premier propriétaire et espace réservé pour le mot de passe SMTP |
 | Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut, équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixe ; la sélection de tout autre moteur ou `NONE` entraîne un échec au démarrage.
-- **Redis est activé par défaut.** Le mode file d'attente permet à plusieurs instances n8n de distribuer l'exécution des flux de travail. Sans Redis, une seule instance peut fonctionner de manière fiable.
+- **Une seule copie de n8n s'exécute.** Sans le mode file d'attente (queue), plusieurs copies peuvent exécuter le même déclencheur
+  plus d'une fois : avec deux copies, n8n 2.4.7 exécutait chaque planification deux fois. Le module exécute par conséquent une seule
+  instance, sauf si `environment_variables` définit `EXECUTIONS_MODE = "queue"`.
+- **Le premier propriétaire est créé pour vous.** Le job `n8n-prepare` le crée à partir de `admin_email`
+  et d'un mot de passe généré avant que le site ne soit public. Lisez le mot de passe dans le secret nommé dans
+  la sortie `admin_password_secret`. Un site qui possède déjà un propriétaire n'est pas modifié.
+- **`/metrics` est désactivé.** Le module ne disposant pas de connexion, il serait public. Définissez `N8N_METRICS = "true"` dans
+  `environment_variables` uniquement si le site n'est pas accessible depuis Internet.
 - **La clé de chiffrement est irremplaçable.** `N8N_ENCRYPTION_KEY` est générée une seule fois et stockée dans Secret Manager. Toutes les informations d'identification de flux de travail sont chiffrées avec elle. Si la clé est modifiée ou supprimée, toutes les informations d'identification enregistrées deviennent définitivement illisibles.
 - **`min_instance_count` est défini par défaut sur `1`.** n8n maintient une instance chaude afin que les webhooks et le déclencheur de planification/file d'attente se déclenchent sans délai de démarrage à froid. Ne le définissez sur `0` que si une latence occasionnelle des webhooks au démarrage à froid est acceptable.
 - **`WEBHOOK_URL` et `N8N_EDITOR_BASE_URL` sont prédéfinis** sur l'URL de service Cloud Run prévue afin que les webhooks se résolvent correctement dès le premier démarrage. Si un domaine personnalisé est ajouté ultérieurement, redéployez pour mettre à jour ces valeurs.
@@ -100,6 +107,9 @@ n8n s'exécute en tant que conteneur Node.js sur Cloud Run v2. Le déploiement r
 - Le secret du **mot de passe SMTP** est initialisé avec une valeur factice ; mettez-le à jour dans Secret Manager avant de configurer l'envoi d'e-mails.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en attente. Lors de la première mise à jour suivant cette date, le site bascule vers ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent avoir à se reconnecter, et un job qui était en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un serveur Redis qui vous est propre), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -128,7 +138,8 @@ n8n stocke toutes les définitions de flux de travail, l'historique d'exécution
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -140,20 +151,26 @@ Les fichiers binaires téléchargés ou produits par les flux de travail sont é
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
 
 Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
-### D. File d'attente Redis {#d-redis-queue}
+### D. Redis {#d-redis}
 
-Redis active le mode file d'attente de n8n, distribuant les exécutions de flux de travail sur plusieurs instances à l'aide de Bull. En mode file d'attente, une ou plusieurs instances "worker" récupèrent les exécutions de la file d'attente tandis que l'instance principale gère l'éditeur et l'enregistrement des webhooks. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
+Le module transmet une adresse Redis à n8n, mais n8n n'utilise Redis qu'en **mode file d'attente (queue mode)**. Ce
+module ne configure pas le mode file d'attente : il ne définit aucune `EXECUTIONS_MODE` et ne lance aucun worker, de sorte que n8n
+s'exécute dans son mode par défaut et n'utilise pas Redis. Pour configurer vous-même le mode file d'attente, définissez
+`EXECUTIONS_MODE = "queue"` dans `environment_variables` et exécutez les workers n8n ; cela n'a
+pas été testé avec ce module. Lorsqu'aucun hôte Redis n'est défini et que NFS est activé, l'adresse est l'IP
+du serveur NFS.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -203,7 +220,11 @@ Les journaux des conteneurs sont envoyés à Cloud Logging ; les métriques Clou
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilise `postgres:15-alpine` pour créer la base de données et l'utilisateur n8n avant le démarrage du service. Il est idempotent.
 - **Traduction des variables d'environnement.** `entrypoint.sh` mappe `DB_HOST`, `DB_NAME`, `DB_USER` et `DB_PASSWORD` (injectées par la plateforme) aux équivalents `DB_POSTGRESDB_*` natifs de n8n au démarrage du conteneur.
-- **Fonctionnement en mode file d'attente.** Avec `enable_redis = true` (par défaut), n8n démarre en mode file d'attente. L'instance principale gère l'enregistrement des webhooks, l'interface utilisateur de l'éditeur et la coordination de l'exécution ; des instances supplémentaires agissent comme des workers.
+- **Compte propriétaire.** `n8n-prepare` s'exécute après `db-init` et crée le premier propriétaire si le site
+  n'en a pas. Ensuite, n8n gère le mot de passe ; modifier le secret ne le modifie pas.
+- **Mises à jour de version.** Modifier `application_version` builde une image avec cette version de n8n, et
+  n8n met à niveau sa base de données au premier démarrage. Sauvegardez d'abord la base de données : n8n ne prend pas en charge
+  le retour à une version antérieure sur une base de données mise à niveau.
 - **Stabilité de l'URL du webhook.** `WEBHOOK_URL` et `N8N_EDITOR_BASE_URL` sont définis sur l'URL de service Cloud Run prévue avant le déploiement. L'ajout ultérieur d'un domaine personnalisé nécessite un redéploiement pour mettre à jour ces valeurs.
 - **Mise à l'échelle à zéro et webhooks.** `min_instance_count` est défini par défaut sur `1`, ce qui maintient une instance chaude pour les charges de travail de webhook. Le définir sur `0` signifie qu'aucune instance n'est en cours d'exécution au repos — les services externes appelant des webhooks subiront une latence de démarrage à froid et des délais d'attente si le service appelant a un délai d'attente court.
 - **Stockage des données binaires.** `N8N_DEFAULT_BINARY_DATA_MODE=filesystem` indique à n8n d'écrire les fichiers binaires sur le système de fichiers monté NFS plutôt que sur la base de données, ce qui est requis pour les déploiements multi-instances.
@@ -233,7 +254,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `n8n` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `N8N Workflow Automation` | Nom convivial affiché dans la console. |
 | `description` | _(défini)_ | Description du service Cloud Run. |
-| `application_version` | `2.4.7` | Tag de version de l'image n8n. |
+| `application_version` | `2.49.9` | La version de n8n à installer : une version exacte, 2.4.7 ou plus récente. `latest` installe la version 2.49.9. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -244,7 +265,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `memory_limit` | `1Gi` | Mémoire par instance. |
 | `min_instance_count` | `1` | Instances minimales. Maintient une instance chaude pour les charges de travail de webhook par défaut ; définissez `0` pour une mise à l'échelle à zéro. |
 | `cpu_always_allocated` | `true` | CPU alloué en permanence (facturation basée sur l'instance) — les déclencheurs cron/planifiés de n8n et l'exécution de la file d'attente se déclenchent sans requête entrante. |
-| `max_instance_count` | `1` | Instances maximales (plafond de coût). |
+| `max_instance_count` | `1` | Utilisé uniquement avec `EXECUTIONS_MODE = "queue"` ; sinon, une seule copie s'exécute. |
 | `container_port` | `5678` | n8n écoute sur le port 5678. |
 | `execution_environment` | `gen2` | Génération d'exécution Cloud Run. Gen2 requise pour les montages NFS. |
 | `timeout_seconds` | `300` | Durée maximale de la requête en secondes. |
@@ -270,13 +291,36 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 | `secret_propagation_delay` / `secret_rotation_period` | _(défini)_ | Attente de réplication / cadence de rotation. |
 
+**Courrier.** Remplissez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SSL` et `EMAIL_FROM` dans `environment_variables` ; le script
+de démarrage les transmet à n8n sous les noms propres de n8n (`N8N_SMTP_*`). `SMTP_SSL` est `true` pour le port 465 et `false` pour le port 587,
+où n8n active le chiffrement de lui-même. `EMAIL_FROM` est nécessaire lorsque le nom d'utilisateur n'est pas une adresse e-mail (SendGrid : `apikey`). Google Cloud bloque le port 25 vers les serveurs externes. Le mot de passe est `SMTP_PASSWORD`
+(sous forme de référence dans `secret_environment_variables`) ou une nouvelle version du secret derrière `N8N_SMTP_PASS`. Quiconque définit
+`N8N_SMTP_HOST` utilise les noms propres de n8n pour tous ces éléments, et les noms ci-dessus sont alors ignorés.
+
 ### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après un restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `N8N_ENCRYPTION_KEY` : tous les identifiants enregistrés dans n8n. Elle ne figure pas dans une sauvegarde effectuée depuis cette version ; les plus anciennes la contiennent, voir ci-dessous. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { N8N_ENCRYPTION_KEY = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, "Keys after a restore".
+
+**Les sauvegardes plus anciennes contiennent la clé.** n8n écrit sa clé en clair dans son propre dossier sur le disque partagé, et les sauvegardes effectuées
+avant cette version copiaient ce dossier. La clé se trouve dans une telle archive sous le nom `nfs_files/n8n/.n8n/config`, à côté de la
+base de données : quiconque peut lire l'archive peut ouvrir tous les identifiants enregistrés dans n8n. Les sauvegardes effectuées depuis omettent
+ce fichier unique, et le journal du job de sauvegarde l'indique ; n8n recrée le fichier à son prochain démarrage. Pour les plus anciennes :
+
+- Vérifiez quelles archives la contiennent : `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep n8n/.n8n/config`
+- Restreignez l'accès au bucket de sauvegardes, ainsi qu'à tout emplacement où vous avez copié une archive.
+- Effectuez d'abord une nouvelle sauvegarde. Supprimez ensuite les anciennes archives dont vous n'avez plus besoin :
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. Une archive supprimée peut encore être récupérée pendant un certain temps,
+  car le bucket conserve les fichiers supprimés. Le job de sauvegarde supprime également les archives de plus de `backup_retention_days`,
+  mais il conserve toujours les trois plus récentes.
+- Si une personne qui n'aurait pas dû lire une archive a pu le faire, modifiez les mots de passe et les jetons des comptes
+  enregistrés dans n8n. Ne modifiez pas `N8N_ENCRYPTION_KEY` elle-même : ce qui y est enregistré ne pourrait plus être lu.
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -284,6 +328,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -306,7 +352,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 |---|---|---|
 | `enable_nfs` | `true` | Volume Filestore partagé pour les données de fichiers binaires. Nécessite `gen2`. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(défini)_ | Instance NFS existante / nom de base pour une instance intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Bucket de données / buckets supplémentaires / montages GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -315,8 +361,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — ne pas modifier. |
-| `db_name` | `n8n_db` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `n8n_user` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `n8n_db` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `n8n_user` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16-64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | _(défini)_ | Noms sous lesquels les détails de connexion sont injectés. |
@@ -325,7 +371,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job de configuration de base de données `db-init` intégré. |
+| `initialization_jobs` | `[]` | Vos propres jobs de configuration. Ils s'exécutent en plus de `db-init` et `n8n-prepare` ; un job portant l'un de ces noms remplace le job existant. |
 | `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. Le planificateur intégré de n8n gère les déclencheurs de flux de travail ; utilisez-les pour les opérations externes. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -341,7 +387,7 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `true` | Utiliser Redis pour l'exécution de flux de travail en mode file d'attente. |
+| `enable_redis` | `true` | Transmettre une adresse Redis à n8n. Utilisé uniquement en mode file d'attente (queue mode), que le module ne configure pas. |
 | `redis_host` | `""` | Point de terminaison Redis. Laisser vide pour utiliser l'adresse IP de l'hôte NFS. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
@@ -362,6 +408,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 
 | Sortie | Description |
 |---|---|
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier propriétaire. |
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
 | `service_location` | Région dans laquelle le service s'exécute. |
@@ -393,10 +440,10 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `N8N_ENCRYPTION_KEY` | _(généré automatiquement, ne jamais faire pivoter)_ | Critique | La rotation ou la suppression de cette clé détruit définitivement toutes les informations d'identification de flux de travail enregistrées. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données de flux de travail. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_nfs` | `true` | Critique | Sans stockage partagé, les fichiers binaires ne sont pas partagés entre les instances et le mode binaire `filesystem` échoue. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
-| `enable_redis` | `true` | Élevé | Sans le mode file d'attente Redis, l'exécution de plus d'une instance entraîne des conflits d'exécution de flux de travail. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
+| `max_instance_count` | `1` | Élevé | Davantage de copies sans mode file d'attente peuvent exécuter le même déclencheur plus d'une fois ; le module l'empêche. |
 | `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison valide si Redis est activé mais NFS est désactivé et aucun hôte n'est défini. |
 | `min_instance_count` | `1` (par défaut) pour les charges de travail de webhook | Élevé | La définition de `0` entraîne des délais d'attente de démarrage à froid sur les appels de webhook provenant de services avec des délais d'attente courts. |
 | `execution_environment` | `gen2` (par défaut) | Élevé | Les montages NFS nécessitent Gen2 ; les instances Gen1 ne peuvent pas monter de volumes NFS. |

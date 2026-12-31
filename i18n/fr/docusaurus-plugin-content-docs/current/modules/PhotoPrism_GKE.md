@@ -3,11 +3,11 @@ title: "PhotoPrism sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de PhotoPrism sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PhotoPrism_GKE.md @ d8297b62 sha256:25f3d2c10687 -->
+<!-- translated-from: docs/modules/PhotoPrism_GKE.md @ cd6b5825 sha256:ce9486a87a69 -->
 
 # PhotoPrism sur GKE Autopilot {#photoprism-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhotoPrism_GKE.png" alt="PhotoPrism sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhotoPrism_GKE.png" alt="PhotoPrism on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PhotoPrism est une application auto-hébergée de gestion de photos et de vidéos
 basée sur l'IA : elle parcourt, organise et partage une bibliothèque multimédia
@@ -79,12 +79,7 @@ le supprime définitivement — et la restauration est admise comme la création
 achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de
 démonstration conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement parti
-dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -160,11 +155,11 @@ services Google Cloud :
   et stocké dans Secret Manager, puis injecté comme variable d'environnement secrète `PHOTOPRISM_ADMIN_PASSWORD` ;
   le nom d'utilisateur administrateur est la variable simple `admin_username`
   (par défaut `admin`).
-- **Le build d'image personnalisé est un miroir fin, pas une logique d'application.** Le build enveloppe l'image
-  amont `photoprism/photoprism` (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`)
-  afin que le socle puisse la refléter dans Artifact Registry ; l'argument de build spécifique à l'application est
-  `PHOTOPRISM_VERSION` (pas le générique `APP_VERSION`), épinglé à
-  `240915` lorsque `application_version = "latest"`.
+- **Le build d'image personnalisée est un miroir léger, pas la logique de l'application.** Le build encapsule
+  l'image amont `photoprism/photoprism` (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`)
+  afin que le socle puisse la mettre en miroir dans Artifact Registry ; l'argument de build
+  spécifique à l'application est `PHOTOPRISM_VERSION` (et non le générique `APP_VERSION`), épinglé à
+  `261223` lorsque `application_version = "latest"`.
 
 ---
 
@@ -187,7 +182,7 @@ une identité stable et un redémarrage ordonné, adapté à sa seule PVC de typ
   ```bash
   kubectl get pods,svc,statefulset -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail
@@ -246,11 +241,11 @@ Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CS
 
 ### E. Réseau et ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via un service `LoadBalancer`
-(`service_type = "LoadBalancer"`) — PhotoPrism est une interface utilisateur web publique, pas
-une charge de travail de base de données ; passez à `ClusterIP` pour un accès interne uniquement, ou
+Par défaut, la charge de travail est exposée via un Service `LoadBalancer`
+(`service_type = "LoadBalancer"`) — PhotoPrism est une interface web publique, et non
+une charge de travail de base de données ; basculez vers `ClusterIP` et `enable_custom_domain = false` pour un accès strictement interne, ou
 activez un domaine personnalisé (`enable_custom_domain = true` par défaut) via
-l'API Kubernetes Gateway avec un certificat géré par Google.
+la Kubernetes Gateway API avec un certificat géré par Google.
 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
@@ -322,7 +317,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `photoprism` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image `photoprism/photoprism` utilisé comme base de build personnalisé ; `latest` est épinglé à un tag connu et valide (`240915`) au moment du build. |
+| `application_version` | `latest` | Tag de l'image `photoprism/photoprism` utilisé comme base du build personnalisé ; `latest` est épinglé à un tag valide connu (`261223`) au moment du build. |
 | `admin_username` | `admin` | Nom d'utilisateur du compte administrateur initial (`PHOTOPRISM_ADMIN_USER`) ; le mot de passe est généré séparément. |
 | `site_url` | `""` | URL publique du site (`PHOTOPRISM_SITE_URL`). Vide, revient à l'hôte de la requête ; à définir une fois que l'URL externe est connue pour des liens absolus corrects. |
 
@@ -435,7 +430,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 |---|---|---|---|
 | `stateful_pvc_enabled` | `true` | Critique | Le désactiver revient à utiliser GCS FUSE, qui ne peut pas héberger SQLite ou l'index multimédia en toute sécurité — risque de corruption. |
 | `max_instance_count` | `1` | Critique | Mettre à l'échelle au-delà de 1 donne à deux pods une seule base de données SQLite et une seule PVC inscriptibles — corruption/conflit de verrouillage. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) — envisager `standard` (HDD) | Moyen–Élevé | `standard-rwo` utilise le quota régional strict `SSD_TOTAL_GB` (500 Go sur Qwiklabs) ; une campagne d'applications avec état peut l'épuiser vers l'application n°8. PhotoPrism n'a pas besoin d'IOPS SSD pour la correction, seulement pour le débit d'indexation/de création de vignettes — remplacez par HDD (`-var stateful_pvc_storage_class=standard`) sur les projets soumis à des contraintes de quota. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) — envisagez `rad-hdd-rwo` (HDD) | Moyen-Élevé | `standard-rwo` consomme le quota régional strict `SSD_TOTAL_GB` (500 Go sur Qwiklabs) ; une campagne d'applications avec état (stateful) peut l'épuiser autour de la 8e application. PhotoPrism n'a pas besoin des IOPS SSD pour fonctionner correctement, mais uniquement pour le débit d'indexation et de génération de miniatures — basculez sur le HDD (`-var stateful_pvc_storage_class=rad-hdd-rwo`) sur les projets dont le quota est restreint. |
 | `enable_redis` | Forcé `false` dans `main.tf` | Faible | Aucune action nécessaire — la substitution est intentionnelle et ne peut être annulée en définissant la variable `true`. |
 | `create_cloud_storage` | `true` | Faible | Le bucket `storage` est créé mais inutilisé tant que la PVC de type bloc est active ; inoffensif, coût de stockage inactif mineur. |
 | `PHOTOPRISM_ADMIN_PASSWORD` (auto-généré) | Récupérer avant la première connexion | Moyen | Ne pas le connaître vous empêche d'accéder au premier compte administrateur jusqu'à la réinitialisation via la base de données. |

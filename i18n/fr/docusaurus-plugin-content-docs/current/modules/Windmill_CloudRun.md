@@ -3,11 +3,11 @@ title: "Windmill sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Windmill sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Windmill_CloudRun.md @ d8297b62 sha256:3e4793083430 -->
+<!-- translated-from: docs/modules/Windmill_CloudRun.md @ cd6b5825 sha256:e1c01e08a1bc -->
 
 # Windmill sur Google Cloud Run {#windmill-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_CloudRun.png" alt="Windmill sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_CloudRun.png" alt="Windmill on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Windmill est une plateforme de développement open source pour la création d'outils internes, de scripts, de flux et d'automatisations. Ce module déploie Windmill sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -68,11 +68,11 @@ admise comme la création d'un nouveau projet, de sorte que votre solde de créd
 le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart
 des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Windmill et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve
+les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc
+pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé Windmill et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un
+bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable,
 cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
@@ -151,7 +151,8 @@ Windmill stocke toutes les données de l'application — scripts, flux, variable
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -253,7 +254,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `windmill` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Windmill` | Nom convivial affiché dans la console. |
 | `description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag de version de l'image Windmill ; défini sur une version spécifique (par exemple `1.400.0`) pour la production. |
+| `application_version` | `latest` | Version de Windmill à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `1.921.2`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -296,17 +297,19 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — SQL personnalisé et NFS {#group-9--custom-sql--nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(défini)_ | Instance NFS existante / nom de base pour une instance intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | désactivé | Exécuter SQL à partir d'un bucket GCS après le provisionnement. |
 
 ### Groupe 10 — Domaine, CDN, Cloud Armor et rétention d'images {#group-10--domain-cdn-cloud-armor--image-retention}
@@ -333,8 +336,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_Clou
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_16` | Fixe — Windmill nécessite PostgreSQL 16. Ne pas modifier. |
-| `db_name` | `windmill` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `windmill` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `windmill` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `windmill` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement supplémentaires sous lesquels les détails de connexion sont injectés. |
@@ -400,6 +403,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe du superadministrateur admin@windmill.dev. |
 
 ---
 
@@ -411,9 +415,9 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `database_type` | `POSTGRES_16` | Critique | Windmill nécessite PostgreSQL 16 ; l'utilisation d'une version plus ancienne entraîne l'échec du job d'initialisation et la non-initialisation de la base de données. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les scripts, flux et l'historique des jobs. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_cloudsql_volume` | `true` | Critique | Windmill se connecte via le socket Unix du proxy d'authentification ; la désactivation de cela entraîne une défaillance immédiate de la base de données et des plantages de conteneurs au démarrage. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `cpu_limit` | `2000m` | Élevé | Le mode combiné exécute 3 workers in-process ; un CPU insuffisant limite toutes les exécutions de scripts. Chaque worker a besoin d'environ 500m. |
 | `memory_limit` | `2Gi` | Élevé | Les workers Windmill exécutent des scripts utilisateur arbitraires ; les kills OOM en cours d'exécution produisent des échecs silencieux dans l'interface utilisateur. |
 | `min_instance_count` | `1` (par défaut) | Élevé | La réduction à `0` permet à Cloud Run de récupérer l'instance lorsqu'elle est inactive, et avec elle le pool de workers — les flux planifiés cessent de se déclencher jusqu'à ce qu'une requête réveille le service. |

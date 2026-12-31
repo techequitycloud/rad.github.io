@@ -3,11 +3,11 @@ title: "Windmill sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Windmill sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Windmill_GKE.md @ d8297b62 sha256:bb1758b8e52b -->
+<!-- translated-from: docs/modules/Windmill_GKE.md @ cd6b5825 sha256:498be6134591 -->
 
 # Windmill sur GKE Autopilot {#windmill-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_GKE.png" alt="Windmill sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Windmill_GKE.png" alt="Windmill on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Windmill est une plateforme de développement open source pour la création d'outils internes, de scripts, de flux et d'automatisations. Ce module déploie Windmill sur **GKE Autopilot** sur la base [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -70,11 +70,11 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
 le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Windmill et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve
+les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc
+pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé Windmill et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un
+bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable,
 cela n'a pas d'importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
@@ -160,8 +160,8 @@ Windmill stocke toutes les données de l'application — scripts, flux, variable
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
@@ -202,7 +202,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe de Clo
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -264,7 +264,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `application_name` | `windmill` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Windmill` | Nom convivial affiché dans la console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `latest` | Tag de version de l'image Windmill ; défini sur une version spécifique (par exemple `1.400.0`) pour la production. |
+| `application_version` | `latest` | Version de Windmill à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `1.921.2`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -297,7 +297,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `None` | L'API de Windmill est sans état ; le routage persistant n'est pas requis. |
 | `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod pour les règles de pare-feu. |
+| `network_tags` | `['nfsserver']` | Tags de nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gke_cluster_name` | `""` | Cluster GKE à utiliser. Laisser vide pour la découverte automatique. |
 | `namespace_name` | `""` | Espace de noms Kubernetes. Laisser vide pour générer automatiquement. |
 
@@ -338,6 +338,8 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -359,8 +361,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_16` | Fixe — Windmill nécessite PostgreSQL 16. Ne pas modifier. |
-| `db_name` | `windmill` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `windmill` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `windmill` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `windmill` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 | `rotation_propagation_delay_sec` | `90` | Secondes à attendre après la rotation avant de redémarrer les pods. |
@@ -371,7 +373,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -384,7 +386,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod GKE pour les règles de pare-feu. |
+| `network_tags` | `['nfsserver']` | Balises de nœud/pod GKE pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine lui-même les balises de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -393,6 +395,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `enable_iap` | `false` | Exiger la connexion Google devant Windmill. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor et Redis {#group-21--cloud-armor--redis}
 
@@ -444,6 +449,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. `false` lors du premier apply d'un nouveau cluster inline ; réexécuter apply pour terminer. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe du superadministrateur admin@windmill.dev. |
 
 ---
 
@@ -455,9 +461,9 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `database_type` | `POSTGRES_16` | Critique | Windmill nécessite PostgreSQL 16 ; l'utilisation d'une version plus ancienne entraîne l'échec du job d'initialisation et la non-initialisation de la base de données. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les scripts, flux et l'historique des jobs. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_cloudsql_volume` | `true` | Critique | Windmill se connecte via le socket Unix du proxy d'authentification ; la désactivation de cela entraîne une défaillance immédiate de la base de données et un CrashLoopBackOff. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets et bloquent toute planification. |
 | `cpu_limit` | `2000m` | Élevé | Le mode combiné exécute 3 workers in-process ; un CPU insuffisant étrangle toute exécution de script. Chaque worker a besoin d'environ 500m. |
 | `memory_limit` | `2Gi` | Élevé | Les workers Windmill exécutent des scripts utilisateur arbitraires ; les OOM kills en cours d'exécution produisent des échecs silencieux dans l'interface utilisateur. |

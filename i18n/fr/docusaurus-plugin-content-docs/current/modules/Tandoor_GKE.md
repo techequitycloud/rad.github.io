@@ -3,11 +3,11 @@ title: "Tandoor sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Tandoor sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Tandoor_GKE.md @ d8297b62 sha256:ddd34f9b70d4 -->
+<!-- translated-from: docs/modules/Tandoor_GKE.md @ cd6b5825 sha256:035d50136568 -->
 
 # Tandoor sur GKE Autopilot {#tandoor-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_GKE.png" alt="Tandoor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_GKE.png" alt="Tandoor on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tandoor Recipes est un gestionnaire de recettes et un planificateur de repas auto-hébergé, open source et sous licence AGPL-3.0, avec un backend API REST Python/Django et un frontend Vue 3 intégré. Ce module déploie Tandoor sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -61,7 +61,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des recettes et des plans de repas que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce (soft delete) Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez des recettes et des plans de repas que vous souhaitez conserver, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -88,7 +88,7 @@ Tandoor fonctionne comme une seule charge de travail web tout-en-un — nginx s'
 | Calcul | GKE Autopilot | Pods à conteneur unique (nginx + gunicorn), 1 vCPU / 512 Mio par défaut, mise à l'échelle horizontale automatique |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Tandoor n'a pas de moteur de secours de production pris en charge |
 | Stockage d'objets | Cloud Storage | Un bucket `data` dédié provisionné automatiquement et monté à `/opt/recipes/mediafiles` (pour les images de recettes) |
-| Cache | Redis (facultatif) | Vraiment facultatif — Django revient au cache en mémoire locale lorsqu'il n'est pas défini ; pas de worker Celery/en arrière-plan |
+| Cache | Redis (optionnel) | Véritablement optionnel — Django se replie sur le cache en mémoire locale lorsqu'il n'est pas défini ; pas de worker Celery |
 | Secrets | Secret Manager | `SECRET_KEY` Django auto-généré et mot de passe superutilisateur initial ; mot de passe de la base de données |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
@@ -132,7 +132,8 @@ Tandoor stocke toutes les données de l'application (recettes, plans de repas, l
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
@@ -152,11 +153,12 @@ Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse.
 
 ### D. Redis (cache facultatif) {#d-redis-optional-cache}
 
-Redis est **désactivé par défaut**. Tandoor n'a pas de worker Celery ou de file d'attente en arrière-plan — l'activation de Redis ne fait que basculer le backend de cache de Django de la mémoire locale vers une instance Redis partagée.
+Redis est **désactivé par défaut**. Tandoor ne possède pas de worker Celery, et ses propres tâches d'arrière-plan de courte durée n'utilisent pas Redis — l'activation de Redis bascule uniquement le backend de cache de Django de la mémoire locale vers une instance Redis partagée.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm REDIS_HOST injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS_HOST
@@ -182,7 +184,7 @@ Par défaut, la charge de travail est exposée via une IP externe Cloud Load Bal
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -315,6 +317,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -346,8 +350,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `db_name_env_var_name` | `POSTGRES_DB` | Nom de la variable d'environnement de la base de données Postgres de Tandoor. |
 | `db_port_env_var_name` | `POSTGRES_PORT` | Nom de la variable d'environnement du port Postgres de Tandoor. |
 | `admin_username` | `admin` | Nom d'utilisateur du superutilisateur initial. |
-| `admin_email` | `admin@techequity.cloud` | E-mail du superutilisateur initial. |
+| `admin_email` | `admin@example.com` | E-mail du superutilisateur initial. |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ### Groupe 17 — Importation de sauvegarde {#group-17--backup-import}
 
@@ -409,6 +415,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, valeur par défaut admin). |
 
 ---
 

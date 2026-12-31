@@ -3,11 +3,11 @@ title: "LimeSurvey sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de LimeSurvey sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LimeSurvey_GKE.md @ d8297b62 sha256:cb777d88f35c -->
+<!-- translated-from: docs/modules/LimeSurvey_GKE.md @ cd6b5825 sha256:5b805a863080 -->
 
 # LimeSurvey sur GKE Autopilot {#limesurvey-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LimeSurvey_GKE.png" alt="LimeSurvey sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LimeSurvey_GKE.png" alt="LimeSurvey on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LimeSurvey est une plateforme de sondage et de questionnaire en ligne gratuite
 et open source (PHP/Yii). Elle prend en charge un nombre illimité de sondages
@@ -86,14 +86,13 @@ Si LimeSurvey s'exécute dans **un projet géré par RAD pour vous**, vous avez 
   détruit, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification,
   pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une véritable lacune : le compartiment de sauvegarde ne survit pas.** Les sauvegardes nocturnes de LimeSurvey
-  sont écrites dans un compartiment à l'intérieur du projet, et ce compartiment n'est **pas** protégé
-  par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez
-  le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez personnalisé LimeSurvey et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-  Drive, ou un compartiment en dehors du projet) avant de supprimer, comme pour le
-  flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable
-  à l'intérieur, cela n'a pas d'importance.
+- **Une lacune notable : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de LimeSurvey sont
+  écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant
+  7 jours (suppression différée Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois
+  que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez
+  personnalisé LimeSurvey et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un
+  bucket externe au projet) avant de procéder à la suppression, de la même manière que pour le flux de redéploiement ci-dessous.
+  Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre solution : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -171,24 +170,25 @@ LimeSurvey s'exécute comme une seule charge de travail web PHP/Apache construit
   persistent et soient partagées entre les pods.
 - **L'affinité de session est `ClientIP`** afin que les requêtes d'un client atteignent le même
   pod.
-- **Installation automatique au premier démarrage (pas de job de migration séparé).** Le point d'entrée
-  `martialblog/limesurvey` en amont exécute l'installateur de console de LimeSurvey /
-  `updatedb` au premier démarrage du conteneur une fois que `db-init` a provisionné la
-  base de données et l'utilisateur.
+- **Deux jobs préparent le site.** `db-init` crée une base de données et un utilisateur vides ;
+  `limesurvey-setup` vérifie la clé de chiffrement et crée ou met à jour les tables.
+- **Lisez ceci avant de mettre à jour un site créé avec une version antérieure :** le pod en cours d'exécution détient peut-être la seule clé de vos données chiffrées. Voir [clé de chiffrement](LimeSurvey_Common.md#3-encryption-key).
 - **`ADMIN_PASSWORD` est généré automatiquement** et stocké dans Secret
-  Manager. Il amorce le compte super-administrateur de première exécution (nom d'utilisateur fixe
-  `admin`, `ADMIN_EMAIL = admin@techequity.cloud`) ; le point d'entrée martialblog
-  se termine si `ADMIN_PASSWORD` est manquant.
+  Manager. Il initialise le compte super-administrateur du premier démarrage (nom d'utilisateur fixe
+  `admin`, `ADMIN_EMAIL = admin@example.com`) ; le point d'entrée martialblog
+  s'arrête si `ADMIN_PASSWORD` est absent.
 - **`PUBLIC_URL` n'est pas prédéfini sur GKE.** L'appel de module `limesurvey_app` dans
   `limesurvey.tf` ne transmet pas de `service_url`, donc `PUBLIC_URL` n'est
   injecté que lorsque vous le définissez explicitement via `environment_variables` — faites-le
   une fois que l'IP de l'équilibreur de charge externe ou le domaine personnalisé est connu afin que les liens absolus
   se résolvent correctement.
-- **`application_version = "latest"` correspond à une balise de base épinglée.** Le
+- **`application_version = "latest"` correspond à une version exacte.** Le
   Dockerfile associe l'image de base à un argument de build `LIMESURVEY_VERSION`
-  spécifique à l'application (pas le générique `APP_VERSION`, que la Fondation injecte dans
-  `build_args` et qui autrement écraserait à `"latest"`) ; `"latest"` se résout
-  en `6-apache`.
+  spécifique à l'application (et non au paramètre générique `APP_VERSION`, que le socle injecte dans
+  `build_args` et remplacerait sinon par `"latest"`) ; `"latest"` se résout
+  en `6.17.18-261222-apache`.
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ---
 
@@ -210,7 +210,7 @@ Les pods LimeSurvey sont planifiés sur Autopilot, qui facture le CPU/la mémoir
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
@@ -225,7 +225,8 @@ LimeSurvey stocke toutes les données de sondage (sondages, questions, réponses
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans les [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
@@ -242,7 +243,7 @@ n'ajoutiez une entrée à `gcs_volumes`. L'arborescence réelle de téléchargem
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~limesurvey"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -276,7 +277,7 @@ activé.
   IP.
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -305,15 +306,17 @@ Les sorties standard/erreur des pods sont acheminées vers Cloud Logging ; les m
   que l'utilisateur de l'application peut se connecter, puis arrête le sidecar proxy via le
   point de terminaison d'administration `quitquitquit` (en se rabattant sur `SIGKILL`). Le job peut être
   réexécuté en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
-- **Installation automatique au premier démarrage (pas de job de migration séparé).** Une fois la base de données
-  provisionnée, le point d'entrée de l'image martialblog génère
-  `application/config/config.php` à partir de l'environnement et exécute l'installateur de console de LimeSurvey /
-  `updatedb` au premier démarrage du pod, créant le schéma dans
-  la base de données vide en utilisant le moteur `InnoDB` forcé.
-- **Compte administrateur.** L'installateur crée un super-administrateur avec le nom d'utilisateur fixe
-  `admin` (`ADMIN_NAME = "Administrator"`,
-  `ADMIN_EMAIL = admin@techequity.cloud`) et le secret `ADMIN_PASSWORD` généré.
-  Récupérez-le avant la première connexion.
+- **Tables.** Le job `limesurvey-setup` les crée ou les met à jour avant que la nouvelle version
+  ne serve. En cas d'échec, la mise à jour s'arrête et le pod en cours d'exécution reste en place. Le pod d'un job en échec a peut-être disparu ; lisez ses logs dans l'explorateur de logs (Logs Explorer).
+- **Adresse du visiteur.** Avec l'adresse HTTPS par défaut, LimeSurvey voit l'adresse du visiteur et un
+  en-tête `X-Forwarded-For` falsifié n'a aucun effet. Sans HTTPS, il voit l'adresse d'un nœud du cluster, de sorte que
+  le verrouillage après des échecs de connexion s'applique à tous les visiteurs en même temps.
+- **Clé de chiffrement.** Conservée dans Secret Manager, identique pour chaque pod. Voir
+  [clé de chiffrement](LimeSurvey_Common.md#3-encryption-key).
+- **Compte administrateur.** L'installateur crée un super-administrateur avec le nom d'utilisateur
+  fixe `admin` (`ADMIN_NAME = "Administrator"`,
+  `ADMIN_EMAIL = admin@example.com`) et le secret généré
+  `ADMIN_PASSWORD`. Récupérez-le avant la première connexion.
 - **Alias de variables d'environnement DB sur la boucle locale.** La variante définit
   `db_user_env_var_name = "DB_USERNAME"`, `db_password_env_var_name =
   "DB_PASSWORD"` et `db_name_env_var_name = "DB_NAME"` afin que les
@@ -354,7 +357,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `limesurvey` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Balise de base `martialblog/limesurvey` ; `latest` se résout en la balise épinglée `6-apache` via l'argument de build `LIMESURVEY_VERSION` spécifique à l'application. |
+| `accept_unreadable_encrypted_data` | `false` | Uniquement pour une mise à jour qui s'est interrompue parce que l'ancienne clé de chiffrement est perdue. Reportez-vous à la section [clé de chiffrement](LimeSurvey_Common.md#3-encryption-key). |
+| `application_version` | `latest` | Version (release) de LimeSurvey à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `6.17.18-261222-apache`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Le tag correspond à l'une des images martialblog/limesurvey. Un tag mobile tel que `6-apache` suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -415,6 +419,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
 
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `LIMESURVEY_ENCRYPTION_KEY` : les données chiffrées des participants et des réponses de LimeSurvey (le secret contient encryptionnonce et encryptionsecretboxkey). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { LIMESURVEY_ENCRYPTION_KEY = "..." }`. Une clé n'est attribuée que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Clés après une restauration ».
+
 ---
 
 ## 5. Sorties {#5-outputs}
@@ -446,6 +452,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
@@ -465,6 +472,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | **Ne restaure que dans une base de données vide.** Effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | `database_type` | `null` (→ `MYSQL_8_0` forcé) | Critique | Seul MySQL 8.0 est pris en charge par le point d'entrée et le schéma. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline toutes les données. |
 | Variables d'environnement du moteur de base de données (`DB_MYSQL_ENGINE`/`DBENGINE`) | Laisser comme `InnoDB` (valeur par défaut du module) | Critique | Revenir à la valeur par défaut MyISAM de l'image interrompt la création de tables sur Cloud SQL — le pod semble sain mais chaque page renvoie une erreur 500. |

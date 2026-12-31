@@ -3,11 +3,11 @@ title: "RAGFlow sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de RAGFlow sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/RAGFlow_GKE.md @ b1ed9c9 sha256:7b653a7d30be -->
+<!-- translated-from: docs/modules/RAGFlow_GKE.md @ cd6b5825 sha256:b091b6b7f019 -->
 
 # RAGFlow sur GKE Autopilot {#ragflow-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_GKE.png" alt="RAGFlow sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_GKE.png" alt="RAGFlow on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 RAGFlow est une plateforme open source d'intelligence documentaire et de génération augmentée par récupération (RAG).
 Elle ingère des PDF, des documents Word, des pages HTML et d'autres formats, les segmente et les intègre,
@@ -80,12 +80,7 @@ gérer sa facturation par RAD), vous devez le restaurer vous-même dans les 30 j
 le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés
 doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement supprimé
-dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -128,7 +123,7 @@ ensemble ciblé de services Google Cloud :
 | Recherche vectorielle | Elasticsearch (Elasticsearch_GKE) | Dépendance externe — doit être déployé en premier ; `elasticsearch_hosts` est obligatoire |
 | File d'attente de tâches | Redis (Memorystore) | Obligatoire pour les workers de traitement de documents |
 | Fichiers partagés | Filestore (NFS) | Activé par défaut pour le stockage partagé de traitement de documents |
-| Stockage d'objets | MinIO (dans l'espace de noms) | RAGFlow stocke chaque document téléchargé dans un stockage compatible S3, un bucket par base de connaissances. `enable_inline_minio = true` (par défaut) exécute un service MinIO supplémentaire à réplica unique sur un PVC de 20 Gio `standard` ; définissez `minio_host` pour utiliser un point de terminaison S3 externe à la place. Un bucket Cloud Storage `documents` est également provisionné |
+| Stockage objet | MinIO (dans l'espace de noms) | RAGFlow stocke chaque document importé dans un stockage compatible S3, un bucket par base de connaissances. Un nouveau site a besoin d'un point de terminaison externe (`minio_host`, `minio_user`, `minio_password_secret`) ; voir ci-dessous. Un bucket Cloud Storage `documents` est également provisionné |
 | Secrets | Secret Manager | Mot de passe de base de données auto-généré |
 | Ingress | Cloud Load Balancing | Service External LoadBalancer ; domaine personnalisé facultatif + certificat géré |
 
@@ -138,12 +133,28 @@ ensemble ciblé de services Google Cloud :
   `NONE` interrompt le démarrage.
 - **`elasticsearch_hosts` est requis.** RAGFlow ne peut pas indexer ou rechercher des documents sans
   un point de terminaison Elasticsearch accessible. Déployez `Elasticsearch_GKE` en premier.
-- **Le stockage de documents est un MinIO dans l'espace de noms par défaut.** RAGFlow conserve les documents téléchargés
-  dans un stockage compatible S3, créant un bucket par base de connaissances, donc
-  `enable_inline_minio = true` déploie un service MinIO à réplica unique avec un volume persistant
-  (`minio_storage_size` 20 Gio, `minio_storage_class` `standard`). Ses identifiants
-  sont un mot de passe généré dans Secret Manager. Sans stockage d'objets, chaque analyse de document
-  échoue tandis que le pod reste Ready.
+- **Un nouveau site a besoin d'un stockage objet externe.** RAGFlow conserve chaque document importé dans
+  un stockage compatible S3, un bucket par base de connaissances. Le module peut exécuter le sien (MinIO), mais
+  l'éditeur ne permet plus de télécharger cette image (depuis décembre 2026), de sorte qu'un nouveau site est
+  refusé lors de la planification (plan) avec un message l'indiquant. Définissez `enable_inline_minio = false`,
+  `minio_host` (`host:port`, ou `https://host`), `minio_user` et `minio_password_secret` (le
+  nom d'un secret Secret Manager). Ou conservez celui intégré et définissez `minio_image` sur une copie de
+  l'image dans un registre que votre cluster peut lire.
+- **Un site existant utilisant le stockage intégré le conserve.** Laissez `enable_inline_minio = true` :
+  le module reconnaît le site grâce à son secret de stockage et planifie comme auparavant. **La désactivation
+  supprime le disque de stockage et tous les documents importés.** Le site dépend également du fait que l'image
+  se trouve toujours sur son nœud : lorsque GKE déplace le stockage vers un autre nœud, il ne peut pas y être téléchargée.
+  Copiez les documents vers un stockage externe ou définissez `minio_image` sur une copie que vous hébergez.
+- **Utilisez une connexion chiffrée pour tout stockage situé en dehors de votre réseau VPC :** indiquez l'adresse sous la forme
+  `https://host` ou `https://host:port`. Le certificat du stockage doit être valide. Une adresse
+  sans `https://` correspond à une connexion en clair : la clé d'accès et les documents transitent sur le réseau en étant
+  lisibles, n'utilisez donc cette configuration qu'au sein du réseau VPC. Un site prend en compte la modification lors de la mise à jour suivante,
+  laquelle génère une nouvelle image. Une version de RAGFlow incapable de se connecter de manière chiffrée ne démarre pas, et
+  ses journaux en indiquent la raison. La modification de l'adresse ne déplace pas les documents : commencez par copier les buckets.
+- **Le stockage intégré fait partie de la sauvegarde planifiée** sous la forme de `disk-backups/minio/backup-TIME.tar.gz` (voir
+  [App_GKE](App_GKE.md)), si son disque appartient à une classe permettant de créer des instantanés (`rad-hdd-rwo`, la valeur par défaut, ou
+  `standard-rwo`). Un site créé alors que la valeur par défaut était `standard` conserve ce disque, qui ne peut pas être sauvegardé :
+  l'exécution de la sauvegarde le signale. Un stockage externe n'est pas inclus dans la sauvegarde de ce site.
 - **Redis est requis pour le traitement des documents.** Avec `enable_redis = true` (par défaut),
   `REDIS_HOST` et `REDIS_PORT` sont injectés automatiquement. Sans Redis, les fichiers téléchargés
   restent non traités indéfiniment.
@@ -163,6 +174,9 @@ ensemble ciblé de services Google Cloud :
 - **Le mot de passe de la base de données** est généré automatiquement et stocké dans Secret Manager.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme fournit la première sous la forme `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base 1, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en file d'attente. Lors de la première mise à jour après cette date, le site bascule sur ses propres bases de données et le contenu de l'ancienne est abandonné (une seule fois) : les utilisateurs peuvent devoir se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un Redis qui vous appartient), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -202,8 +216,8 @@ premier déploiement, un Job d'initialisation crée la base de données et l'uti
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -238,7 +252,8 @@ pour les tâches ; sans lui, les fichiers téléchargés ne sont jamais analysé
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -252,7 +267,7 @@ un accès automatique. Des volumes GCS Fuse supplémentaires peuvent être mont�
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<documents-bucket>/     # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -286,7 +301,7 @@ par défaut afin que l'adresse survive aux redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -361,6 +376,8 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `application_name` | `ragflow` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `RAGFlow` | Nom convivial affiché dans la console. |
 | `application_description` / `description` | _(défini)_ | Annotation de description de la charge de travail. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur que le module crée sur un site sans compte. |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer eux-mêmes un compte. Une valeur pour `REGISTER_ENABLED` que vous écrivez vous-même dans `environment_variables` prévaut sur ce paramètre. |
 | `application_version` | `v0.13.0` | Tag de version de l'image RAGFlow passé comme `APP_VERSION` à Cloud Build ; incrémenter pour déployer une nouvelle version. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -392,7 +409,7 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `ClientIP` | Routage persistant — requis pour des sessions de téléchargement et un traitement de documents cohérents. |
 | `workload_type` | `null` | Se résout automatiquement en StatefulSet lorsque le stockage par pod est activé. |
-| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
@@ -444,6 +461,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -471,7 +490,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
 | `elasticsearch_username` | `""` | Nom d'utilisateur Elasticsearch. Laisser vide lorsque `xpack.security.enabled = false`. |
-| `enable_inline_elasticsearch` | `false` | Déployer un sidecar Elasticsearch à nœud unique. **Développement uniquement** — les données sont perdues au redémarrage du pod. |
+| `enable_inline_elasticsearch` | `false` | Déploie un sidecar Elasticsearch à nœud unique. **Développement uniquement** — les données sont perdues lors du redémarrage du pod et l'index de recherche peut atteindre environ 10 Gio. |
 | `elasticsearch_version` | `8.13.0` | Tag d'image Elasticsearch pour l'instance intégrée. |
 
 ### Groupe 16 — Backend de base de données {#group-16--database-backend}
@@ -490,7 +509,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaure à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide,** effectuez donc la restauration dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job nomme l'autorisation unique qui remplace intentionnellement les données. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -505,7 +524,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `["nfsserver"]` | Tags réseau GCP appliqués aux pods. |
+| `network_tags` | `["nfsserver"]` | Balises réseau GCP appliquées aux pods. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les balises de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -514,7 +533,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google devant RAGFlow. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -545,6 +567,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `service_cluster_ip` | ClusterIP intra-cluster. |
 | `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à chaque étape (Cloud Deploy). |
 | `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
+| `admin_password_secret` | Secret contenant le premier mot de passe de l'administrateur. |
 | `service_url` | URL pour atteindre RAGFlow. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
@@ -579,7 +602,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `database_type` | `MYSQL_8_0` | Critique | RAGFlow nécessite MySQL ; PostgreSQL/`NONE` provoque un échec au démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | RAGFlow se connecte via un socket Unix ; la désactivation du sidecar proxy entraîne un échec de connexion à la base de données au démarrage. |
 | `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets et bloquent toute planification. |
 | `redis_host` | IP Memorystore explicite ou `""` (repli NFS) | Élevé | Un hôte Redis inaccessible ou incorrect interrompt silencieusement tous les workers de documents asynchrones. |
 | `min_instance_count` | `1` | Élevé | `0` provoque une mise à l'échelle à zéro ; les démarrages à froid prennent 2 à 3 minutes et les requêtes expirent. |

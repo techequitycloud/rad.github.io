@@ -3,7 +3,7 @@ title: "Module de configuration partagée Umami Common"
 description: "Référence de la configuration partagée du module Umami — paramètres de la couche applicative utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Umami_Common.md @ 3055034 sha256:a6489b5a3985 -->
+<!-- translated-from: docs/modules/Umami_Common.md @ cd6b5825 sha256:9e7211b59350 -->
 
 # Module de configuration partagée Umami Common {#umami-common-shared-configuration-module}
 
@@ -48,7 +48,7 @@ L'objet de configuration de l'application transmis au module de plateforme via `
 | Champ | Valeur / Description |
 |---|---|
 | `app_name` | `"umami"` |
-| `application_version` | Tag de version (par défaut : `"postgresql-latest"`) |
+| `application_version` | Version de Umami à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.5.1`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `postgresql-latest` suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `container_image` | `"ghcr.io/umami-software/umami"` (image source de GitHub Container Registry) |
 | `image_source` | `"custom"` — une image wrapper est construite via Cloud Build pour faire correspondre les variables DB_* à `DATABASE_URL` |
 | `enable_image_mirroring` | `true` (codé en dur) — met en miroir l'image de GitHub Container Registry vers Artifact Registry |
@@ -104,7 +104,7 @@ Le secret est créé avec `replication { auto {} }` (réplication multirégional
 |---|---|---|---|
 | `project_id` | `string` | — | ID du projet GCP. **Obligatoire.** |
 | `application_name` | `string` | `"umami"` | Nom de l'application. Sert de nom de base pour les ressources. |
-| `application_version` | `string` | `"postgresql-latest"` | Tag de l'image Umami. Doit être un tag préfixé par `postgresql-`. |
+| `application_version` | `string` | `"3.5.1"` | Version de Umami à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.5.1`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `postgresql-latest` suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `display_name` | `string` | `"Umami"` | Nom d'affichage lisible. |
 | `description` | `string` | `"Umami - Privacy-focused web analytics"` | Description de l'application. |
 | `tenant_id` | `string` | `"demo"` | Identifiant unique de l'environnement de déploiement. Utilisé dans les ID de secrets. |
@@ -282,17 +282,17 @@ module "app_cloudrun" {
 
 ## 11. Instructions de première connexion {#11-first-login-instructions}
 
-Après le déploiement, ouvrez l'URL du service Umami. Les identifiants par défaut sont :
+Après le déploiement, accédez à l'URL du service Umami. Connectez-vous avec :
 
 | Champ | Valeur |
 |---|---|
 | Nom d'utilisateur | `admin` |
-| Mot de passe | `umami` |
+| Mot de passe | dans le secret désigné par la sortie `admin_password_secret` |
 
-**Modifiez-les immédiatement après la première connexion.** Les identifiants par défaut sont publiquement connus et exposeront votre tableau de bord d'analyse s'ils ne sont pas modifiés.
+Umami crée lui-même cet utilisateur avec le mot de passe publiquement connu `umami`. Le déploiement le remplace avant le démarrage d'Umami, et uniquement tant que cela fonctionne encore : un mot de passe que vous avez choisi vous-même n'est jamais modifié.
 
 Pour modifier le mot de passe administrateur :
-1. Connectez-vous avec les identifiants par défaut.
+1. Connectez-vous en tant que `admin`.
 2. Accédez à **Settings → Profile**.
 3. Modifiez le nom d'utilisateur et le mot de passe.
 4. Cliquez sur **Save**.

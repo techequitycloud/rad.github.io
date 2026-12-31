@@ -3,11 +3,11 @@ title: "Trilium sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Trilium sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Trilium_CloudRun.md @ d8297b62 sha256:0087ad9441b7 -->
+<!-- translated-from: docs/modules/Trilium_CloudRun.md @ cd6b5825 sha256:fdc967a15ea2 -->
 
 # Trilium sur Google Cloud Run {#trilium-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Trilium_CloudRun.png" alt="Trilium sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Trilium_CloudRun.png" alt="Trilium on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Trilium Notes (le fork **TriliumNext** activement maintenu — pas le projet archivé
 `zadam/trilium`) est une application de prise de notes hiérarchique, auto-hébergée et open source
@@ -50,6 +50,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 US$ |
 | **Total** | **32,57 US$** |
 
+
 ### Comparaison {#how-it-compares}
 
 - Trilium (le fork TriliumNext) n'a pas de version cloud hébergée officielle — il est distribué uniquement en tant que logiciel auto-hébergé, il n'y a donc pas de plan SaaS de fournisseur à comparer.
@@ -78,12 +79,7 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours
 dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Trilium et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une limite réelle : les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Trilium et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'inestimable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -120,7 +116,7 @@ relie un ensemble délibérément restreint de services Google Cloud :
 | Calcul | Cloud Run v2 | Service Node.js, 1 vCPU / 1 GiB par défaut, autoscaling sans serveur — mais voir les notes de mise à l'échelle ci-dessous |
 | Base de données | Aucune (SQLite embarquée) | L'intégralité du stockage de documents de Trilium est un seul fichier SQLite, `document.db`, sur le volume persistant |
 | Répertoire de données | Cloud Filestore (NFS) | `/home/node/trilium-data` est sur le volume NFS partagé par défaut ; un bucket GCS FUSE y est monté uniquement si NFS est désactivé |
-| Secrets | Secret Manager | Aucun généré — Trilium n'a pas de credential piloté par variable d'environnement |
+| Secrets | Secret Manager | Un seul secret : le mot de passe Trilium généré (sortie `admin_password_secret`) |
 | Ingress | URL Cloud Run | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -130,13 +126,8 @@ relie un ensemble délibérément restreint de services Google Cloud :
 - **Instance unique uniquement.** `min_instance_count = max_instance_count = 1`. La base de données SQLite embarquée de Trilium
   ne prend pas en charge l'écriture multi-utilisateurs — l'exécution de plusieurs instances
   risque de corrompre la base de données en raison d'écritures concurrentes.
-- **Pas de credential pré-initialisé.** Contrairement aux applications avec un mot de passe
-  sauvegardé par Secret Manager, Trilium n'a **pas** de démarrage d'authentification piloté
-  par variable d'environnement. Lors de la première visite, l'application elle-même
-  présente un écran "Définir le mot de passe" ; complétez-le avant de partager l'URL.
-- **La sonde de santé est `/api/health-check`, pas `/`.** Le chemin racine (`/`)
-  renvoie une redirection 302 vers l'écran de configuration/connexion. Seul `/api/health-check`
-  renvoie un `200 {"status":"ok"}` non authentifié — confirmé en direct via des tests de conteneur locaux.
+- **Le mot de passe est généré.** Le module génère un mot de passe et le conserve dans Secret Manager (sortie `admin_password_secret`). Sur un nouveau site, il est défini avant que le site ne soit accessible. Connectez-vous avec, puis modifiez-le dans Trilium sous Options → Password.
+- **La sonde de santé est `/api/health-check`, et non `/`.** Le chemin racine (`/`) renvoie une redirection 302 vers l'écran de connexion. Seul `/api/health-check` renvoie un code `200 {"status":"ok"}` sans authentification — confirmé en direct par des tests de conteneur local.
 - **Le répertoire de données est tout.** `/home/node/trilium-data` contient la base de données SQLite,
   toutes les pièces jointes, l'historique des révisions et les paramètres. La perte de ce volume
   entraîne la perte de tout. Il se trouve sur le volume NFS par défaut (`enable_nfs = true`,
@@ -146,6 +137,7 @@ relie un ensemble délibérément restreint de services Google Cloud :
 - **`mount_options` défini `uid=1000,gid=1000`** sur le fallback GCS FUSE. Le conteneur de Trilium
   s'exécute en tant qu'utilisateur `node` ; sans options de montage correspondantes, GCS FUSE monte
   le répertoire en tant que root et l'application ne démarre pas.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` plus élevée. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ une fois sur trois ; consultez le guide App_CloudRun.
 
 ---
 
@@ -217,16 +209,9 @@ avec des tests de disponibilité et des politiques d'alerte optionnels.
 
 ## 3. Comportement de l'application Trilium {#3-trilium-application-behaviour}
 
-- **Pas de job de configuration de base de données au premier déploiement.** Trilium crée et migre son propre
-  schéma SQLite lors de la première visite web, via son propre assistant de configuration — il n'y a pas de
-  job `db-init` géré par Terraform à inspecter.
-- **Écran "Définir le mot de passe" lors de la première exécution.** La navigation vers l'URL racine pour la
-  première fois présente un formulaire de configuration de mot de passe (pas d'administrateur/nom d'utilisateur par défaut — Trilium est une
-  application mono-utilisateur). Il n'y a pas de credential pré-initialisé dans Secret Manager à rechercher.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/health-check`, qui
-  renvoie `200 {"status":"ok"}` une fois que le serveur HTTP écoute — indépendamment du
-  fait que la base de données SQLite ait été initialisée (cela ne se produit qu'après que l'opérateur
-  ait terminé l'étape "Définir le mot de passe").
+- **Pas de job de configuration de base de données au premier déploiement.** Au premier démarrage d'un nouveau site, le script de démarrage du conteneur crée le document Trilium — il n'y a pas de job `db-init` géré par Terraform à inspecter.
+- **Le mot de passe est défini au premier démarrage.** Trilium possède un seul utilisateur et aucun nom d'utilisateur. Sur un nouveau site, le script de démarrage configure le mot de passe généré sur l'adresse interne du conteneur, avant que le site ne soit accessible. Un site qui possède déjà un mot de passe n'est jamais modifié. Un site dont le document ne peut pas être lu ne démarre pas, et le site ne démarre pas sans mot de passe.
+- **Chemin de santé.** Les sondes de démarrage (startup) et de vivacité ciblent `/api/health-check`, qui renvoie `200 {"status":"ok"}` une fois que le serveur HTTP est à l'écoute. Sur un nouveau site, cela intervient après la définition du mot de passe.
 - **Contrainte d'écriture unique.** Ne jamais augmenter `max_instance_count` au-dessus de `1` — la
   base de données SQLite embarquée n'est pas sûre pour les écritures concurrentes de plusieurs
   instances.
@@ -266,8 +251,8 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 |---|---|---|
 | `application_name` | `trilium` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Trilium Notes` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag de version de l'image Docker ; mappé en interne à un ARG de build épinglé (`TRILIUM_VERSION`), non transmis en tant que `latest` au Dockerfile. |
-| `enable_password` | `false` | Réservé pour la parité avec d'autres modules d'éditeur mono-utilisateur. **Aucun effet** — Trilium n'a pas de démarrage de mot de passe piloté par variable d'environnement. |
+| `application_version` | `latest` | Tag de version de l'image Docker ; mappé en interne sur un ARG de build épinglé (`TRILIUM_VERSION`), non transmis en tant que `latest` au Dockerfile. `latest` build v0.108.1. Une mise à jour modifie le document de façon définitive : ne revenez en arrière qu'à l'aide d'une sauvegarde. Mettez à jour les applications de bureau et mobiles qui se synchronisent avec le site vers la même version. |
+| `enable_password` | `false` | Réservé pour assurer la parité avec les autres modules d'éditeur mono-utilisateur. **Aucun effet** — le module génère toujours le mot de passe et le définit avant qu'un nouveau site ne soit public. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -277,6 +262,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `cpu_limit` | `1000m` | CPU par instance. |
 | `memory_limit` | `1Gi` | Mémoire par instance ; Trilium est léger, n'augmentez que pour de très grandes collections de notes. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | **Maintenez les deux à 1** — pas de support multi-écriture sur la base de données SQLite embarquée. |
+| `cpu_always_allocated` | `false` | Conserver le CPU entre les requêtes (facturation basée sur l'instance). Nécessaire pour les tâches que l'application effectue sans requête : planificateurs, workers de file d'attente, jobs temporisés. Valeur par défaut `false` : CPU uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
 | `container_port` | `8080` | Port HTTP par défaut de Trilium. |
 | `execution_environment` | `gen2` | Gen2 requis pour les montages NFS et GCS Fuse. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Trilium dans Artifact Registry. |
@@ -321,6 +307,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
 | `storage_buckets` | Buckets Cloud Storage créés. |
+| `admin_password_secret` | Secret Secret Manager qui contient le mot de passe Trilium généré. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
@@ -337,9 +324,9 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `max_instance_count` | `1` | Critique | L'augmenter risque de corrompre la base de données SQLite embarquée par des écritures concurrentes — il n'y a pas de protection au niveau de la couche de requête contre cela. |
 | `enable_nfs` / `nfs_mount_path` | `true` / `/home/node/trilium-data` (les valeurs par défaut) | Critique | Désactiver NFS ou déplacer le montage place `document.db` sur GCS FUSE, où les écritures WAL sont silencieusement perdues lors du remplacement du conteneur. |
 | Bucket de données / `gcs_volumes` mount_options (fallback GCS FUSE uniquement) | `uid=1000,gid=1000` | Critique | Un uid/gid incorrect monte le répertoire de données en tant que root ; le processus Trilium non-root ne démarre pas avec une erreur de permission. |
-| Étape "Définir le mot de passe" lors de la première visite | Terminer immédiatement | Critique | Une instance Trilium sans mot de passe laissée sur une URL publique est accessible par n'importe qui tant que le mot de passe n'est pas défini. |
+| Mot de passe généré | Le modifier après la première connexion | Faible | Le mot de passe généré reste lisible dans Secret Manager pour toute personne pouvant lire les secrets du projet. Modifiez-le dans Trilium sous Options → Password ; le module ne le redéfinit plus jamais. |
 | `startup_probe` / `liveness_probe` chemin | `/api/health-check` | Élevé | Pointer les sondes vers `/` entraîne une redirection 302, que la plupart des vérifications de santé HTTP traitent comme un échec, empêchant la révision de devenir prête. |
-| `ingress_settings` | `internal` pour usage privé | Moyen | `all` (par défaut) rend l'instance (initialement non authentifiée, avant la définition du mot de passe) accessible depuis l'internet public. |
+| `ingress_settings` | `internal` pour un usage privé | Medium | `all` (par défaut) rend la page de connexion accessible depuis l'internet public. |
 | `memory_limit` | `1Gi` | Faible | Trilium est léger ; n'augmentez que pour de très grandes collections de notes/pièces jointes. |
 
 ---

@@ -3,11 +3,11 @@ title: "Stirling-PDF sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Stirling-PDF sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/StirlingPDF_CloudRun.md @ d8297b62 sha256:6a4a7f540642 -->
+<!-- translated-from: docs/modules/StirlingPDF_CloudRun.md @ cd6b5825 sha256:85b2747a2708 -->
 
 # Stirling-PDF sur Google Cloud Run {#stirling-pdf-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_CloudRun.png" alt="Stirling-PDF sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_CloudRun.png" alt="Stirling-PDF on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Stirling-PDF est une boîte à outils PDF web open source (licence MIT pour le
 cœur), hébergée localement — fusionner, diviser, convertir, OCR, compresser,
@@ -70,7 +70,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Stirling-PDF lui-même ne contient pas de base de données, donc pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Stirling-PDF ne détient lui-même aucune base de données, donc pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance. |
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -217,6 +217,8 @@ configuration de connexion Stirling-PDF n'est nécessaire.
 
 Voir [App_CloudRun](App_CloudRun.md) pour le câblage IAP.
 
+> Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de bloquer temporairement l'accès aux autres. Plus d'informations dans [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
+
 ### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux de conteneurs sont acheminés vers Cloud Logging ; les métriques Cloud Run sont acheminées vers Cloud Monitoring,
@@ -324,9 +326,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-Stirling-PDF est sans état, donc les entrées de sauvegarde (`backup_schedule`,
-`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`,
-`backup_format`) n'ont pas de données d'application à protéger. Laissé aux valeurs par défaut.
+Stirling-PDF est sans état (stateless), de sorte que les entrées de sauvegarde (`backup_schedule`, `backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_file`, `backup_format`) ne contiennent aucune donnée applicative à protéger. Laissées aux valeurs par défaut. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -334,6 +334,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 

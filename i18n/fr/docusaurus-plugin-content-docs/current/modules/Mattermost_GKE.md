@@ -3,11 +3,11 @@ title: "Module Mattermost GKE — Guide de configuration"
 description: "Référence de configuration pour le déploiement de Mattermost sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Mattermost_GKE.md @ d8297b62 sha256:23b99ef018cf -->
+<!-- translated-from: docs/modules/Mattermost_GKE.md @ cd6b5825 sha256:a4d9319011a2 -->
 
 # Module Mattermost GKE — Guide de configuration {#mattermost-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mattermost_GKE.png" alt="Module Mattermost GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mattermost_GKE.png" alt="Mattermost GKE Module — Configuration Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Mattermost_GKE`. `Mattermost_GKE` est un **module wrapper** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Mattermost_Common`](./Mattermost_Common) pour déployer [Mattermost](https://mattermost.com/) — une plateforme de messagerie et de collaboration d'équipe open source et auto-hébergeable — sur Google Kubernetes Engine (GKE) Autopilot.
 
@@ -22,6 +22,7 @@ La plupart des options de configuration de `Mattermost GKE` correspondent direct
 ## Ce que coûte Mattermost sur RAD, et comment cela se compare {#what-mattermost-costs-on-rad-and-how-that-compares}
 
 **Mattermost sur le module GKE Autopilot de RAD coûte environ 150 $ US par mois dans votre propre projet, quel que soit le nombre d'utilisateurs.** RAD facture 110 crédits une fois par déploiement dans votre propre projet (99 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. La même application se déploie également sur Cloud Run pour environ 170 $ US par mois — voir le [guide Cloud Run](Mattermost_CloudRun.md) pour l'option moins chère. Si vous n'en avez besoin qu'occasionnellement, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars au lieu de cela — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -64,6 +65,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
   Engine e2-standard-2 (~49 $ US/mois) pour la configuration plus petite, mais ensuite vous exécutez
   PostgreSQL, le stockage de fichiers, les correctifs de sécurité et la disponibilité vous-même.
 
+
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Mattermost fonctionne dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va
@@ -90,13 +92,8 @@ presque rien.** Cela convient bien mieux à Mattermost dont vous n'avez besoin q
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours
   dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'évaluation conviennent). Google
   indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont
-  écrits dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la
-  suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même
-  si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Mattermost et
-  souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-  d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Mattermost et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'inremplaçable, cela n'a pas d'importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -112,6 +109,7 @@ déployer à nouveau lorsque vous en avez besoin.**
 - **Conservez vos données d'abord.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont
   supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient
@@ -126,7 +124,9 @@ déployer à nouveau lorsque vous en avez besoin.**
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par
 carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle ; [Slack](https://slack.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## Référence de configuration standard {#standard-configuration-reference}
 
@@ -139,7 +139,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 | Exécution et mise à l'échelle | §3.A Calcul (GKE Autopilot) | Valeurs par défaut spécifiques à Mattermost pour `container_port`, `container_resources` et `min_instance_count` ; voir [Groupe 3 : Exécution et mise à l'échelle](#group-3-runtime--scaling). |
 | Variables d'environnement et secrets | §3 Configuration du service principal | Pas de variables d'environnement pré-remplies — Mattermost est configuré via `site_url` et `edition` ; voir [Groupe 5 : Variables d'environnement et secrets](#group-5-environment-variables--secrets). |
 | Réseau et politiques réseau | §3.D Réseau et politiques réseau | Identique. |
-| Jobs d'initialisation et CronJobs | §3.E Jobs d'initialisation et CronJobs | Job PostgreSQL `db-init` fourni automatiquement par `Mattermost Common` ; voir [Groupe 8 : Jobs et tâches planifiées](#group-8-jobs--scheduled-tasks). |
+| Initialization Jobs & CronJobs | §3.E Initialization Jobs & CronJobs | Jobs `db-init` et `create-admin` fournis automatiquement par `Mattermost Common` ; voir [Group 8: Jobs & Scheduled Tasks](#group-8-jobs--scheduled-tasks). |
 | Services supplémentaires | §3.F Services supplémentaires | Identique. |
 | Stockage — NFS | §3.C Stockage (NFS / GCS / GCS Fuse) | `enable_nfs` par défaut à `true` (les téléchargements résident sur le partage NFS) ; voir [Groupe 9 : Stockage et système de fichiers — NFS](#group-9-storage--filesystem--nfs). |
 | Stockage — GCS | §3.C Stockage (NFS / GCS / GCS Fuse) | Alternative facultative à NFS pour `/mattermost/data` ; voir [Groupe 10 : Stockage et système de fichiers — GCS](#group-10-storage--filesystem--gcs). |
@@ -163,7 +163,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 | Quotas de ressources | §7.C Quotas de ressources | Identique. |
 | Rotation automatique des mots de passe | §7.D Rotation automatique des mots de passe | Voir [Groupe 11 : Configuration de la base de données](#group-11-database-configuration). |
 | Cache Redis | §8.A Redis / Memorystore | `enable_redis` par défaut à `false` ; voir [Groupe 15 : Cache Redis](#group-15-redis-cache). |
-| Importation de sauvegarde | §8.B Importation de sauvegarde | Expose à la fois `backup_uri` (URI GCS complet ou ID Drive) et `backup_file` (nom de fichier dans le bucket de sauvegarde du module) ; voir [Groupe 6 : Sauvegarde et maintenance](#group-6-backup--maintenance). |
+| Backup Import | §8.B Backup Import | `backup_file` nomme le fichier dans le bucket de sauvegardes ; voir [Group 6: Backup & Maintenance](#group-6-backup--maintenance). |
 | Maillage de services (ASM) | §8.C Maillage de services (ASM via Fleet) | Identique. |
 | Services multi-clusters | §8.D Services multi-clusters (MCS) | Identique. |
 
@@ -174,12 +174,12 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 `Mattermost GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `Mattermost Common` qui fournit des valeurs par défaut et une configuration d'application spécifiques à Mattermost. Les principaux effets sont :
 
 1.  **PostgreSQL 15 est requis.** Mattermost nécessite PostgreSQL 13 ou une version ultérieure. La valeur par défaut de `database_type` est définie sur `"POSTGRES_15"`.
-2.  **Un job `db-init` s'exécute lors du premier déploiement.** `Mattermost Common` fournit un Job Kubernetes `db-init` par défaut qui crée la base de données et l'utilisateur PostgreSQL de Mattermost. Mattermost exécute ensuite ses propres migrations de schéma au premier démarrage — aucune configuration manuelle du schéma n'est nécessaire.
+2. **Deux jobs d'installation s'exécutent avant le site.** `Mattermost Common` fournit un Job Kubernetes `db-init` par défaut qui crée la base de données PostgreSQL et l'utilisateur Mattermost. Mattermost exécute ensuite ses propres migrations de schéma au premier démarrage — aucune configuration manuelle du schéma n'est requise. Le job `create-admin` crée ensuite le premier administrateur, afin qu'aucun visiteur ne puisse s'approprier le site.
 3.  **Pas de variables d'environnement pré-remplies.** Contrairement à Ghost, Mattermost ne nécessite pas de valeurs par défaut SMTP injectées par le module. Les paramètres clés — URL du site, édition, Redis — sont contrôlés par des variables de niveau supérieur dédiées (`site_url`, `edition`, `enable_redis`).
 4.  **La sélection de l'édition contrôle l'image du conteneur.** La définition de `edition = "enterprise"` bascule automatiquement l'image du conteneur vers `mattermost/mattermost-enterprise-edition`. La valeur par défaut (`"team"`) utilise `mattermost/mattermost-team-edition`. L'édition Enterprise nécessite une clé de licence payante fournie via `environment_variables`.
 5.  **Les téléchargements résident sur le partage NFS.** `enable_nfs` par défaut à `true`. Mattermost stocke les téléchargements de fichiers et les pièces jointes sur le disque local (`MM_FILESETTINGS_DRIVERTYPE = local`) sous `/mattermost/data`, où le volume NFS est monté, de sorte que les téléchargements survivent aux redémarrages des pods. Désactivez NFS uniquement si vous pointez `MM_FILESETTINGS_*` vers un stockage compatible S3.
 6.  **Les valeurs par défaut des ressources sont dimensionnées pour Mattermost.** Les valeurs par défaut de `cpu_limit` (2 vCPU) et `memory_limit` (4 Gio) prennent en charge la gestion concurrente des WebSockets, la mise en cache des canaux et l'indexation des messages de Mattermost.
-7.  **Redis est facultatif.** `enable_redis` par défaut à `false`. Cela ne rend pas à lui seul plus d'un réplica sûr : l'édition Team n'a pas de clustering HA, donc `max_instance_count` par défaut à `1` ; plusieurs réplicas nécessitent l'édition Enterprise avec une licence.
+7. **Les paramètres Redis n'ont aucun effet.** Mattermost n'accepte un cache Redis qu'avec une licence incluant le clustering. Team Edition ne disposant pas du clustering haute disponibilité, `max_instance_count` a pour valeur par défaut `1` ; plusieurs réplicas nécessitent Enterprise Edition avec une licence.
 8.  **Les sondes de santé utilisent le point de terminaison de ping dédié de Mattermost.** `startup_probe` et `liveness_probe` par défaut à `path = "/api/v4/system/ping"` — le point de terminaison de santé intégré de Mattermost qui renvoie HTTP 200 lorsque le serveur est prêt à accepter les connexions.
 9.  **SiteURL n'est jamais vide.** Mattermost utilise `MM_SERVICESETTINGS_SITEURL` pour les e-mails de notification, la génération de liens dans l'application et les redirections OAuth. `site_url` le définit explicitement ; laissé vide, le point d'entrée le dérive au démarrage de l'URL de l'équilibreur de charge (`GKE_SERVICE_URL`).
 
@@ -205,7 +205,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 **Valeurs par défaut spécifiques à Mattermost :**
 
-| Variable | Valeur par défaut Mattermost GKE | Valeur par défaut App GKE | Notes |
+| Variable | Valeur par défaut de Mattermost GKE | Valeur par défaut d'App GKE | Notes |
 |---|---|---|---|
 | `application_name` | `"mattermost"` | `"gkeapp"` | Utilisé comme nom de base pour toutes les ressources GCP et Kubernetes. **Ne pas modifier après le déploiement.** |
 | `application_display_name` | `"Mattermost"` | `"App GKE Application"` | Affiché dans l'interface utilisateur et les tableaux de bord de la plateforme. Peut être modifié librement. |
@@ -220,7 +220,7 @@ La plupart des variables se comportent de manière identique à `App_GKE`. Voir 
 
 **Valeurs par défaut et comportement spécifiques à Mattermost :**
 
-| Variable | Valeur par défaut Mattermost GKE | Valeur par défaut App GKE | Notes |
+| Variable | Valeur par défaut de Mattermost GKE | Valeur par défaut d'App GKE | Notes |
 |---|---|---|---|
 | `container_port` | `8065` | `8080` | Port HTTP natif de Mattermost. Ne pas modifier sauf si votre Dockerfile personnalisé lie Mattermost à un port différent. |
 | `container_resources` | `{ cpu_limit = "2000m", memory_limit = "4Gi" }` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Mattermost gère les connexions WebSocket concurrentes, la mise en cache des canaux et l'indexation des messages. 2 vCPU et 4 Gio sont les minimums de production recommandés. |
@@ -250,12 +250,12 @@ Les variables réseau suivantes sont disponibles dans `Mattermost GKE` :
 | `iap_authorized_groups` | `[]` | Groupes Google ayant accès à IAP. |
 | `iap_oauth_client_id` | `""` | ID client OAuth pour la configuration IAP. |
 | `iap_oauth_client_secret` | `""` | Secret client OAuth pour la configuration IAP. |
-| `iap_support_email` | `""` | E-mail d'assistance affiché sur l'écran de consentement Google OAuth. |
+| `iap_support_email` | `""` | E-mail du support affiché sur l'écran de consentement Google OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 | `enable_custom_domain` | `true` | Configure Ingress/Gateway pour le routage de domaine personnalisé avec des certificats SSL gérés. |
 | `application_domains` | `[]` | Noms de domaine personnalisés (par exemple `["chat.example.com"]`). |
 | `reserve_static_ip` | `true` | Réserve une IP statique globale pour l'équilibreur de charge. |
 | `static_ip_name` | `""` | Nom de l'IP réservée ; auto-généré si vide. |
-| `network_tags` | `["nfsserver"]` | Tags de pare-feu appliqués aux nœuds du cluster GKE. |
+| `network_tags` | `["nfsserver"]` | Tags de pare-feu appliqués aux nœuds du cluster GKE. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `enable_cloud_armor` | `false` | Active une politique de sécurité Cloud Armor WAF. |
 | `admin_ip_ranges` | `[]` | Plages CIDR d'administration autorisées via Cloud Armor. |
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Nom de la politique de sécurité Cloud Armor à attacher. |
@@ -316,10 +316,10 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_backup_import` | `false` | Lorsque `true`, exécute un job d'importation unique pendant le déploiement pour restaurer la sauvegarde spécifiée par `backup_uri`. Configurez `backup_source`, `backup_uri` et `backup_format` avant d'activer. |
-| `backup_source` | `"gcs"` | Système source pour le fichier de sauvegarde. `"gcs"` importe depuis une URI Cloud Storage ; `"gdrive"` importe depuis un ID de fichier Google Drive. |
-| `backup_uri` | `""` | URI GCS complet (`"gs://my-bucket/backups/mattermost.sql"`) ou ID de fichier Google Drive. |
-| `backup_file` | `"backup.sql"` | Nom de fichier d'une sauvegarde stockée dans le bucket GCS de sauvegardes créé automatiquement par le module. Une alternative à `backup_uri` pour les sauvegardes déjà placées dans le bucket géré par le module. |
+| `enable_backup_import` | `false` | Lorsque `true`, exécute un job d'importation unique pendant le déploiement pour restaurer la sauvegarde spécifiée par `backup_file`. Configurez `backup_source`, `backup_file` et `backup_format` avant l'activation. |
+| `backup_source` | `"gcs"` | Laisser à `gcs` : sur GKE, l'importation ne lit que le bucket de sauvegardes. `gdrive` est refusé au moment du plan. |
+| `backup_uri` | `""` | Inutilisé. L'importation lit `backup_file`, un nom de fichier dans le bucket de sauvegardes. |
+| `backup_file` | `"backup.sql"` | Nom du fichier à importer, dans le bucket de sauvegardes. Lu uniquement lorsque `enable_backup_import = true`. |
 | `backup_format` | `"sql"` | Format du fichier de sauvegarde. Valeurs prises en charge : `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
 ---
@@ -330,15 +330,17 @@ Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-12--cicd).
 
 Les variables CI/CD suivantes sont disponibles : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`, `binauthz_evaluation_mode` (valeur par défaut `"ALWAYS_ALLOW"` ; options : `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY`).
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ---
 
 ## Groupe 8 : Jobs et tâches planifiées {#group-8-jobs--scheduled-tasks}
 
 Ces variables se comportent comme décrit dans [App_GKE](./App_GKE.md#group-11--workload-automation), avec un comportement important spécifique à Mattermost.
 
-**Job `db-init` par défaut de Mattermost :**
+**Jobs par défaut de Mattermost :**
 
-Lorsque `initialization_jobs` est laissé comme valeur par défaut (liste vide `[]`), `Mattermost Common` fournit automatiquement un job `db-init` :
+`Mattermost Common` fournit automatiquement un job `db-init` :
 
 | Champ | Valeur |
 |---|---|
@@ -347,7 +349,14 @@ Lorsque `initialization_jobs` est laissé comme valeur par défaut (liste vide `
 | Objectif | Crée la base de données et l'utilisateur PostgreSQL de Mattermost ; Mattermost exécute ensuite ses propres migrations de schéma au premier démarrage |
 | CPU / Mémoire | `1000m` / `512Mi` |
 
-Remplacez `initialization_jobs` par une liste non vide pour remplacer cette valeur par défaut par vos propres jobs. Chaque job personnalisé doit spécifier au moins l'un des éléments suivants : `command`, `args` ou `script_path`.
+Il fournit également un job `create-admin`, qui s'exécute après `db-init` dans l'image propre de Mattermost.
+
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. Un site qui
+  possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
+
+Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. Chaque job personnalisé doit spécifier au moins l'un des éléments suivants : `command`, `args` ou `script_path`.
 
 **CronJobs et services supplémentaires :**
 
@@ -513,22 +522,22 @@ Variables disponibles : `enable_pod_disruption_budget`, `pdb_min_available`, `en
 
 ## Groupe 15 : Cache Redis {#group-15-redis-cache}
 
-Ces variables configurent l'intégration optionnelle de Redis à Mattermost. Le support de l'infrastructure Redis sous-jacente est fourni par `App_GKE` (voir [App_GKE](./App_GKE.md#group-15--redis-cache)) ; les variables ci-dessous sont spécifiques à Mattermost. Mattermost utilise Redis comme cache distribué et backend de session — requis pour un comportement correct sur plus d'un réplica de pod.
+**Ces paramètres n'ont aucun effet.** Mattermost n'accepte un cache Redis qu'avec une licence incluant le clustering et ne démarre pas sans celle-ci, de sorte que le module ne l'active pas. Les sessions de connexion sont conservées dans la base de données, et non dans Redis.
 
-> **Note :** `enable_redis` est par défaut `false` dans `Mattermost GKE`. Ceci est sûr pour les déploiements à réplica unique. Pour tout déploiement avec `min_instance_count > 1` ou une mise à l'échelle horizontale, Redis doit être activé.
+> **Remarque :** laissez `enable_redis = false` et exécutez un seul réplica. Plusieurs réplicas nécessitent Mattermost Enterprise avec une licence de clustering.
 
 | Variable | Valeur par défaut | Options / Format | Description et implications |
 |---|---|---|---|
-| `enable_redis` | `false` | `true` / `false` | Active Redis comme cache distribué et backend de session de Mattermost. Lorsque `false`, Mattermost utilise un cache intégré au processus — les requêtes acheminées vers différents réplicas de pod ne partageront pas l'état de session, ce qui entraînera des échecs d'authentification intermittents sous charge. **Requis pour les déploiements multi-réplicas.** |
+| `enable_redis` | `false` | `true` / `false` | N'a aucun effet (voir ci-dessus). |
 | `redis_host` | `""` | Nom d'hôte ou adresse IP | Le nom d'hôte ou l'adresse IP du serveur Redis. Laisser vide pour utiliser l'adresse IP du serveur NFS découverte automatiquement (le Redis co-hébergé par défaut de la plateforme). Remplacer par une adresse IP ou un nom d'hôte explicite lors de l'utilisation d'une instance Redis dédiée telle que Google Cloud Memorystore. Exemple : `"10.128.0.10"`. |
 | `redis_port` | `"6379"` | Chaîne de numéro de port | Port TCP pour le serveur Redis. Le port standard de Redis est `6379`. Ne modifier que si votre instance Redis est configurée pour écouter sur un port non standard. |
-| `redis_auth` | `""` | Chaîne *(sensible)* | Mot de passe d'authentification pour le serveur Redis. Laisser vide si l'instance Redis ne nécessite pas d'authentification. Pour les instances Memorystore avec AUTH activé, définissez-le sur la chaîne AUTH de l'instance. Traité comme sensible — non stocké en texte clair dans l'état Terraform. |
+| `redis_auth` | `""` | Chaîne *(sensible)* | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les instances Memorystore avec AUTH activé, définissez cette valeur sur la chaîne AUTH de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform. |
 
 ### Validation des paramètres du groupe 15 {#validating-group-15-settings}
 
 **Console Google Cloud :**
 - **Instance Memorystore (si utilisée) :** Accédez à **Memorystore → Redis** pour confirmer que l'instance existe, son adresse IP, son port et son statut AUTH.
-- **Statut Redis de Mattermost :** Une fois déployé, accédez à la console système de Mattermost (**Environnement → Cache**) ou examinez les journaux du conteneur pour les messages d'initialisation du cache.
+- **Cache Mattermost :** Mattermost utilise sa propre mémoire ; la console système n'affiche aucune connexion Redis.
 
 **CLI gcloud / kubectl :**
 ```bash
@@ -602,10 +611,10 @@ Accédez à **Kubernetes Engine → Services et Ingress** pour trouver le servic
 Accédez à **Cloud Storage → Buckets** et recherchez les buckets préfixés par `app` et votre `application_name` pour trouver le bucket de données Mattermost et le bucket de sauvegarde automatisée.
 
 **Base de données :**
-Accédez à **SQL** pour trouver l'instance Cloud SQL PostgreSQL 15. Le nom de l'instance suit le modèle `app<name><tenant><id>-sql`. Cliquez sur l'instance pour afficher les connexions, les informations sur les requêtes et l'historique des sauvegardes.
+Accédez à **SQL** pour trouver l'instance Cloud SQL PostgreSQL 15. Son nom est l'output `database_instance_name`, normalement une instance partagée telle que `cloudsql-<resource_prefix>-postgres`. Cliquez sur l'instance pour afficher les connexions, l'analyse des requêtes (query insights) et l'historique des sauvegardes.
 
 **Secrets :**
-Accédez à **Sécurité → Secret Manager** pour afficher le `DB_PASSWORD` et les autres secrets provisionnés par le module. Les noms de secrets suivent le modèle `app<name><tenant><id>-*`.
+Accédez à **Security → Secret Manager** pour afficher le `DB_PASSWORD` et les autres secrets provisionnés par le module. Pour savoir comment les secrets sont nommés, consultez [App_GKE](App_GKE.md#finding-your-sites-names).
 
 **Surveillance :**
 Accédez à **Surveillance → Tableaux de bord** et **Surveillance → Alertes** pour afficher les tests de disponibilité (si `uptime_check_config.enabled = true`) et toutes les politiques d'alerte configurées via `alert_policies`.
@@ -628,7 +637,7 @@ kubectl logs -n NAMESPACE -l app=mattermost -f
 kubectl get jobs -n NAMESPACE
 
 # Describe the Mattermost Deployment (or StatefulSet)
-kubectl describe deployment mattermost -n NAMESPACE
+kubectl describe deployment SERVICE_NAME -n NAMESPACE
 
 # Check the external IP assigned to the Service
 kubectl get service -n NAMESPACE
@@ -674,6 +683,7 @@ gcloud secrets list \
 | `database_name` | Nom de la base de données de l'application |
 | `database_user` | Nom de l'utilisateur de la base de données de l'application |
 | `database_password_secret` | Nom du secret Secret Manager pour le mot de passe de la base de données |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin` |
 | `storage_buckets` | Buckets de stockage GCS créés |
 | `container_image` | Image de conteneur utilisée pour le déploiement |
 | `cicd_enabled` | Indique si le pipeline CI/CD est activé |
@@ -694,10 +704,10 @@ gcloud secrets list \
 | `application_database_user` | `"mattermost"` | **Critique** | Immuable après le déploiement — la modification recrée l'utilisateur, invalide les informations d'identification et interrompt la connexion de Mattermost à la base de données. |
 | `site_url` | `""` (dérivé de l'URL de l'équilibreur de charge) | **Élevé** avec un domaine personnalisé | Vide est dérivé au démarrage de l'URL de l'équilibreur de charge ; sur un domaine personnalisé, définissez-le avant d'inviter des utilisateurs, sinon les liens et les redirections OAuth utiliseront l'adresse de l'équilibreur de charge. |
 | `edition` | `"team"` | **Élevé** | La définition de `"enterprise"` sans clé de licence valide entraîne le démarrage de Mattermost dans un état sans licence et désactive silencieusement les fonctionnalités d'entreprise. Fournissez la clé via `environment_variables`. |
-| `enable_redis` | `false` | **Élevé** | Sûr pour les déploiements à réplica unique. Pour `min_instance_count > 1`, la mise en cache de session intégrée au processus entraîne des échecs d'authentification intermittents lorsque les requêtes sont équilibrées entre les pods. Activez Redis pour tout déploiement multi-réplicas. |
+| `enable_redis` | `false` | Faible | N'a aucun effet. Plusieurs réplicas nécessitent Mattermost Enterprise avec une licence de clustering. |
 | `min_instance_count` | `1` | **Élevé** | La définition de `0` permet la mise à l'échelle à zéro. Les démarrages à froid interrompent les connexions WebSocket actives, ce qui fait que les utilisateurs voient des bannières de déconnexion et manquent les messages en temps réel jusqu'à la reconnexion. Gardez à `1` pour la production. |
 | `container_resources.memory_limit` | `"4Gi"` | **Élevé** | Mattermost met en cache les canaux actifs et les sessions utilisateur en mémoire. Un sous-provisionnement (inférieur à `2Gi`) provoque des arrêts OOM sous une charge d'équipe modérée, en particulier lors d'exportations de messages en masse ou d'exécution de plugins. |
-| `session_affinity` | `"ClientIP"` | **Élevé** | Sans Redis et sans affinité de session, les sessions d'administrateur et d'utilisateur ne sont pas partagées entre les pods. Les utilisateurs sont effectivement déconnectés à chaque requête acheminée vers un réplica différent. |
+| `session_affinity` | `"ClientIP"` | **Élevé** | Conservez-le. Le module prend en charge un réplica ; voir `enable_redis`. |
 | `container_port` | `8065` | **Critique** | Mattermost écoute sur `8065`. La modification sans faire correspondre le port lié du conteneur entraîne l'échec de toutes les sondes de santé et le pod entre dans une boucle de redémarrage. |
 | `timeout_seconds` | `300` | **Moyen** | Les connexions WebSocket de Mattermost sont de longue durée. Un délai d'attente de backend de 300 secondes entraîne la coupure régulière des connexions actives. Définissez à `3600` pour les déploiements à forte utilisation de WebSocket. |
 | `enable_nfs` | `true` | **Moyen** | NFS est activé par défaut et contient les téléchargements. Si vous le désactivez sans configurer de stockage compatible S3 ou `gcs_volumes`, les téléchargements de fichiers Mattermost sont stockés dans le système de fichiers éphémère du conteneur et perdus au redémarrage du pod. |

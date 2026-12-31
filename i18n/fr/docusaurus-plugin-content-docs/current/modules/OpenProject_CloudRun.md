@@ -3,11 +3,11 @@ title: "OpenProject sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'OpenProject sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/OpenProject_CloudRun.md @ d8297b62 sha256:db0c5c377481 -->
+<!-- translated-from: docs/modules/OpenProject_CloudRun.md @ cd6b5825 sha256:9ef31cbaee21 -->
 
 # OpenProject sur Google Cloud Run {#openproject-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenProject_CloudRun.png" alt="OpenProject sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenProject_CloudRun.png" alt="OpenProject on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenProject est une suite de gestion de projet et de collaboration d'équipe open source, sous licence GPLv3 — paquets de travail, diagrammes de Gantt, tableaux agiles, wikis, suivi du temps et budgets. Ce module déploie OpenProject sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -64,7 +64,13 @@ Si OpenProject s'exécute dans **un projet géré par RAD pour vous**, vous disp
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 339 $ US par mois pour le maintenir en fonctionnement.** Déployez OpenProject, utilisez-le pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et le temps réel d'activité d'OpenProject.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox, adapté à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenProject sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenProject que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme dans le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenProject sont écrites dans
+  un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud
+  Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le
+  projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté
+  des modifications à OpenProject que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive ou un bucket
+  extérieur au projet) avant la suppression, selon la même méthode que le workflow de redéploiement ci-dessous. Pour une
+  installation par défaut sans élément irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -97,18 +103,23 @@ OpenProject s'exécute en tant que conteneur Ruby on Rails (Puma) sur Cloud Run 
 | Stockage des pièces jointes | Cloud Filestore (NFS) | Stockage durable des pièces jointes des paquets de travail, monté à `/opt/openproject/storage` |
 | Secrets | Secret Manager | `SECRET_KEY_BASE` auto-généré ; mot de passe de la base de données |
 | Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
-| Tâches d'arrière-plan | good_job (en cours, sur PostgreSQL) | Pas de Redis — la file d'attente des tâches réside dans PostgreSQL |
+| Jobs d'arrière-plan | worker good_job (même conteneur, sur PostgreSQL) | Pas de Redis — la file d'attente des jobs réside dans PostgreSQL |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche d'application partagée ; la sélection de tout autre moteur empêche le démarrage.
 - **Connexion à la base de données TCP par IP privée.** `enable_cloudsql_volume = false` sur Cloud Run. OpenProject (Rails) lit une seule URL sous forme `DATABASE_URL`, et l'analyseur `URI` de Ruby ne peut pas contenir le répertoire du socket Unix de Cloud SQL (ses deux-points interrompent l'analyse de l'URL), de sorte que le point d'entrée se connecte via l'IP privée de l'instance avec `sslmode=require`.
-- **Pas de Redis.** Les tâches d'arrière-plan s'exécutent via `good_job` avec la file d'attente dans PostgreSQL (`GOOD_JOB_EXECUTION_MODE = async`) ; `enable_redis` est transféré en tant que `false`.
+- **Pas de Redis.** Les jobs d'arrière-plan s'exécutent via `good_job` avec la file d'attente dans PostgreSQL
+ ; `enable_redis` est transmis en tant que `false`.
 - **`SECRET_KEY_BASE` est généré automatiquement** et stocké dans Secret Manager. Il ne doit jamais être modifié après le premier démarrage — le modifier rendrait illisibles toutes les sessions existantes et toutes les colonnes de base de données chiffrées.
-- **Le CPU est toujours alloué** (`cpu_always_allocated = true`, `min_instance_count = 1`) car le worker `good_job` et le planificateur cron doivent continuer à fonctionner sans requête entrante. Cela annule la mise à l'échelle à zéro par conception ; voir le tableau des pièges pour le retour en arrière axé sur les coûts.
+- **Le processeur est toujours alloué** (`cpu_always_allocated = true`, `min_instance_count = 1`)
+  car le worker `good_job` (qui exécute également le planning) doit continuer à tourner
+  sans requête entrante. Cela va délibérément à l'encontre de la mise à l'échelle à zéro (scale-to-zero) ; consultez le tableau
+  des pièges pour connaître la méthode permettant de revenir à un coût optimisé.
 - **Les migrations s'exécutent dans un job `db-migrate`, pas au démarrage.** Le service s'exécute en mode web uniquement (`./docker/prod/web`) ; un job dédié au moment de l'apply exécute `rake db:migrate db:seed` en premier, de sorte que le conteneur web démarre rapidement avec un schéma migré.
 - **Les sondes de santé sont TCP / désactivées.** Rails 8 Host Authorization `400` toute sonde HTTP dont l'en-tête `Host` est l'IP du pod, de sorte que la sonde de démarrage est TCP et la sonde de vivacité est désactivée.
-- **La première connexion est `admin` / `admin`.** OpenProject force un changement de mot de passe lors de la première connexion — faites-le immédiatement.
+- **La première connexion s'effectue avec `admin`** et un mot de passe généré, conservé dans le secret nommé par la
+  sortie `admin_password_secret`. OpenProject demande d'en définir un nouveau lors de la première connexion.
 
 ---
 
@@ -139,7 +150,8 @@ OpenProject stocke toutes les données d'application (projets, paquets de travai
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -151,7 +163,7 @@ Les pièces jointes des paquets de travail sont stockées sur un partage NFS **C
 - **Console :** Filestore → Instances.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 Pour utiliser un stockage d'objets compatible GCS à la place, définissez les variables d'environnement `OPENPROJECT_FOG_*`. Voir [App_CloudRun](App_CloudRun.md) pour le modèle de serveur NFS.
@@ -199,9 +211,13 @@ Les journaux de conteneurs sont acheminés vers Cloud Logging ; les métriques C
 - **Configuration de la base de données en deux phases lors du premier déploiement.** Le job `db-init` (`postgres:15-alpine`) crée le rôle et la base de données ; le job `db-migrate` exécute ensuite l'image de l'application avec `rake db:migrate db:seed`. Le job de migration supprime toutes les tables partielles d'une tentative précédente interrompue (`DROP OWNED BY CURRENT_USER CASCADE`) avant la migration, et crée l'extension `pg_trgm` nécessaire aux index trigrammes d'OpenProject. Les deux jobs s'exécutent au moment de l'apply.
 - **Les migrations ne s'exécutent pas au démarrage.** Le service s'exécute en mode web uniquement (`./docker/prod/web`), ce qui ignore le seeder tout-en-un. Rails (production) refuse de démarrer Puma tant que des migrations sont en attente, donc si `db-migrate` échoue, la création du service échoue bruyamment — il n'y a pas de livraison silencieuse de base de données vide.
 - **`SECRET_KEY_BASE` est immuable après le premier démarrage.** Il est généré une fois et stocké dans Secret Manager. Le modifier rend les sessions existantes et toutes les colonnes chiffrées illisibles. Ne le modifiez que pendant une fenêtre de maintenance planifiée avec un plan de rechiffrement complet des données.
-- **Les tâches d'arrière-plan s'exécutent en interne.** `good_job` exécute son worker et son cron à l'intérieur du conteneur web (`GOOD_JOB_EXECUTION_MODE = async`) avec la file d'attente sur PostgreSQL — pas de Redis. C'est pourquoi le CPU est toujours alloué par défaut.
+- **Les jobs d'arrière-plan s'exécutent aux côtés du serveur web.** Le propre worker d'OpenProject s'exécute dans
+  le même conteneur avec la file d'attente sur PostgreSQL — pas de
+  Redis. C'est pourquoi le processeur est toujours alloué par défaut.
 - **L'autorisation d'hôte protège les sondes de santé.** Rails 8 renvoie `400 Invalid host_name` à toute requête dont l'en-tête `Host` n'est pas `OPENPROJECT_HOST__NAME`, y compris les sondes de santé HTTP (qui utilisent l'IP du pod). La sonde de démarrage est donc TCP et la sonde de vivacité est désactivée ; la sonde de disponibilité atteint `/health_checks/default` où la plateforme définit correctement `Host`.
-- **La première connexion est `admin` / `admin`.** Initialisée par `rake db:seed`. OpenProject force un changement de mot de passe lors de la première connexion.
+- **Premier administrateur.** `rake db:seed` crée `admin` avec le mot de passe généré issu de
+  Secret Manager. Sur un site existant, le job `db-migrate` ne remplace le mot de passe que si le
+  `admin` / `admin` connu publiquement fonctionne toujours.
 - **Inspecter l'exécution des tâches :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -236,9 +252,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `openproject` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `OpenProject` | Nom lisible par l'homme affiché dans la console. |
 | `description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag d'image OpenProject (`OPENPROJECT_VERSION`). `latest` est épinglé à la version majeure stable `16` ; OpenProject ne publie que des tags majeurs numériques. |
-| `db_name` | `openproject` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `openproject` | Utilisateur de la base de données de l'application. |
+| `application_version` | `latest` | Version (release) d'OpenProject à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `16.6.10`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez (apply). Un tag mobile tel que `16` suit chaque nouvelle version sans test et n'est pas recommandé. |
+| `db_name` | `openproject` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `openproject` | Utilisateur de la base de données de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -247,7 +263,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` | `2000m` | CPU par instance ; 2 vCPU recommandés. |
 | `memory_limit` | `4Gi` | Mémoire par instance ; Rails a besoin de marge pour les migrations et les workers. |
-| `cpu_always_allocated` | `true` | Maintient le CPU alloué afin que le worker `good_job` et le cron s'exécutent sans requêtes entrantes. |
+| `cpu_always_allocated` | `true` | Maintient le processeur alloué pour que le worker `good_job` s'exécute sans requêtes entrantes. |
 | `min_instance_count` | `1` | Maintient une instance chaude pour les tâches d'arrière-plan. |
 | `max_instance_count` | `5` | Limite supérieure de l'autoscaling. |
 | `container_port` | `8080` | Port de liaison par défaut de Puma ; le module exécute `./docker/prod/web` (Puma directement), contournant le proxy Apache de l'image tout-en-un sur le port 80. |
@@ -282,11 +298,16 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` la nomme) — `SECRET_KEY_BASE` : une valeur de vérification des jetons d'API, des liens de calendrier et des codes de secours pour l'authentification à deux facteurs, de sorte que ceux créés avant cessent de fonctionner sous une autre clé. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la nomme dans son journal. Une restauration ne s'interrompt pas pour cela : avec une autre clé, tout le reste est présent, seule celle-ci ne l'est pas. Conservez la valeur là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY_BASE = "..." }`. Une clé n'est définie qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -313,8 +334,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_Clou
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `openproject` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `openproject` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `openproject` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `openproject` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16 à 64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 
@@ -372,6 +393,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
 ---
 
@@ -385,15 +407,15 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `SECRET_KEY_BASE` (auto-généré) | Ne jamais modifier après le premier démarrage | Critique | Le modifier rend toutes les sessions existantes et toutes les colonnes de base de données chiffrées illisibles. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_nfs` | `true` | Critique | Le désactiver place les pièces jointes sur un disque éphémère — elles sont perdues à chaque révision/redéploiement. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `enable_cloudsql_volume` | `false` sur Cloud Run | Élevé | L'activation du socket rend le DSN d'URL de Rails impossible à analyser (les deux-points du socket cassent l'URL) ; l'application ne parvient pas à se connecter. |
 | `startup_probe.type` | `TCP` | Élevé | Une sonde de démarrage HTTP atteint l'autorisation d'hôte Rails (`400 Invalid host_name`) et ne passe jamais — la révision ne devient jamais prête même si Puma est sain. |
 | `liveness_probe.enabled` | `false` | Élevé | Une sonde de vivacité HTTP `400` sur l'autorisation d'hôte et redémarre en boucle un conteneur sain. |
-| `memory_limit` | `4Gi` | Élevé | Les migrations et les workers internes OOM en dessous de ~2 Gio. |
+| `memory_limit` | `4Gi` | Élevé | Migrations et OOM du worker en dessous de ~2 GiB. |
 | `cpu_always_allocated` | `true` | Moyen | La définition de `false` limite le worker/cron `good_job` à ~0 entre les requêtes — les e-mails/notifications d'arrière-plan sont bloqués. Ne revenir en arrière qu'avec un point de terminaison cron Cloud Scheduler externe. |
-| `application_version` | Épingler une version majeure (`16`) | Moyen | `latest` n'a pas de tag d'image sur Docker Hub ; le module l'épingle à `16`. Épingler explicitement pour contrôler les mises à niveau. |
+| `application_version` | `latest` (`16.6.10`) ou un tag exact | Moyen | Version d'OpenProject à exécuter, sous la forme d'un tag exact de son image. `latest` désigne la version testée `16.6.10`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `16` suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `min_instance_count` | `1` | Moyen | Définir `0` uniquement avec `cpu_always_allocated = false` et un cron externe — sinon les tâches d'arrière-plan s'arrêtent entre les requêtes. |
 | `enable_iap` | selon les besoins | Moyen | IAP bloque tout accès non authentifié, y compris l'API ; n'activer que si cela est intentionnel. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |

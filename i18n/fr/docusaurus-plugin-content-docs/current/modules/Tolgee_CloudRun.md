@@ -3,11 +3,11 @@ title: "Tolgee sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Tolgee sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Tolgee_CloudRun.md @ d8297b62 sha256:7a1aabd81776 -->
+<!-- translated-from: docs/modules/Tolgee_CloudRun.md @ cd6b5825 sha256:19f1b0880d9f -->
 
 # Tolgee sur Google Cloud Run {#tolgee-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_CloudRun.png" alt="Tolgee sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_CloudRun.png" alt="Tolgee on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tolgee est une plateforme open source de **localisation (i18n) et de gestion de la
 traduction** conviviale pour les développeurs, basée sur Spring Boot. Ce module déploie
@@ -66,7 +66,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des clés de traduction et un historique que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une réelle lacune : les sauvegardes nocturnes sont écrites dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous possédez des clés de traduction et un historique que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -91,7 +91,7 @@ relie un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Spring Boot, 2 vCPU / 4 GiB par défaut, autoscaling sans serveur |
+| Compute | Cloud Run v2 | Service Spring Boot, 2 vCPU / 4 GiB par défaut, une instance par défaut |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Tolgee ne prend pas en charge MySQL ou d'autres moteurs |
 | Stockage d'objets | Cloud Storage | Un bucket pour le stockage de fichiers optionnel (captures d'écran/importations) |
 | Secrets | Secret Manager | Mot de passe administrateur initial et secret de signature JWT générés automatiquement ; mot de passe de la base de données |
@@ -131,10 +131,7 @@ services et de ressources sont rapportés dans les [Sorties](#5-outputs) du dép
 
 ### A. Cloud Run — le service Tolgee {#a-cloud-run--the-tolgee-service}
 
-Tolgee s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement à la charge
-des requêtes entre les nombres minimum et maximum d'instances. Chaque déploiement crée
-une révision immuable ; le trafic peut être réparti entre les révisions pour des
-déploiements sûrs.
+Tolgee s'exécute en tant que service Cloud Run v2 avec une seule instance par défaut (`min_instance_count = 1`, `max_instance_count = 1`). Sans Redis partagé, chaque instance conserve son propre état de job par lot (batch job) ; par conséquent, avec plusieurs instances, un job par lot peut se bloquer ou s'exécuter deux fois. N'augmentez `max_instance_count` que si vous l'acceptez. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements en douceur.
 
 - **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic, les
   journaux et les métriques.
@@ -163,7 +160,8 @@ ensuite ses propres migrations Liquibase au démarrage.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se
@@ -250,11 +248,10 @@ le test de disponibilité provisionné lorsque le service est publiquement acces
   écrit dans Secret Manager et reste stable entre les redémarrages et les instances. Le
   renouvellement de `TOLGEE_AUTHENTICATION_JWT_SECRET` invalide immédiatement toutes les sessions utilisateur
   actives — ne le renouvelez que pendant une fenêtre de maintenance planifiée.
-- **Connexion à la première exécution.** Après le déploiement, connectez-vous en tant que
-  propriétaire initial : `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (par défaut `admin@techequity.cloud`) avec le mot de passe
-  généré par Secret Manager. Changez le mot de passe et configurez des fournisseurs
-  d'authentification supplémentaires (Google/OAuth2/SSO) depuis l'interface utilisateur
-  de Tolgee avant de passer en production.
+- **Connexion lors du premier lancement.** Après le déploiement, connectez-vous en tant que propriétaire initial :
+  `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (par défaut `admin@example.com`) avec le
+  mot de passe généré dans Secret Manager. Changez le mot de passe et configurez des fournisseurs
+  d'authentification supplémentaires (Google/OAuth2/SSO) depuis l'interface utilisateur de Tolgee avant de passer en production.
 - **Chemin de santé.** Les sondes de vivacité/démarrage/disponibilité ciblent
   **`/actuator/health`**, qui renvoie un `200` non authentifié uniquement après la
   fin des migrations Liquibase. Prévoyez plusieurs minutes au premier démarrage (délai
@@ -270,6 +267,8 @@ le test de disponibilité provisionné lorsque le service est publiquement acces
     --format='value(spec.template.spec.containers[0].env)'
   ```
 
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
+
 ---
 
 ## 4. Variables de configuration {#4-configuration-variables}
@@ -284,7 +283,7 @@ comportement standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `tolgee` | Nom de base du service Cloud Run et des secrets. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image Tolgee utilisé comme `FROM tolgee/tolgee:<tag>` pour le build de wrapper personnalisé léger. Épinglez à une version (par exemple `v3.130.4`) en production. |
+| `application_version` | `latest` | Version (release) de Tolgee à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v3.269.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez (apply). |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -294,7 +293,7 @@ comportement standard.
 | `cpu_limit` | `2000m` | CPU par instance ; 2 vCPU recommandés. |
 | `memory_limit` | `4Gi` | Mémoire par instance. Tolgee nécessite **au moins 2 GiB** pour un fonctionnement fiable. |
 | `min_instance_count` | `1` | Maintient le traitement des opérations par lots asynchrones entre les requêtes. `0` (mise à l'échelle à zéro) est sûr pour une utilisation purement interactive. |
-| `max_instance_count` | `5` | Plafond de coût. Doit être ≥ `min_instance_count`. |
+| `max_instance_count` | `1` | Plafond de coûts. Doit être ≥ `min_instance_count`. Par défaut 1 : sans Redis partagé, chaque instance conserve son propre état de job par lot ; par conséquent, avec plusieurs instances, un job par lot peut se bloquer ou s'exécuter deux fois. |
 | `cpu_always_allocated` | `true` | Maintient le CPU alloué afin que les jobs par lots internes se terminent. Passez à `false` (+ `min = 0`) pour les déploiements purement interactifs et axés sur les coûts. |
 | `container_port` | `8080` | `SERVER_PORT` de Spring Boot de Tolgee. |
 | `container_image_source` | `custom` | Construit le wrapper léger via Cloud Build. |
@@ -317,8 +316,8 @@ comportement standard.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `tolgee` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `tolgee` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. |
+| `db_name` | `tolgee` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `tolgee` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
 ### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
 
@@ -357,6 +356,7 @@ d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 ---
 
@@ -377,10 +377,10 @@ d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `TOLGEE_AUTHENTICATION_JWT_SECRET` (auto-généré) | Ne renouveler que pendant une fenêtre de maintenance | Critique | Le renouvellement invalide toutes les sessions utilisateur actives, forçant une reconnexion immédiate pour tout le monde. |
-| `db_name` / `db_user` | Définir une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_cloudsql_volume` | `false` | Critique | Le pilote JDBC de Tolgee ne peut pas utiliser un socket Cloud SQL ; l'activation pointe `DB_HOST` vers un répertoire de socket et interrompt la connexion à la base de données. |
 | `memory_limit` | `4Gi` (≥ 2 GiB) | Élevé | En dessous de ~2 GiB, la JVM Spring Boot OOM lors des migrations Liquibase au premier démarrage. |
-| `application_version` | Épingler en production | Élevé | `latest` peut tirer une nouvelle version majeure avec des migrations incompatibles lors du redéploiement. |
+| `application_version` | Épingler en production | Élevé | Version de Tolgee à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `v3.269.4`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, faites une sauvegarde, définissez le tag exact de cette release et lancez un apply. |
 | `enable_redis` | `false` | Moyen | Redis est inutilisé ; l'activer ajoute des coûts sans avantage. |
 | `cpu_always_allocated` / `min_instance_count` | `true` / `1` | Moyen | Passer à la demande + mise à l'échelle à zéro limite les jobs par lots asynchrones (MT/importations en masse) à ~0 CPU et les bloque. |
 | `startup_probe` (`/actuator/health`) | Garder la large fenêtre de premier démarrage | Moyen | Une fenêtre trop étroite fait échouer la révision pendant que les migrations Liquibase sont toujours en cours sur une nouvelle base de données. |

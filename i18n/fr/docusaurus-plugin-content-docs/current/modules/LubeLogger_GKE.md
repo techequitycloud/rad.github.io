@@ -3,11 +3,11 @@ title: "LubeLogger sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de LubeLogger sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LubeLogger_GKE.md @ d8297b62 sha256:8d1a417dc16b -->
+<!-- translated-from: docs/modules/LubeLogger_GKE.md @ cd6b5825 sha256:3f1ba8160ff8 -->
 
 # LubeLogger sur GKE Autopilot {#lubelogger-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_GKE.png" alt="LubeLogger sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_GKE.png" alt="LubeLogger on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LubeLogger est un outil gratuit et open source de suivi de l'entretien des véhicules et de la consommation de carburant, basé sur ASP.NET Core (.NET), livré sous forme d'une seule image conteneur avec une base de données LiteDB intégrée. Ce module déploie LubeLogger sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -18,6 +18,7 @@ Ce guide se concentre sur les services cloud utilisés par LubeLogger et sur la 
 ## Ce que coûte LubeLogger sur RAD, et comment cela se compare {#what-lubelogger-costs-on-rad-and-how-that-compares}
 
 **LubeLogger sur le module GKE Autopilot de RAD coûte environ 42 $ US par mois dans votre propre projet, sans frais par véhicule.** RAD facture 75 crédits une fois par déploiement dans votre propre projet (67,5 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. La même application se déploie également sur Cloud Run pour environ 33 $ US par mois — voir le [guide Cloud Run](LubeLogger_CloudRun.md) pour l'option à moindre coût. Si vous n'en avez besoin qu'occasionnellement, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars au lieu de cela — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -50,6 +51,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le module LubeLogger de RAD coûte environ 42 $ US par mois dans votre propre projet — dans la même fourchette que le minimum de 5 véhicules d'AUTOsist, mais **sans frais par véhicule et sans plafond de nombre de véhicules** : un foyer qui suit deux voitures coûte exactement le même prix qu'une petite flotte qui en suit vingt.
 - Comparaison autogérée : à 1 vCPU / 1 Gio, un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go (environ 24 $ US/mois) ferait bien fonctionner LubeLogger, mais vous devriez toujours gérer le système d'exploitation, les sauvegardes et les mises à niveau vous-même.
 
+
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si LubeLogger s'exécute dans **un projet que RAD gère pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à LubeLogger dont vous n'avez besoin qu'occasionnellement — évaluation, environnement de démonstration, charge de travail saisonnière ou intermittente — que de le faire fonctionner en continu.
@@ -60,7 +62,8 @@ Si LubeLogger s'exécute dans **un projet que RAD gère pour vous**, vous avez u
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 225 $ US par mois pour le maintenir en fonctionnement.** Déployez LubeLogger, utilisez-le pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour le temps où il a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'évaluation conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé LubeLogger et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé LubeLogger et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -70,6 +73,7 @@ L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre p
 - **La majeure partie du coût d'exécution est généralement partagée.** Pour LubeLogger, il s'agit de la base de données. Ils ne s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression de cette application pendant que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
@@ -77,7 +81,9 @@ L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre p
 
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle ; [AUTOsist](https://www.autosist.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -89,7 +95,7 @@ LubeLogger s'exécute comme un seul pod ASP.NET Core, recommandé comme un **Sta
 | Base de données | Aucune (par défaut) | Le mode par défaut de LubeLogger utilise un fichier de base de données LiteDB intégré interne — aucune instance Cloud SQL n'est créée |
 | Stockage d'objets / stockage par blocs | Cloud Storage + Persistent Disk | Un PVC de blocs (recommandé, `stateful_pvc_enabled = true`) à `/App/data`, plus un petit bucket GCS de `dpkeys` pour les clés de protection des données ASP.NET Core (toujours sauvegardé par GCS) |
 | Cache et file d'attente | Aucun | LubeLogger n'utilise pas Redis et n'a pas de worker/file d'attente en arrière-plan |
-| Secrets | Aucun | Aucun secret n'est généré — le premier compte est créé via l'enregistrement en libre-service |
+| Secrets | One | Le mot de passe de l'administrateur, dans le secret se terminant par `-admin-password` |
 | Ingress | Cloud Load Balancing | LoadBalancer externe par défaut ; domaine personnalisé optionnel + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -98,7 +104,7 @@ LubeLogger s'exécute comme un seul pod ASP.NET Core, recommandé comme un **Sta
 - **Le PVC de stockage par blocs est la disposition recommandée.** `stateful_pvc_enabled = true` (par défaut) exécute LubeLogger en tant que StatefulSet avec un PVC par pod monté à `/App/data` — un véritable périphérique de blocs offre un verrouillage de fichier fiable pour la base de données LiteDB intégrée, contrairement à GCS FUSE.
 - **Une seule instance.** `min_instance_count = 1` et `max_instance_count = 1` — le mode par défaut de LubeLogger sert un fichier de base de données partagé à partir d'un seul volume ; l'exécution de plusieurs réplicas sur le même fichier le corrompt.
 - **S'exécute en tant que root ; pas besoin de fsGroup.** Confirmé directement sur l'image en cours d'exécution — l'image officielle de LubeLogger n'a pas de directive `USER`, donc `stateful_fs_group` est par défaut `0` (non défini).
-- **Sécurisé par défaut.** `EnableAuth = "true"` remplace la valeur par défaut `appsettings.json` de LubeLogger, qui est un accès entièrement ouvert. Il n'y a pas de compte administrateur pré-rempli — la première personne à remplir le formulaire d'inscription sur `/Login` obtient l'accès.
+- **Sécurisé par défaut.** `EnableAuth = "true"` remplace le paramètre par défaut `appsettings.json` de LubeLogger qui prévoit un accès totalement ouvert. L'administrateur existe dès le départ.
 - **Image pré-construite, pas d'étape de build.** Le module déploie directement l'image officielle `ghcr.io/hargata/lubelogger` (mise en miroir dans Artifact Registry par défaut) — il n'y a pas de Dockerfile ou de Cloud Build impliqué.
 - **Accessible de l'extérieur par défaut.** `service_type = "LoadBalancer"` — LubeLogger est une application web publique, pas une charge de travail interne uniquement.
 
@@ -151,7 +157,7 @@ peut être réservée afin que l'adresse survive aux redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -176,11 +182,7 @@ Des tests de disponibilité et des règles d'alerte optionnels sont disponibles.
 - **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` — LubeLogger
   initialise son propre fichier de base de données LiteDB et sa structure de répertoires (`config/`,
   `documents/`, `images/`, `temp/`, `themes/`, `translations/` sous `/App/data`) au premier démarrage.
-- **Pas de credential admin fixe.** Ouvrez le service, allez à `/Login`, et soumettez le
-  formulaire **Register** — cela devient le compte utilisable. Complétez ceci immédiatement
-  après le premier déploiement : `EnableAuth = "true"` restreint le reste de l'application, mais
-  l'enregistrement lui-même est ouvert à quiconque peut atteindre l'URL jusqu'à ce qu'un premier compte
-  existe.
+- **Pas d'identifiant administrateur fixe.** Ouvrez le service, accédez à `/Login` et validez le formulaire **Register** (S'inscrire) — il devient le compte utilisable. Effectuez cette opération immédiatement après le premier déploiement : l'administrateur existe dès le départ.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/Login` — la page publique et non authentifiée de LubeLogger. La racine de l'application `/` est protégée par `[Authorize]` et ferait échouer une sonde non authentifiée même sur un conteneur sain.
 - **Postgres externe optionnel.** LubeLogger prend en charge une seule variable d'environnement DSN `POSTGRES_CONNECTION` (`Host=<host>;Port=5432;Username=<user>;Password=<pass>;Database=<db>;`)
   pour utiliser une base de données Postgres externe au lieu du fichier LiteDB intégré. Ce
@@ -214,7 +216,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `lubelogger` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image sur `ghcr.io/hargata/lubelogger`. L'image étant pré-construite (non construite sur mesure), cela sélectionne directement la version publiée. |
+| `application_version` | `latest` | Version de LubeLogger à exécuter, sous forme de balise exacte de son image. `latest` désigne la version testée `v1.7.5`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez la balise exacte de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -233,6 +235,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
+| `admin_username` | `siteadmin` | Nom du premier compte. Utilisé une seule fois, sur un site sans aucun compte. |
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets, fusionnés avec les `EnableAuth = "true"` par défaut du module. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. Utilisez ceci pour `POSTGRES_CONNECTION` si vous connectez le backend Postgres externe optionnel. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
@@ -245,7 +248,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | LubeLogger est une application web publique, elle est donc par défaut accessible de l'extérieur. |
 | `workload_type` | `null` (auto → `StatefulSet`) | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Pas de routage persistant nécessaire — réplica unique. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; pertinent uniquement si `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Balises réseau de nœud/pod ; utile uniquement si `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine lui-même les balises de ses machines. |
 | `termination_grace_period_seconds` | `60` | Secondes à attendre après SIGTERM avant SIGKILL (permet à LubeLogger de vider les écritures). |
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
 
@@ -300,6 +303,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -364,6 +369,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, siteadmin par défaut). |
 
 ---
 
@@ -381,7 +387,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `stateful_pvc_mount_path` | `/App/data` | Critique | Doit correspondre au répertoire de données réel de LubeLogger — un chemin incorrect signifie que la base de données et les téléchargements sont écrits dans un stockage de pod éphémère et perdus à chaque redémarrage. |
 | `storage`/`dpkeys` buckets, ou le PVC | Ne jamais supprimer | Critique | La perte de `/App/data` (PVC ou bucket `storage`) entraîne la perte de tous les enregistrements de véhicules ; la perte de `dpkeys` invalide toutes les sessions de connexion existantes (récupérable — force uniquement la reconnexion). |
 | `EnableAuth` | `true` (par défaut) | Critique | Le définir sur `false` revient au mode d'accès entièrement ouvert de LubeLogger — toute personne ayant l'URL peut afficher/modifier toutes les données sans aucune connexion. |
-| Enregistrement au premier démarrage | Terminer immédiatement après le déploiement | Élevé | Tant qu'un premier compte n'est pas enregistré, le formulaire d'inscription est accessible à quiconque peut atteindre l'URL. |
+| Administrator password | Changez-le après la première connexion | Moyen | Le mot de passe généré reste dans Secret Manager. Un nom et un mot de passe enregistrés dans LubeLogger le remplacent. Un mot de passe modifié prend effet en 24 secondes environ. |
 | Chemin `startup_probe`/`liveness_probe` | `/Login` | Critique | Pointer les sondes vers `/` (ou tout chemin protégé par `[Authorize]`) fait échouer la sonde sur un pod par ailleurs sain — il ne devient jamais Prêt. |
 | `workload_type` | laisser `null` (auto) | Élevé | Définir `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` échoue au moment de la planification — un modèle de PVC nécessite un StatefulSet. |
 | `database_type` | `NONE` (par défaut) | Élevé | Le mode par défaut de LubeLogger ignore entièrement ce paramètre ; le modifier ne connecte pas LubeLogger à une instance Cloud SQL — utilisez plutôt `POSTGRES_CONNECTION` pour le chemin Postgres externe optionnel. |

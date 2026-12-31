@@ -3,11 +3,11 @@ title: "Wallos sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Wallos sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wallos_CloudRun.md @ d8297b62 sha256:173730ff9ecc -->
+<!-- translated-from: docs/modules/Wallos_CloudRun.md @ cd6b5825 sha256:67d53fa06576 -->
 
 # Wallos sur Google Cloud Run {#wallos-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallos_CloudRun.png" alt="Wallos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallos_CloudRun.png" alt="Wallos on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wallos est un outil open-source auto-hébergé de suivi des abonnements et des
 dépenses récurrentes, basé sur PHP 8.3 + php-fpm (sans framework MVC). Il
@@ -80,12 +80,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart
 des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Wallos et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une limite concrète : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Wallos et souhaitez conserver ce travail, copiez une sauvegarde hors du projet (sur Google Drive, ou dans un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -130,7 +125,7 @@ détermine plusieurs des valeurs par défaut ci-dessous :
 | État persistant | NFS + Cloud Storage (GCS FUSE) | Le répertoire SQLite `/var/www/html/db` est servi depuis **NFS** (`enable_nfs = true`) — GCS FUSE ne peut pas fournir les verrous POSIX dont SQLite a besoin ; le bucket `uploads` est monté via GCS FUSE à `/var/www/html/images/uploads/logos` (logos de fournisseurs personnalisés) |
 | Base de données | Aucune (SQLite intégré) | `database_type = NONE` ; aucune instance Cloud SQL n'est provisionnée ; aucune prise en charge MySQL/Postgres n'existe dans l'application |
 | Cache et file d'attente | Aucun | Wallos n'utilise pas Redis |
-| Secrets | Secret Manager | Aucun secret d'application généré ; les utilisateurs vivent dans la base de données SQLite |
+| Secrets | Secret Manager | Le premier mot de passe administrateur ; les utilisateurs résident dans la base SQLite |
 | Ingress | URL Cloud Run / Équilibrage de charge Cloud | L'ingress par défaut est **`all`** — le service est publiquement accessible dès le départ |
 | Tâches en arrière-plan | Démon cron intégré au conteneur | 8 tâches planifiées intégrées (actualisation des taux de change, notifications de renouvellement, un sondage de vérification d'e-mail toutes les 2 minutes, etc.) — non modélisé comme un job Cloud Run ; il s'exécute en continu à l'intérieur du conteneur principal |
 
@@ -152,9 +147,7 @@ détermine plusieurs des valeurs par défaut ci-dessous :
   effectivement en cours d'exécution avec un CPU alloué (donc `min = 1` et `cpu_always_allocated =
   true` sont tous deux requis). La mise à l'échelle à zéro arrête silencieusement toutes les tâches planifiées
   sans erreur — les notifications de renouvellement cessent simplement d'arriver.
-- **La connexion par défaut est `admin` / `admin`.** Wallos initialise cette
-  crédentiel au premier démarrage. Changez-la dans l'interface web
-  immédiatement après le déploiement.
+- **Mot de passe administrateur généré.** Le conteneur crée le compte à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` indique le secret Secret Manager qui détient le mot de passe de `admin`.
 - **L'ingress par défaut est `all` (public).** Le service est accessible depuis
   l'internet public dès le départ. Pour le restreindre, définissez `ingress_settings = "internal"`
   (VPC-only) ou `internal-and-cloud-load-balancing`, ou placez-le derrière l'équilibreur de charge HTTPS
@@ -166,6 +159,7 @@ détermine plusieurs des valeurs par défaut ci-dessous :
 - **Image pré-construite.** `bellamy/wallos` est une image authentique, maintenue par un tiers,
   avec le tag "latest" (il n'y a pas d'image officielle du projet Wallos) ; aucun Dockerfile
   ni étape Cloud Build n'est utilisé.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` plus élevée. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ une fois sur trois ; consultez le guide App_CloudRun.
 
 ---
 
@@ -212,11 +206,7 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options GCS FUSE et CMEK.
 
 ### C. Secret Manager {#c-secret-manager}
 
-Wallos ne génère **aucun secret d'application** — il n'y a pas de clé de
-chiffrement ou de secret JWT à gérer, car tout l'état d'identité réside dans la
-base de données SQLite. Secret Manager est toujours utilisé par la fondation
-pour les secrets gérés par la plateforme (par exemple, les jetons CI/CD si
-configurés).
+Wallos possède un secret d'application, le **mot de passe du premier administrateur** (nommé par la sortie `admin_password_secret`). Il n'y a pas de clé de cryptage ou de secret JWT à gérer, car tout l'état d'identité réside dans la base de données SQLite. Secret Manager détient également les secrets gérés par la plateforme (par exemple, les jetons CI/CD s'ils sont configurés).
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -260,9 +250,9 @@ inspecter.
 
 ## 3. Comportement de l'application Wallos {#3-wallos-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` et pas d'instance Cloud SQL. Au premier démarrage, Wallos crée sa base de données SQLite à `/var/www/html/db/wallos.db` (sur le montage NFS) si elle n'existe pas déjà et initialise l'utilisateur par défaut `admin`/`admin`.
+- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` ni d'instance Cloud SQL. Au premier démarrage, Wallos crée sa base de données SQLite à l'emplacement `/var/www/html/db/wallos.db` (sur le montage NFS) si elle n'existe pas déjà.
 - **Persistance de l'état.** Les abonnements, catégories, paramètres et utilisateurs résident entièrement dans `/var/www/html/db/wallos.db`. Étant donné que ce fichier se trouve sur le volume NFS persistant, il survit aux redémarrages et aux redéploiements. Les logos de fournisseurs personnalisés persistent séparément sur le bucket `uploads`.
-- **Les identifiants par défaut doivent être modifiés.** La connexion `admin`/`admin` initialisée est bien connue. Connectez-vous et modifiez le mot de passe (et idéalement le nom d'utilisateur) dans l'interface web immédiatement après le premier déploiement.
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour identifier les comptes que vous ne connaissez pas.
 - **Contrainte d'écriture unique.** La base de données SQLite intégrée ne prend pas en charge les écritures concurrentes entre les instances sur un montage réseau partagé. Conservez `max_instance_count = 1` ; la mise à l'échelle risque de corrompre la base de données.
 - **Démon cron toujours actif — non déclenché par une requête.** Les 8 tâches planifiées intégrées de Wallos (actualisation des taux de change, notifications de renouvellement, un sondage de vérification d'e-mail toutes les 2 minutes, etc.) s'exécutent en continu dans le même conteneur. C'est pourquoi `min_instance_count = 1` et `cpu_always_allocated = true` sont tous deux requis — avec une facturation basée sur les requêtes (limitée) ou une mise à l'échelle à zéro, ces tâches s'arrêteraient ou ne s'exécuteraient jamais.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent **`/`** — la page de connexion non authentifiée de Wallos. `bellamy/wallos` ne documente aucun point de terminaison `/health` dédié, il s'agit donc d'un signal de disponibilité grossier (à vérifier au premier déploiement) :
@@ -400,6 +390,7 @@ d'explorer les ressources en cours d'exécution.
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'activé). |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 | `storage_buckets` | Buckets Cloud Storage créés (`db` et `uploads`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
@@ -427,7 +418,7 @@ d'explorer les ressources en cours d'exécution.
 | `max_instance_count` | `1` | Critique | >1 place des écrivains concurrents sur le fichier SQLite sur le volume NFS partagé, corrompant la base de données. |
 | `cpu_always_allocated` | `true` | Critique | `false` limite le CPU à presque zéro entre les requêtes, privant le démon cron des cycles CPU dont il a besoin pour exécuter les tâches planifiées. |
 | Volume NFS / bucket GCS `uploads` | Ne jamais supprimer | Critique | La base de données SQLite intégrée (NFS) et les logos personnalisés (bucket `uploads`) résident ici ; la suppression de l'un ou l'autre détruit cet état de manière permanente. |
-| `admin` / `admin` (connexion initialisée) | Modifier à la première connexion | Critique | Laisser les identifiants par défaut permet à quiconque peut atteindre le service de prendre le contrôle total. |
+| Mot de passe du premier administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Le secret conserve uniquement le premier mot de passe ; il ne suit pas un mot de passe que vous choisissez dans Wallos. |
 | `ingress_settings` | `all` (ou `internal` pour restreindre) | Élevé | Le défaut `all` expose le service à l'internet public — associez-le à IAP ou Cloud Armor si ce n'est pas souhaité ; définissez `internal` pour un accès VPC uniquement. |
 | `container_port` | `80` | Élevé | Wallos écoute sur le port 80 ; un port différent fait échouer la sonde de démarrage et la révision ne devient jamais prête. |
 | `startup_probe` / chemin `liveness_probe` | `/` | Moyen | Aucun point de terminaison `/health` dédié n'est documenté pour `bellamy/wallos` — si l'application protège un jour son chemin racine par authentification, le chemin de la sonde doit être ajusté. |

@@ -3,11 +3,11 @@ title: "Radicale sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Radicale sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Radicale_GKE.md @ d8297b62 sha256:f4cb94df6f77 -->
+<!-- translated-from: docs/modules/Radicale_GKE.md @ cd6b5825 sha256:b5fd105f218c -->
 
 # Radicale sur GKE Autopilot {#radicale-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Radicale_GKE.png" alt="Radicale sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Radicale_GKE.png" alt="Radicale on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Radicale est un **serveur CalDAV/CardDAV** open-source, auto-hébergé pour la
 synchronisation des calendriers et des contacts — une application WSGI
@@ -134,15 +134,7 @@ d'étude et de démonstration conviennent). Google indique que la plupart des
 services fonctionnent à nouveau pleinement dans les 36 heures suivant une
 restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un
-bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de
-Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde
-est très probablement parti dès que vous supprimez le projet — même si le
-projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce
-déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde
-(vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour
-une installation par défaut sans rien d'irremplaçable, cela n'a pas
-d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -212,14 +204,15 @@ petit ensemble ciblé de services Google Cloud :
 - **Build personnalisé, avec un wrapper léger.** `Radicale_Common` superpose un point
   d'entrée cloud à l'image officielle `ghcr.io/kozea/radicale` via Cloud Build, puis
   met en miroir le résultat dans Artifact Registry.
-- **PVC de stockage de blocs par défaut, et requis.** `stateful_pvc_enabled = true`
-  (résout automatiquement `workload_type` en `StatefulSet`) donne aux
-  collections de Radicale un verrouillage de fichiers POSIX réel et des
-  renommages de répertoires. Sur GCS FUSE, la création d'un calendrier ou d'un
-  carnet d'adresses échoue, car gcsfuse ne peut pas renommer le répertoire
-  temporaire dans lequel Radicale construit chaque collection. `stateful_pvc_storage_class` est par
-  défaut `standard` (HDD) plutôt que SSD — les collections sont de petits
-  fichiers texte sans besoin d'IOPS élevées.
+- **PVC de stockage par blocs par défaut et obligatoire.** `stateful_pvc_enabled = true`
+  (résout automatiquement `workload_type` en `StatefulSet`) confère au système de fichiers des collections de Radicale un véritable verrouillage de fichiers POSIX et des renomages de répertoires. Sur GCS FUSE, la création d'un calendrier ou d'un carnet d'adresses échoue, car gcsfuse ne peut pas renommer le répertoire temporaire dans lequel Radicale construit chaque collection. `stateful_pvc_storage_class` utilise par défaut `rad-hdd-rwo` (HDD) plutôt que SSD — les collections sont de petits fichiers textuels qui n'ont pas besoin d'un nombre élevé d'IOPS.
+- **Pourquoi `rad-hdd-rwo` et non `standard`.** La classe propre `standard` de GKE n'est pas
+  utilisée : elle appartient à l'ancien pilote de disque intégré (in-tree), et un disque créé avec celle-ci ne peut pas faire l'objet d'un instantané, de sorte que la sauvegarde des fichiers ne peut pas fonctionner. `rad-hdd-rwo` est une
+  classe créée par le socle : il s'agit toujours d'un disque dur (`pd-standard`), un par
+  cluster, partagé par tous les sites, et il subsiste lorsqu'un site est supprimé. Un site créé
+  avant cette modification conserve son disque `standard` : la classe d'un disque ne peut pas être
+  modifiée, et le module ignore une modification de ce paramètre sur un site existant.
+  Son job de sauvegarde échoue en une demi-minute environ avec un message indiquant la cause et la solution, et se terminant par « THIS SITE HAS NO BACKUP ». La solution consiste à créer un nouveau site, les données étant déplacées par les propres mécanismes d'export et d'import de l'application. (Vérifié en conditions réelles sur Radicale.)
 - **Pas de compte administrateur par défaut — un vrai secret généré.** `Radicale_Common`
   génère et injecte un vrai `ADMIN_PASSWORD` à chaque déploiement (voir le
   [guide commun](Radicale_Common.md)).
@@ -246,7 +239,7 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100    # Deployment mode
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100    # Deployment mode
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100  # StatefulSet mode
   ```
 
@@ -277,7 +270,7 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
 
 - **CLI :**
   ```bash
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100 -f
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100 -f
   ```
 
 ---
@@ -362,7 +355,7 @@ Radicale sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | **Conserver `true`** — donne aux collections de Radicale un verrouillage de fichiers POSIX réel et des renommages de répertoires ; sur GCS FUSE, la création d'une collection échoue. Résout automatiquement `workload_type` en `StatefulSet`. |
 | `stateful_pvc_mount_path` | `/var/lib/radicale` | Doit correspondre à la déclaration `VOLUME` de l'image de base. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, pas SSD — les collections sont de petits fichiers texte sans besoin d'IOPS élevées ; évite le quota strict `SSD_TOTAL_GB`. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard`, et non SSD — les collections sont de petits fichiers textuels qui n'ont pas besoin d'un nombre élevé d'IOPS ; cela évite le quota strict `SSD_TOTAL_GB`. |
 | `stateful_fs_group` | `3000` | Rend le PVC inscriptible par le groupe ; Radicale s'exécute en tant que UID 1000 / GID 2000. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
@@ -381,7 +374,7 @@ Radicale sont listés ; toutes les autres entrées sont héritées de
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `seed-default-collections` (injecté par `Radicale_Common`) | Voir §3 pour la mise en garde GKE+PVC. Fournir une liste personnalisée remplace entièrement cette valeur par défaut. |
+| `initialization_jobs` | `seed-default-collections` (injecté par `Radicale_Common`) | Voir la section 3 pour la mise en garde concernant GKE et les PVC. Les jobs que vous ajoutez s'exécutent parallèlement aux jobs intégrés ; un job portant le même nom remplace le job intégré. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
@@ -399,6 +392,7 @@ Radicale sont listés ; toutes les autres entrées sont héritées de
 | `storage_buckets` | Le bucket `storage` (inutilisé comme montage lorsque `stateful_pvc_enabled = true`). |
 | `statefulset_name` | Nom du StatefulSet, lorsque `workload_type = "StatefulSet"`. |
 | `kubernetes_ready` | Indique si la charge de travail a atteint l'état Prêt. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
@@ -413,7 +407,7 @@ Radicale sont listés ; toutes les autres entrées sont héritées de
 | `stateful_pvc_enabled` | `true` (par défaut) | Élevé | Sans cela, `/var/lib/radicale` est sauvegardé par GCS FUSE, et la création d'un calendrier ou d'un carnet d'adresses échoue (gcsfuse ne peut pas renommer les répertoires). |
 | Attendre des collections par défaut sur un déploiement sauvegardé par PVC | Créer le premier calendrier via un vrai client CalDAV ou `curl -X MKCOL` | Moyen | Le job `seed-default-collections` ne peut pas monter le PVC `ReadWriteOnce` d'un StatefulSet, de sorte que ses écritures atterrissent dans le bucket GCS inutilisé — les valeurs par défaut pré-initialisées n'apparaissent pas silencieusement sur le système de fichiers du pod en cours d'exécution. |
 | `max_instance_count` | Laisser à `1` | **Critique** | Le backend de stockage de Radicale n'est pas conçu pour un accès multi-instance concurrent ; augmenter cela risque une corruption des données. |
-| `stateful_pvc_storage_class` | Laisser à `standard` (HDD) | Faible–Moyen | Passer à `standard-rwo`/`premium-rwo` (SSD) puise dans le quota `SSD_TOTAL_GB` beaucoup plus strict sans réel avantage — le modèle d'E/S de Radicale n'a pas besoin d'IOPS SSD. |
+| `stateful_pvc_storage_class` | Laisser sur `rad-hdd-rwo` (HDD) ; ne pas définir `standard` | Faible - Moyen | Passer à `standard-rwo`/`premium-rwo` (SSD) puise dans le quota `SSD_TOTAL_GB`, beaucoup plus strict, sans réel avantage — le profil d'E/S de Radicale ne nécessite pas les IOPS des SSD. |
 | Identifiant administrateur | Récupérer de Secret Manager après le premier déploiement | **Critique** | Contrairement aux applications avec une connexion par défaut bien connue, Radicale génère un vrai secret — il n'y a aucun moyen de se connecter tant que vous n'avez pas récupéré `ADMIN_PASSWORD`. |
 
 ---

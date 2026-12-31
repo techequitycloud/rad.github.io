@@ -3,7 +3,7 @@ title: "OpenProject Common — Configuration d'application partagée"
 description: "Référence de configuration partagée pour le module OpenProject — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/OpenProject_Common.md @ 15fd4c7 sha256:0c3ba9688d60 -->
+<!-- translated-from: docs/modules/OpenProject_Common.md @ cd6b5825 sha256:f9fd2c3120f6 -->
 
 # OpenProject Common — Configuration d'application partagée {#openproject-common--shared-application-configuration}
 
@@ -30,7 +30,7 @@ guides de la plateforme ([OpenProject_GKE](OpenProject_GKE.md),
 | Image conteneur | Encapsule l'image tout-en-un officielle `openproject/openproject` avec un `cloud-entrypoint.sh` personnalisé ; build via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
 | Moteur de base de données | Fixe **Cloud SQL pour PostgreSQL 15** comme seul moteur pris en charge | §Base de données dans les guides de la plateforme |
 | Amorçage de la base de données | Définit les jobs de premier déploiement (`db-init` → `db-migrate`) qui créent le rôle/la base de données puis exécutent `rake db:migrate db:seed` | Sortie `initialization_jobs` |
-| Paramètres de base | Définit l'environnement OpenProject de base : `RAILS_ENV`, mode HTTPS, journalisation STDOUT, exécution asynchrone `good_job`, dimensionnement du pool de base de données | Comportement de l'application dans les guides de la plateforme |
+| Core settings | Définit l'environnement OpenProject de base : `RAILS_ENV`, mode HTTPS, journalisation sur STDOUT, le worker `good_job`, dimensionnement du pool de bases de données | Comportement de l'application dans les guides de plateforme |
 | Sondes de santé | Définit les valeurs par défaut des sondes de démarrage/vivacité **HTTP** (`/health_checks/default`) — `OpenProject_CloudRun`/`OpenProject_GKE` les remplacent par **TCP** pour contourner l'autorisation d'hôte Rails ; assemble également un objet `readiness_probe` qui est inerte (pas un champ d'entrée reconnu `App_CloudRun`/`App_GKE`) | §Observabilité dans les guides de la plateforme |
 
 ---
@@ -90,7 +90,8 @@ valide ce paramètre par rapport à une liste fixe `{file_store, memcache, redis
 Inspectez la base de données directement avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 Les noms d'instance, de base de données et d'utilisateur se trouvent dans les sorties de déploiement de la plateforme.
@@ -116,14 +117,9 @@ seul ajout est `cloud-entrypoint.sh`, qui s'exécute avant le démarrage standar
   fatale sur Cloud Run, où il n'y a pas de proxy en boucle locale.
 - **Définit `OPENPROJECT_HOST__NAME` et `OPENPROJECT_HTTPS`** afin qu'OpenProject construise
   des URL absolues correctes derrière le frontal HTTPS de la plateforme.
-- **Exécute le point d'entrée tout-en-un standard + le `CMD`** — sur cette plateforme, le `CMD`
-  est `./docker/prod/web` (Puma uniquement), donc `good_job` exécute son worker et son cron en interne
-  via `GOOD_JOB_EXECUTION_MODE = async`.
+- **Exécute le point d'entrée tout-en-un standard + le `CMD`** — sur cette plateforme, le `CMD` démarre Puma (`./docker/prod/web`) et le propre worker d'OpenProject (`./docker/prod/worker`) côte à côte avec `start-with-worker.sh`. Le worker est redémarré s'il s'arrête.
 
-L'image utilise un ARG de build `OPENPROJECT_VERSION` spécifique à l'application (pas le générique
-`APP_VERSION` que la Fondation injecte et écraserait). OpenProject ne publie que
-des tags majeurs numériques (16, 15, …) et **aucun tag `latest`**, donc la valeur par défaut de la campagne
-`"latest"` est épinglée au majeur stable `16`.
+L'image utilise un ARG de build `OPENPROJECT_VERSION` spécifique à l'application (et non le générique `APP_VERSION` injecté par le socle qui l'écraserait). OpenProject publie des tags numériques (16, 16.6.10, …) et **aucun tag `latest`**, de sorte que le `"latest"` par défaut de la campagne est mappé sur la version exacte `16.6.10`.
 
 ---
 
@@ -142,9 +138,7 @@ correctement au premier démarrage :
   redirigerait chaque requête vers une adresse `https://` qui ne répond jamais (une panne totale et silencieuse),
   c'est pourquoi la variante le transmet conditionnellement au lieu de le coder en dur.
 - **`RAILS_LOG_TO_STDOUT = true`** — émet des logs pour Cloud Logging / GKE.
-- **`GOOD_JOB_EXECUTION_MODE = async`** — les jobs en arrière-plan (e-mails, notifications,
-  travaux planifiés) s'exécutent en interne dans le conteneur web. Il n'y a **pas de Redis** :
-  `good_job` exécute sa file d'attente sur PostgreSQL, donc le module transmet `enable_redis = false`.
+- Les **jobs d'arrière-plan** (e-mails, notifications, exportations, copies de projet, travail planifié) s'exécutent dans le propre worker d'OpenProject, à côté du serveur web dans le même conteneur. `GOOD_JOB_EXECUTION_MODE` n'a aucun effet : OpenProject définit le mode dans son code. Il n'y a **pas de Redis** : `good_job` exécute sa file d'attente sur PostgreSQL, le module transmet donc `enable_redis = false`.
 - **`RAILS_MAX_THREADS = 5`** — le pool de connexions DB de Rails, maintenu au-dessus de la concurrence pour
   éviter les timeouts de pool.
 
@@ -193,6 +187,10 @@ sorties, et comment explorer chaque service depuis la Console et la CLI), consul
 **[OpenProject_CloudRun](OpenProject_CloudRun.md)**.
 
 <!-- related-guides -->
+
+## L'adresse du visiteur {#the-visitors-address}
+
+Rails récupère l'adresse du visiteur à partir de l'en-tête `X-Forwarded-For`, peu importe qui a envoyé la requête. L'image embarque par conséquent un petit filtre, `visitor-address.rb`, qui s'exécute avant Rails. Il ne fait confiance à l'en-tête que dans la mesure où chaque expéditeur est un proxy connu : les équilibreurs de charge de Google, l'adresse de l'équilibreur de charge de ce site et, sur Cloud Run, l'adresse interne d'où proviennent les requêtes. Derrière l'équilibreur de charge applicatif, l'application voit alors la véritable adresse du visiteur ; derrière l'équilibreur de charge GKE simple, elle voit l'adresse d'une machine du cluster et ignore l'en-tête. Définissez `VISITOR_TRUSTED_PROXIES` (adresses et réseaux, séparés par des virgules) pour remplacer la liste, par exemple lorsque le site se trouve derrière un autre proxy.
 
 ## Guides associés {#related-guides}
 

@@ -3,11 +3,11 @@ title: "Ntfy sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Ntfy sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Ntfy_CloudRun.md @ d8297b62 sha256:bcf066e6bdb2 -->
+<!-- translated-from: docs/modules/Ntfy_CloudRun.md @ cd6b5825 sha256:fc03cf33dc69 -->
 
 # Ntfy sur Google Cloud Run {#ntfy-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ntfy_CloudRun.png" alt="Ntfy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ntfy_CloudRun.png" alt="Ntfy on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ntfy est un serveur de notifications push pub/sub open source, sous licence Apache 2.0,
 écrit en Go. Les applications publient des messages via une API REST/HTTP simple et les clients les reçoivent
@@ -94,12 +94,12 @@ saisonnier — que de le faire fonctionner en continu.
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser
   le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart
   des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
-  projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable
-  qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-  jours. Si vous avez personnalisé Ntfy et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive,
-  ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Une véritable lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket au sein du
+  projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que
+  configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet
+  lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Ntfy et que vous souhaitez conserver ce travail, exportez une
+  sauvegarde (vers Google Drive ou un bucket hors du projet) avant de procéder à la suppression. Pour une
+  installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -143,7 +143,7 @@ de dépendance de stockage d'objets propre :
 |---|---|---|
 | Calcul | Cloud Run v2 | Service Go unique, 1 vCPU / 512 Mio par défaut ; CPU toujours alloué pour les flux de longue durée |
 | Base de données | **Aucune** | `database_type = "NONE"` ; le cache de messages est un fichier SQLite local, aucune instance Cloud SQL n'est provisionnée |
-| Persistance | Disque éphémère (par défaut) ou NFS (optionnel) | Cache SQLite à `/var/cache/ntfy/cache.db` ; activez NFS pour un historique de messages durable |
+| Persistance | Disque partagé (NFS, par défaut) | Cache SQLite sur `/var/cache/ntfy/cache.db` |
 | Stockage d'objets | **Aucun** | ntfy ne stocke rien dans Cloud Storage |
 | Cache / file d'attente | **Aucun** | Pas de Redis ; ntfy utilise un bus de messages intégré au processus |
 | Secrets | Secret Manager | Pas de secrets auto-générés ; seulement ceux fournis par l'utilisateur `secret_environment_variables` |
@@ -152,7 +152,10 @@ de dépendance de stockage d'objets propre :
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **Aucune base de données n'est provisionnée.** `database_type = "NONE"` — ntfy conserve son cache de messages dans un fichier SQLite local. Les variables liées à la base de données existent pour être complètes mais sont inertes à moins que vous n'optiez délibérément pour une base de données externe.
-- **Le cache de messages est éphémère par défaut.** Il se trouve à `/var/cache/ntfy/cache.db`. Le système de fichiers racine de Cloud Run est en lecture seule, donc le point d'entrée revient à `/tmp/ntfy` lorsque le répertoire configuré n'est pas inscriptible. L'historique des messages est donc perdu à chaque redémarrage/redéploiement à moins que vous n'activiez NFS (`enable_nfs = true`) et que vous ne pointiez le répertoire de cache vers le montage.
+- **Les messages survivent à un redémarrage.** Le cache sur `/var/cache/ntfy/cache.db` réside sur le
+  disque partagé par défaut (`enable_nfs = true`), de sorte que les messages qu'un téléphone n'a pas encore
+  récupérés sont conservés. Avec `enable_nfs = false`, le point d'entrée utilise `/tmp/ntfy` et tous
+  les messages sont perdus à chaque redémarrage ou mise à jour.
 - **Le CPU est toujours alloué (`cpu_always_allocated = true`).** ntfy maintient des flux WebSocket/SSE de longue durée ouverts pour pousser les messages aux abonnés connectés en temps réel, de sorte que le CPU ne doit pas être limité entre les requêtes. Passer cela à `false` permet d'économiser des coûts sur une instance à faible trafic mais interrompt la livraison en temps réel pendant l'inactivité.
 - **Instance unique par défaut** (`min_instance_count = 1`, `max_instance_count = 1`). Parce que le flux d'un abonné est ancré à l'instance qui le contient et qu'il n'y a pas de bus de messages partagé, la mise à l'échelle n'est pas la valeur par défaut. Gardez le maximum à 1 à moins que vous ne placiez un cache/broker partagé derrière ntfy.
 - **L'ingress public est la valeur par défaut** (`ingress_settings = "all"`) afin que les éditeurs et les abonnés puissent atteindre le service. L'activation d'IAP nécessite une connexion Google et bloque les appels de publication/abonnement non authentifiés.
@@ -160,6 +163,16 @@ de dépendance de stockage d'objets propre :
 - **Le contrôle d'accès est une étape post-déploiement.** ntfy est livré avec un accès ouvert ; configurez les utilisateurs et les ACL de sujets par la suite via son CLI ou les variables d'environnement `NTFY_AUTH_*`.
 
 ---
+
+
+**Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version alors
+que l'ancienne s'exécute encore, et toutes deux écriraient les mêmes fichiers sur le disque partagé. Les enregistrements écrits pendant ce laps de temps ont été perdus lors d'un test. Cela
+s'applique avec `enable_nfs = true` (la valeur par défaut) ; sans cela, rien n'est conservé et le verrou n'est pas utilisé. Un petit conteneur supplémentaire (`rad-one-owner`) évite
+cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas joignable pendant un bref
+laps de temps lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un conteneur s'exécute, y compris avec un `max_instance_count` plus élevé. La **première**
+mise à jour d'un site antérieur à ce changement prend plus de temps
+(environ 3 minutes mesurées). Ne configurez pas manuellement le dimensionnement à plus d'un conteneur et ne répartissez pas
+les visiteurs entre deux versions ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -185,13 +198,13 @@ Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 
 ### B. Persistance — le cache de messages SQLite {#b-persistence--the-sqlite-message-cache}
 
-ntfy n'a **pas d'instance Cloud SQL**. Son cache de messages est un fichier SQLite local à
+ntfy ne dispose **pas d'instance Cloud SQL**. Son cache de messages est un fichier SQLite local situé à l'emplacement
 `NTFY_CACHE_FILE` (`/var/cache/ntfy/cache.db`), créé par le point d'entrée au démarrage.
-Sur le système de fichiers racine en lecture seule de Cloud Run, le point d'entrée revient à `/tmp/ntfy`
-lorsque ce chemin n'est pas inscriptible — donc avec la configuration par défaut, le cache est
-**éphémère** et l'historique des messages ne survit pas à un redémarrage.
+Il réside sur le disque partagé par défaut. Avec `enable_nfs = false`, ce chemin n'est pas
+inscriptible sur Cloud Run ; le point d'entrée utilise alors `/tmp/ntfy` et les messages sont perdus
+à chaque redémarrage.
 
-Pour un historique durable, activez NFS et montez-le là où le cache réside :
+Pour consulter le disque partagé :
 
 - **Console :** Filestore → Instances (quand `enable_nfs = true`).
 - **CLI :**
@@ -249,7 +262,10 @@ le chemin de cache résolu au démarrage.
 ## 3. Comportement de l'application Ntfy {#3-ntfy-application-behaviour}
 
 - **Pas de configuration de base de données au premier déploiement.** ntfy n'a pas de base de données externe et pas d'étape de migration. Le point d'entrée prépare le répertoire du cache SQLite et exécute immédiatement `ntfy serve`. Il n'y a pas de job `db-init` par défaut.
-- **Cache éphémère avec repli automatique.** Le point d'entrée crée le répertoire de `NTFY_CACHE_FILE` ; sur le système de fichiers racine en lecture seule de Cloud Run, il revient à `/tmp/ntfy` et enregistre un avertissement. Cela maintient un déploiement de base (sans NFS) sain. Activez NFS pour un historique de messages durable.
+- **Basculement automatique sans le disque partagé.** Le point d'entrée crée
+  le répertoire de `NTFY_CACHE_FILE` ; sur le système de fichiers racine en lecture seule de Cloud Run, il bascule sur
+  `/tmp/ntfy` et journalise un avertissement. Un site configuré avec `enable_nfs = false`
+  démarre donc tout de même, mais perd ses messages à chaque redémarrage.
 - **La livraison en temps réel nécessite une allocation de CPU.** Les abonnés maintiennent des flux WebSocket/SSE ouverts ; `cpu_always_allocated = true` garantit que le bus de messages intégré au processus continue de livrer entre les requêtes entrantes.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/v1/health`, qui renvoie `{"healthy":true}` et HTTP 200 dès que le serveur lie le port 80. Vérifier :
   ```bash
@@ -285,7 +301,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. |
 | `application_name` | `ntfy` | Nom de base pour le service, le dépôt de registre et les secrets. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Ntfy` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag de version d'image ; `latest` correspond à une base `v2.11.0` épinglée. Épinglez un `v2.x.y` explicite en production. |
+| `application_version` | `latest` | Tag de version de l'image ; `latest` pointe vers une base `v2.39.0` épinglée. Épinglez un `v2.x.y` explicite en production. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -321,7 +337,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Activez pour sauvegarder le cache SQLite avec NFS pour un **historique de messages durable**. |
+| `enable_nfs` | `true` | Le disque partagé pour le cache de messages, activé par défaut : les messages survivent à un redémarrage. |
 | `nfs_mount_path` | `/var/cache/ntfy` | Chemin de montage NFS ; pointez `NTFY_CACHE_FILE` vers celui-ci pour la persistance. |
 | `storage_buckets` | `[]` | Non requis — ntfy n'utilise pas de stockage d'objets. |
 
@@ -394,7 +410,7 @@ ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| `enable_nfs` (pour un historique durable) | `true` lorsque l'historique est important | Élevé | Avec le cache éphémère par défaut, tout l'historique des messages est perdu à chaque redémarrage/redéploiement — acceptable pour un relais pur, surprenant si vous vous attendiez à la persistance. |
+| `enable_nfs` | `true` (par défaut) | High | Avec `false`, tous les messages sont perdus à chaque redémarrage ou mise à jour. |
 | `max_instance_count` | `1` | Élevé | La mise à l'échelle au-delà de 1 répartit les abonnés entre les instances sans bus partagé, de sorte qu'un message publié sur une instance n'est pas livré aux abonnés épinglés à une autre. |
 | `cpu_always_allocated` | `true` | Élevé | Définir `false` permet à Cloud Run de limiter le CPU entre les requêtes, interrompant la livraison WebSocket/SSE en temps réel pendant que l'instance est inactive. |
 | `ingress_settings` | `all` | Élevé | `internal` empêche les éditeurs et abonnés externes d'atteindre le service. |
@@ -403,7 +419,7 @@ ressources en cours d'exécution.
 | Contrôle d'accès ntfy | Configurer après le déploiement | Moyen | Par défaut, tout client peut publier et s'abonner à n'importe quel sujet sur une URL publique. |
 | `container_protocol` | `http1` (ou `h2c`) | Moyen | Une incompatibilité avec les clients qui nécessitent le streaming HTTP/2 dégrade ou interrompt les flux de longue durée. |
 | `memory_limit` | `512Mi` | Faible | L'environnement d'exécution gen2 rejette les valeurs inférieures à 512 Mio au moment de l'application. |
-| `application_version` | Épinglez `v2.x.y` en production | Faible | `latest` correspond à une base épinglée (`v2.11.0`) ; épinglez explicitement pour contrôler les mises à niveau. |
+| `application_version` | Épinglez `v2.x.y` en prod | Faible | `latest` pointe vers une base épinglée (`v2.39.0`) ; épinglez explicitement pour contrôler les mises à niveau. |
 
 ---
 

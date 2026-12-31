@@ -3,11 +3,11 @@ title: "RAGFlow sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de RAGFlow sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/RAGFlow_CloudRun.md @ d8297b62 sha256:584da61a8c9c -->
+<!-- translated-from: docs/modules/RAGFlow_CloudRun.md @ cd6b5825 sha256:4233391766c8 -->
 
 # RAGFlow sur Google Cloud Run {#ragflow-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_CloudRun.png" alt="RAGFlow sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RAGFlow_CloudRun.png" alt="RAGFlow on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 RAGFlow est une plateforme open source d'intelligence documentaire et de génération
 augmentée par récupération (RAG). Elle ingère des documents PDF, Word, des pages HTML
@@ -100,14 +100,7 @@ palier (100 crédits pour le palier sandbox que la plupart des utilisations d'é
 et de démonstration conviennent). Google indique que la plupart des services
 fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, de sorte que le bucket de sauvegarde est très
-probablement supprimé dès que vous supprimez le projet — même si le projet lui-même
-est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que
-vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un
-bucket en dehors du projet) avant de supprimer. Pour une installation par défaut
-sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -174,16 +167,20 @@ déploiement relie un ensemble ciblé de services Google Cloud :
 - **`elasticsearch_hosts` est requis.** RAGFlow ne peut pas indexer ou rechercher
   des documents sans un point de terminaison Elasticsearch accessible. Cette
   vérification est ignorée uniquement lorsque `deploy_application = false`.
-- **L'ingestion de documents nécessite un point de terminaison compatible S3 que vous
-  fournissez.** RAGFlow conserve les documents téléchargés dans un stockage d'objets
-  compatible S3, un bucket par base de connaissances. Définissez `minio_host`,
-  `minio_user` et `minio_password_secret` (un nom de secret Secret Manager).
-  `enable_inline_minio` (un sidecar MinIO sur Filestore) est implémenté mais par
-  défaut à `false` : Cloud Run rejette l'image MinIO `quay.io`
-  à moins qu'elle ne soit d'abord mise en miroir dans Artifact Registry, et deux
-  révisions qui se chevauchent partageant un répertoire de données MinIO est un
-  risque non prouvé. Pour une valeur par défaut fonctionnelle, utilisez
-  [RAGFlow_GKE](RAGFlow_GKE.md).
+- **L'ingestion de documents nécessite un point de terminaison compatible S3 que vous fournissez.** RAGFlow conserve
+  les documents importés dans un stockage d'objets compatible S3, à raison d'un bucket par base de connaissances. Définissez
+  `minio_host`, `minio_user` et `minio_password_secret` (le nom d'un secret Secret Manager).
+  En l'absence d'adresse, le plan est refusé, y compris lors de la mise à un jour d'un site existant : un tel site
+  accepte les imports sans jamais les indexer. `enable_inline_minio` (un conteneur secondaire MinIO sur Filestore)
+  reste `false` : Cloud Run n'intègre aucune image issue de `quay.io`, et l'éditeur ne permet plus de télécharger
+  l'image MinIO. Cela ne fonctionne qu'en affectant à `minio_image` une copie hébergée dans Artifact Registry,
+  et l'utilisation de deux révisions simultanées partageant un même répertoire de données MinIO présente un risque non validé.
+- **Utilisez une connexion chiffrée pour tout stockage situé en dehors de votre réseau VPC :** indiquez l'adresse sous la forme
+  `https://host` ou `https://host:port`. Le certificat du stockage doit être valide. Une adresse
+  sans `https://` correspond à une connexion en clair : la clé d'accès et les documents transitent sur le réseau en étant
+  lisibles, n'utilisez donc cette configuration qu'au sein du réseau VPC. Un site prend en compte la modification lors de la mise à jour suivante,
+  laquelle génère une nouvelle image. Une version de RAGFlow incapable de se connecter de manière chiffrée ne démarre pas, et
+  ses journaux en indiquent la raison. La modification de l'adresse ne déplace pas les documents : commencez par copier les buckets.
 - **Redis est requis pour le traitement des documents.** Avec `enable_redis = true`
   (par défaut), `REDIS_HOST` et `REDIS_PORT` sont injectés
   automatiquement. Si `redis_host` est laissé vide, App_CloudRun revient à
@@ -212,6 +209,9 @@ déploiement relie un ensemble ciblé de services Google Cloud :
   de RAGFlow.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme fournit la première sous la forme `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base 1, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en file d'attente. Lors de la première mise à jour après cette date, le site bascule sur ses propres bases de données et le contenu de l'ancienne est abandonné (une seule fois) : les utilisateurs peuvent devoir se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un Redis qui vous appartient), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -255,7 +255,8 @@ un job d'initialisation crée la base de données et l'utilisateur de l'applicat
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe
@@ -269,6 +270,8 @@ et la recherche vectorielle. Déployez `Elasticsearch_GKE` séparément et passe
 sortie `elasticsearch_endpoint` comme `elasticsearch_hosts`. Les variables d'environnement
 `ELASTICSEARCH_HOSTS` et `ELASTICSEARCH_USERNAME` sont injectées automatiquement.
 Elasticsearch intégré n'est pas pris en charge sur Cloud Run.
+
+Lors du premier déploiement de `Elasticsearch_GKE`, cette sortie peut encore afficher le nom à l'intérieur du cluster (`…svc.cluster.local`), car l'équilibreur de charge obtient son adresse un instant plus tard. Cloud Run ne peut pas atteindre ce nom et le plan le refuse. Mettez à jour `Elasticsearch_GKE` une fois et la sortie affichera `http://<internal-ip>:9200`, ou lisez l'adresse avec `kubectl get service -A | grep elasticsearch`.
 
 - **Console :** Kubernetes Engine → Workloads → Elasticsearch namespace.
 - **CLI :**
@@ -288,6 +291,7 @@ défaut).
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -404,7 +408,7 @@ avec son comportement standard.
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
-| `elasticsearch_hosts` | _(requis)_ | Point de terminaison HTTP Elasticsearch (par exemple `http://10.0.0.5:9200`). Défini sur la sortie `elasticsearch_endpoint` de `Elasticsearch_GKE`. |
+| `elasticsearch_hosts` | _(requis)_ | Point de terminaison HTTP Elasticsearch (par exemple `http://10.0.0.5:9200`). Définissez-le sur la sortie `elasticsearch_endpoint` de `Elasticsearch_GKE` dès qu'elle affiche une adresse IP ; un nom se terminant par `.svc.cluster.local` est refusé, car Cloud Run ne peut pas l'atteindre. |
 
 ### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
@@ -421,6 +425,8 @@ avec son comportement standard.
 | `application_name` | `ragflow` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `RAGFlow` | Nom convivial affiché dans la console. |
 | `description` | _(défini)_ | Description du service. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur que le module crée sur un site sans compte. |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer eux-mêmes un compte. Une valeur pour `REGISTER_ENABLED` que vous écrivez vous-même dans `environment_variables` prévaut sur ce paramètre. |
 | `application_version` | `v0.13.0` | Tag de version de l'image RAGFlow passé comme `APP_VERSION` à Cloud Build ; incrémenter pour déployer une nouvelle version. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -462,7 +468,7 @@ avec son comportement standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -470,6 +476,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -552,6 +560,7 @@ d'explorer les ressources en cours d'exécution.
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
+| `admin_password_secret` | Secret contenant le premier mot de passe de l'administrateur. |
 | `service_url` | URL `run.app` par défaut du service. |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
@@ -586,7 +595,7 @@ d'explorer les ressources en cours d'exécution.
 | `database_type` | `MYSQL_8_0` | Critique | RAGFlow nécessite MySQL ; PostgreSQL/`NONE` interrompt le démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | RAGFlow se connecte via un socket Unix ponté vers TCP par socat ; la désactivation du sidecar proxy entraîne un échec de connexion à la base de données au démarrage. |
 | `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `redis_host` | laisser vide pour utiliser le Redis de secours du serveur NFS, ou définir une IP Memorystore explicite | Élevé | Lorsque `redis_host = ""` et `enable_redis = true`, App_CloudRun injecte `REDIS_HOST = <NFS server IP>` (nécessite `enable_nfs = true`, la valeur par défaut) — identique à la variante GKE. Si NFS est désactivé et `redis_host` est laissé vide, aucun hôte Redis n'est injecté et les workers de documents asynchrones ne s'exécutent silencieusement jamais. |
 | `min_instance_count` / `cpu_always_allocated` | `1` / `true` pour une ingestion continue | Élevé | Les valeurs par défaut sont `0` / `false` (démarrage à froid) : le traitement des documents en arrière-plan s'arrête lorsqu'il est inactif et les démarrages à froid prennent 2 à 3 minutes. Définissez les deux pour une ingestion toujours active. |
 | `memory_limit` | `4Gi` (≥ `8Gi` pour la production) | Élevé | Les modèles d'intégration et le serveur d'applications nécessitent une RAM importante ; trop peu entraîne des arrêts OOM. |

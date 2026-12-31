@@ -3,11 +3,11 @@ title: "Tandoor sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Tandoor sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Tandoor_CloudRun.md @ d8297b62 sha256:da77460cac29 -->
+<!-- translated-from: docs/modules/Tandoor_CloudRun.md @ cd6b5825 sha256:7a0228fe1338 -->
 
 # Tandoor sur Google Cloud Run {#tandoor-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_CloudRun.png" alt="Tandoor sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tandoor_CloudRun.png" alt="Tandoor on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tandoor Recipes est un gestionnaire de recettes et un planificateur de repas
 auto-hébergé, open source et sous licence AGPL-3.0, avec un backend API REST
@@ -70,7 +70,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des recettes et des plans de repas que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce (soft delete) Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez des recettes et des plans de repas que vous souhaitez conserver, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -100,7 +100,7 @@ connecte un ensemble ciblé de services Google Cloud :
 | Calcul | Cloud Run v2 | Conteneur tout-en-un unique (nginx + gunicorn), 1 vCPU / 1 Gio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro prise en charge |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Tandoor n'a pas de moteur de secours de production pris en charge |
 | Stockage d'objets | Cloud Storage | Un bucket `data` dédié provisionné automatiquement et monté à `/opt/recipes/mediafiles` (images de recettes) |
-| Cache | Redis (facultatif) | Vraiment facultatif — Django revient au cache en mémoire locale si non défini ; pas de worker Celery/tâche en arrière-plan |
+| Cache | Redis (optionnel) | Véritablement optionnel — Django se replie sur le cache en mémoire locale lorsqu'il n'est pas défini ; pas de worker Celery |
 | Secrets | Secret Manager | `SECRET_KEY` Django auto-générée et mot de passe superutilisateur initial ; mot de passe de la base de données |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
@@ -127,21 +127,17 @@ connecte un ensemble ciblé de services Google Cloud :
   `changeme@example.com`/`MyPassword` non documenté et non configurable), Tandoor
   dispose d'un job d'initialisation `create-superuser` qui amorce un véritable
   credential unique à partir de Secret Manager à chaque déploiement.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Tandoor n'a pas de worker en arrière-plan ou de
-  planificateur de tâches — son scraping d'importation d'URL de recettes
-  s'exécute de manière synchrone dans la requête déclenchante — donc la
-  facturation basée sur les requêtes n'a pas besoin de dérogation.
+- **La réduction à zéro (scale-to-zero) est activée par défaut** (`min_instance_count = 0`,
+  `cpu_always_allocated = false`). L'importation d'une recette à partir d'une
+  adresse web s'exécute dans le cadre de la requête. Les importations et exportations de fichiers de recettes ainsi que les messages envoyés aux services connectés se poursuivent après la réponse : gardez la page ouverte jusqu'à ce qu'une importation ou une exportation soit terminée, sous peine de l'interrompre en cours de route.
 - **Redis est vraiment facultatif et désactivé par défaut.** `CACHES['default']` ne
   passe à Redis que si `REDIS_HOST` est défini ; sinon, le cache en mémoire
   locale intégré de Django est utilisé. Il n'y a pas de worker Celery ou de
   file d'attente à maintenir au chaud.
-- **Le stockage des images de recettes est monté GCS par défaut.** `Tandoor_Common`
-  déclare une entrée `gcs_volumes` montant le bucket `data`
-  (`gcs-<application_name><tenant_prefix>-data`) à `/opt/recipes/mediafiles`, de sorte que les images de recettes
-  téléchargées persistent entre les révisions au lieu de vivre sur un disque
-  de conteneur éphémère. Un `gcs_volumes` fourni par l'opérateur remplace cette
-  valeur par défaut.
+- **Le stockage des images de recettes est monté sur GCS par défaut.** `Tandoor_Common` déclare une
+  entrée `gcs_volumes` montant le bucket `data`
+  (`gcs-<application_name><tenant_prefix>-data`) sur `/opt/recipes/mediafiles`, de sorte que
+  les images de recettes importées persistent d'une révision à l'autre au lieu de résider sur le disque éphémère du conteneur. Vos propres `gcs_volumes` y sont ajoutés ; seule une entrée portant le même nom le remplace.
 
 ---
 
@@ -187,7 +183,8 @@ superutilisateur.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -197,11 +194,10 @@ et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un bucket `data` **Cloud Storage** dédié est provisionné automatiquement
-pour les images de recettes et monté dans le conteneur à `/opt/recipes/mediafiles`
-(`MEDIA_ROOT` de Tandoor) via GCS FUSE. Des buckets supplémentaires peuvent
-être déclarés via `storage_buckets` ; la fourniture de votre propre `gcs_volumes`
-remplace le montage par défaut.
+Un bucket **Cloud Storage** `data` dédié est provisionné automatiquement pour
+les images de recettes et monté dans le conteneur sur `/opt/recipes/mediafiles`
+(le `MEDIA_ROOT` de Tandoor) via GCS FUSE. Des buckets supplémentaires peuvent être déclarés via
+`storage_buckets` ; vos propres `gcs_volumes` sont ajoutés au point de montage par défaut.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -214,15 +210,13 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
 ### D. Redis (cache facultatif) {#d-redis-optional-cache}
 
-Redis est **désactivé par défaut**. Tandoor n'a pas de worker Celery ou de
-file d'attente en arrière-plan — l'activation de Redis ne fait que basculer le
-backend de cache de Django de la mémoire locale vers une instance Redis
-partagée, utile pour les déploiements multi-instances qui nécessitent un cache
-partagé.
+Redis est **désactivé par défaut**. Tandoor ne possède pas de worker Celery, et ses
+propres tâches d'arrière-plan de courte durée n'utilisent pas Redis — l'activation de Redis se contente de faire passer le backend de cache de Django d'une mémoire locale à une instance Redis partagée, ce qui est utile pour les déploiements multi-réplicas qui nécessitent un cache partagé.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   ```
 
@@ -364,7 +358,7 @@ Tandoor sont listés ; toutes les autres entrées sont héritées de
 | `min_instance_count` | `0` | Mise à l'échelle à zéro par défaut. |
 | `max_instance_count` | `1` | Augmenter pour le trafic concurrent. |
 | `container_port` | `80` | Nginx de Tandoor écoute sur le port 80 (`TANDOOR_PORT`). |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes — pas de worker en arrière-plan à maintenir au chaud. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Tandoor termine certaines tâches après avoir répondu : l'importation ou l'exportation d'un fichier de recettes, et les messages envoyés aux services connectés. Si le site passe d'abord en veille, une importation ou une exportation s'arrête en cours de route et un tel message est perdu. L'importation d'une recette à partir d'une adresse web n'est pas affectée. Pour des tâches programmées, configurez `true` avec `min_instance_count = 1`. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions socket. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Tandoor dans Artifact Registry. |
 
@@ -400,6 +394,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -441,8 +437,10 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `db_name_env_var_name` | `POSTGRES_DB` | Nom de la variable d'environnement de la base de données Postgres de Tandoor. |
 | `db_port_env_var_name` | `POSTGRES_PORT` | Nom de la variable d'environnement du port Postgres de Tandoor. |
 | `admin_username` | `admin` | Nom d'utilisateur du superutilisateur initial (`DJANGO_SUPERUSER_USERNAME`). |
-| `admin_email` | `admin@techequity.cloud` | E-mail du superutilisateur initial (`DJANGO_SUPERUSER_EMAIL`). |
+| `admin_email` | `admin@example.com` | E-mail du superutilisateur initial (`DJANGO_SUPERUSER_EMAIL`). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -507,6 +505,7 @@ et d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, valeur par défaut admin). |
 
 ---
 
@@ -531,7 +530,7 @@ et d'explorer les ressources en cours d'exécution.
 | Formule `gcs_volumes` bucket_name | `gcs-tandoor<tenant_prefix>-data` | Élevé | Un préfixe erroné monte un bucket inexistant, laissant le pod bloqué à Init. |
 | `DJANGO_SUPERUSER_PASSWORD` (auto-généré) | Récupérer de Secret Manager avant la première connexion | Moyen | Sans le récupérer, vous ne pouvez pas vous connecter — il n'y a pas de credential de secours comme le défaut fixe de Mealie. |
 | `db_ssl_mode` (`PGSSLMODE`, défini en interne) | `require` sur Cloud Run | Élevé | L'alias `db_host_env_var_name` se résout en l'IP privée brute de Cloud SQL sur Cloud Run (pas un socket), qui rejette le TCP non chiffré — ce module code en dur `require` dans son câblage, donc cela ne devrait pas nécessiter d'attention manuelle, mais ne le remplacez pas par `disable`. |
-| `enable_redis` | `false` sauf si nécessaire | Faible | Tandoor n'a pas de worker en arrière-plan ; Redis n'affecte que le backend de cache de Django. |
+| `enable_redis` | `false` sauf si nécessaire | Faible | Redis affecte uniquement le backend de cache de Django. |
 | `ingress_settings` | `all` pour une application publique | Moyen | Définir sur `internal` bloque l'accès du navigateur sauf si associé à IAP ou à un chemin réseau privé. |
 | `memory_limit` | `1Gi` | Élevé | Confirmé en direct : Tandoor OOM-crash-loops à 512 Mio (workers gunicorn SIGKILLed). Gen2 applique également son propre minimum de 512 Mio quel que soit le mode de facturation. |
 

@@ -3,11 +3,11 @@ title: "Umami sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Umami sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Umami_CloudRun.md @ d8297b62 sha256:a4484058f579 -->
+<!-- translated-from: docs/modules/Umami_CloudRun.md @ cd6b5825 sha256:f3477762a8b5 -->
 
 # Umami sur Google Cloud Run {#umami-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Umami_CloudRun.png" alt="Umami sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Umami_CloudRun.png" alt="Umami on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce document fournit une référence complète pour le module Terraform `modules/Umami_CloudRun`. Il couvre l'architecture, la gestion des identités et des accès (IAM), les variables de configuration, les comportements spécifiques à Umami et les modèles opérationnels pour le déploiement d'Umami sur Google Cloud Run (v2).
 
@@ -39,6 +39,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **67,80 $ US** |
 
+
 ### Comparaison {#how-it-compares}
 
 - **Umami Cloud**, la version hébergée d'Umami, propose un niveau Hobby gratuit (jusqu'à 100 000 événements/mois, un site web), puis Pro à 20 $/mois (1 million d'événements, jusqu'à 20 sites web) et Business à 200 $/mois (10 millions d'événements, sites web illimités), avec Enterprise sur devis — vérifié sur la page de tarification d'Umami, le 8 octobre 2026. Le coût du projet propre à RAD se situe entre Pro et Business en prix affiché, mais n'est pas mesuré par événement : les pics de trafic ne déclenchent pas de mise à niveau.
@@ -68,12 +69,12 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart
 des services sont entièrement fonctionnels à nouveau dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Umami et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une vraie lacune : les sauvegardes nocturnes sont écrites dans un bucket au sein du projet, et ce bucket conserve
+les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas
+sur lui une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé Umami et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket
+extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela
+n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -125,13 +126,13 @@ Umami est une plateforme d'analyse web open-source, légère et axée sur la con
 | `application_name` | 3 | `string` | `'umami'` | Nom de ressource de base. Ne pas modifier après le déploiement initial. |
 | `application_display_name` | 3 | `string` | `'Umami'` | Nom lisible par l'homme affiché dans la console GCP. |
 | `application_description` | 3 | `string` | `'Umami Analytics on Cloud Run'` | Description du service Cloud Run. |
-| `application_version` | 3 | `string` | `'postgresql-latest'` | Tag de version de l'image Umami. Utilisez un tag préfixé `postgresql-` (par exemple, `postgresql-latest`, `postgresql-v2.11.3`). |
+| `application_version` | 3 | `string` | `'3.5.1'` | Version d'Umami à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.5.1`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `postgresql-latest` suit chaque nouvelle version sans test et n'est pas recommandé. |
 
 **Architecture de l'enveloppe :** `Umami CloudRun` appelle `Umami Common` pour construire un objet `application_config` contenant les variables d'environnement spécifiques à Umami, la configuration des sondes et la définition du job `db-init`. `module_secret_env_vars` transporte `APP_SECRET` de `Umami Common`. Le `DATABASE_URL` est construit à l'exécution à partir des variables de plateforme DB_* injectées par `App CloudRun`. `scripts_dir` est résolu en `abspath("${module.umami_app.path}/scripts")` au moment de l'apply.
 
 **Note PostgreSQL :** Umami nécessite **PostgreSQL 15**. `database_type = "POSTGRES_15"` est la valeur par défaut et ne doit pas être modifiée.
 
-**Identifiants d'administrateur par défaut :** Lors du premier déploiement, connectez-vous avec le nom d'utilisateur `admin` et le mot de passe `umami`. Changez-les immédiatement après la première connexion.
+**Premier administrateur :** Le déploiement remplace le mot de passe publiquement connu `umami` de l'utilisateur `admin` par un mot de passe généré, conservé dans le secret nommé par la sortie `admin_password_secret`. Un mot de passe que vous avez choisi vous-même n'est jamais modifié.
 
 ---
 
@@ -177,7 +178,7 @@ Le **Startup CPU Boost** est toujours activé (codé en dur dans `App CloudRun`)
 | `cpu_always_allocated` | 4 | `false` | Facturation basée sur les requêtes — le CPU est facturé uniquement pendant le traitement d'une requête. Définissez `true` pour allouer le CPU en permanence (facturation basée sur l'instance). |
 | `traffic_split` | 4 | `[]` | Allocation de trafic canary/bleu-vert basée sur un pourcentage. |
 | `service_annotations` | 4 | `{}` | Annotations Cloud Run avancées. |
-| `service_labels` | 4 | `{}` | Étiquettes appliquées au service Cloud Run. |
+| `service_labels` | 4 | `{}` | Libellés appliqués au service Cloud Run. |
 
 **Différences par rapport aux valeurs par défaut de `App CloudRun` :**
 
@@ -199,11 +200,11 @@ Umami nécessite **PostgreSQL 15**. Le module provisionne une instance Cloud SQL
 | `database_type` | 12 | `'POSTGRES_15'` | Moteur Cloud SQL. Doit être `POSTGRES_15` pour Umami. |
 | `application_database_name` | 12 | `'umami'` | Nom de la base de données PostgreSQL. **Ne pas modifier après le déploiement initial.** |
 | `application_database_user` | 12 | `'umami'` | Utilisateur de l'application PostgreSQL. Mot de passe auto-généré et stocké dans Secret Manager. |
-| `database_password_length` | 12 | `32` | Longueur du mot de passe auto-généré. Plage : 16–64. |
-| `enable_auto_password_rotation` | 12 | `false` | Rotation automatique du mot de passe sans interruption. |
+| `database_password_length` | 12 | `32` | Longueur du mot de passe généré automatiquement. Plage : 16–64. |
+| `enable_auto_password_rotation` | 12 | `false` | Rotation automatisée du mot de passe sans interruption de service. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Secondes à attendre après la rotation avant de redémarrer le service. |
-| `enable_postgres_extensions` | 12 | `false` | Active l'installation d'extensions PostgreSQL après le provisionnement. |
-| `postgres_extensions` | 12 | `[]` | Extensions PostgreSQL à installer (par exemple, `['uuid-ossp']`). |
+| `enable_postgres_extensions` | 12 | `false` | Permet l'installation d'extensions PostgreSQL après le provisionnement. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste d'extensions de base de données. |
+| `postgres_extensions` | 12 | `[]` | Extensions PostgreSQL à installer (par ex., `['uuid-ossp']`). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste d'extensions de base de données. |
 
 ### C. Stockage (GCS) {#c-storage-gcs}
 
@@ -230,7 +231,7 @@ Cloud Run utilise Direct VPC Egress pour atteindre l'IP interne de Cloud SQL. É
 
 ### E. Initialisation et amorçage {#e-initialization--bootstrap}
 
-Un job Cloud Run `db-init` est automatiquement provisionné par `Umami Common` lorsque `initialization_jobs` est laissé comme liste vide par défaut (`[]`). Il utilise une image client PostgreSQL et exécute `Umami_Common/scripts/db-init.sh`, qui effectue les opérations idempotentes suivantes :
+Un Cloud Run Job `db-init` est automatiquement provisionné par `Umami Common`. Il utilise une image client PostgreSQL et exécute `Umami_Common/scripts/db-init.sh`, qui réalise les opérations idempotentes suivantes : |
 
 1. Se connecte à Cloud SQL PostgreSQL via l'intégration native de socket Unix Cloud SQL de Cloud Run (pas de sidecar Auth Proxy sur Cloud Run — voir Section 3.D).
 2. Crée l'utilisateur de base de données `umami` avec le mot de passe de Secret Manager.
@@ -241,7 +242,7 @@ Umami exécute lui-même ses propres migrations de base de données basées sur 
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `initialization_jobs` | 13 | `[]` | Jobs Cloud Run ponctuels. Laissez vide pour que `Umami Common` fournisse le job `db-init` par défaut. Une liste non vide le remplace entièrement. |
+| `initialization_jobs` | 13 | `[]` | Cloud Run Jobs ponctuels. `Umami Common` fournit le job `db-init` par défaut. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | 13 | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
 | `additional_services` | 13 | `[]` | Services Cloud Run supplémentaires déployés en parallèle de l'application principale. |
 
@@ -270,13 +271,15 @@ Lorsque `enable_iap = true`, l'intégration IAP native de Cloud Run est activée
 
 **Note :** IAP protège le tableau de bord Umami. Le script de suivi (`/script.js`) et le point de terminaison d'événement (`/api/send`) doivent rester accessibles au public pour que les sites web suivis puissent rapporter des données. Si vous appliquez IAP, assurez-vous que les chemins de suivi sont exemptés ou utilisez une configuration d'entrée distincte.
 
+> Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de bloquer temporairement l'accès aux autres. Plus d'informations dans [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
+
 ### C. Autorisation binaire {#c-binary-authorization}
 
-Lorsque `enable_binary_authorization = true`, Cloud Run impose que les images déployées portent une attestation cryptographique valide.
+Avec `enable_binary_authorization = true`, l'image est signée et Cloud Run vérifie les images par rapport à la politique du projet. Avec la politique par défaut (`ALWAYS_ALLOW`), cela ne bloque rien.
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `enable_binary_authorization` | 8 | `false` | Applique l'attestation d'image. Nécessite une politique d'autorisation binaire et un attestateur préconfigurés dans le projet. |
+| `enable_binary_authorization` | 8 | `false` | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (`ALWAYS_ALLOW`) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestation. La politique s'applique à l'ensemble du projet et se configure dans `Services_GCP` (`binauthz_evaluation_mode`). |
 
 ### D. Contrôles de service VPC {#d-vpc-service-controls}
 
@@ -353,7 +356,7 @@ Lorsque `enable_cloud_deploy = true` (nécessite `enable_cicd_trigger = true`), 
 
 | Variable | Groupe | Valeur par défaut | Description |
 |---|---|---|---|
-| `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline Cloud Deploy. Nécessite `enable_cicd_trigger = true`. |
+| `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline Cloud Deploy. Nécessite `enable_cicd_trigger = true`. Chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Étapes de promotion ordonnées. Chaque : `name`, `target_name`, `service_name`, `require_approval`, `auto_promote`. |
 
 ---
@@ -423,7 +426,7 @@ Lorsque `enable_backup_import = true`, un job Cloud Run dédié restaure une sau
 | `backup_schedule` | 7 | `'0 2 * * *'` | Expression Cron (UTC) pour les sauvegardes quotidiennes automatisées. |
 | `backup_retention_days` | 7 | `7` | Jours de rétention des fichiers de sauvegarde dans GCS. |
 | `enable_backup_import` | 7 | `false` | Déclenche une restauration unique lors de l'apply. Définissez `false` après une importation réussie. |
-| `backup_source` | 7 | `'gcs'` | `'gcs'` (URI GCS complet) ou `'gdrive'` (ID de fichier Drive). |
+| `backup_source` | 7 | `'gcs'` | `'gcs'` (le bucket des sauvegardes) ou `'gdrive'` (Google Drive). |
 | `backup_file` | 7 | `'backup.sql'` | Nom du fichier de sauvegarde à importer. |
 | `backup_format` | 7 | `'sql'` | Format du fichier de sauvegarde. Options : `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
@@ -581,7 +584,7 @@ Toutes les variables configurables par l'utilisateur exposées par `Umami CloudR
 | `application_name` | 3 | `'umami'` | Nom de ressource de base. Ne pas modifier après le déploiement initial. |
 | `application_display_name` | 3 | `'Umami'` | Nom lisible par l'homme affiché dans la console GCP. |
 | `application_description` | 3 | `'Umami Analytics on Cloud Run'` | Description du service. |
-| `application_version` | 3 | `'postgresql-latest'` | Tag de l'image du conteneur Umami. Utilisez des tags préfixés par `postgresql-`. |
+| `application_version` | 3 | `'3.5.1'` | Version d'Umami à exécuter, sous la forme d'un tag exact de son image. `latest` désigne la version testée `3.5.1`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. Un tag mobile tel que `postgresql-latest` suit chaque nouvelle version sans test et est déconseillé. |
 | `deploy_application` | 4 | `true` | Définissez `false` pour un déploiement uniquement d'infrastructure. |
 | `container_image_source` | 4 | `'custom'` | `'custom'` (Cloud Build) ou `'prebuilt'` (image existante). |
 | `container_image` | 4 | `'ghcr.io/umami-software/umami'` | URI de l'image du conteneur. |
@@ -624,7 +627,7 @@ Toutes les variables configurables par l'utilisateur exposées par `Umami CloudR
 | `cicd_trigger_config` | 8 | `{ branch_pattern = "^main$" }` | Configuration avancée du déclencheur Cloud Build. |
 | `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline de livraison progressive Cloud Deploy. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Étapes de promotion Cloud Deploy ordonnées. |
-| `enable_binary_authorization` | 8 | `false` | Applique l'attestation d'image au déploiement. |
+| `enable_binary_authorization` | 8 | `false` | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (`ALWAYS_ALLOW`) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestation. La politique s'applique à l'ensemble du projet et se configure dans `Services_GCP` (`binauthz_evaluation_mode`). |
 | `binauthz_evaluation_mode` | 8 | `'ALWAYS_ALLOW'` | Mode d'application de l'autorisation binaire. Non référencé dans ce module. |
 | `enable_custom_sql_scripts` | 9 | `false` | Exécute des scripts SQL depuis GCS après le provisionnement. |
 | `custom_sql_scripts_bucket` | 9 | `""` | Bucket GCS contenant les scripts SQL. |
@@ -650,9 +653,9 @@ Toutes les variables configurables par l'utilisateur exposées par `Umami CloudR
 | `database_password_length` | 12 | `32` | Longueur du mot de passe généré automatiquement. Plage : 16–64. |
 | `enable_auto_password_rotation` | 12 | `false` | Rotation automatisée du mot de passe sans interruption de service. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Secondes à attendre après la rotation avant de redémarrer le service. |
-| `enable_postgres_extensions` | 12 | `false` | Active l'installation des extensions PostgreSQL. |
-| `postgres_extensions` | 12 | `[]` | Extensions PostgreSQL à installer. |
-| `initialization_jobs` | 13 | `[]` | Jobs Cloud Run ponctuels. Laissez vide pour que `Umami Common` fournisse le job `db-init` par défaut. |
+| `enable_postgres_extensions` | 12 | `false` | Active l'installation d'extensions PostgreSQL. Masqué dans le formulaire : ce paramètre n'a aucun effet ; l'application fournit sa propre liste d'extensions de base de données. |
+| `postgres_extensions` | 12 | `[]` | Extensions PostgreSQL à installer. Masqué dans le formulaire : ce paramètre n'a aucun effet ; l'application fournit sa propre liste d'extensions de base de données. |
+| `initialization_jobs` | 13 | `[]` | Jobs Cloud Run ponctuels (one-shot). `Umami Common` fournit le job `db-init` par défaut. |
 | `cron_jobs` | 13 | `[]` | Jobs Cloud Run planifiés récurrents. |
 | `additional_services` | 13 | `[]` | Services Cloud Run supplémentaires déployés avec Umami. |
 | `startup_probe` | 14 | `{ path="/api/heartbeat", initial_delay_seconds=30, failure_threshold=30 }` | Sonde de démarrage. |
@@ -689,6 +692,7 @@ Toutes les variables configurables par l'utilisateur exposées par `Umami CloudR
 | `container_image` | Image de conteneur utilisée pour le déploiement. |
 | `cicd_enabled` | Indique si le pipeline CI/CD est activé. |
 | `github_repository_url` | URL du dépôt GitHub connecté pour le CI/CD. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe administrateur (admin). |
 
 ---
 
@@ -704,8 +708,8 @@ Toutes les variables configurables par l'utilisateur exposées par `Umami CloudR
 | `application_database_user` | `"umami"` | **Critique** | Immuable après le premier déploiement — la modification de cette valeur recrée l'utilisateur Cloud SQL, invalidant toutes les informations d'identification stockées et rompant la connexion de la base de données d'Umami. |
 | `container_port` | `3000` | **Critique** | Umami écoute sur le port 3000. La modification de cette valeur sans faire correspondre le port lié du conteneur entraîne l'échec des sondes de santé Cloud Run et le service est marqué comme non sain. |
 | `container_image_source` | `"custom"` | **Élevé** | Le mode `custom` construit une image wrapper qui assemble `DATABASE_URL` à partir des variables DB_*. L'utilisation de `"prebuilt"` avec l'image officielle d'Umami nécessite de fournir manuellement `DATABASE_URL` comme variable d'environnement — sans cela, Umami ne peut pas se connecter à PostgreSQL et plantera au démarrage. |
-| `application_version` | `"postgresql-latest"` | **Moyen** | Utilisez toujours un tag préfixé par `postgresql-` (par exemple, `postgresql-latest`, `postgresql-v2.11.3`). Les tags de version simples (par exemple, `latest`) ne sont pas publiés pour la variante PostgreSQL d'Umami et entraîneront une erreur de pull de conteneur. |
-| `admin_password` | _(à modifier lors de la première connexion)_ | **Critique** | Les identifiants d'administrateur Umami par défaut sont `admin` / `umami` — largement connus. Le fait de ne pas les modifier lors de la première connexion expose votre tableau de bord d'analyse et toutes les données suivies à quiconque connaît l'URL. |
+| `application_version` | `"3.5.1"` | **Moyen** | Version d'Umami à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.5.1`, ce qui évite qu'un site ne change de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `postgresql-latest` suit chaque nouvelle version sans test et n'est pas recommandé. |
+| Mot de passe `admin` | Généré (`admin_password_secret`) | Moyen | Une sauvegarde restaurée à partir d'un ancien site peut réintroduire le `umami` connu publiquement ; redéployez pour le remplacer. |
 | `enable_iap` | `false` | **Moyen** | Sans IAP, toute personne connaissant l'URL Cloud Run peut accéder à la page de connexion du tableau de bord Umami. L'authentification propre à Umami est la seule barrière. Activez IAP ou assurez-vous que `ingress_settings = "internal"` pour les déploiements privés. |
 | `ingress_settings` | `"all"` | **Moyen** | `"all"` expose Umami publiquement. Le point de terminaison du script de suivi doit être accessible publiquement pour que les sites web suivis puissent rapporter des données, mais le tableau de bord d'administration doit être restreint pour les déploiements sensibles. Envisagez d'utiliser IAP ou un domaine personnalisé avec un accès restreint pour les chemins d'administration. |
 | `min_instance_count` | `0` | **Faible** | La mise à l'échelle à zéro est sûre pour Umami — les démarrages à froid sont rapides (quelques secondes). Cependant, la première requête après un démarrage à froid subira une légère latence. Définissez sur `1` pour les tableaux de bord d'analyse sensibles au temps. |

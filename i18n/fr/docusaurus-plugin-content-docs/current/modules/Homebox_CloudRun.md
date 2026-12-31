@@ -3,11 +3,11 @@ title: "Homebox sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Homebox sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Homebox_CloudRun.md @ d8297b62 sha256:d5d075ee1464 -->
+<!-- translated-from: docs/modules/Homebox_CloudRun.md @ cd6b5825 sha256:a955a59016bf -->
 
 # Homebox sur Google Cloud Run {#homebox-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homebox_CloudRun.png" alt="Homebox sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homebox_CloudRun.png" alt="Homebox on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Homebox est un système open source d'inventaire et d'organisation domestique auto-hébergé, avec un backend API REST en Go (style Echo, ORM Ent) et un frontend Vue 3/Nuxt intégré dans le même binaire — suivez les articles, joignez des photos et organisez-les par emplacement. Ce module déploie Homebox sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -67,12 +67,7 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
 le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont entièrement fonctionnels à nouveau dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Homebox et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une réelle lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez personnalisé Homebox et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -120,19 +115,17 @@ Le déploiement relie un ensemble restreint et ciblé de services Google Cloud :
 - **Pas de build de conteneur personnalisé.** Les variables d'environnement Postgres discrètes de Homebox n'ont pas besoin de
   construction de DSN, donc l'image pré-construite officielle
   (`ghcr.io/sysadminsmedia/homebox`) est utilisée directement.
-- **Auto-inscription ouverte, pas de compte administrateur par défaut.** Contrairement à certaines applications
-  de ce catalogue, Homebox ne fournit pas de credential codé en dur : la première
-  personne à soumettre le formulaire "Register" sur une nouvelle instance devient l'utilisateur
-  administrateur initial. Il n'y a pas de risque de sécurité lié aux credentials par défaut, mais
-  les opérateurs doivent définir `HBOX_OPTIONS_ALLOW_REGISTRATION=false` par la suite pour
-  fermer les inscriptions publiques — voir le [guide commun](Homebox_Common.md) pour plus de détails.
+- **Le premier compte est créé avant que le site ne soit public.** Sur un site ne comportant aucun compte, le script de démarrage crée le compte `admin_email` (par défaut `admin@example.com`) avec le mot de passe généré issu du secret Secret Manager se terminant par `-admin-password`. Les comptes existants ne sont jamais modifiés ; s'ils ne peuvent pas être lus, le serveur web ne démarre pas. L'inscription est fermée sur un nouveau site ; un site existant conserve son paramètre. L'entrée `registration` détermine ce comportement : `auto`, `open` ou `closed`. Les utilisateurs peuvent toujours s'inscrire à l'aide d'un lien d'invitation.
 - **Les photos des articles sont persistantes par défaut.** `Homebox_Common` déclare une
   entrée `gcs_volumes` montant le bucket GCS `data` au chemin `/data`
   de Homebox, de sorte que les photos et pièces jointes des articles téléchargés survivent à un redémarrage de révision.
   Les *métadonnées* des articles ne sont pas affectées (stockées dans PostgreSQL).
 - **Facturation basée sur les requêtes par défaut.** `cpu_always_allocated = false`,
-  `min_instance_count = 0` — Homebox est une application simple de requête/réponse sans
-  planificateur d'arrière-plan ni travailleur de file d'attente.
+  `min_instance_count = 0`. Homebox exécute des jobs planifiés à l'intérieur du conteneur
+  (rappels de maintenance une fois par jour, nettoyage des jetons et invitations expirés) ;
+  avec les valeurs par défaut, ils se mettent en pause entre les requêtes, si bien qu'un rappel peut être manqué. Pour
+  un fonctionnement ponctuel, définissez `cpu_always_allocated = true` et `min_instance_count = 1` ; cela
+  implique le coût d'un conteneur en fonctionnement continu.
 
 ---
 
@@ -163,7 +156,8 @@ Homebox stocke toutes les données d'articles, d'emplacements et d'utilisateurs 
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage {#c-cloud-storage}
@@ -208,11 +202,6 @@ et est monté dans le conteneur à `/data` par défaut.
 - **Migrations de schéma au démarrage.** L'ORM Ent de Homebox applique ses propres migrations internes
   automatiquement à chaque démarrage — aucun job de migration séparé ne s'exécute
   au niveau de la plateforme.
-- **Auto-inscription ouverte — pas de credential admin par défaut.** Le premier
-  visiteur à compléter le formulaire "Register" devient l'administrateur. Il n'y a pas de
-  credential à récupérer, réinitialiser ou faire pivoter — définissez
-  `HBOX_OPTIONS_ALLOW_REGISTRATION=false` une fois que le compte admin existe pour
-  fermer les inscriptions publiques.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/v1/status` —
   le véritable endpoint de statut non authentifié de Homebox, confirmé par l'instruction
   `HEALTHCHECK` du Dockerfile officiel.
@@ -233,14 +222,16 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `application_name` | `homebox` | Nom de base des ressources. |
 | `application_version` | `latest` | Homebox publie une véritable balise `latest` — aucun remappage n'est nécessaire. |
+| `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
+| `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | Aucune build personnalisée nécessaire — les variables d'environnement Postgres discrètes ne nécessitent pas de construction de DSN. |
+| `container_image_source` | `custom` | `custom` ajoute le script de démarrage qui crée le premier compte d'un nouveau site. `prebuilt` exécute l'image officielle sans ce script : tout le monde peut alors s'inscrire. |
 | `container_port` | `7745` | Port natif par défaut de Homebox. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Les rappels et les jobs de nettoyage se mettent en pause entre les requêtes ; définissez `true`, avec `min_instance_count = 1`, pour les exécuter à l'heure prévue. |
 | `min_instance_count` / `max_instance_count` | `0` / `1` | Valeur par défaut de mise à l'échelle à zéro. |
 
 ### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
@@ -269,6 +260,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application dépend d'une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `HBOX_AUTH_API_KEY_PEPPER` : une valeur de contrôle de chaque clé d'API, de sorte que les clés créées auparavant cessent de fonctionner sous une autre clé. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde l'indique dans ses journaux. Une restauration ne s'interrompt pas à cause d'elle : avec une autre clé, tout le reste est présent, seule cette valeur est absente. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { HBOX_AUTH_API_KEY_PEPPER = "..." }`. Une clé n'est prise en compte qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
+
 ## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
@@ -278,6 +277,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `storage_buckets` | Le bucket `data` pour les photos et pièces jointes des articles. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin_email, par défaut admin@example.com). |
 
 ---
 
@@ -290,8 +290,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
 | `container_image_source` | `prebuilt` (par défaut) | Élevé | `"custom"` déclenche un Cloud Build inutile sans Dockerfile dans ce module — le build échoue. |
-| Première inscription | Compléter rapidement après le déploiement | **Moyen** | La première personne à s'inscrire sur une instance fraîche et publiquement accessible devient l'administrateur — tant que vous ne vous inscrivez pas et ne définissez pas `HBOX_OPTIONS_ALLOW_REGISTRATION=false`, toute personne qui découvre l'URL peut revendiquer le compte administrateur. |
-| `gcs_volumes` pour les photos d'articles | Laisser vide (utiliser le montage `/data` du module) | **Élevé** | `Homebox_Common` monte déjà le bucket `data` à `/data`. Fournir une liste `gcs_volumes` non vide remplace entièrement ce montage — si le remplacement ne couvre pas également `/data`, les photos et pièces jointes des articles téléchargés retombent sur le système de fichiers éphémère de Cloud Run et ne survivent pas à un redémarrage de révision. Les métadonnées des articles ne sont pas affectées. |
+| `registration` | `closed` | Élevé | Un site issu d'une ancienne version du module maintient les inscriptions ouvertes tant que vous ne modifiez pas ce paramètre. Vérifiez d'abord ses comptes pour y repérer des inconnus ; le premier compte dispose généralement des droits les plus étendus. |
+| `gcs_volumes` pour les photos d'articles | Laisser vide (utiliser le point de montage `/data` propre au module) | **High** | `Homebox_Common` monte déjà le bucket `data` sur `/data`. Vos propres `gcs_volumes` y sont ajoutés. Seule une entrée portant le même nom la remplace ; si cette entrée ne couvre pas `/data`, les nouveaux fichiers sont placés dans le stockage temporaire et perdus au redressement suivant. Les métadonnées des articles ne sont pas affectées. |
 | Variables `db_*_env_var_name` | Laisser leurs valeurs par défaut spécifiques à Homebox | Critique | Modifier/effacer ces variables rompt entièrement la connexion Postgres de Homebox — il lit `HBOX_DATABASE_*`, pas `DB_*`. |
 
 ---

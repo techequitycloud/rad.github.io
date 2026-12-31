@@ -3,7 +3,7 @@ title: "Supabase Common — Configuration applicative partagée"
 description: "Référence de la configuration partagée du module Supabase — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Supabase_Common.md @ 3055034 sha256:9d3c6ff8e031 -->
+<!-- translated-from: docs/modules/Supabase_Common.md @ cd6b5825 sha256:0cc624bb19cd -->
 
 # Supabase Common — Configuration applicative partagée {#supabase-common--shared-application-configuration}
 
@@ -44,39 +44,13 @@ couche stocke six secrets dans Secret Manager :
 | Suffixe du secret | Contenu | Généré automatiquement ? |
 |---|---|---|
 | `-jwt-secret` | Secret de signature JWT de 32 caractères | Oui — aléatoire si `jwt_secret` est vide |
-| `-anon-key` | JWT anonyme public | Non — valeur provisoire ; **doit être remplacée** |
-| `-service-role-key` | JWT du rôle de service | Non — valeur provisoire ; **doit être remplacée** |
+| `-anon-key` | Public anonymous JWT | Oui — signé avec le secret si l'entrée est vide |
+| `-service-role-key` | Service role JWT | Oui — signé avec le secret si l'entrée est vide |
 | `-publishable-key` | Clé d'API opaque publishable (anon) | Non — valeur provisoire si vide |
 | `-secret-key` | Clé d'API opaque côté serveur | Non — valeur provisoire si vide |
 | `-key-base` | `secret_key_base` de 64 caractères pour Realtime/Supavisor | Oui — aléatoire si `secret_key_base` est vide |
 
-L'anon key et la service role key sont des valeurs provisoires au premier
-déploiement. Remplacez-les par des JWT valides signés avec le `jwt_secret` :
-
-```bash
-# 1. Retrieve the auto-generated JWT signing secret:
-gcloud secrets versions access latest --secret="<prefix>-jwt-secret" --project "$PROJECT"
-
-# 2. Generate JWTs at https://jwt.io or https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys
-#    Anon payload:         { "role": "anon",         "iss": "supabase" }
-#    Service role payload: { "role": "service_role", "iss": "supabase" }
-
-# 3. Upload the anon JWT:
-echo -n "<anon-jwt>" | gcloud secrets versions add "<prefix>-anon-key" \
-  --data-file=- --project "$PROJECT"
-
-# 4. Upload the service role JWT:
-echo -n "<service-role-jwt>" | gcloud secrets versions add "<prefix>-service-role-key" \
-  --data-file=- --project "$PROJECT"
-
-# 5. Restart the Kong pod to pick up the updated secrets:
-kubectl rollout restart deploy/<kong-workload> -n "<namespace>"
-```
-
-Le mot de passe de la base de données est généré et géré séparément par le socle ; le
-nom de son secret est indiqué dans les sorties du déploiement de la plateforme
-(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle
-partagé des secrets et de Workload Identity.
+La clé anon et la clé service role sont des JWT signés avec `jwt_secret` (`scripts/api_keys.py`). Les services et Secret Manager reçoivent les mêmes valeurs. Pour utiliser vos propres clés, définissez les trois entrées ensemble. Ne collez jamais le secret de signature dans un site web.
 
 ---
 
@@ -141,12 +115,7 @@ dans `kong.yml` :
 | `/realtime/v1/*` | Realtime (WebSocket) | 4000 |
 | `/storage/v1/*` | API Storage | 5000 |
 
-Les variables de configuration des URL (`site_url`, `api_external_url`,
-`supabase_public_url`, `jwt_expiry`, `pgrst_db_schemas`) sont injectées dans
-l'environnement du conteneur Kong afin que GoTrue et PostgREST reçoivent les bonnes
-adresses externes. Remplacez-les par de vraies URL publiques avant une utilisation en
-production — les valeurs par défaut localhost empêchent les flux OAuth de fonctionner
-en dehors du cluster.
+`Supabase_GKE` attribue au service de connexion et à Studio sa propre adresse de site, sauf si `site_url`, `api_external_url` ou `supabase_public_url` est défini. Les deux autres paramètres, `jwt_expiry` et `pgrst_db_schemas`, sont transmis tels quels.
 
 ---
 

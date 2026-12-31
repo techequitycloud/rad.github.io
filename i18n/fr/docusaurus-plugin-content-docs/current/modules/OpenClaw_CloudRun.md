@@ -3,11 +3,11 @@ title: "OpenClaw sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'OpenClaw sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/OpenClaw_CloudRun.md @ d8297b62 sha256:2b734cb90e1d -->
+<!-- translated-from: docs/modules/OpenClaw_CloudRun.md @ cd6b5825 sha256:788a649245f0 -->
 
 # OpenClaw sur Google Cloud Run {#openclaw-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenClaw_CloudRun.png" alt="OpenClaw sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenClaw_CloudRun.png" alt="OpenClaw on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenClaw est une passerelle d'agents IA multi-locataires conçue spécifiquement pour des
 déploiements d'agents isolés et persistants. Elle permet aux équipes d'exécuter des
@@ -103,14 +103,7 @@ projet saisonnier — que de le faire fonctionner en continu.
   toujours atteindre le seuil du palier (100 crédits pour le palier sandbox qui convient
   à la plupart des utilisations d'étude et de démo). Google indique que la plupart des
   services sont pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes
-  sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé
-  par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse
-  dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant
-  30 jours. Si vous avez personnalisé OpenClaw et que vous souhaitez conserver ce travail,
-  copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de
-  supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-  d'importance.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé OpenClaw et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -157,7 +150,7 @@ connecte un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 (Gen2) | Service Node.js, 1 vCPU / 1 GiB par défaut, CPU toujours alloué |
+| Calcul | Cloud Run v2 (Gen2) | Service Node.js, 1 vCPU / 2 Go par défaut, processeur toujours alloué |
 | Stockage de l'espace de travail | Cloud Storage (GCS Fuse) | Bucket d'espace de travail par locataire monté à `/data` via GCS Fuse |
 | Identifiants IA | Secret Manager | Clé API Anthropic et jeton de passerelle toujours stockés ; secrets Telegram et Slack optionnels |
 | Ingress | URL Cloud Run / Cloud Load Balancing | Public (`all`) par défaut ; LB HTTPS externe + domaine personnalisé optionnels |
@@ -165,9 +158,7 @@ connecte un ensemble ciblé de services Google Cloud :
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données, pas de Redis.** OpenClaw est une passerelle Node.js
-  avec état entièrement basée sur GCS Fuse à `/data`. Cloud SQL et Redis ne
-  sont jamais provisionnés.
+- **Pas de base de données, pas de Redis.** OpenClaw conserve ses fichiers à deux endroits : l'espace de travail de l'agent dans un bucket à `/data`, et son propre état sur le disque partagé. Cloud SQL et Redis ne sont jamais provisionnés. |
 - **Le CPU est toujours alloué.** `cpu_always_allocated = true` est requis. Les connexions
   WebSocket et les opérations d'agent asynchrones échouent en cas de limitation du CPU. Ne
   pas définir sur `false`.
@@ -175,12 +166,11 @@ connecte un ensemble ciblé de services Google Cloud :
   pas disponibles en Gen1 et échoueront silencieusement.
 - **L'image de conteneur personnalisée est toujours construite.** Le module superpose un
   `entrypoint.sh` à l'image amont `ghcr.io/openclaw/openclaw`.
-- **L'espace de travail GCS à `/data` est toujours monté.** Un bucket
-  `<prefix>-storage` dédié est toujours provisionné et monté. L'état persistant de
-  l'agent y réside lors des redémarrages de conteneur.
-- **`OPENCLAW_STATE_DIR` est sur le disque local.** La mise en scène npm et le répertoire
-  de configuration XDG sont redirigés vers `/tmp/openclaw` pour éviter les
-  limitations de liens physiques de GCS Fuse au démarrage.
+- **L'espace de travail GCS sur `/data` est toujours monté.** Un bucket `<prefix>-storage` dédié est toujours provisionné et monté. Les fichiers de l'espace de travail de l'agent y résident.
+- **`OPENCLAW_STATE_DIR` est sur le disque partagé** (`<nfs_mount_path>/openclaw`). Il contient
+  les conversations, les navigateurs approuvés, les connexions aux fournisseurs et les jobs programmés. Il ne peut pas résider sur le
+  bucket : GCS Fuse ne prend pas en charge les liens physiques (hard links) ni le renommage atomique. Avec `enable_nfs = false`, il se trouve
+  dans le conteneur et est perdu à chaque redémarrage.
 - **`min_instance_count = 0` par défaut (mise à l'échelle à zéro).** Définir sur
   `1` pour les déploiements d'agents sensibles à la latence afin
   d'éviter des démarrages à froid de 15 à 20 s.
@@ -218,15 +208,12 @@ l'environnement d'exécution et la répartition du trafic.
 
 ### B. Cloud Storage — espace de travail GCS Fuse {#b-cloud-storage--gcs-fuse-workspace}
 
-Tout l'état durable de l'agent est stocké dans un bucket Cloud Storage dédié et monté dans
-le service à `/data` par GCS Fuse. La disposition de l'espace de travail est la
-suivante :
+Les fichiers de l'espace de travail de l'agent sont stockés dans un bucket Cloud Storage dédié et montés dans le
+service à l'adresse `/data` par GCS Fuse. L'état propre d'OpenClaw se trouve sur le disque partagé, et non ici. La structure de l'espace de travail est la suivante :
 
 ```
 <prefix>-storage/
 ├── workspace/              ← agent workspace (/data/workspace)
-│   └── skill-library/      ← shared skills repo (when skills_repo_url is set)
-├── agents/main/agent/      ← agent state directory
 └── ...
 ```
 
@@ -292,21 +279,38 @@ d'alerte optionnels.
 
 ## 3. Comportement de l'application OpenClaw {#3-openclaw-application-behaviour}
 
-- **Pas de job de configuration de base de données.** OpenClaw ne nécessite pas de Cloud
-  SQL ni de job d'initialisation. L'état de l'agent réside entièrement sur GCS ; le
-  premier démarrage du conteneur crée automatiquement les répertoires de l'espace de
-  travail via `entrypoint.sh`.
+### Letting a browser in {#letting-a-browser-in}
+
+Le jeton de la passerelle (gateway token) ne suffit pas à ouvrir l'interface de contrôle (Control UI). OpenClaw demande également au propriétaire d'approuver
+chaque nouveau navigateur une seule fois. Une fois le jeton saisi, la page affiche une commande telle que
+`openclaw devices approve <id>`. Exécutez-la dans un shell à l'intérieur du conteneur en cours d'exécution :
+
+```bash
+# Once per service: allow a shell. This starts a new revision (1-2 minutes).
+gcloud beta run services update <service-name> --region "$REGION" --ssh
+# Reload the page and enter the token again, then open the shell and paste the page's command.
+gcloud beta run services ssh <service-name> --region "$REGION" --container <application_name>
+openclaw devices approve <id>
+```
+
+La page d'attente se connecte d'elle-même. L'approbation est conservée sur le disque partagé, ce qui lui permet de survivre
+aux redémarrages et aux mises à jour. `openclaw devices list` affiche les navigateurs approuvés, et
+`openclaw devices remove <id>` en supprime un. Les versions antérieures de ce module désactivaient
+cette approbation ; OpenClaw 2026.9 ignore ce paramètre.
+
+### Start-up and settings {#start-up-and-settings}
+
+- **Aucun job de configuration de base de données.** OpenClaw ne nécessite ni Cloud SQL ni job d'initialisation. Le premier démarrage du conteneur crée automatiquement les répertoires de l'espace de travail
+  via `entrypoint.sh`.
 - **Configuration régénérée à chaque démarrage.** `entrypoint.sh` réécrit
   toujours `openclaw.json` dans `$OPENCLAW_STATE_DIR`, garantissant que les
   variables d'environnement gérées par Terraform (clés API, jeton de passerelle,
   paramètres de canal) l'emportent sur toute valeur obsolète précédemment persistée sur
   GCS.
-- **Synchronisation du dépôt de compétences (optionnel).** Lorsque `skills_repo_url` est
-  défini, `entrypoint.sh` effectue un clone superficiel ou une mise à jour du
-  dépôt dans `/data/workspace/skill-library` à chaque démarrage du conteneur. La
-  synchronisation n'est pas fatale — la passerelle démarre même si le clone échoue.
-  Vérifiez Cloud Logging pour les entrées `skill-library` afin de vérifier l'état
-  de la synchronisation.
+- **Synchronisation du dépôt de compétences (optionnelle).** Lorsque `skills_repo_url` est défini, `entrypoint.sh`
+  effectue un clone superficiel (shallow clone) ou une mise à jour du dépôt dans `$OPENCLAW_STATE_DIR/skill-library`
+  à chaque démarrage du conteneur. La synchronisation n'est pas bloquante — la passerelle démarre même si le clonage
+  échoue. Consultez Cloud Logging pour rechercher les entrées `skill-library` afin de vérifier l'état de la synchronisation.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux
   `GET /health` sur le port 8080. La sonde de démarrage alloue environ 2 minutes
   pour le montage GCS Fuse et le démarrage de Node.js.
@@ -368,7 +372,7 @@ comportement standard.
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner l'infrastructure uniquement. |
 | `cpu_limit` | `1000m` | CPU par instance. |
-| `memory_limit` | `1Gi` | Mémoire par instance. Dimensionné pour une utilisation légère/typique (pic observé ~400 Mi) ; augmentez à `2Gi` pour des sessions d'agent concurrentes plus lourdes. |
+| `memory_limit` | `2Gi` | Mémoire par réplica. OpenClaw 2026.9 utilise environ 0,9 GiB sans aucun visiteur, et un site doté de 1 GiB a manqué de mémoire pendant le test ; augmentez cette valeur pour des sessions d'agent concurrentes plus lourdes. |
 | `min_instance_count` | `0` | `0` active la mise à l'échelle à zéro (démarrage à froid de 15 à 20 s). Définissez ≥ `1` pour éliminer les démarrages à froid. |
 | `max_instance_count` | `1` | Maintenez à `1` par locataire pour éviter les états fractionnés. N'augmentez qu'avec un routage persistant. |
 | `container_port` | `8080` | Port sur lequel la passerelle OpenClaw écoute. Doit correspondre à la variable d'environnement `PORT`. |
@@ -412,6 +416,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
 | Variable | Valeur par défaut | Description |
@@ -428,7 +434,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionne des buckets supplémentaires définis dans `storage_buckets`. Le bucket de l'espace de travail est toujours créé. |
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires au-delà du bucket d'espace de travail auto-provisionné. |
-| `enable_nfs` | `false` | OpenClaw utilise GCS Fuse pour l'état. NFS n'est pas requis et est désactivé par défaut. |
+| `enable_nfs` | `true` | Conserve les conversations, les navigateurs approuvés, les connexions aux fournisseurs et les jobs programmés sur le disque partagé. Sans cela, ils sont perdus à chaque redémarrage. |
 | `gcs_volumes` | `[]` | Montages GCS Fuse supplémentaires. Le volume `openclaw-data` à `/data` est toujours ajouté. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -452,7 +458,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `skills_repo_url` | `""` | URL GitHub d'un dépôt de compétences partagé. Cloné dans `/data/workspace/skill-library` à chaque démarrage du conteneur. Laissez vide pour ignorer. |
+| `skills_repo_url` | `""` | URL GitHub d'un dépôt de compétences partagé. Cloné dans `$OPENCLAW_STATE_DIR/skill-library` à chaque démarrage du conteneur. Laissez vide pour ignorer. |
 | `skills_repo_ref` | `main` | Référence Git (branche, tag ou SHA) à extraire. |
 | `enable_telegram` | `false` | Provisionne un secret de jeton de bot Telegram et injecte `TELEGRAM_BOT_TOKEN`. Nécessite `telegram_bot_token`. |
 | `telegram_bot_token` | `""` | Jeton de bot Telegram de @BotFather. Sensible. |
@@ -497,7 +503,7 @@ les ressources en cours d'exécution.
 |---|---|---|---|
 | `anthropic_api_key` | Définir au premier déploiement | Critique | Sans clé valide, l'agent démarre mais toutes les requêtes IA échouent avec des erreurs 401. |
 | Cohérence `gateway_token` | Auto-généré ou défini une fois | Critique | La rotation du jeton dans Secret Manager sans redéployer le service entraîne le rejet de toutes les requêtes client jusqu'à ce que le service soit redéployé. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `execution_environment` | `gen2` | Élevé | Gen1 ne prend pas en charge GCS Fuse ; le montage de l'espace de travail échoue silencieusement. |
 | `cpu_always_allocated` | `true` | Élevé | La limitation du CPU interrompt les connexions WebSocket et les opérations d'agent asynchrones. |
 | `telegram_bot_token` / `slack_bot_token` | défini lorsque l'intégration est activée | Élevé | Un jeton vide fait échouer tous les appels API ; les messages sont perdus. |

@@ -3,11 +3,11 @@ title: "Rocket.Chat sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Rocket.Chat sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/RocketChat_GKE.md @ d8297b62 sha256:124c508d2a80 -->
+<!-- translated-from: docs/modules/RocketChat_GKE.md @ cd6b5825 sha256:92550645d301 -->
 
 # Rocket.Chat sur GKE Autopilot {#rocketchat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RocketChat_GKE.png" alt="Rocket.Chat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/RocketChat_GKE.png" alt="Rocket.Chat on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Rocket.Chat est une plateforme de communication d'équipe open source auto-hébergée — une
 alternative à Slack/Teams basée sur Node.js et Meteor, avec des canaux, des messages directs,
@@ -78,11 +78,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des
 services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez
-le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -140,8 +136,9 @@ le même pod. Le déploiement relie un ensemble ciblé de services Google Cloud 
 - **LoadBalancer par défaut.** Rocket.Chat est une application de chat publique, donc le service
   obtient une IP externe dès le départ ; un domaine personnalisé + passerelle (et IAP facultatif) est
   disponible pour un nom d'hôte stable et un certificat géré.
-- **La première exécution est un assistant de configuration en 4 étapes.** Aucun administrateur n'est pré-initialisé — la première visite du navigateur
-  guide la création du compte administrateur et de l'organisation.
+- **Le premier administrateur est créé au premier démarrage.** Les sorties `admin_username`
+  et `admin_password_secret` indiquent comment se connecter. L'assistant de configuration est désactivé, empêchant ainsi
+  un visiteur de s'attribuer le rôle d'administrateur.
 
 ---
 
@@ -260,13 +257,20 @@ les métriques GKE sont acheminées vers Cloud Monitoring. Un test de disponibil
   `mongod --replSet rs0`, initialise l'ensemble de réplicas une fois (idempotent), attend que le
   nœud soit `PRIMARY`, puis exporte `MONGO_URL` / `MONGO_OPLOG_URL` et démarre
   Rocket.Chat. L'URL de l'oplog permet les mises à jour en temps réel de Meteor.
-- **Assistant de configuration de première exécution.** La première visite du navigateur ouvre un assistant en 4 étapes :
-  (1) **Informations administrateur** — créer le compte administrateur (nom, nom d'utilisateur, e-mail, mot de passe) ;
-  (2) **Informations sur l'organisation** — nom, type, secteur d'activité, taille, pays ; (3) **Enregistrer
-  le serveur** — s'enregistrer auprès de Rocket.Chat Cloud ou garder le serveur autonome ;
-  (4) **Terminer**. Aucun administrateur n'est pré-initialisé.
+- **Premier administrateur.** Lors de son premier démarrage, Rocket.Chat crée l'utilisateur indiqué par la
+  sortie `admin_username`, uniquement lorsqu'aucun administrateur n'existe. Le mot de passe se trouve dans le secret
+  Secret Manager désigné par la sortie `admin_password_secret`. L'assistant de configuration
+  ne s'ouvre pas.
 - **Persistance des données.** Tout l'état (messages, utilisateurs, paramètres) réside dans la base de données MongoDB intégrée sur le PVC à `/data/db`. La suppression du PVC supprime l'espace de travail.
-- **Correction de `ROOT_URL`.** Le point d'entrée définit par défaut `ROOT_URL` sur l'URL de service calculée. Si vous servez Rocket.Chat sur un domaine personnalisé, définissez `ROOT_URL` (via `environment_variables`) sur cette URL, sinon les liens et les redirections OAuth pointeront vers le mauvais hôte.
+- **Exactitude de `ROOT_URL`.** Le point d'entrée utilise par défaut `ROOT_URL` pour l'URL calculée
+  du service. Si vous hébergez Rocket.Chat sur un domaine personnalisé, définissez `ROOT_URL` (via
+  `environment_variables`) sur cette URL, sous peine de voir les liens et les redirections OAuth pointer vers le
+  mauvais hôte.
+  Les sites déployés avant le 25-12-2026 utilisaient `http://localhost:3000` quelle que soit l'URL du service, ce qui faisait
+  que les liens d'invitation, les liens dans les e-mails et les rappels de connexion ne fonctionnaient pour personne
+  d'autre. La mise à jour suivante corrige l'adresse, également dans **Administration → Workspace → Settings → General → Site URL**
+  où elle était enregistrée, sauf si vous en aviez défini une autre à cet endroit. Renvoyez les invitations
+  émises auparavant.
 - **Les mises à jour recréent le pod unique.** Avec un réplica StatefulSet sur un PVC `RWO`, un
   déploiement termine l'ancien pod avant que le nouveau n'attache le disque — un bref temps d'arrêt
   est attendu lors des mises à niveau de version.
@@ -384,6 +388,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -404,9 +410,9 @@ Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30-90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer un dump MongoDB lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Expression cron (UTC) du CronJob `SERVICE-files-export` : un instantané du disque de données est archivé dans le bucket de sauvegardes (`backups/backup-<time>.tar.gz`). L'archive contient les fichiers de données de MongoDB tels qu'ils étaient à ce moment-là, et non un dump `mongodump`. Consultez [App_GKE](App_GKE.md), Groupe 17. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives (les plus anciennes sont supprimées une fois qu'une nouvelle est terminée ; les trois plus récentes sont conservées) ; augmentez cette valeur à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_format` | options de restauration | Restaure une archive du job de sauvegarde dans un nouveau site lors du déploiement (`backup_file`). Cela ne charge pas un dump MongoDB. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -423,6 +429,9 @@ Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `enable_iap` | `false` | Exiger la connexion Google devant Rocket.Chat (nécessite `enable_custom_domain`). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -470,6 +479,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe administrateur généré. |
 
 ---
 

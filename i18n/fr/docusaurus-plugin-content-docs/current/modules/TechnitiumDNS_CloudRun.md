@@ -3,11 +3,11 @@ title: "TechnitiumDNS sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de TechnitiumDNS sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/TechnitiumDNS_CloudRun.md @ d8297b62 sha256:2aac66a05404 -->
+<!-- translated-from: docs/modules/TechnitiumDNS_CloudRun.md @ cd6b5825 sha256:571984a906b9 -->
 
 # TechnitiumDNS sur Google Cloud Run {#technitiumdns-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_CloudRun.png" alt="TechnitiumDNS sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_CloudRun.png" alt="TechnitiumDNS on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **Divulgation de la portée :** ce module déploie **uniquement la console d'administration web + l'API REST** de Technitium (port 5380/HTTP). La fonction de résolveur DNS principale de Technitium (port 53/udp+tcp) **ne peut pas** être exposée via l'entrée HTTP(S) uniquement de Cloud Run. Aucun client ne peut interroger ce déploiement en tant que résolveur DNS. Voir les §1 et §7 ci-dessous pour l'explication complète.
 
@@ -59,7 +59,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez une configuration de zone personnalisée que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous possédez une configuration de zone personnalisée que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance. |
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -102,6 +102,16 @@ TechnitiumDNS s'exécute en tant que conteneur pré-construit unique sur Cloud R
 - **Pas de résolveur DNS.** Voir le §7 ci-dessous — c'est la chose la plus importante à comprendre avant de déployer ce module.
 
 ---
+
+
+**Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version alors
+que l'ancienne s'exécute encore, et toutes deux écriraient les mêmes fichiers dans le bucket. Les enregistrements
+écrits pendant ce laps de temps ont été perdus lors d'un test. Un petit conteneur supplémentaire (`rad-one-owner`) évite
+cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas joignable pendant un bref
+laps de temps lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un conteneur s'exécute, également avec un `max_instance_count` plus élevé. La **première**
+mise à jour d'un site antérieur à cette modification prend plus de temps
+(environ 4 minutes mesurées). Ne configurez pas manuellement le dimensionnement à plus d'un conteneur et ne répartissez pas
+les visiteurs entre deux versions ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -302,6 +312,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
