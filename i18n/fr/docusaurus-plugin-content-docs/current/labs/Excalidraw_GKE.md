@@ -5,8 +5,6 @@ description: "Lab pratique : déployer Excalidraw sur GKE Autopilot dans votre p
 
 <!-- translated-from: docs/labs/Excalidraw_GKE.md @ 2ea88681 sha256:b02540a18715 -->
 
-<!-- translated-from: docs/labs/Excalidraw_GKE.md @ commit sha256:hash -->
-
 # Excalidraw sur GKE Autopilot — Guide de lab {#excalidraw-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Excalidraw_GKE)**

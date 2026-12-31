@@ -4,7 +4,6 @@ description: "Prepare for the PSE exam Section 2 — securing communications and
 ---
 
 <!-- translated-from: docs/certification/PSE_Section_2_Exploration_Guide.md @ 2ea88681 sha256:f4d1f6d0ffa2 -->
-<!-- translated-from: docs/certification/PSE_Section_2_Exploration_Guide.md @ HEAD sha256:abcd -->
 
 # PSE Certification Preparation Guide: Section 2 — Securing communications and establishing boundary protection (~22% of the exam) {#pse-certification-preparation-guide-section-2--securing-communications-and-establishing-boundary-protection-22-of-the-exam}
 

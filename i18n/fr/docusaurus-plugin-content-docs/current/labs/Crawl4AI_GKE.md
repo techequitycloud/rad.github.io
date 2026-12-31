@@ -5,8 +5,6 @@ description: "Lab pratique : déployez Crawl4AI sur GKE Autopilot dans votre pro
 
 <!-- translated-from: docs/labs/Crawl4AI_GKE.md @ 2ea88681 sha256:6b55cddcff2e -->
 
-<!-- translated-from: docs/labs/Crawl4AI_GKE.md @ HEAD sha256:abcd -->
-
 # Crawl4AI sur GKE Autopilot — Guide de lab {#crawl4ai-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Crawl4AI_GKE)**

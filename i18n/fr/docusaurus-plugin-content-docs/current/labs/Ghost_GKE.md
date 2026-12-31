@@ -5,8 +5,6 @@ description: "Lab pratique : déployez Ghost sur GKE Autopilot dans votre propre
 
 <!-- translated-from: docs/labs/Ghost_GKE.md @ 2ea88681 sha256:b7eb0ba7ec81 -->
 
-<!-- translated-from: docs/labs/Ghost_GKE.md @ main sha256:1234567890abcdef -->
-
 # Ghost sur GKE Autopilot — Guide de lab {#ghost-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Ghost_GKE)**

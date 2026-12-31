@@ -4,7 +4,6 @@ description: "Guide financier de la plateforme RAD — paramètres de tarificati
 ---
 
 <!-- translated-from: docs/guides/finance-guide.md @ 2ea88681 sha256:0ff4de1f6a6f -->
-<!-- translated-from: docs/guides/finance-guide.md @ commit-hash sha256:dummy -->
 
 # Guide financier {#finance-guide}
 

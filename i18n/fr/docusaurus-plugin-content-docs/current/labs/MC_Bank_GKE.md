@@ -4,7 +4,6 @@ description: "Lab pratique : déployer Multi-Cluster Bank of Anthos sur GKE Auto
 ---
 
 <!-- translated-from: docs/labs/MC_Bank_GKE.md @ 2ea88681 sha256:c8727b9acb35 -->
-<!-- translated-from: docs/labs/MC_Bank_GKE.md @ 2025-02-17 sha256:abc123xyz -->
 
 # Multi-Cluster Bank of Anthos on GKE — Lab Guide {#multi-cluster-bank-of-anthos-on-gke--lab-guide}
 

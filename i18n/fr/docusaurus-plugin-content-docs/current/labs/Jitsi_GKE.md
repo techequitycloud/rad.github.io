@@ -5,8 +5,6 @@ description: "Hands-on lab: deploy Jitsi on GKE Autopilot in your own Google Clo
 
 <!-- translated-from: docs/labs/Jitsi_GKE.md @ 2ea88681 sha256:d5ec40bbdb9a -->
 
-<!-- translated-from: docs/labs/Jitsi_GKE.md @ d1f9e2b sha256:abcd1234... -->
-
 # Jitsi on GKE Autopilot — Lab Guide {#jitsi-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Jitsi_GKE)**

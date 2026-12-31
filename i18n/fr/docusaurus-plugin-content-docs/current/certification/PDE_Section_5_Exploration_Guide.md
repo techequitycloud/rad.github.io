@@ -5,8 +5,6 @@ description: "Préparez la section 5 de l'examen Professional Cloud DevOps Engin
 
 <!-- translated-from: docs/certification/PDE_Section_5_Exploration_Guide.md @ 2ea88681 sha256:9a0db28f77d2 -->
 
-<!-- translated-from: docs/certification/PDE_Section_5_Exploration_Guide.md @ HEAD sha256:dummy -->
-
 # Guide de préparation à la certification PDE : Section 5 — Optimisation des performances et des coûts (~12 % de l'examen) {#pde-certification-preparation-guide-section-5--optimizing-performance-and-cost-12-of-the-exam}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section5.png" alt="Guide de préparation à la certification PDE : Section 5 — Optimisation des performances et des coûts (~12 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
