@@ -3,11 +3,11 @@ title: "Exemple d'application sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'une application exemple sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Sample_CloudRun.md @ 15fd4c7 sha256:f40793caf4de -->
+<!-- translated-from: docs/modules/Sample_CloudRun.md @ cd6b5825 sha256:d5dd3d175efa -->
 
 # Exemple d'application sur Google Cloud Run {#sample-application-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_CloudRun.png" alt="Exemple d'application sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_CloudRun.png" alt="Sample Application on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Le module Sample est une implémentation de référence qui démontre comment les modules
 d'application sont construits sur cette plateforme. Il déploie une application web Flask
@@ -99,7 +99,8 @@ privilèges.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se
@@ -116,7 +117,7 @@ est également provisionné.
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
@@ -290,7 +291,7 @@ leur comportement standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -298,6 +299,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -321,7 +324,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `enable_nfs` | `true` | Volume Filestore partagé. Nécessite l'environnement d'exécution `gen2`. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
 | `nfs_instance_name` | `""` | Nom d'une VM NFS existante ; laisser vide pour la découverte automatique. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM NFS intégrée lorsqu'il n'en existe pas. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base d'une machine virtuelle NFS intégrée (inline) lorsqu'il n'en existe aucune. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Bucket de données / buckets supplémentaires / montages GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -408,7 +411,7 @@ d'explorer les ressources en cours d'exécution.
 | `database_type` (via `Sample_Common`) | PostgreSQL 15 (fixe) | Critique | Le script `db-init` utilise des commandes spécifiques à PostgreSQL ; un moteur différent rompt la configuration de la base de données. |
 | `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
 | `application_name` | défini une fois | Critique | Intégré dans le nom du service Cloud Run, le dépôt Artifact Registry et les ID de secret Secret Manager. La modification orpheline les secrets existants. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `container_port` | `8080` | Critique | Une non-concordance entraîne l'échec de la sonde de démarrage TCP — la révision ne devient jamais saine. |
 | `enable_cloudsql_volume` | `true` | Critique | `false` avec PostgreSQL : toutes les connexions à la base de données échouent au démarrage. Le job `db-init` échoue également. |
 | `execution_environment` | `gen2` | Élevé | `gen1` avec `enable_nfs = true` : le montage NFS échoue au démarrage du conteneur. |

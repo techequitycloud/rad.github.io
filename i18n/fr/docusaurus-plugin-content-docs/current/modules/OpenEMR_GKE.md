@@ -3,11 +3,11 @@ title: "OpenEMR sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'OpenEMR sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/OpenEMR_GKE.md @ d8297b62 sha256:9c34802daae9 -->
+<!-- translated-from: docs/modules/OpenEMR_GKE.md @ cd6b5825 sha256:ef1024fa6795 -->
 
 # OpenEMR sur GKE Autopilot {#openemr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenEMR_GKE.png" alt="OpenEMR sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenEMR_GKE.png" alt="OpenEMR on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 OpenEMR est le système de dossiers de santé électroniques (DSE) et de gestion de cabinet
 open source le plus largement adopté au monde, utilisé par plus de 100 000
@@ -103,15 +103,7 @@ démonstration, une activité saisonnière — que de faire fonctionner OpenEMR 
   à la plupart des utilisations d'étude et de démonstration). Google indique que la
   plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures
   suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes
-  d'OpenEMR sont écrites dans un bucket à l'intérieur du projet, et ce bucket **n'est
-  pas** protégé par la suppression logicielle de Cloud Storage, il est donc très
-  probable qu'il disparaisse dès que vous supprimez le projet — même si le projet
-  lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à
-  OpenEMR que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un
-  bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de
-  redéploiement ci-dessous. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Un véritable écart : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenEMR sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenEMR que vous souhaitez conserver, copiez une sauvegarde à l'extérieur (vers Google Drive ou un bucket hors du projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -159,12 +151,7 @@ déploiement relie un ensemble ciblé de services Google Cloud :
   partagé est requis pour éviter la perte de session PHP entre les pods.
 - **L'affinité de session est `ClientIP`.** OpenEMR s'appuie sur les sessions PHP,
   donc les requêtes d'un navigateur sont épinglées à un pod.
-- **L'installation au premier démarrage est automatisée et lente.** Lors du premier
-  déploiement, trois jobs d'initialisation s'exécutent en séquence : `nfs-init`
-  (configuration du répertoire NFS), `db-init` (création de l'utilisateur et de la
-  base de données MySQL) et `openemr-install` (installation du schéma via `auto_configure.php`).
-  La sonde de démarrage autorise jusqu'à 120 secondes pour que l'application soit prête
-  après l'achèvement des jobs.
+- **L'installation au premier démarrage est automatisée et lente.** Lors du premier déploiement, trois jobs d'initialisation s'exécutent de manière séquentielle : `nfs-init` (configuration du répertoire NFS), `db-init` (création de l'utilisateur et de la base de données MySQL) et `openemr-install` (installation du schéma via `auto_configure.php`). La sonde de démarrage (startup probe) accorde jusqu'à 240 secondes pour que l'application devienne prête après la fin des jobs.
 - Le **mot de passe administrateur** d'OpenEMR est généré automatiquement et stocké dans
   Secret Manager ; vous ne le définissez jamais en texte clair.
 - **`min_instance_count` est par défaut à 1.** La mise à l'échelle à zéro n'est pas
@@ -215,8 +202,8 @@ n'exécute l'installateur de schéma OpenEMR.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret
@@ -236,7 +223,7 @@ même montage NFS. Un bucket **Cloud Storage** à usage général est également
   le bucket de données.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   # Confirm the NFS share is mounted and sites directory exists:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -255,7 +242,8 @@ partagé est requis pour éviter la perte de session.
 - **Console :** Memorystore → Redis (si vous utilisez une instance Memorystore gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm REDIS_SERVER is set inside the pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS
@@ -290,7 +278,7 @@ statique peut être réservée afin que l'adresse survive aux redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   # Test the login page from within the cluster:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- \
@@ -333,19 +321,19 @@ règles d'alerte facultatifs sont disponibles.
   commence à servir. Inspectez les jobs :
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/nfs-init
-  kubectl logs -n "$NAMESPACE" job/openemr-install
+  kubectl logs -n "$NAMESPACE" job/<service-name>-nfs-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-openemr-install
   ```
 
-- **Le démarrage peut prendre 5 à 20 minutes au premier boot.** Le job `openemr-install`
-  exécute l'installateur de schéma PHP complet, qui est lent. La sonde de démarrage (TCP
-  sur le port 80, seuil de 12 échecs) autorise 120 secondes pour que le pod soit prêt
-  après l'achèvement des jobs. Lors d'une installation vraiment fraîche, envisagez
-  d'augmenter `failure_threshold` dans la sonde de démarrage.
+- **Le démarrage peut prendre entre 5 et 20 minutes au premier lancement.** Le job `openemr-install` exécute le programme d'installation complet du schéma PHP, qui est lent. La sonde de démarrage (TCP sur le port 80, seuil d'échec de 24) accorde 240 secondes pour que le pod devienne prêt après la fin des jobs. Sur une installation vraiment neuve, envisagez d'augmenter `failure_threshold` dans la sonde de démarrage.
 
-- **Mises à niveau tenant compte de la version.** Lors des déploiements ultérieurs, le
-  script de démarrage compare la version de l'image à la version stockée sur NFS et
-  exécute automatiquement les scripts de mise à niveau appropriés (`fsupgrade-N.sh`).
+- **Versions et mises à niveau.** `application_version` choisit la version d'OpenEMR. Une nouvelle version exécute d'abord le job `openemr-install`, qui met à niveau la base de données ; ce n'est qu'ensuite que la nouvelle version commence à servir. L'application refuse de démarrer sur une base de données plus récente que son code. Consultez la section *Mise à niveau à partir d'OpenEMR 7* ci-dessous avant de faire passer un site de la version 7 à la version 8.
+
+- **Mot de passe de la base de données.** Chaque démarrage écrit les identifiants actuels dans `sqlconf.php`, de sorte qu'un mot de passe pivoté continue de fonctionner.
+
+- **Fichiers dans `sites/default`.** Les fichiers fournis par OpenEMR à cet emplacement sont mis à jour avec OpenEMR, à l'exception de ceux que vous avez modifiés. Si vous avez modifié `config.php` ou `statement.inc.php`, le journal de démarrage vous demande de comparer votre copie avec la nouvelle.
+
+- **Adresse du visiteur.** Les limites de connexion et le journal d'audit utilisent l'adresse ajoutée par l'équilibreur de charge de Google. Une adresse qu'un visiteur place dans l'en-tête `X-Forwarded-For` n'est pas approuvée.
 
 - **Serveur de sonde de santé temporaire.** Pendant la phase d'installation, `openemr.sh`
   démarre un serveur web PHP intégré sur le port 80 qui renvoie HTTP 200 sur le chemin de
@@ -366,6 +354,19 @@ règles d'alerte facultatifs sont disponibles.
   compatible Kubernetes (en ignorant les opérations récursives lentes `chown` qui
   provoqueraient des échecs de délai d'attente).
 
+### Mise à niveau à partir d'OpenEMR 7 {#upgrading-from-openemr-7}
+
+L'ancien module installait OpenEMR 7.0.4, quel que soit ce que disait `application_version`. La mise à jour suivante ne fait pas passer un tel site à OpenEMR 8 : la mise à jour s'arrête avant que quoi que ce soit ne soit modifié, le site continue de fonctionner et le journal du job `openemr-install` explique la marche à suivre.
+
+- **Pour rester sur la version 7 :** configurez `application_version = "7.0.4"`.
+- **Pour effectuer la mise à niveau :**
+  1. Sauvegardez la base de données et les fichiers (`sites/` sur le disque partagé). La mise à niveau modifie la base de données, et seule une sauvegarde permet de l'annuler.
+  2. Vérifiez vos propres ajouts : modules personnalisés, formulaires et fichiers modifiés dans `sites/default`.
+  3. Définissez `application_version = "latest"` et `allow_openemr_8_upgrade = true`, puis mettez à jour.
+- **Pour faire un retour arrière :** restaurez la base de données et les fichiers à partir de la sauvegarde, puis définissez `application_version = "7.0.4"`.
+
+L'ancienne version continue de répondre pendant que le job met à niveau la base de données. Effectuez donc cette opération lorsque personne ne saisit de données.
+
 ---
 
 ## 4. Variables de configuration {#4-configuration-variables}
@@ -382,7 +383,7 @@ comportement et leurs valeurs par défaut standard.
 | `module_description` / `module_documentation` / `module_dependency` / `module_services` | _(défini)_ | Métadonnées du catalogue de la plateforme. |
 | `credit_cost` | `300` | Crédits de la plateforme consommés par déploiement. |
 | `require_credit_purchases` | `false` | Lorsque `true`, les frais de module ne peuvent être payés qu'avec des crédits achetés (abonnement ou recharge), et non avec des crédits offerts ou d'événement. |
-| `enable_purge` | `true` | Autoriser la suppression complète des ressources lors de la destruction. |
+| `enable_purge` | `true` | N'a aucun effet. La suppression d'un déploiement supprime toujours ses ressources, y compris la base de données et les fichiers. Effectuez d'abord une sauvegarde. |
 | `public_access` | `true` | Rendre le module visible dans le catalogue public. |
 | `require_services_gcp_module` | `true` | Échouer au moment de la planification si aucun VPC géré par `Services_GCP` n'est détecté dans le projet. |
 | `shared_users` / `technical_support_users` | `[]` | Utilisateurs ayant accès / requêtes de support acheminées, quelle que soit la valeur de `public_access`. |
@@ -413,7 +414,8 @@ comportement et leurs valeurs par défaut standard.
 |---|---|---|
 | `application_name` | `openemr` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` / `application_description` | _(Valeurs par défaut de la fondation)_ | Champs mis en miroir de la fondation. **Non référencés** — utilisez plutôt `display_name` / `description`. |
-| `application_version` | `7.0.4` | Tag de version de l'image OpenEMR ; incrémentez pour déployer une nouvelle version. |
+| `application_version` | `latest` | Version d'OpenEMR : `latest` (8.6.0), `7.0.4` ou une version 8.x exacte. |
+| `allow_openemr_8_upgrade` | `false` | Permet à une mise à jour de faire passer un site d'OpenEMR 7 à 8. Effectuez d'abord une sauvegarde. |
 | `display_name` | `OpenEMR` | Nom convivial affiché dans la console et les tableaux de bord. |
 | `description` | _(défini)_ | Annotation de description de la charge de travail. |
 
@@ -465,7 +467,7 @@ comportement et leurs valeurs par défaut standard.
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
 | `termination_grace_period_seconds` | `30` | Secondes pendant lesquelles Kubernetes attend après SIGTERM avant SIGKILL. |
 | `workload_type` | `null` | Se résout automatiquement en StatefulSet lorsque le stockage par pod est activé. |
-| `network_tags` | `['nfsserver']` | Requis pour la connectivité NFS via les règles de pare-feu VPC. Ne pas supprimer. |
+| `network_tags` | `['nfsserver']` | Requis pour la connectivité NFS via les règles de pare-feu du VPC. Ne pas supprimer. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -501,7 +503,7 @@ comportement et leurs valeurs par défaut standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe_config` / `health_check_config` | _(Valeurs par défaut de la fondation)_ | Objets de sonde mis en miroir de la fondation. **Non référencés** — utilisez plutôt `startup_probe` / `liveness_probe`. |
-| `startup_probe` | TCP sur le port 80, 12 échecs × 10s | Sonde TCP ; autorise jusqu'à 120 secondes pour le démarrage. Augmenter `failure_threshold` pour les premiers déploiements avec de grandes bases de données. |
+| `startup_probe` | TCP sur le port 80, 24 échecs × 10 s | Sonde TCP ; autorise jusqu'à 240 secondes pour le démarrage. Augmentez `failure_threshold` pour les premiers déploiements avec de grandes bases de données. |
 | `liveness_probe` | HTTP `GET /interface/login/login.php`, 10 échecs × 30s | La page de connexion renvoie HTTP 200 uniquement lorsque Apache, PHP-FPM et la connexion à la base de données sont tous opérationnels. |
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring facultatif. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique facultatives. |
@@ -525,6 +527,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `enable_binary_authorization = true` et `Services_GCP` n'ont pas préconfiguré
 la politique).
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -533,7 +537,7 @@ la politique).
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Chemin de montage à l'intérieur du conteneur. Doit correspondre au chemin du répertoire des sites OpenEMR. |
 | `nfs_volume_name` | `nfs-data-volume` | Nom du volume Kubernetes pour le montage NFS. |
 | `nfs_instance_name` | `""` | VM GCE NFS existante à cibler directement. Laisser vide pour la découverte automatique. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM GCE NFS intégrée lorsqu'aucune n'existe. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM GCE NFS intégrée (inline) lorsqu'aucune n'existe. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -563,8 +567,8 @@ la politique).
 | `database_type` | `MYSQL_8_0` | Sélecteur de moteur de base de données mis en miroir de la fondation. **Non référencé** — `OpenEMR_Common` définit toujours `MYSQL_8_0`. |
 | `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Ciblage d'instance Cloud SQL mis en miroir de la fondation. **Non référencé.** |
 | `application_database_name` / `application_database_user` | `gkeappdb` / `gkeappuser` | Nom/utilisateur de la base de données mis en miroir de la fondation. **Non référencé** — utilisez plutôt `db_name` / `db_user`. |
-| `db_name` | `openemr` | Nom de la base de données MySQL. Immuable après le premier déploiement. |
-| `db_user` | `openemr` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `openemr` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `openemr` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Installateur d'extension PostgreSQL mis en miroir de la fondation. **Non référencé** — OpenEMR utilise MySQL. |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Installateur de plugin MySQL mis en miroir de la fondation. **Non référencé** par ce module. |
@@ -579,10 +583,10 @@ la politique).
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). **Ne pas désactiver pour les déploiements réglementés par HIPAA.** |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` | `false` | Restaurer à partir d'une sauvegarde lors du déploiement. |
-| `backup_source` | `gcs` | Source d'importation : `gcs` ou `gdrive`. |
-| `backup_file` | `backup.sql` | Nom de fichier de sauvegarde mis en miroir de la fondation. **Non référencé** — utilisez plutôt `backup_uri`. |
-| `backup_uri` | `""` | URI GCS (`gs://bucket/path`) ou ID de fichier Google Drive. Lorsqu'il est défini, injecté dans `nfs-init` comme `BACKUP_FILEID`. |
+| `enable_backup_import` | `false` | Restauration à partir d'une sauvegarde lors du déploiement. **Restaure uniquement dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans le journal du job nomme l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
+| `backup_source` | `gcs` | Laisser sur `gcs` : sur GKE, l'importation lit uniquement le bucket de sauvegardes, et `gdrive` est refusé au moment du plan. |
+| `backup_file` | `backup.sql` | Nom du fichier à importer, dans le bucket de sauvegardes. Une archive créée par le job de sauvegarde de ce module restaure la base de données et les fichiers (définir `backup_format = "auto"`). En lecture seule lorsque `enable_backup_import = true`. |
+| `backup_uri` | `""` | La partie fichiers lorsque vous déplacez un OpenEMR depuis un autre emplacement vers un **nouveau** site : une adresse `gs://` ou un ID de fichier Google Drive d'un fichier zip contenant son dossier `sites`, ou le contenu de ce dossier. Il doit contenir `default/sqlconf.php` ; sans ce fichier, le job s'arrête et ne modifie rien. Pour une adresse `gs://` située en dehors de ce projet, donnez au compte de service du site le droit de la lire. La partie base de données est un dump nommé dans `backup_file`, avec `enable_backup_import = true` ; fournissez les deux. Laissez ce champ vide pour une sauvegarde effectuée par ce module, qui contient les deux. `nfs-init` l'extrait une seule fois, dans un dossier sans site. Il ne supprime ni ne remplace jamais de fichiers : un site installé est ignoré, et d'autres fichiers arrêtent le job avec un message. |
 | `backup_format` | `sql` | Format de fichier de sauvegarde : `sql`, `tar`, `gz`, `tgz`, `tar.gz` ou `zip`. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
@@ -609,7 +613,10 @@ la politique).
 | `enable_iap` | `false` | Exiger la connexion Google devant OpenEMR. Recommandé pour restreindre l'accès au personnel clinique. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -678,8 +685,8 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `enable_nfs` | `true` | Critique | OpenEMR ne peut pas fonctionner sans NFS. Le répertoire `sites/`, `sqlconf.php` et les documents des patients résident tous sur NFS. La désactivation entraîne un échec immédiat au démarrage. |
 | `nfs_mount_path` | `/var/www/localhost/htdocs/openemr/sites` | Critique | Doit correspondre au chemin du répertoire des sites OpenEMR. Une non-concordance signifie que `openemr-install` écrit `sqlconf.php` à un emplacement que le pod principal ne vérifie jamais — le pod attend indéfiniment la fin de la configuration. |
 | `database_type` (via OpenEMR_Common) | `MYSQL_8_0` | Critique | OpenEMR nécessite MySQL ; PostgreSQL ou `NONE` interrompt l'installateur et tous les appels de base de données PHP. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données des patients. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation et peut corrompre le répertoire des sites NFS. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. Un `backup_uri` illisible fait échouer le job `nfs-init`. **Restaure uniquement dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans le journal du job nomme l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod. |
 | `backup_schedule` | `0 2 * * *` | Critique | La désactivation des sauvegardes pour un DSE contenant des informations de santé protégées (PHI) est une violation de la conformité HIPAA. |
 | `ephemeral_storage_limit` | `8Gi` | Critique | OpenEMR écrit l'opcache PHP, les journaux Apache et les fichiers temporaires dans la couche du conteneur. Les 1 GiB par défaut de GKE Autopilot sont insuffisants — le pod est expulsé pendant le démarrage. |

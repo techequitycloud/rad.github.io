@@ -3,11 +3,11 @@ title: "Application Sample sur GKE Autopilot"
 description: "Référence de configuration pour déployer l'application Sample sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Sample_GKE.md @ 3055034 sha256:78a123cf99f9 -->
+<!-- translated-from: docs/modules/Sample_GKE.md @ cd6b5825 sha256:21d30d657f0f -->
 
 # Application Sample sur GKE Autopilot {#sample-application-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_GKE.png" alt="Application Sample sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Sample_GKE.png" alt="Sample Application on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Le module Sample est une implémentation de référence qui montre comment les modules
 applicatifs sont construits sur cette plateforme. Il déploie une application web Flask
@@ -105,8 +105,8 @@ l'utilisateur et accorde les privilèges.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret
@@ -125,7 +125,7 @@ charge de travail y reçoit automatiquement l'accès.
   le bucket de données.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -178,7 +178,7 @@ Gateway API et une adresse IP statique peuvent être activés.
 - **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -295,7 +295,7 @@ leurs valeurs par défaut standard.
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service Kubernetes. |
 | `workload_type` | `Deployment` | `"Deployment"` (sans état) ou `"StatefulSet"`. |
 | `session_affinity` | `ClientIP` | Routage persistant — recommandé lorsque le stockage des sessions dans Redis est utilisé. |
-| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gke_cluster_name` | `""` | Laissez vide pour découvrir automatiquement le cluster géré par Services_GCP. |
 | `namespace_name` | `""` | Laissez vide pour le générer automatiquement à partir du nom de l'application et de l'identifiant du locataire. |
 
@@ -349,6 +349,8 @@ Intégration Cloud Build / Cloud Deploy standard d'App_GKE — consultez
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -356,7 +358,7 @@ Intégration Cloud Build / Cloud Deploy standard d'App_GKE — consultez
 | `enable_nfs` | `true` | Volume Filestore partagé monté sur `nfs_mount_path`. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage dans le conteneur. |
 | `nfs_instance_name` | `""` | Nom d'une VM NFS existante ; laissez vide pour la découverte automatique. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base d'une VM NFS créée en mode intégré (inline) lorsqu'aucune n'existe. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base d'une machine virtuelle NFS intégrée (inline) lorsqu'il n'en existe aucune. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -397,7 +399,7 @@ Intégration Cloud Build / Cloud Deploy standard d'App_GKE — consultez
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron des sauvegardes automatiques (UTC). |
 | `backup_retention_days` | `7` | Rétention ; portez-la à 30–90 pour la production ou la conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaure une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -412,7 +414,7 @@ provisionnement. Consultez [App_GKE](App_GKE.md).
 | `enable_custom_domain` | `false` | Provisionne une entrée Gateway API pour des noms d'hôte personnalisés + un certificat géré. |
 | `application_domains` | `[]` | Noms d'hôte à servir. |
 | `reserve_static_ip` | `true` | Adresse IP externe stable d'un redéploiement à l'autre. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod GKE pour les règles de pare-feu. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods GKE pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -421,7 +423,10 @@ provisionnement. Consultez [App_GKE](App_GKE.md).
 | `enable_iap` | `false` | Exige une connexion Google devant l'application. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -485,7 +490,7 @@ rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `database_type` | `POSTGRES` / `POSTGRES_15` | Critique | PostgreSQL 15 est imposé par `Sample_Common` ; passer à MySQL ou à `NONE` casse le job `db-init` et le démarrage. |
 | `application_database_name` / `_user` | défini une seule fois | Critique | Immuable après le premier déploiement ; un renommage recrée la base de données / l'utilisateur et détruit les données. |
 | `application_name` | défini une seule fois | Critique | Intégré aux noms des ressources et aux identifiants des secrets Secret Manager. Le modifier après le déploiement rend orphelins les secrets existants et reconstruit toutes les ressources nommées. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont des octets et bloquent toute planification des pods. |
 | `container_port` | `8080` | Critique | Une incohérence fait échouer la sonde de démarrage — le pod n'atteint jamais l'état Ready. |
 | Chemin de `startup_probe_config` / `health_check_config` | `/healthz` pour une vérification sans base de données | Moyen | Les valeurs par défaut (démarrage TCP `/`, vivacité HTTP `GET /`) sollicitent la route du compteur de visiteurs, ce qui ajoute une écriture en base de données à chaque vérification de vivacité. |

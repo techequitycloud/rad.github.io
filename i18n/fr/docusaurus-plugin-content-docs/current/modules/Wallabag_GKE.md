@@ -3,11 +3,11 @@ title: "Wallabag sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Wallabag sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wallabag_GKE.md @ d8297b62 sha256:0d06f7ce9301 -->
+<!-- translated-from: docs/modules/Wallabag_GKE.md @ cd6b5825 sha256:c7132df0235a -->
 
 # Wallabag sur GKE Autopilot {#wallabag-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallabag_GKE.png" alt="Wallabag sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wallabag_GKE.png" alt="Wallabag on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wallabag est une application d'archivage d'articles "lire plus tard" gratuite,
 open source et auto-hébergée — une alternative à Pocket. Enregistrez des
@@ -56,6 +56,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **96,70 $ US** |
 
+
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont partagés entre toutes les applications GKE du projet — 0 $ si c'est la seule, sinon environ 73 $ US/mois répartis entre le nombre d'applications que vous exécutez.*
 
 ### Comparaison {#how-it-compares}
@@ -86,12 +87,7 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le
 seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Wallabag et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Par conséquent, ne comptez pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Wallabag et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket situé en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Ne payez que pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -193,7 +189,8 @@ le schéma.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -240,7 +237,7 @@ avec une IP statique réservée et un Ingress Kubernetes pour les domaines perso
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -280,13 +277,12 @@ Monitoring, avec des tests de disponibilité et des règles d'alerte facultatifs
   EXTERNAL_IP=$(kubectl get svc -n "$NAMESPACE" -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/"   # expect 302
   ```
-- **Compte administrateur de première exécution.** `wallabag:install --env=prod -n` crée
-  le compte administrateur par défaut de Wallabag en utilisant les valeurs par défaut d'installation documentées de Wallabag
-  (nom d'utilisateur et mot de passe tous deux `wallabag`) — il n'y a pas de
-  secret Secret Manager contenant un mot de passe administrateur généré. **Changez ce
-  mot de passe immédiatement après la première connexion.** Les nouveaux comptes ne peuvent pas s'auto-enregistrer
+- **Compte administrateur du premier lancement.** Le job `wallabag-install` crée l'administrateur
+  `wallabag` et remplace le mot de passe public d'origine `wallabag` par un mot de passe généré, conservé dans
+  Secret Manager (sortie `admin_password_secret`). Un mot de passe que vous avez choisi vous-même n'est jamais
+  remplacé. Les nouveaux comptes ne peuvent pas s'auto-inscrire
   (`SYMFONY__ENV__FOSUSER_REGISTRATION = "false"`) — créez des utilisateurs supplémentaires
-  à partir de l'interface utilisateur d'administration ou avec `kubectl exec ... -- bin/console fos:user:create`.
+  depuis l'interface d'administration ou avec `kubectl exec ... -- bin/console fos:user:create`.
 - **Inspecter l'exécution du job :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -322,6 +318,11 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `container_port` | `80` | Le serveur nginx de Wallabag écoute sur le port 80. |
 | `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Limites de ressources par pod. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy sur `127.0.0.1`. Garder `true` sur GKE. |
+
+> **Sites installés avant le 28 décembre 2026 : vérifiez cette limite avant de mettre à jour.** Jusqu'à cette date,
+> `upload_max_filesize` et `post_max_size` n'avaient aucun effet, et Wallabag acceptait des fichiers d'importation allant jusqu'à 100 Mio. L'ancienne
+> valeur par défaut de `64M` peut être enregistrée dans votre déploiement, et elle devient effective lors de la mise à jour. Si vous utilisez des
+> fichiers plus volumineux, définissez d'abord les deux paramètres sur `100M`.
 
 ### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
@@ -364,7 +365,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 |---|---|---|
 | `enable_custom_domain` | `true` | Ingress Kubernetes avec `application_domains`. |
 | `reserve_static_ip` | `true` | Une IP stable qui survit aux redéploiements. |
-| `network_tags` | `["nfsserver"]` | Ciblage du pare-feu ; requis pour la connectivité NFS lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Ciblage de pare-feu ; requis pour la connectivité NFS lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 15 — Redis {#group-15--redis}
 
@@ -379,6 +380,14 @@ IAP du groupe 20, Cloud Armor du groupe 21, VPC-SC du groupe 22) se comportent e
 [App_GKE](App_GKE.md).
 
 ---
+
+### Group 17 — Backup & Restore {#group-17--backup--restore}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `APP_SECRET` : les noms d'utilisateur et mots de passe enregistrés pour les sites auxquels Wallabag se connecte. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la mentionne dans son journal. Une restauration ne s'interrompt pas pour elle : avec une autre clé, tout le reste est présent, seul cet élément manque. Conservez la valeur là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_SECRET = "..." }`. Une clé n'est attribuée que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, « Keys after a restore ».
 
 ## 5. Sorties {#5-outputs}
 
@@ -402,6 +411,7 @@ ressources en cours d'exécution.
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants du projet. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe de l'utilisateur administrateur Wallabag « wallabag ». |
 
 ---
 
@@ -414,10 +424,11 @@ ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | **Ne restaure que dans une base de données vide.** Effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | Variable d'environnement du pilote de base de données (`SYMFONY__ENV__DATABASE_DRIVER`, codée en dur dans `entrypoint.sh`) | doit être définie explicitement (`pdo_mysql` ici) | **Critique** | Le `parameters.yml` fourni par Wallabag définit par défaut `database_driver` à `pdo_sqlite`. Définir uniquement `SYMFONY__ENV__DATABASE_HOST`/`_PORT`/`_NAME`/`_USER`/`_PASSWORD` sans variable de pilote explicite installe toujours silencieusement sur un fichier SQLite local jetable — l'installation "réussit", le pod signale Prêt, mais toutes les données résident dans un fichier éphémère effacé à chaque redémarrage ou redéploiement du pod, et MySQL n'est jamais touché. Aucune erreur n'est levée. **Si ce module est un jour cloné comme modèle pour une autre application basée sur Symfony, vérifiez que la variable d'environnement du pilote de base de données est définie explicitement** — cette classe d'échec est indétectable de l'extérieur ; utilisez `kubectl exec` dans le pod et vérifiez les journaux de démarrage (`"Configuring the SQLite database..."` vs. une ligne de connexion MySQL) pour confirmer. Voir [App_GKE](App_GKE.md) et [App_CloudRun](App_CloudRun.md) pour savoir comment la Fondation injecte génériquement les variables d'environnement de base de données — la traduction spécifique à l'application et les éventuelles pièces manquantes sont toujours la responsabilité du module appelant. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les articles enregistrés. |
-| `APP_SECRET` (auto-généré) | Ne jamais modifier manuellement dans Secret Manager après le premier démarrage | Élevé | Wallabag l'utilise comme clé de signature de sécurité Symfony ; le modifier invalide les jetons CSRF et toutes les URL signées déjà émises. |
-| Identifiants administrateur par défaut (`wallabag` / `wallabag`, amorcés par `wallabag:install`) | Changer immédiatement après la première connexion | Élevé | L'installateur amorce les identifiants par défaut bien connus de Wallabag — toute personne connaissant l'URL du service et la valeur par défaut publique peut se connecter tant que le mot de passe n'est pas modifié. |
+| `APP_SECRET` (généré automatiquement) | Ne jamais modifier manuellement dans Secret Manager après le premier démarrage | Élevé | Wallabag l'utilise comme clé de signature de sécurité Symfony ; la modifier invalide les jetons CSRF et toutes les URL signées déjà émises, et les connexions enregistrées pour d'autres sites ne peuvent plus être lues. |
+| Premier administrateur (`wallabag`) | Lire son mot de passe dans le secret situé dans `admin_password_secret` et le modifier après la première connexion | Moyen | Le mot de passe généré reste lisible pour toute personne autorisée à lire les secrets du projet. Le mot de passe public par défaut `wallabag` est remplacé lors de l'installation et ne fonctionne pas. |
 | `container_image_source` | `custom` | Critique | Le passage à `prebuilt` déploie l'image `wallabag/wallabag` standard sans point d'entrée de wrapper — l'alias des variables d'environnement de la base de données et des secrets ne s'exécute jamais, de sorte que le pod ne peut pas du tout atteindre MySQL. |
 | `enable_cloudsql_volume` | `true` sur GKE | Critique | La définition de `false` supprime le sidecar Auth Proxy dont dépend l'épingle `DB_HOST = "127.0.0.1"` du point d'entrée du wrapper — le pod ne peut pas atteindre Cloud SQL. |
 | `max_instance_count` | `1` sauf vérification contraire | Élevé | La mise à l'échelle au-delà d'un pod sans vérifier le comportement de session/cache de Wallabag risque des sessions utilisateur incohérentes entre les pods. |

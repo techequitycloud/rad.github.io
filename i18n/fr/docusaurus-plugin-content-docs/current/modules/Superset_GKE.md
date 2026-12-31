@@ -3,11 +3,11 @@ title: "Apache Superset sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'Apache Superset sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Superset_GKE.md @ d8297b62 sha256:92867a291807 -->
+<!-- translated-from: docs/modules/Superset_GKE.md @ cd6b5825 sha256:077198a5fc2a -->
 
 # Apache Superset sur GKE Autopilot {#apache-superset-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Superset_GKE.png" alt="Apache Superset sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Superset_GKE.png" alt="Apache Superset on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Apache Superset est une plateforme open source d'exploration et de visualisation de données
 à laquelle font confiance des organisations du monde entier. Ce module déploie Superset sur **GKE Autopilot**
@@ -64,7 +64,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez créé des tableaux de bord ou enregistré des ensembles de données que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez créé des tableaux de bord ou enregistré des jeux de données que vous souhaitez conserver, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -92,7 +92,7 @@ ensemble ciblé de services Google Cloud :
 | Calcul | GKE Autopilot | Pods Python/Gunicorn, 2 vCPU / 2 Gio par défaut, autoscaling horizontal |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — stocke les tableaux de bord, les graphiques, les jeux de données et les paramètres utilisateur |
 | Stockage d'objets | Cloud Storage | Un bucket de données dédié provisionné automatiquement |
-| Cache et requêtes asynchrones | Redis | Désactivé par défaut ; fortement recommandé pour les déploiements multi-utilisateurs en production |
+| Cache & async queries | Redis | Optionnel et désactivé par défaut ; recommandé pour les déploiements de production multi-utilisateurs |
 | Secrets | Secret Manager | `SUPERSET_SECRET_KEY` et mot de passe de base de données auto-générés |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
@@ -108,11 +108,19 @@ ensemble ciblé de services Google Cloud :
   crée l'utilisateur admin. Les deux s'exécutent à chaque déploiement mais sont idempotents.
 - **L'affinité de session est `ClientIP`.** Les sessions Flask de Superset bénéficient d'un routage persistant
   afin que les requêtes du même navigateur atteignent le même pod.
-- **Redis est désactivé par défaut.** Sans Redis, les workers Celery n'ont pas de broker ;
-  l'exécution de requêtes asynchrones et la mise en cache des tableaux de bord ne sont pas disponibles. Activez-le pour la production.
+- **Redis est optionnel et désactivé par défaut.** Sans lui, seul le serveur web s'exécute : les requêtes asynchrones ne sont pas disponibles et chaque processus web conserve son propre cache en mémoire. Avec `enable_redis = true`, chaque conteneur exécute également un worker Celery.
 - La sonde de santé cible **`/health`** — le point de terminaison de disponibilité Gunicorn de Superset.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix
+bases de données ; la plateforme fournit la première en tant qu'`RAD_REDIS_DATABASE`. Jusqu'au 26/12/2026, il utilisait
+les bases de données 0 et 1, partagées par tous les autres sites de cette application sur le même tenant. Ainsi, un site pouvait
+lire le cache d'un autre et s'emparer de ses jobs en file d'attente. Lors de la première mise à jour suivant cette date, le site
+bascule sur ses propres bases de données et le contenu des anciennes est abandonné une seule fois : les utilisateurs peuvent devoir
+se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini
+(un Redis qui vous est propre), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -149,8 +157,8 @@ Superset stocke toutes les métadonnées (tableaux de bord, graphiques, jeux de 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -159,7 +167,7 @@ les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](A
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un bucket **Cloud Storage** dédié est provisionné automatiquement pour les exportations de données Superset, les sorties de graphiques et les fichiers de rapport. Le compte de service de la charge de travail se voit accorder l'accès automatiquement.
+Un bucket **Cloud Storage** dédié est provisionné automatiquement pour les exportations de données et les sorties de graphiques Superset. Le compte de service de la charge de travail se voit accorder l'accès automatiquement.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -172,13 +180,16 @@ Voir [App_GKE](App_GKE.md) pour les montages GCS Fuse et les options CMEK.
 
 ### D. Cache Redis et moteur de requêtes asynchrones {#d-redis-cache-and-async-query-engine}
 
-Redis sert de backend de mise en cache et de broker Celery pour Superset. Lorsqu'il est activé, il alimente
-l'exécution SQL asynchrone, le préchauffage du cache du tableau de bord et les rapports planifiés. Sans Redis,
-toutes les requêtes s'exécutent de manière synchrone et bloquent les workers Gunicorn.
+Redis est optionnel (`enable_redis`, désactivé par défaut). Lorsqu'il est activé, il stocke les caches du tableau de bord et des requêtes, et constitue la file d'attente des requêtes SQL Lab asynchrones, des miniatures et du préchauffage du cache. Chaque conteneur exécute alors un worker Celery à côté du serveur web, qui récupère ce travail dans la file d'attente. Le script de démarrage surveille les deux ; si l'un d'eux s'arrête, le conteneur redémarre. Le worker fait partie du même conteneur, il n'y a donc pas de pods de workers séparés ni d'autoscaler distinct pour eux. Prévoyez 1 Gio de mémoire supplémentaire.
+
+Pour utiliser les requêtes asynchrones, activez également **Asynchronous query execution** sur la connexion à la base de données dans Superset. Sans Redis, toutes les requêtes s'exécutent de manière synchrone et occupent des workers Gunicorn.
+
+Les alertes et les rapports (rapports planifiés, tableaux de bord par e-mail) ne sont pas disponibles, avec ou sans Redis. Ils nécessitent un navigateur, ce que l'image ne possède pas, et aucun processus beat ne s'exécute.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -207,7 +218,7 @@ domaine personnalisé avec un certificat géré par Google peut être activé, e
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -247,14 +258,11 @@ politiques d'alerte facultatives sont disponibles (désactivées par défaut).
   les identifiants de connexion à la base de données stockés dans les métadonnées de Superset. La modifier après le
   premier déploiement invalide toutes les sessions et rend les identifiants stockés illisibles. La
   clé est auto-générée sous forme de chaîne aléatoire de 50 caractères dans Secret Manager.
-- **Requêtes asynchrones et rapports planifiés.** Les workers Celery de Superset utilisent Redis comme
-  broker et backend de résultats. Sans Redis, les requêtes asynchrones et les rapports planifiés ne sont pas
-  disponibles. Configurez `enable_redis = true` et fournissez `redis_host` pour la production.
+- **Requêtes asynchrones.** Avec `enable_redis = true`, chaque conteneur exécute un worker Celery qui prend en charge les requêtes SQL Lab asynchrones, les miniatures et le préchauffage du cache depuis la file d'attente dans Redis. Sans Redis, seul le serveur web s'exécute et les requêtes asynchrones ne sont pas disponibles.
+- **Pas d'alertes ni de rapports.** Les rapports planifiés et les tableaux de bord envoyés par e-mail ne s'exécutent pas dans ce module : l'image ne contient pas de navigateur et il n'y a pas de processus beat.
 - **Chemin de santé.** Les sondes de disponibilité/vivacité ciblent `/health`, qui renvoie HTTP 200
   lorsque le pool de workers Gunicorn est prêt.
-- **Connexion administrateur.** Les identifiants administrateur sont définis via les variables d'environnement
-  `SUPERSET_ADMIN_USERNAME`, `SUPERSET_ADMIN_EMAIL` et `SUPERSET_ADMIN_PASSWORD`.
-  Le mot de passe prend par défaut la valeur de `SUPERSET_SECRET_KEY` lorsqu'il n'est pas explicitement défini.
+- **Connexion administrateur.** Le nom d'utilisateur est `admin`, sauf si vous définissez `SUPERSET_ADMIN_USERNAME`. Le premier mot de passe est généré et stocké dans le secret Secret Manager nommé par la sortie `admin_password_secret`. Modifiez-le après la première connexion.
 
 ---
 
@@ -284,7 +292,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `superset` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Apache Superset` | Nom convivial affiché dans la console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `latest` | Tag de version de l'image Superset ; épingler à une version spécifique pour la production. |
+| `application_version` | `latest` | Version de Superset à exécuter, sous forme de tag exact de son image. `latest` signifie la version testée `6.1.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -314,7 +322,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `ClientIP` | Routage persistant recommandé pour les sessions Flask de Superset. |
 | `workload_type` | `null` | Se résout automatiquement en StatefulSet lorsque le stockage par pod est activé. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod pour les règles de pare-feu. |
+| `network_tags` | `['nfsserver']` | Tags de nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -362,6 +370,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -381,8 +391,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | Activer Redis pour Celery et la mise en cache. **Fortement recommandé pour la production.** |
-| `redis_host` | `""` | Nom d'hôte ou IP Redis. Requis lorsque `enable_redis = true`. |
+| `enable_redis` | `false` | Active Redis pour les caches et pour la file d'attente des travaux asynchrones ; chaque conteneur exécute alors un worker Celery. Recommandé pour la production. Prévoyez 1 Gio de mémoire supplémentaire. Mesuré sur Cloud Run avec quelques requêtes : environ 1,1 Gio pour le serveur web et le worker réunis. |
+| `redis_host` | `""` | Nom d'hôte ou IP de Redis. Si le champ est vide, c'est le serveur Redis du serveur NFS du tenant qui est utilisé. |
 | `redis_port` | `"6379"` | Port Redis (chaîne dans la variante GKE). |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
 
@@ -402,7 +412,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` le nomme) — `SUPERSET_SECRET_KEY` : les mots de passe des connexions de base de données enregistrés dans Superset. Elle ne fait pas partie d'une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SUPERSET_SECRET_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, « Keys after a restore ».
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -425,7 +438,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google devant Superset. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -476,6 +492,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe administrateur Superset initial pour l'utilisateur « admin ». |
 
 ---
 
@@ -490,16 +507,16 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `database_type` | `POSTGRES_15` | Critique | Superset nécessite PostgreSQL ; la modification interrompt le démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation supprime le sidecar Auth Proxy ; toutes les connexions PostgreSQL échouent. |
 | `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les tableaux de bord et métadonnées. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers nus sont des octets et bloquent toute planification de pod. |
-| `enable_redis` | `true` pour la production | Élevé | Sans Redis, les workers Celery n'ont pas de broker ; les requêtes asynchrones et les rapports planifiés ne sont pas disponibles. |
-| `redis_host` | défini explicitement | Élevé | Requis lorsque `enable_redis = true` ; vide, les workers Celery échouent au démarrage. |
-| `container_resources.memory_limit` | `2Gi` minimum | Élevé | En dessous de 1 Gio, les workers Gunicorn sont tués par manque de mémoire pendant l'exécution des requêtes. |
+| `enable_redis` | `true` pour la production | Moyen | Sans Redis, aucun worker Celery ne s'exécute : les requêtes asynchrones ne sont pas disponibles et chaque processus web conserve son propre cache. Les alertes et les rapports ne sont pas non plus disponibles. |
+| `redis_host` | défini explicitement | Élevé | Si le champ est vide, c'est le serveur Redis du serveur NFS du tenant qui est utilisé. Une adresse incorrecte prive les caches et la file d'attente de serveur. |
+| `container_resources.memory_limit` | `2Gi` minimum | Élevé | En dessous de 1 Gio, les workers Gunicorn sont tués par le gestionnaire OOM lors de l'exécution des requêtes. Avec `enable_redis = true`, prévoyez 1 Gio de plus pour le worker Celery. |
 | `container_resources.cpu_limit` | `2000m` | Élevé | En dessous de 1000m, le job de migration d'initialisation de l'application peut expirer dans sa fenêtre de 30 minutes. |
-| `min_instance_count` | `1` | Élevé | `0` provoque une mise à l'échelle à zéro ; les requêtes asynchrones soumises pendant le démarrage à froid sont perdues. |
+| `min_instance_count` | `1` | Élevé | `0` provoque un passage à l'échelle à zéro (scale-to-zero). Tant qu'aucun pod ne s'exécute, rien ne récupère les travaux asynchrones dans la file d'attente. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, l'état de la session Flask est perdu entre les requêtes sur les déploiements multi-réplicas. |
 | `startup_probe_config.failure_threshold` | `12` ou plus | Élevé | Une réduction excessive entraîne la suppression des pods par GKE avant que Superset ne termine les migrations de base de données. |
-| `application_version` | épingler à une version spécifique | Moyen | `latest` déclenche des mises à niveau incontrôlées qui peuvent introduire des changements d'API incompatibles. |
+| `application_version` | `latest` (`6.1.0`) ou un tag exact | Moyen | Version de Superset à exécuter, sous forme de tag exact de son image. `latest` signifie la version testée `6.1.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 | `enable_iap` / `enable_cloud_armor` | activer pour la production | Moyen | Sans eux, le formulaire de connexion Superset est publiquement accessible. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 | `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peuvent bloquer les mises à niveau des nœuds. |

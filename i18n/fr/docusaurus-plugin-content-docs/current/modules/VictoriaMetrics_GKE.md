@@ -3,11 +3,11 @@ title: "VictoriaMetrics sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de VictoriaMetrics sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/VictoriaMetrics_GKE.md @ d8297b62 sha256:05909dbec9de -->
+<!-- translated-from: docs/modules/VictoriaMetrics_GKE.md @ cd6b5825 sha256:4efa85441450 -->
 
 # VictoriaMetrics sur GKE Autopilot {#victoriametrics-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/VictoriaMetrics_GKE.png" alt="VictoriaMetrics on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 VictoriaMetrics est une base de données de séries temporelles rapide,
 économique et compatible avec Prometheus — le backend de stockage de métriques
@@ -58,6 +58,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **42,08 $ US** |
 
+
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont partagés entre toutes les applications GKE du projet — 0 $ si c'est la seule, sinon environ 73 $/mois répartis entre le nombre d'applications que vous exécutez.*
 
 ### Comparaison {#how-it-compares}
@@ -93,13 +94,7 @@ niveau (100 crédits pour le niveau sandbox qui convient à la plupart des utili
 d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement
 opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il
-est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet
-lui-même est récupérable pendant 30 jours. Si vous avez personnalisé VictoriaMetrics et que vous
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors
-du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela
-n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket au sein du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé VictoriaMetrics et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket situé hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -128,9 +123,9 @@ relie un ensemble ciblé de services Google Cloud :
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
 | Calcul | GKE Autopilot | Pod VictoriaMetrics unique, 1 vCPU / 1 Gio par défaut |
-| Stockage persistant | Persistent Disk via StatefulSet PVC | Requis — monté à `/victoria-metrics-data` ; classe de stockage `standard` (HDD `pd-standard`) par défaut |
+| Stockage persistant | Persistent Disk via PVC StatefulSet | Requis — monté sur `/victoria-metrics-data` ; classe de stockage `rad-hdd-rwo` (HDD `pd-standard`) par défaut |
 | Secrets | aucun | VictoriaMetrics n'a pas d'authentification intégrée — aucun secret Secret Manager n'est créé |
-| Ingress | Cloud Load Balancing | `ClusterIP` par défaut (interne uniquement, par conception — voir ci-dessous) ; `LoadBalancer` ou domaine personnalisé lorsque le scraping/l'interrogation externe est réellement nécessaire |
+| Ingress | Cloud Load Balancing | Un LoadBalancer interne par défaut : une adresse au sein du VPC, jamais accessible depuis Internet (voir ci-dessous) |
 
 **Pourquoi GKE uniquement :** VictoriaMetrics stocke ses données de séries
 temporelles sous forme de fichiers locaux mmap'és sur disque (confirmé via la
@@ -157,20 +152,27 @@ d'équivalent Cloud Run.
   secours — ses fichiers de données mmap'és ne sont pas compatibles FUSE,
   même en mode dégradé. `stateful_pvc_enabled = true` est la valeur par défaut et devrait
   le rester.
-- **`ClusterIP` par défaut — c'est correct, pas un bug.** VictoriaMetrics est
-  destiné à être scrappé et interrogé *en interne* par des clients
-  compatibles Prometheus (un expéditeur `remote_write`, `vmagent` ou
-  Grafana) exécutés dans le même cluster, et non exposé comme une
-  application web publique. C'est le même modèle confirmé-correct déjà
-  documenté pour Qdrant et PhpMyAdmin dans ce catalogue — ne le "corrigez"
-  pas en `LoadBalancer` en supposant qu'il s'agit du bug de copier-coller
-  ClusterIP à l'échelle de la flotte trouvé ailleurs ; ce n'est
-  véritablement pas le cas ici.
-- **Classe de stockage HDD par défaut.** `stateful_pvc_storage_class = "standard"`
-  (`pd-standard`), et non le `standard-rwo` basé sur SSD par défaut de
-  nombreux autres modules avec état — VictoriaMetrics est documenté comme
-  tolérant un stockage à latence élevée et à faible IOPS, ce qui évite de
-  puiser dans le quota strict `SSD_TOTAL_GB`.
+- **Une adresse à l'intérieur du VPC par défaut.** `service_type = "LoadBalancer"` avec l'annotation
+  `networking.gke.io/load-balancer-type = "Internal"` attribue à VictoriaMetrics une adresse privée que
+  les clients compatibles Prometheus situés dans le cluster ou le VPC peuvent utiliser (expéditeur `remote_write`, `vmagent`,
+  Grafana). Le module ne disposant pas d'authentification, un LoadBalancer public est refusé lors du plan.
+  `service_type = "ClusterIP"` limite l'accès au cluster.
+- **Classe de stockage HDD par défaut.** `stateful_pvc_storage_class = "rad-hdd-rwo"`
+  (`pd-standard`) et non le stockage SSD `standard-rwo`
+  utilisé par défaut par beaucoup d'autres modules stateful — la documentation de VictoriaMetrics indique qu'il tolère
+  un stockage à latence élevée et faibles IOPS, ce qui évite de puiser dans le quota
+  restreint de `SSD_TOTAL_GB`.
+- **Pourquoi `rad-hdd-rwo` et non `standard`.** La classe propre de GKE `standard` n'est pas
+  utilisée : elle appartient à l'ancien pilote de disque intégré (in-tree), et un disque créé avec elle
+  ne peut pas faire l'objet d'un snapshot, de sorte que la sauvegarde des fichiers ne peut pas fonctionner. `rad-hdd-rwo` est une
+  classe créée par le socle : il s'agit toujours d'un disque dur (`pd-standard`), à raison d'un par
+  cluster, partagé par tous les sites, et il subsiste lorsqu'un site est supprimé. Un site créé
+  avant ce changement conserve son disque `standard` : la classe d'un disque ne peut pas
+  être modifiée, et le module ignore une modification de ce paramètre sur un site existant.
+  Son job de sauvegarde échoue en une demi-minute environ avec un message indiquant la
+  cause et la solution, et se terminant par « THIS SITE HAS NO BACKUP ». La solution consiste à créer un nouveau site,
+  les données étant migrées via les fonctions d'export et d'import propres à l'application. (Testé
+  sur Radicale ; non exécuté sur VictoriaMetrics.)
 - **Configuration par drapeaux CLI, pas par variables d'environnement.**
   VictoriaMetrics n'a pas de configuration basée sur des variables
   d'environnement. Le `ENTRYPOINT` de l'image personnalisée épingle
@@ -196,16 +198,12 @@ que le pod demande réellement. `max_instance_count = 1` maintient un seul pod e
 exécution — la mise à l'échelle horizontale n'est
 intentionnellement pas prise en charge pour ce déploiement à nœud unique.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la
-  charge de travail VictoriaMetrics pour les pods, les événements et
-  l'utilisation des ressources. Kubernetes Engine → Services et Ingress
-  affiche le ClusterIP (ou l'adresse IP externe si `LoadBalancer` est
-  utilisé).
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez le workload VictoriaMetrics pour les pods, les événements et l'utilisation des ressources. Kubernetes Engine → Services & Ingress affiche l'adresse interne.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot et du type de charge
@@ -213,11 +211,10 @@ de travail (StatefulSet).
 
 ### B. Stockage persistant — PVC StatefulSet (le seul backend pris en charge) {#b-persistent-storage--statefulset-pvc-the-only-supported-backend}
 
-VictoriaMetrics persiste ses fichiers de données de séries temporelles à
-`/victoria-metrics-data`. Contrairement à plusieurs autres applications avec état de ce
-catalogue, il n'y a pas de mécanisme de secours GCS FUSE — un
-PersistentVolumeClaim de bloc réel est requis. La classe de stockage est
-`standard` (HDD `pd-standard`) par défaut.
+VictoriaMetrics stocke ses fichiers de données de séries temporelles de manière persistante sur
+`/victoria-metrics-data`. Contrairement à plusieurs autres applications stateful de ce catalogue,
+il n'y a pas de mécanisme de secours GCS FUSE — un véritable PersistentVolumeClaim en mode bloc est
+requis. La classe de stockage est `rad-hdd-rwo` (HDD `pd-standard`) par défaut.
 
 - **Console :** Kubernetes Engine → Stockage → PersistentVolumeClaims.
   Compute Engine → Disques pour voir le Persistent Disk sous-jacent.
@@ -236,21 +233,16 @@ options de classe de stockage en général.
 
 ### C. Pas de secrets Secret Manager {#c-no-secret-manager-secrets}
 
-VictoriaMetrics n'a pas d'authentification intégrée, donc `VictoriaMetrics_Common`
-ne génère et ne stocke aucun secret. L'accès est entièrement géré au niveau
-du réseau — la valeur par défaut `ClusterIP`, ou IAP / Cloud Armor si le
-service est délibérément rendu accessible de l'extérieur. Il n'y a rien à
-récupérer de Secret Manager pour ce module.
+VictoriaMetrics ne disposant pas d'authentification intégrée, `VictoriaMetrics_Common`
+ne génère ni ne stocke aucun secret. L'accès est entièrement contrôlé au niveau de la couche réseau :
+l'adresse est privée, et une Gateway publique nécessite IAP. Il n'y a rien à récupérer dans
+Secret Manager pour ce module.
 
 ### D. Réseau et ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée uniquement à l'intérieur du
-cluster via un service `ClusterIP` — le modèle d'accès prévu est Grafana,
-`vmagent`, ou un expéditeur Prometheus `remote_write` exécuté dans le
-même cluster. Ne changez `service_type` en `LoadBalancer` que si vous avez
-un besoin réel de scraper ou d'interroger depuis l'extérieur du cluster (et
-ajoutez d'abord vos propres contrôles d'accès — VictoriaMetrics lui-même
-n'en impose aucun).
+Par défaut, le workload dispose d'un LoadBalancer interne : une adresse au sein du VPC, pour Grafana, `vmagent`
+ou un expéditeur Prometheus `remote_write` dans le cluster ou le VPC. Pour y accéder depuis l'extérieur, utilisez une Gateway
+(`enable_custom_domain = true`) avec `enable_iap = true` ; sans IAP, le plan est refusé.
 
 - **Console :** Kubernetes Engine → Services et Ingress ; réseau VPC →
   Adresses IP (lorsqu'une adresse IP statique est réservée).
@@ -382,10 +374,10 @@ standards.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `gke_cluster_name` | `""` | Nom du cluster cible. Découvert automatiquement lorsqu'il est vide. |
-| `gke_cluster_selection_mode` | `primary` | Stratégie de sélection de cluster : `explicit`, `round-robin` ou `primary`. |
+| `gke_cluster_selection_mode` | `primary` | Stratégie de sélection du cluster : `explicit`, `round-robin` ou `primary`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; la plateforme trouve le cluster par elle-même. |
 | `namespace_name` | `""` | Espace de noms Kubernetes. Généré automatiquement lorsqu'il est vide. |
 | `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true` (la valeur par défaut). |
-| `service_type` | `ClusterIP` | Comment le service est exposé. `ClusterIP` est correct et intentionnel ici — voir §1. |
+| `service_type` | `LoadBalancer` | Avec l'annotation par défaut, une adresse à l'intérieur du VPC. `ClusterIP` limite l'accès au cluster. |
 | `session_affinity` | `None` | `None` ou `ClientIP`. |
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy pour la micro-segmentation. |
 | `configure_service_mesh` | `false` | Activer l'injection Istio pour l'espace de noms de l'application. |
@@ -397,7 +389,7 @@ standards.
 | `stateful_pvc_enabled` | `true` | **Requis** — les fichiers de données sur disque local mmap'és de VictoriaMetrics ne sont pas compatibles GCS FUSE, même en cas de repli. Doit rester `true`. |
 | `stateful_pvc_size` | `20Gi` | Taille du PVC par pod. Taille pour contenir la fenêtre de rétention complète (12 mois par défaut) plus les frais de fusion — ~20 % d'espace libre recommandé. |
 | `stateful_pvc_mount_path` | `/victoria-metrics-data` | Chemin du conteneur pour le PVC. Doit correspondre au drapeau `-storageDataPath` intégré à l'image. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard` par défaut — VictoriaMetrics est documenté comme tolérant aux IOPS, évitant le quota strict `SSD_TOTAL_GB`. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard` par défaut — la documentation de VictoriaMetrics indique qu'il tolère les IOPS, ce qui évite de puiser dans le quota restreint `SSD_TOTAL_GB`. |
 | `stateful_headless_service` | `null` | Créer un service sans tête pour des identités réseau stables. |
 | `stateful_pod_management_policy` | `null` | `OrderedReady` assure des redémarrages séquentiels sûrs. |
 | `stateful_update_strategy` | `null` | `RollingUpdate` pour des mises à jour sans interruption. |
@@ -442,13 +434,15 @@ Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — NFS {#group-13--nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | VictoriaMetrics utilise un PVC de bloc pour le stockage — n'activez NFS que pour les jobs personnalisés qui nécessitent un système de fichiers partagé. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod GKE ; `nfsserver` est requis lorsque NFS est activé. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods GKE ; `nfsserver` est requis lorsque NFS est activé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -463,17 +457,17 @@ Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Aucun mécanisme de sauvegarde par défaut n'est câblé pour VictoriaMetrics au-delà du hook de planification générique de la Fondation — utilisez `cron_jobs` avec `vmbackup` pour des sauvegardes de snapshots conscientes de l'application. |
-| `backup_retention_days` | `7` | Rétention. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) du CronJob `SERVICE-files-export` : un snapshot du disque de données est archivé dans le bucket de sauvegardes (`backups/backup-<time>.tar.gz`), reflétant l'état des fichiers à ce moment précis. Il n'est pas réalisé par `vmbackup` ; pour cela, utilisez `cron_jobs`. Voir [App_GKE](App_GKE.md), Groupe 17. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives : après l'achèvement d'une nouvelle sauvegarde, les plus anciennes sont supprimées et les trois plus récentes sont conservées. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner l'API Kubernetes Gateway avec des certificats SSL. N'a de sens que lorsque le service est délibérément rendu accessible de l'extérieur — `service_type` reste `ClusterIP` par défaut. |
+| `enable_custom_domain` | `false` | Place VictoriaMetrics derrière une Gateway publique avec un certificat SSL. Nécessite `enable_iap = true`. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
-| `reserve_static_ip` | `true` | Réserver une adresse IP externe stable. |
+| `reserve_static_ip` | `false` | Réserve une IP externe stable. |
 
 ### Groupe 20 — Proxy conscient de l'identité (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -482,6 +476,9 @@ Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 | `enable_iap` | `false` | Exiger la connexion Google via Kubernetes Gateway. Nécessite `enable_custom_domain`. Recommandé par rapport à un `LoadBalancer` nu si VictoriaMetrics est exposé en dehors du cluster, car il n'a pas d'authentification propre. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -532,7 +529,7 @@ d'exécution.
 | `service_cluster_ip` | ClusterIP intra-cluster. |
 | `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à l'étape (Cloud Deploy). |
 | `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre l'API HTTP de VictoriaMetrics — DNS `*.svc.cluster.local` interne par défaut. |
+| `service_url` | URL pour accéder à l'API HTTP de VictoriaMetrics : l'adresse interne, ou le nom DNS du cluster tant que l'adresse n'a pas encore été attribuée. |
 | `statefulset_name` | Nom du StatefulSet. |
 | `storage_buckets` | Buckets Cloud Storage créés — vide par défaut (VictoriaMetrics n'en déclare aucun). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
@@ -559,17 +556,17 @@ d'exécution.
 |---|---|---|---|
 | `stateful_pvc_enabled` | `true` (par défaut, requis) | Critique | Sans PVC, il n'y a aucun mode de stockage pris en charge pour ce module — les fichiers de données mmap'd de VictoriaMetrics ne sont pas compatibles avec GCS FUSE, même en solution de secours. Ne pas désactiver. |
 | `stateful_pvc_mount_path` | `/victoria-metrics-data` (par défaut) | Critique | Doit correspondre au flag `-storageDataPath` intégré à l'image personnalisée. Une non-concordance signifie que le PVC est monté à un endroit où le binaire n'écrit jamais, et toutes les données résident dans la couche éphémère du pod — perdues à chaque redémarrage. |
-| `service_type` | `ClusterIP` (par défaut) — **ne pas "corriger" en `LoadBalancer`** | Critique (si modifié sans précaution) | C'est la valeur par défaut confirmée pour cette application, et non le bug de copier-coller de ClusterIP à l'échelle de la flotte documenté ailleurs dans ce catalogue. VictoriaMetrics n'a aucune authentification intégrée — l'exposer via `LoadBalancer` sans IAP ou Cloud Armor rend toutes les métriques ingérées lisibles/écrivables/supprimables par quiconque peut atteindre l'IP. |
+| `service_type` / `service_annotations` | keep `networking.gke.io/load-balancer-type = "Internal"` | Critique | VictoriaMetrics n'a pas d'authentification. Sans cette annotation, le LoadBalancer serait public, le plan est donc refusé. |
 | `application_name` | défini une fois | Critique | Immuable après le premier déploiement ; le modifier recrée l'espace de noms et le PVC, perdant tout l'historique des métriques ingérées. |
 | `max_instance_count` | `1` (fixe) | Critique | VictoriaMetrics à nœud unique n'a pas de clustering ou de réplication — un deuxième réplica écrivant sur le même PVC corrompt les fichiers de données. Il n'y a pas de moyen pris en charge pour faire évoluer ce module horizontalement ; utilisez l'édition cluster VictoriaMetrics séparée (ce que ce module ne déploie pas) si vous en avez besoin. |
 | `-retentionPeriod` (intégré à l'image) | `12` mois (par défaut) | Élevé | Pas une variable Terraform — la modification de la rétention nécessite de modifier `VictoriaMetrics_Common/scripts/Dockerfile` et de forcer une reconstruction de l'image. Les données plus anciennes que la fenêtre de rétention sont supprimées par VictoriaMetrics lui-même selon son propre calendrier ; il n'y a pas de suppression douce ou de corbeille. |
 | `environment_variables` | inerte pour la configuration de VictoriaMetrics | Moyen | VictoriaMetrics ne lit aucune variable d'environnement pour sa propre configuration — seulement les flags CLI intégrés à l'image. Ne vous attendez pas à ce qu'une variable d'environnement de style `VICTORIA_METRICS_*` modifie le comportement ; elle ne le fera pas, à moins que le binaire amont ne lise ce nom exact (ce n'est pas le cas par défaut). |
-| `stateful_pvc_size` | généreux (20 Gio+, à adapter à la rétention × taux d'ingestion) | Élevé | Un PVC sous-dimensionné se remplit à mesure que les données de la fenêtre de rétention s'accumulent ; un disque plein arrête l'ingestion/les fusions. La capacité du PVC ne peut pas être diminuée après la création, et l'augmenter nécessite un redimensionnement conscient du StatefulSet. |
-| `stateful_pvc_storage_class` | `standard` (HDD, par défaut) | Moyen | Ne peut pas être modifié après la création du PVC sans migration de données. Le HDD est la valeur par défaut sensée (VictoriaMetrics est tolérant aux IOPS) — le passage à `standard-rwo`/SSD n'est pertinent que pour une très forte concurrence de requêtes et puise dans le quota strict de `SSD_TOTAL_GB`. |
+| `stateful_pvc_size` | généreux (20 Go+, dimensionné en fonction de la rétention × taux d'ingestion) | Élevé | Un PVC sous-dimensionné se remplit à mesure que les données de la période de rétention s'accumulent ; un disque plein stoppe l'ingestion et les fusions. Une mise à jour avec une valeur supérieure agrandit le disque ; il ne peut pas être réduit. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD, par défaut) | Moyen | Ne peut pas être modifié après la création du PVC sans migration de données. Le HDD est la valeur par défaut judicieuse (VictoriaMetrics tolère les IOPS) — passer à `standard-rwo`/SSD n'a d'intérêt que pour une concurrence de requêtes très élevée et puise dans le quota restreint `SSD_TOTAL_GB`. |
 | `application_version` | épingler à un tag spécifique pour la production | Moyen | `latest` correspond à une version épinglée fixe (`v1.148.0`) au moment de la build dans ce module — donc contrairement à d'autres applications, "latest" ici ne dérive pas silencieusement lors de la reconstruction. Néanmoins, épinglez explicitement si vous avez besoin d'une reproductibilité stricte entre les environnements. |
 | `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro ne laisse rien pour servir les requêtes ou accepter l'ingestion ; il n'y a pas de comportement de rechargement à froid sur lequel s'appuyer pour un backend de métriques dont d'autres systèmes dépendent pour être toujours actif. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers nus sont des octets et bloquent toute planification. |
-| `enable_iap` / `enable_cloud_armor` | activer si `service_type` est modifié de `ClusterIP` | Élevé | VictoriaMetrics n'applique aucun contrôle d'accès propre — tout ce qui peut atteindre le port peut lire et écrire toutes les données de métriques. |
+| `enable_iap` | `true` avec n'importe quelle Gateway (`enable_custom_domain`, `enable_cdn` ou `enable_cloud_armor`) | Élevé | VictoriaMetrics n'applique aucun contrôle d'accès propre — tout ce qui peut atteindre le port peut lire et écrire l'ensemble des données de métriques. |
 | `pdb_min_available` vs `min_instance_count` | être conscient de l'interaction | Moyen | `1`/`1` (les valeurs par défaut) signifie que le pod unique ne peut pas être évincé volontairement tout en satisfaisant le PDB — peut bloquer les mises à niveau de nœuds jusqu'à ce que Kubernetes revienne à d'autres stratégies d'éviction. |
 
 ---

@@ -3,11 +3,11 @@ title: "Medusa sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Medusa sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Medusa_GKE.md @ d8297b62 sha256:d4d1925bf65a -->
+<!-- translated-from: docs/modules/Medusa_GKE.md @ cd6b5825 sha256:aa203b0ca920 -->
 
 # Medusa sur GKE Autopilot {#medusa-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Medusa_GKE.png" alt="Medusa sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Medusa_GKE.png" alt="Medusa on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## 1. Introduction {#1-introduction}
 
@@ -102,14 +102,7 @@ du palier (100 crédits pour le palier sandbox que la plupart des utilisations d
 conviennent). Google indique que la plupart des services sont de nouveau pleinement
 opérationnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé l'application et que vous souhaitez conserver ce travail,
-copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de
-supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-d'importance.
+**Une lacune importante :** les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Par conséquent, ne comptez pas dessus une fois que vous aurez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant la suppression. Le bucket qui contient les images de produits importées (`gcs-<service-name>-storage`) se trouve également dans le projet et ne conserve les objets supprimés que pendant 7 jours ; veillez donc à en extraire les images également. Pour une installation par défaut qui ne contient rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -117,7 +110,7 @@ Dans votre propre projet (ou une fois que vous avez dépassé la fenêtre de res
 
 La suppression ne permet d'économiser de l'argent que si Medusa reste inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet propre ci-dessus, cela représente environ 5 jours ou plus. La majeure partie du coût d'exécution ici est généralement la base de données et la VM de fichier/cache partagée ; elles ne s'arrêtent que lorsque rien d'autre dans le projet ne les utilise, donc la suppression de cette application pendant que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
 
-**Conserver les données d'abord :** les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, donc copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+**La conservation des données d'abord :** les sauvegardes nocturnes vont dans un bucket situé à l'intérieur du déploiement et sont supprimées avec lui. Par conséquent, extrayez la dernière sauvegarde avant la suppression si vous souhaitez la conserver. Les images de produits importées se trouvent dans le bucket `gcs-<service-name>-storage`, qui est également supprimé avec le déploiement ; extrayez-les également.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -133,8 +126,8 @@ La suppression ne permet d'économiser de l'argent que si Medusa reste inutilis�
 |---|---|---|
 | Calcul | GKE Autopilot | Pods Node.js (construits à partir des sources), 1 vCPU / 1 GiB par défaut, autoscaling horizontal |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Medusa ne prend pas en charge MySQL ou d'autres moteurs |
-| Cache et workflows en arrière-plan | Redis (**requis**) | Session/cache/bus d'événements/moteur de workflow/verrouillage ; pas de solution de repli de production prise en charge |
-| Stockage d'objets (facultatif) | Cloud Storage | Désactivé par défaut (`enable_gcs_storage = false`) ; lorsqu'il est activé, un bucket + un compte de service dédié + une clé HMAC auto-générée sont provisionnés |
+| Cache & background workflows | Redis (**required**) | Sessions. Dans ce build, les événements, workflows et scheduled jobs restent en mémoire dans le conteneur, avec également Redis |
+| Object storage | Cloud Storage | Un bucket est toujours créé et monté sur `/server/static`, où Medusa conserve les images de produits importées. `enable_gcs_storage = true` configure seulement les variables `S3_*` et crée une clé HMAC ; l'image construite ne les utilise pas, elle ne fait donc pas basculer Medusa sur S3 |
 | Secrets | Secret Manager | `JWT_SECRET`, `COOKIE_SECRET`, mot de passe administrateur auto-générés ; mot de passe de la base de données |
 | Ingress | Cloud Load Balancing | `service_type = LoadBalancer` par défaut |
 | Build | Cloud Build | Clone `medusajs/dtc-starter`, exécute `medusa build` — aucune image pré-construite n'existe pour être tirée à la place |
@@ -168,12 +161,15 @@ La suppression ne permet d'économiser de l'argent que si Medusa reste inutilis�
   jobs/abonnés/workflows en arrière-plan de Medusa, car la topologie serveur/worker
   officiellement recommandée de Medusa ne correspond pas à une seule charge de
   travail GKE.
-- **`enable_gcs_storage = false` par défaut.** Medusa utilise le stockage local et éphémère du
-  système de fichiers du conteneur pour les fichiers téléchargés jusqu'à ce que
-  vous l'activiez.
-- **`application_version` ne fixe pas ce qui est construit.** Le Dockerfile n'a pas de
-  `ARG` le consommant — seul `MEDUSA_STARTER_REF` (codé en dur à `main` dans
-  `Medusa_Common`) contrôle quelle branche `dtc-starter` est clonée.
+- **Les fichiers importés sont conservés dans un bucket.** Le bucket
+  `gcs-<service-name>-storage` est toujours créé et monté sur
+  `/server/static`, ce qui permet aux images de produits et autres fichiers importés de survivre
+  à un redémarrage de pod. Vos propres `gcs_volumes` sont ajoutés à ce point de montage.
+  `enable_gcs_storage = false` par défaut ; `true` définit uniquement des variables et
+  crée une clé, sans basculer Medusa sur S3 (voir la section E).
+- **`application_version` ne fixe pas le code source buildé.** Le Dockerfile ne comporte
+  aucune instruction `ARG` le consommant — seul `MEDUSA_STARTER_REF` (un commit figé dans
+  `Medusa_Common`) contrôle la branche `dtc-starter` clonée.
 
 ---
 
@@ -210,7 +206,8 @@ Medusa stocke toutes les données de l'application (produits, commandes, clients
 ```bash
 gcloud sql instances list --project "$PROJECT"
 gcloud sql instances describe <instance-name> --project "$PROJECT"
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#6-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -220,14 +217,63 @@ Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de 
 Redis est **activé par défaut**. Lorsque `redis_host` est laissé vide, l'IP de la VM NFS de la plateforme est utilisée comme solution de repli pour l'hôte Redis (nécessite `enable_nfs = true` ou un serveur NFS géré par `Services_GCP` découvert) ; sinon, définissez `redis_host` explicitement.
 
 ```bash
+# From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
 redis-cli -h <redis-host> ping
 # Confirm the resolved REDIS_URL constructed by entrypoint.sh at boot:
 kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
 ```
 
-### E. Cloud Storage (facultatif) {#e-cloud-storage-optional}
+### E. Cloud Storage {#e-cloud-storage}
 
-Provisionné uniquement lorsque `enable_gcs_storage = true`. Aucune configuration manuelle de clé HMAC n'est requise — `Medusa_Common` génère automatiquement un compte de service dédié et une paire clé d'accès/clé secrète.
+Le bucket `gcs-<service-name>-storage` est toujours créé (avec le `create_cloud_storage = true` par
+défaut) et monté sur `/server/static` via
+le pilote CSI Cloud Storage FUSE. Medusa écrit les images de produits et autres
+fichiers importés dans ce dossier, afin qu'ils persistent après le redémarrage d'un
+pod. Chaque image importée reçoit l'adresse propre du site (`<site-address>/static/<file>`) ;
+auparavant, Medusa lui attribuait `http://localhost:9000/static/...`, qu'aucun
+visiteur ne peut ouvrir.
+
+Vos propres `gcs_volumes` sont ajoutés à ce point de montage ; un volume
+supplémentaire ne le supprime pas. Le montage par défaut n'est omis que si quelque
+chose se trouve déjà sur `/server/static` : une entrée `gcs_volumes`
+de votre part avec ce `mount_path`, ou le disque partagé (`enable_nfs`
+avec `nfs_mount_path` à cet emplacement), ou un disque persistant
+(`stateful_pvc_enabled` avec `stateful_pvc_mount_path` à cet emplacement). Les fichiers
+importés résident alors sur ce point de montage à la place. Cette règle a été
+vérifiée dans un plan, et non sur un site en cours d'exécution.
+
+Avec `create_cloud_storage = false`, le module ne crée aucun bucket mais en monte
+tout de même un. Créez d'abord un bucket nommé `gcs-<service-name>-storage`, sous
+peine de voir le site refuser de démarrer (d'après le code, non testé).
+
+Testé sur un site réel le 25 décembre 2026, avec le montage par défaut : une image
+importée possédait l'adresse du site et était toujours présente, identique, après
+un redémarrage et après un nouvel apply.
+
+`enable_gcs_storage = true` ne bascule pas Medusa vers S3. Il définit seulement
+`STORAGE_PROVIDER = "s3"` ainsi que les variables `S3_*` et crée un compte
+de service dédié doté d'une clé HMAC. L'image générée ne les utilise pas (lu
+dans le code et dans le starter épinglé, non testé). Les fichiers importés vont de
+toute façon vers `/server/static`. Laissez-le à `false`.
+
+**Avant de mettre à jour un site existant :** jusqu'à présent, les fichiers importés
+étaient conservés à l'intérieur du conteneur. La mise à jour remplace le
+conteneur, et les fichiers importés avant la mise à jour sont perdus. Rien ne
+permet de les copier automatiquement dans le bucket. Téléchargez-les au préalable
+et importez-les à nouveau après la mise à jour.
+
+**Limites connues :**
+
+- Les fichiers privés (exportations de commandes et de clients) ne sont pas écrits
+  sur `/server/static` ni dans le bucket. Ils restent à l'intérieur du conteneur
+  et sont temporaires.
+- **Une liste de produits importée pour les besoins d'un import est stockée comme
+  une image**, de sorte que toute personne disposant de son adresse peut la
+  lire. L'adresse contient l'heure de l'import en millisecondes, et il est
+  impossible de lister les fichiers. Omettez de la liste ce qu'un visiteur de la
+  boutique ne doit pas voir, ou supprimez le fichier du bucket après l'import.
+- Il n'est pas possible de télécharger une exportation depuis les pages d'administration
+  pour le moment.
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
@@ -268,7 +314,12 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 1.  **`db-init`** (`postgres:15-alpine`) — attend la base de données, crée le rôle et la base de données de l'application, accorde les privilèges sur `public` et installe au mieux les extensions `uuid-ossp`/`postgis`.
 2.  **`medusa-migrate`** — exécute `npx medusa db:migrate` sur l'image construite (2 vCPU / 2 Gi, jusqu'à 30 minutes, 3 tentatives).
 3.  **`medusa-verify`** — un job de garde qui se connecte après `medusa-migrate` et **fait échouer l'apply** si le schéma `public` a zéro table. Cela existe parce que le paramètre `App_GKE` de `execute_on_apply` ne contrôle que si Terraform *attend* un job, pas si le pod Kubernetes sous-jacent est planifié avant le démarrage de la charge de travail principale — et un échec de job d'initialisation ne fait pas échouer l'apply par défaut. Sans `medusa-verify`, une migration en concurrence ou échouée pourrait silencieusement livrer un pod d'apparence saine pointant vers une base de données **vide**. Vérifié en direct : `"public schema has 146 table(s)"` enregistré lors d'un déploiement réussi.
-4.  **`medusa-admin-create`** — exécute `npx medusa user -e <email> -p <password>` pour créer la première connexion administrateur, en utilisant `admin_email` (par défaut `admin@techequity.cloud`) et le secret du mot de passe administrateur auto-généré. Vérifié en direct : `"User created successfully."` enregistré.
+4. **`medusa-admin-create`** — exécute `npx medusa user -e <email> -p <password>`
+   pour créer la première connexion administrateur, en utilisant `admin_email` (valeur
+   par défaut `admin@example.com`) et le secret admin-password généré
+   automatiquement. Vérifié en direct : `"User created successfully."` enregistré.
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ```bash
 kubectl get jobs -n "$NAMESPACE"
@@ -287,7 +338,16 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://<external-ip>/health"
 
 ### `MEDUSA_WORKER_MODE = "shared"` {#medusa_worker_mode--shared}
 
-Un seul pod exécute à la fois le serveur API et les jobs/abonnés/workflows en arrière-plan de Medusa — la topologie serveur/worker divisée officiellement recommandée par Medusa ne correspond pas à une seule charge de travail GKE, donc ce module exécute toujours en mode partagé. En pratique : chaque réplique en cours d'exécution gère à la fois les requêtes *et* tout travail en arrière-plan que le moteur de workflow de Medusa planifie. Contrairement à Cloud Run, GKE n'a pas de concept de limitation du CPU basé sur les requêtes — la limite de CPU de chaque pod est disponible en continu.
+Un seul pod exécute à la fois le serveur API et les
+jobs/abonnés/workflows d'arrière-plan de Medusa — la topologie serveur/worker
+séparée recommandée officiellement par Medusa ne correspond pas à une seule
+charge de travail GKE, ce module exécute donc toujours le mode partagé. En
+pratique : chaque réplica en cours d'exécution gère à la fois les requêtes *et*
+le travail d'arrière-plan planifié par le moteur de workflow de Medusa. Dans
+cette version, ce travail réside uniquement dans la mémoire du conteneur : une
+mise à jour ou un redémarrage fait perdre ce qui est en cours d'exécution ou en
+attente. Contrairement à Cloud Run, GKE ne connaît pas la notion de limitation CPU
+basée sur les requêtes — la limite CPU de chaque pod est disponible en continu.
 
 ### Récupération des identifiants administrateur de première exécution {#retrieving-the-first-run-admin-credentials}
 
@@ -296,7 +356,8 @@ ADMIN_SECRET=$(gcloud secrets list --project "$PROJECT" --filter="name~medusa-ad
 gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project "$PROJECT"
 ```
 
-L'e-mail de l'administrateur est celui qui a été défini pour `admin_email` au moment du déploiement (par défaut `admin@techequity.cloud`).
+L'adresse e-mail de l'administrateur correspond à la valeur définie pour `admin_email`
+lors du déploiement (par défaut `admin@example.com`).
 
 ### Accès à l'interface d'administration intégrée {#accessing-the-built-in-admin-ui}
 
@@ -313,8 +374,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `medusa` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `admin_email` | `admin@techequity.cloud` | E-mail du premier utilisateur administrateur créé par `medusa-admin-create`. |
-| `application_version` | `latest` | Balise de suivi du déploiement uniquement. **Ne sélectionne pas ce qui est construit** — le Dockerfile n'a pas de `ARG` le consommant ; seul `MEDUSA_STARTER_REF` (fixé à `main`) détermine le code cloné. |
+| `admin_email` | `admin@example.com` | Adresse e-mail du premier utilisateur administrateur créé par `medusa-admin-create`. |
+| `application_version` | `latest` | Balise de suivi de déploiement uniquement. **Ne détermine pas ce qui est compilé** — le Dockerfile ne comporte aucun élément `ARG` l'exploitant ; seul `MEDUSA_STARTER_REF` (un commit figé) détermine le code cloné. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -344,7 +405,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_gcs_storage` | `false` | Provisionne un bucket GCS + une clé HMAC auto-générée pour le fournisseur de fichiers compatible S3 de Medusa. Lorsque `false`, les téléchargements utilisent le stockage de conteneur local et éphémère. |
+| `gcs_volumes` | `[]` | Montages de buckets supplémentaires. Ils s'ajoutent au montage par défaut du bucket de stockage sur `/server/static`. Une entrée dotée de ce `mount_path` prend sa place. |
+| `enable_gcs_storage` | `false` | Définit uniquement `STORAGE_PROVIDER = "s3"` et les variables `S3_*` et crée une clé HMAC. L'image générée ne les utilise pas, ce qui signifie que cela ne bascule pas Medusa vers S3 (lu dans le code, non testé). Le bucket est créé et monté sur `/server/static` que cette valeur soit `true` ou `false`. |
 
 ### Groupe 21 — Redis et Cloud Armor {#group-21--redis--cloud-armor}
 
@@ -375,7 +437,7 @@ Pour tous les autres groupes (CI/CD, sauvegarde, IAM, VPC-SC, équilibreur de ch
 | `database_instance_name` / `database_name` / `database_user` | Identifiants Cloud SQL. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
-| `storage_buckets` | Buckets Cloud Storage créés — vide sauf si `enable_gcs_storage = true`. |
+| `storage_buckets` | Buckets Cloud Storage créés — inclut toujours le bucket `storage` destiné aux fichiers importés. |
 | `container_image` / `container_registry` | L'image Medusa produite par Cloud Build et son dépôt Artifact Registry. |
 | `initialization_jobs` | Noms des quatre jobs d'initialisation créés. |
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
@@ -383,6 +445,7 @@ Pour tous les autres groupes (CI/CD, sauvegarde, IAM, VPC-SC, équilibreur de ch
 | `project_id` / `project_number` | Identifiants du projet. |
 | `cicd_enabled` / `cicd_configuration` / `artifact_registry_repository` | Statut et détails CI/CD. |
 | `vpc_sc_enabled` / `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Indicateurs de posture de sécurité. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin_email, par défaut admin@example.com). |
 
 ---
 
@@ -401,13 +464,12 @@ Pour tous les autres groupes (CI/CD, sauvegarde, IAM, VPC-SC, équilibreur de ch
 | Paramètre | Valeur judicieuse | Risque | Conséquence si erreur |
 |---|---|---|---|
 | Build à partir des sources (`container_image_source = "custom"`) | Aucune action nécessaire — c'est le seul mode valide | Élevé | Toute modification du Dockerfile, de `entrypoint.sh` ou des arguments de build dans `Medusa_Common` nécessite une reconstruction réelle de Cloud Build (environ 10 minutes pour l'étape de build seule) avant de prendre effet. Forcez une reconstruction avec `tofu taint 'module.medusa_app.module.app_build.null_resource.build_and_push_application_image[0]'` si le déclencheur de hachage de contenu manque une modification. |
-| `enable_redis` | `true` | Critique | Medusa enregistre `"redisUrl not found. A fake redis instance will be used."` et démarre quand même — ce message de journal d'apparence gracieuse est une solution de repli pour le développement/test, pas un mode de production pris en charge. Le cache/la session/le bus d'événements/le moteur de workflow/le verrouillage dépendent tous de Redis ; le désactiver dans un déploiement de production à long terme n'est pas pris en charge. |
-| Job d'initialisation `medusa-verify` | Laisser dans la chaîne par défaut | Critique | Ce job existe spécifiquement parce qu'un échec de job d'initialisation ne fait **pas** échouer l'apply du module, et `execute_on_apply` sur GKE ne contrôle que l'*attente*, pas l'ordre de planification par rapport au démarrage de la charge de travail principale. La suppression de `medusa-verify` (en surchargeant `initialization_jobs`) rouvre le risque exact de base de données vide silencieuse qu'il a été ajouté pour fermer. |
+| `enable_redis` | `true` | Critique | Medusa journalise `"redisUrl not found. A fake redis instance will be used."` et démarre malgré tout — ce message de journal d'apparence bénigne est un repli de dev/test, et non un mode de production pris en charge. Sans Redis, tout le monde est déconnecté à chaque redémarrage ; la désactivation de Redis dans un déploiement de production de longue durée n'est pas prise en charge. |
+| `medusa-verify` init job | Laisser dans la chaîne par défaut | Critique | Ce job existe spécifiquement parce qu'un échec de job d'initialisation ne provoque **pas** l'échec de l'apply du module, et `execute_on_apply` sur GKE gère uniquement l'*attente*, et non l'ordre d'ordonnancement par rapport au démarrage de la charge de travail principale. Supprimer `medusa-verify` (avec un job qui vous est propre et nommé `medusa-verify`) réouvre précisément le risque d'une base de données vide et silencieuse qu'il a été introduit pour combler. |
 | Isolation de l'espace de travail pnpm (leçon pour étendre ce modèle de Dockerfile) | N/A — informatif | Élevé | Si vous clonez ce modèle à partir des sources pour une autre application basée sur un espace de travail pnpm/npm, rappelez-vous que la sortie de build produite *à l'intérieur* d'un monorepo cloné est toujours imbriquée sous le `pnpm-workspace.yaml` de ce monorepo. L'exécution de `pnpm install --prod` directement sur cette sortie la réinstalle silencieusement dans le cadre de l'espace de travail externe et peut écrire **zéro** `node_modules` — confirmé ici comme `sh: medusa: not found` à l'exécution. Copiez toujours la sortie de build autonome dans un répertoire sans ancêtre `pnpm-workspace.yaml` avant d'installer ses dépendances de production. |
 | `admin_email` / mot de passe administrateur initialisé | Récupérer de Secret Manager après le déploiement | Élevé | Il n'y a pas d'identifiant administrateur pré-rempli visible nulle part sauf dans Secret Manager (sortie `admin_password_secret_id`) — le perdre signifie récupérer l'accès via `npx medusa user` manuellement contre la base de données en cours d'exécution. |
 | `container_resources.memory_limit` | Valeur par défaut `1Gi` | Moyen | Inférieur à la valeur par défaut de 2 Gi de la variante CloudRun malgré l'exécution du même processus en mode worker partagé ; augmentez-le si les pods montrent une pression mémoire sous une charge combinée API + workflow en arrière-plan. |
-| `application_version` | Comprendre que c'est uniquement des métadonnées | Faible | Le modifier ne fixe ni ne change le code construit ; seul `MEDUSA_STARTER_REF` (fixé à `main`) contrôle la branche `dtc-starter` clonée. Un build épinglé entièrement reproductible nécessite de surcharger `container_build_config.build_args`. |
-| `enable_gcs_storage = false` (par défaut) | Activez-le pour tout cas d'utilisation de téléchargement persistant | Moyen | Le stockage local est un système de fichiers de conteneur éphémère — les images/fichiers de produits téléchargés ne survivent pas à un redémarrage de pod ou à un redéploiement. |
+| `application_version` | Comprendre qu'il s'agit uniquement de métadonnées | Faible | Sa modification ne fige ni ne change le code compilé ; seul `MEDUSA_STARTER_REF` (un commit figé) contrôle la branche `dtc-starter` clonée. Une compilation figée et totalement reproductible nécessite de surcharger `container_build_config.build_args`. |
 
 ---
 

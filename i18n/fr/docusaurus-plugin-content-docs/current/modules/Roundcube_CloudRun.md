@@ -3,7 +3,7 @@ title: "Roundcube sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Roundcube sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Roundcube_CloudRun.md @ d8297b62 sha256:c4222e812035 -->
+<!-- translated-from: docs/modules/Roundcube_CloudRun.md @ cd6b5825 sha256:10d0c6350686 -->
 
 # Roundcube sur Google Cloud Run {#roundcube-on-google-cloud-run}
 
@@ -76,11 +76,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des
 services sont à nouveau entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez
-le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors
-du projet) avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -179,7 +175,8 @@ base de données et l'utilisateur de l'application ; le schéma est ensuite cré
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
@@ -325,8 +322,8 @@ héritées de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `display_name` | `Roundcube` | Nom lisible par l'homme affiché dans la console. |
 | `application_version` | `1.6.19-apache` | Tag `roundcube/roundcubemail`, passé comme ARG de build `ROUNDCUBE_VERSION`. La valeur de ce wrapper est celle qui l'emporte. Épinglez un tag `-apache` exact. |
 | `php_memory_limit` | `512M` | Limite de mémoire PHP `memory_limit`, appliquée via `conf.d/zz-rad-overrides.ini`. |
-| `admin_email` | `admin@example.com` | **Sans effet** — Roundcube ne crée aucun compte. |
-| `enable_gcs_storage_volume` | `true` | **Sans effet** — `Roundcube_Common` le déclare mais ne l'utilise jamais ; rien n'est monté. |
+| `admin_email` | `admin@example.com` | **Aucun effet** — Roundcube ne crée aucun compte. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Roundcube n'a pas de compte administrateur. |
+| `enable_gcs_storage_volume` | `true` | **Aucun effet** — `Roundcube_Common` le déclare mais ne l'utilise jamais ; rien n'est monté. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le module décide du stockage. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -370,7 +367,7 @@ héritées de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -378,6 +375,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés et serveur NFS {#group-9--custom-sql-scripts--nfs-server}
 
@@ -421,7 +420,7 @@ sont importants que si `enable_nfs` est activé. Voir [App_CloudRun](App_CloudRu
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. Fournir une liste le remplace. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -496,10 +495,10 @@ ressources en cours d'exécution.
 | `container_image_source` | `custom` | **Critique** | `prebuilt` déploie une image sans le point d'entrée du wrapper — le mot de passe de la base de données n'est plus encodé en URL dans le DSN, de sorte que la connexion échoue sur la ponctuation que contiennent les mots de passe Cloud SQL. |
 | `database_type` | `MYSQL_8_0` | **Critique** | Le point d'entrée construit toujours un DSN `mysql://`. Tout autre moteur (ou `NONE`) laisse Roundcube sans base de données utilisable. |
 | `application_version` | Un tag `-apache` exact | Moyen | `latest` ou un tag `1.6.x-apache` glissant peut modifier le contenu sous la même chaîne de tag, ce qui ne produit pas de diff Terraform et pas de nouvelle révision — le conteneur en cours d'exécution conserve silencieusement l'ancienne image. Les variantes `-fpm` n'ont pas de serveur web. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et perd les préférences et contacts stockés. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | Définir une fois, lors du premier déploiement | Élevé | Le modifier sur un déploiement en cours écrit un nouveau mot de passe que la base de données ne détient pas, et chaque connexion échoue jusqu'à ce que le job de base de données soit réexécuté. |
 | `php_memory_limit` | `512M` ou plus | Moyen | La valeur par défaut de l'image est de 64 Mo ; les messages et pièces jointes volumineux sont les cas où un petit tas PHP s'épuise. |
-| `admin_email`, `enable_gcs_storage_volume` | Laisser tel quel | Faible | Aucun n'a d'effet sur ce module, quelles que soient leurs descriptions. |
+| `admin_email`, `enable_gcs_storage_volume` | Laisser tel quel | Faible | Aucun des deux n'a d'effet sur ce module, quelles que soient leurs descriptions. Non affichés dans le formulaire : ces paramètres n'ont aucun effet. |
 | `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro (`0`) ajoute une latence de démarrage à froid, y compris l'exécution de `installto.sh`, à la première requête après l'inactivité. |
 | `enable_cloud_armor` | activer pour la production | Moyen | Le formulaire de connexion est publiquement accessible sans protection WAF par défaut. |
 

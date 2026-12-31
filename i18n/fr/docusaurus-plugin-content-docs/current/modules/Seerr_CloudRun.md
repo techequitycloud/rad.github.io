@@ -3,11 +3,11 @@ title: "Seerr sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Seerr sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Seerr_CloudRun.md @ d8297b62 sha256:25dda32a7629 -->
+<!-- translated-from: docs/modules/Seerr_CloudRun.md @ cd6b5825 sha256:cf23837391d6 -->
 
 # Seerr sur Google Cloud Run {#seerr-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Seerr_CloudRun.png" alt="Seerr sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Seerr_CloudRun.png" alt="Seerr on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Seerr est la fusion en 2026 de **Jellyseerr** et **Overseerr** — une interface
 utilisateur de requêtes open-source, sous licence MIT, qui se place devant un
@@ -90,14 +90,7 @@ sandbox qui convient à la plupart des utilisations d'étude/démo). Google
 affirme que la plupart des services sont à nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un
-bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé l'application et que vous
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un
-bucket en dehors du projet) avant de supprimer. Pour une installation par
-défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -135,15 +128,17 @@ déploiement relie un petit ensemble de services Google Cloud :
 | Base de données | Cloud SQL PostgreSQL 15 | Contient les données de requête/utilisateur ; les migrations s'exécutent automatiquement à chaque démarrage |
 | Stockage d'objets | Cloud Storage | Un bucket `storage` monté à `/app/config` via GCS FUSE — contient `settings.json`, les propres paramètres d'application de Seerr |
 | Cache et file d'attente | aucun | Seerr n'a pas de dépendance Redis ou de file d'attente |
-| Secrets | Secret Manager | Seulement le mot de passe de base de données généré — Seerr ne fournit pas ses propres identifiants (son premier administrateur provient de l'assistant de configuration web de l'application) |
+| Secrets | Secret Manager | Le mot de passe de base de données généré et le mot de passe généré de l'administrateur (sortie `admin_password_secret`) |
 | Ingress | URL Cloud Run | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Véritablement pré-construit — pas d'image personnalisée.** Le répertoire
-  `Seerr_Common` de `scripts/` est vide. `container_image_source = "prebuilt"` déploie
+- **Véritablement préconstruit — aucune image personnalisée.** `container_image_source = "prebuilt"` déploie
   `ghcr.io/seerr-team/seerr` directement ; il n'y a pas d'étape Cloud Build pour
-  l'image principale.
+  l'image principale. Seule la commande de démarrage du conteneur est remplacée (élément suivant).
+- **L'administrateur est créé pour vous ; il n'y a pas d'assistant d'installation.** Avant que Seerr
+  n'écoute, la commande de démarrage crée un administrateur local (`admin_email`,
+  mot de passe généré dans Secret Manager) sur un site qui n'a aucun utilisateur. Voir §3.
 - **`DB_TYPE=postgres` est défini inconditionnellement.** La propre logique de source de
   données de Seerr (`process.env.DB_TYPE === 'postgres'`, confirmée via `/app/dist/datasource.js`
   dans l'image réelle) utilise un fichier SQLite intégré au conteneur —
@@ -207,8 +202,7 @@ PostgreSQL.
 
 ### D. Secret Manager {#d-secret-manager}
 
-Seul le mot de passe de base de données auto-généré réside ici — Seerr n'a pas
-de secret d'identifiant administrateur propre.
+Deux secrets résident ici : le mot de passe de base de données généré automatiquement et le mot de passe généré de l'administrateur (sortie `admin_password_secret`).
 
 - **CLI :**
   ```bash
@@ -237,7 +231,31 @@ de secret d'identifiant administrateur propre.
   `dbConnection.runMigrations()` explicitement à chaque démarrage, il n'y a donc pas de
   job `db-init`/migrate dans ce module et aucun n'est nécessaire. `initialization_jobs`
   est vide par défaut.
-- **La configuration initiale se fait entièrement dans l'interface web de l'application.** Il n'y a pas d'identifiant administrateur pré-rempli de quelque nature que ce soit — visitez l'URL du service après le premier déploiement et complétez l'assistant de configuration de Seerr : connectez Jellyfin/Plex/Emby, puis Sonarr/Radarr.
+- **L'administrateur est créé avant que Seerr n'écoute.** Un nouveau site Seerr affiche son
+  assistant d'installation à tout le monde : quiconque se connecte en premier avec un compte
+  Plex, Jellyfin ou Emby devient administrateur. Ce module désactive ce comportement. Avant que Seerr n'écoute, la
+  commande de démarrage du conteneur crée un administrateur local sur un site qui n'a
+  aucun utilisateur — l'e-mail indiqué dans `admin_email`, un mot de passe généré dans Secret Manager — et
+  marque le site comme configuré avec le type de serveur multimédia spécifié dans `media_server_type`.
+  L'assistant d'installation public n'est plus proposé et la connexion
+  via un serveur multimédia est désactivée. Un inconnu ne peut plus devenir administrateur en se connectant le premier
+  ou en nommant son propre serveur. Un site possédant déjà des utilisateurs et sa propre configuration
+  n'est jamais modifié.
+- **Après l'installation.**
+  1. Lisez le mot de passe ; la sortie `admin_password_secret` indique le nom du secret :
+     ```bash
+     gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
+     ```
+  2. Connectez-vous sur `/login` avec l'e-mail et le mot de passe (connexion par « Compte Seerr »).
+  3. Saisissez le serveur multimédia dans Settings. Pour Jellyfin ou Emby : son adresse et une
+  clé API créée dans le tableau de bord du serveur multimédia. Jusqu'alors, la clé enregistrée est un
+  texte fictif. Connectez ensuite Sonarr/Radarr.
+  4. Activez la connexion via le serveur multimédia sous Settings → Users, si les utilisateurs du
+  serveur multimédia doivent pouvoir se connecter.
+
+  La connexion d'un serveur Plex avec cet administrateur local n'est pas testée.
+- **`media_server_type` peut être modifié** et appliqué à nouveau tant qu'aucun serveur n'est
+  connecté. Ensuite, il est ignoré.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `GET /api/v1/status`
   — un `200` non authentifié avec une charge utile JSON une fois que l'application a terminé
   son démarrage et sa connexion à Postgres.
@@ -256,13 +274,12 @@ d'environnement unique, facile à manquer, confirmée en lisant `/app/dist/datas
 exports.isPgsql = process.env.DB_TYPE === 'postgres';
 ```
 
-Si `DB_TYPE` n'est pas défini exactement sur `postgres`, Seerr
-revient **silencieusement** à un fichier de base de données SQLite intégré au
-conteneur — pas d'erreur, pas d'avertissement dans les journaux, et un
-déploiement qui semble par ailleurs complètement sain (le conteneur démarre,
-le contrôle de santé passe, l'interface utilisateur se charge). Chaque écriture
-— y compris toute la configuration initiale — va dans un fichier effacé au
-prochain redémarrage ou démarrage à froid.
+Si `DB_TYPE` n'est pas défini exactement sur `postgres`, Seerr se replie **silencieusement**
+sur un fichier de base de données SQLite dans le conteneur — aucune erreur, aucun avertissement dans les logs
+et un déploiement qui semble par ailleurs parfaitement sain (le conteneur
+démarre, la sonde de santé réussit, l'interface se charge). Chaque écriture — y compris chaque
+paramètre que vous modifiez — est enregistrée dans un fichier effacé lors du redémarrage ou
+du démarrage à froid suivant.
 
 `Seerr_Common` comble cette lacune avec une variable d'environnement statique
 définie inconditionnellement avant tout `environment_variables` fourni par
@@ -301,6 +318,8 @@ Seerr sont listés ; toute autre entrée est héritée de
 | `application_name` | `seerr` | Nom de base pour les ressources. |
 | `display_name` | `Seerr` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
 | `application_version` | `latest` | Tiré directement comme le tag d'image `ghcr.io/seerr-team/seerr` — aucune étape de build n'est impliquée. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion de l'administrateur du site. Sur un site qui ne comporte aucun utilisateur, le module crée cet administrateur avec un mot de passe généré (Secret Manager, sortie `admin_password_secret`) avant que le site ne soit accessible ; l'assistant de configuration n'est pas affiché. (par ex. `you@example.com`) |
+| `media_server_type` | `jellyfin` | Type de serveur multimédia auquel vous allez vous connecter : `jellyfin`, `emby` ou `plex`. Après l'installation, connectez-vous en tant qu'administrateur, indiquez le serveur sous Settings, puis activez la connexion via le serveur multimédia sous Settings, Users. Le type peut être modifié ici et appliqué à nouveau tant qu'aucun serveur n'est connecté. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -350,6 +369,7 @@ Seerr sont listés ; toute autre entrée est héritée de
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `initialization_jobs` | Noms des jobs d'initialisation créés (vide pour Seerr). |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'administrateur. |
 
 ---
 
@@ -365,6 +385,8 @@ Seerr sont listés ; toute autre entrée est héritée de
 | `max_instance_count` | Définir `1` si les changements de paramètres (configuration du serveur multimédia, curseurs de découverte, agents de notification) ne doivent jamais entrer en conflit | Moyen | `settings.json` est un fichier unique mutable, pas une base de données transactionnelle — des écrivains concurrents de plusieurs instances risquent une écriture perdue. La valeur par défaut du module est `5`, plus souple que la valeur sécurisée pour un seul écrivain. |
 | `gcs_volumes` / stockage à `/app/config` | Laisser le montage `storage` automatique en place | **Critique** | La suppression ou la mauvaise configuration de ce volume entraîne la perte de tous les paramètres au niveau de l'application (serveurs multimédias, curseurs, agents de notification) au prochain démarrage à froid, même si les données Postgres sont intactes. |
 | Chemin de la sonde | Laisser à `/api/v1/status` | Élevé | Un chemin de sonde authentifié ou inexistant laisserait la révision en permanence non saine même si l'application a démarré correctement. |
+| `admin_email` | Votre propre adresse | Moyen | C'est le nom de connexion de l'administrateur sur un site qui n'a pas d'utilisateur. Le modifier ultérieurement ne modifie pas un administrateur existant. |
+| `media_server_type` | Le type de serveur auquel vous vous connecterez | Moyen | Il n'est appliqué que tant qu'aucun serveur multimédia n'est connecté ; ensuite, il est ignoré. |
 
 ---
 

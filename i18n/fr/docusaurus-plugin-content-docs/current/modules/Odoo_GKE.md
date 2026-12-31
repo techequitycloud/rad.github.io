@@ -3,11 +3,11 @@ title: "Odoo sur GKE Autopilot"
 description: "Référence de configuration pour déployer Odoo sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Odoo_GKE.md @ 2be24ed1 sha256:546a9b59e788 -->
+<!-- translated-from: docs/modules/Odoo_GKE.md @ cd6b5825 sha256:8fc67e05ee6c -->
 
 # Odoo sur GKE Autopilot {#odoo-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Odoo_GKE.png" alt="Odoo sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Odoo_GKE.png" alt="Odoo on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Odoo est une suite ERP open source complète comptant plus de 12 millions d'utilisateurs et proposant des modules couvrant le CRM,
 la comptabilité, les stocks, la fabrication, les RH et l'e-commerce. Ce module déploie Odoo Community
@@ -135,13 +135,13 @@ environnement de démo, activité saisonnière —, bien plus que de la laisser 
   définitivement. La restauration est validée comme la création d'un nouveau projet : votre solde de crédits achetés doit
   toujours être supérieur au seuil minimal du palier (100 crédits pour le palier sandbox, adapté à la plupart des usages de formation et de démo).
   Google indique que la plupart des services sont à nouveau pleinement opérationnels sous 36 heures après une restauration.
-- **Une limite importante : le bucket de sauvegarde ne subsiste pas.** Les sauvegardes nocturnes de la base de données et des fichiers d'Odoo
-  sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression réversible (soft-delete) de Cloud
-  Storage ; il est donc très probablement supprimé dès que vous supprimez le projet — même
-  si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à Odoo que vous souhaitez
-  conserver, copiez une sauvegarde à l'extérieur (vers Google Drive ou un bucket hors du projet) avant de supprimer,
-  comme pour le processus de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable,
-  cela n'a pas d'importance.
+- **Un vrai manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de bases de données et de fichiers d'Odoo sont
+  écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours
+  (suppression douce Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le
+  projet, même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez apporté des modifications à
+  Odoo que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de
+  supprimer, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut
+  ne contenant rien d'inestimable, cela n'a pas d'importance.
 
 ### Ne payez que pendant l'utilisation, l'autre approche : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -160,11 +160,11 @@ besoin.**
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket au sein du
   déploiement, et ce bucket est supprimé avec lui. Avant de supprimer, copiez la dernière sauvegarde vers
   Google Drive ou vers un bucket que vous conservez.
-- **Restaurez lors du redéploiement.** Déployez à nouveau avec `enable_backup_import = true`,
-  `backup_source = "gdrive"`, `backup_file` configuré avec l'identifiant de fichier Drive et `backup_format` défini sur
-  `sql`, `tar` ou `zip`. L'importation lit depuis Google Drive ou depuis le bucket de sauvegarde
-  propre au nouveau déploiement ; une copie conservée ailleurs sur Cloud Storage doit donc d'abord y être téléversée.
-  Vérifiez vos pièces jointes après l'importation.
+- **Restaurer lors du redéploiement.** L'import lit uniquement le bucket de sauvegardes du nouveau déploiement, la copie doit donc y être
+  téléversée au préalable. Déployez avec `deploy_application = false`, téléversez le fichier, puis mettez à jour en configurant
+  `deploy_application = true`, `enable_backup_import = true`, `backup_format = "auto"` et `backup_file` avec
+  son nom dans le bucket.
+  Vérifiez vos pièces jointes après l'import.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé à votre place ; vous saisissez à nouveau
   les paramètres lors du déploiement.
 
@@ -268,8 +268,8 @@ crée la base de données et l'utilisateur de l'application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Confirm database and user were created:
   gcloud sql databases list --instance=<instance-name> --project "$PROJECT"
   gcloud sql users list --instance=<instance-name> --project "$PROJECT"
@@ -311,6 +311,7 @@ Redis est désactivé par défaut ; définissez `enable_redis = true` et `redis_
 - **Console :** Memorystore → Redis (en cas d'utilisation d'une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm Redis env vars are injected into the running pod:
@@ -344,7 +345,7 @@ que l'adresse soit préservée lors des redéploiements.
 - **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -377,11 +378,11 @@ Des tests de disponibilité et des règles d'alerte facultatifs sont disponibles
     l'utilisateur applicatif. Ces deux jobs peuvent être réexécutés sans risque.
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" -l job-name=nfs-init
-  kubectl logs -n "$NAMESPACE" -l job-name=db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-nfs-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
   ```
-- **Migration de schéma au démarrage.** Le conteneur démarre Odoo avec `-i base`, ce qui applique
-  automatiquement toutes les migrations de schéma en attente. Les montées de version sont appliquées au prochain démarrage du pod.
+- **Configuré une seule fois, jamais migré.** Le premier démarrage crée la base de données. Les démarrages suivants ne la modifient pas. Odoo ne peut pas ouvrir une base de données provenant d'une autre version majeure, donc si `application_version`
+  ne correspond plus à la base de données, l'application refuse de démarrer, l'indique dans ses logs et ne modifie rien. Rétablissez l'ancienne version, ou migrez d'abord la base de données sur [upgrade.odoo.com](https://upgrade.odoo.com).
 - **Mot de passe maître Odoo.** Un mot de passe alphanumérique de 16 caractères généré automatiquement est stocké dans
   Secret Manager et injecté sous le nom `ODOO_MASTER_PASS`. Il protège l'interface de gestion des bases de données
   sur `/web/database/manager`. Vous pouvez le remplacer à l'aide de `explicit_secret_values` :
@@ -435,14 +436,14 @@ spécifiques ou notables pour Odoo sont mentionnés ; tous les autres paramètre
 | `application_name` | `odoo` | Nom de base des ressources. Ne pas modifier après le premier apply. |
 | `application_display_name` | `Odoo ERP` | Nom convivial affiché dans la console. |
 | `application_description` | `Odoo ERP on GKE Autopilot` | Annotation de description de la charge de travail. |
-| `application_version` | `18.0` | Canal nightly Odoo à installer (`"18.0"`, `"17.0"`, `"16.0"`). Incrémenter pour mettre à niveau. |
+| `application_version` | `20.0` | Version d'Odoo pour une nouvelle installation (par exemple `20.0`, `19.0`, `18.0`) ; sélectionne l'image officielle `odoo:<version>`. Une base de données existante reste sur la version qui l'a créée : si celle-ci indique une autre version majeure, la mise à jour s'arrête avant que l'application ne soit remplacée et rien n'est modifié. Migrez d'abord la base de données. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définir sur `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | `"custom"` effectue le build depuis le Dockerfile nightly d'Odoo ; `"prebuilt"` déploie une image existante. |
+| `container_image_source` | `custom` | `"custom"` se base sur l'image officielle `odoo:<version>` ; `"prebuilt"` déploie une image existante. |
 | `container_image` | `""` | URI de l'image de substitution (utilisé avec `"prebuilt"`). |
 | `container_resources` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Limites de ressources par pod. **Augmenter à ≥ 2 vCPU / 4 Gio pour la production.** |
 | `min_instance_count` | `1` | Réplicas minimum. Conserver ≥ 1 pour préserver le planificateur cron d'Odoo. |
@@ -467,7 +468,7 @@ spécifiques ou notables pour Odoo sont mentionnés ; tous les autres paramètre
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service. Lorsqu'une passerelle (Gateway) est utilisée (valeur par défaut d'Odoo), `LoadBalancer` est créé en tant que `ClusterIP`, faisant de la Gateway le seul point d'entrée public. |
 | `session_affinity` | `ClientIP` | Routage persistant (sticky) ; requis lorsque Redis n'est pas activé pour le partage de session. |
 | `workload_type` | `null` | Résolu automatiquement en StatefulSet quand `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Tags de pod ; `nfsserver` est requis pour la connectivité du pare-feu NFS. |
+| `network_tags` | `['nfsserver']` | Tags de pod ; `nfsserver` est requis pour la connectivité du pare-feu NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gke_cluster_name` | `""` | Nom du cluster cible ; laisser vide pour la découverte automatique. |
 | `namespace_name` | `""` | Espace de noms Kubernetes ; laisser vide pour le générer automatiquement. |
 
@@ -516,6 +517,8 @@ spécifiques ou notables pour Odoo sont mentionnés ; tous les autres paramètre
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Paramètres clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -583,7 +586,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger l'authentification Google devant Odoo. Recommandé pour les déploiements ERP réservés aux administrateurs. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Utilisateurs autorisés à accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -633,6 +639,7 @@ d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État des journaux d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
@@ -652,7 +659,7 @@ d'explorer les ressources en cours d'exécution.
 | `explicit_secret_values` (ODOO_MASTER_PASS) | fort, unique | Critique | Le gestionnaire de base de données à l'adresse `/web/database/manager` n'est protégé que par ce mot de passe ; une valeur faible expose la suppression de base de données à quiconque peut accéder à l'URL. |
 | `enable_redis` | `true` quand `max_instance_count > 1` | Élevé | Sans Redis et `session_affinity = ClientIP`, les utilisateurs sont déconnectés lorsqu'ils sont routés vers un pod différent. |
 | `redis_host` | point de terminaison explicite | Élevé | Requis lorsque `enable_redis = true` ; vide entraîne des échecs du backend de session au démarrage. |
-| `application_version` | LTS valide (`18.0`, `17.0`) | Élevé | Une balise de version non valide fait échouer l'étape Cloud Build lors du build de l'image. |
+| `application_version` | une version publiée (`20.0`, `19.0`, `18.0`) | Élevé | Un tag de version invalide fait échouer l'étape Cloud Build lors de la construction de l'image. |
 | `container_image_source` | `custom` | Élevé | Odoo nécessite une image personnalisée pour relier le socket PostgreSQL et les chemins du filestore ; une image amont non configurée pour les sockets Unix Cloud SQL échouera à se connecter. |
 | `min_instance_count` | `1` | Élevé | `0` arrête le planificateur d'arrière-plan d'Odoo (cron) et ajoute des démarrages à froid de 30 à 60 secondes. |
 | `session_affinity` | `ClientIP` | Élevé | Sans affinité de session et sans Redis, les déploiements multi-réplicas perdent continuellement l'état de session. |

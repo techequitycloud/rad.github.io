@@ -3,11 +3,11 @@ title: "Node-RED sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Node-RED sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/NodeRED_GKE.md @ d8297b62 sha256:8bcb2eb8449e -->
+<!-- translated-from: docs/modules/NodeRED_GKE.md @ cd6b5825 sha256:4094b18b704a -->
 
 # Node-RED sur GKE Autopilot {#node-red-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/NodeRED_GKE.png" alt="Node-RED sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/NodeRED_GKE.png" alt="Node-RED on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Node-RED est un outil de programmation open source basé sur les flux pour
 connecter des appareils IoT, des API et des services en ligne via un éditeur
@@ -92,12 +92,13 @@ saisonnier — que de le faire fonctionner en continu.
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours
   dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des études et démos utilisent). Google indique que la plupart
   des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
-  projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable
-  qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-  jours. Si vous avez personnalisé NodeRED et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive,
-  ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Un vrai manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
+  projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage,
+  telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le
+  projet, même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez personnalisé Node-RED
+  et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors
+  du projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'inestimable,
+  cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -204,7 +205,7 @@ aux redéploiements. Toutes les répliques partagent les mêmes données.
 - **Console :** Filestore → Instances pour le partage NFS.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the share is mounted inside the pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls /data
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
@@ -252,6 +253,7 @@ d'être partagées entre plusieurs instances. Redis est désactivé par défaut.
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -270,7 +272,7 @@ une adresse IP statique est réservée par défaut afin que l'adresse survive au
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -386,7 +388,7 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `session_affinity` | `ClientIP` | Routage persistant requis pour les connexions WebSocket de l'éditeur Node-RED. |
 | `namespace_name` | `""` | Auto-généré à partir de `application_name` et `tenant_id` lorsqu'il est vide. |
 | `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true` ; sinon `Deployment`. |
-| `network_tags` | `["nfsserver"]` | Requis pour la connectivité du pare-feu NFS — ne pas supprimer lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Requis pour la connectivité du pare-feu NFS — à ne pas supprimer lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
@@ -436,6 +438,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -443,7 +447,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_nfs` | `true` | Volume Filestore partagé pour le répertoire `/data` de Node-RED. Fortement recommandé. |
 | `nfs_mount_path` | `/data` | Doit correspondre au répertoire de données de Node-RED. |
 | `nfs_volume_name` | `nfs-data-volume` | Nom du volume Kubernetes pour le montage NFS. |
-| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Nom de la VM NFS existante ou nom de base pour une VM intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(auto)_ | Nom de la VM NFS existante ou nom de base pour une VM intégrée (inline). Parmi ceux-ci, `nfs_instance_base_name` n'a aucun effet et n'est pas affiché dans le formulaire. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -476,9 +480,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde NFS automatisé (UTC). Laisser vide pour désactiver. |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) du CronJob `SERVICE-files-export`, qui archive le dossier du site situé sur le disque partagé vers le bucket de sauvegardes et copie les buckets vers `files/<bucket>/`. Laissez vide pour désactiver. Voir [App_GKE](App_GKE.md), Groupe 17. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives (les plus anciennes sont supprimées une fois qu'une nouvelle est terminée ; les trois plus récentes sont conservées) ; augmentez cette valeur à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaure une archive du job de sauvegarde dans un nouveau site lors du déploiement, avant le démarrage de Node-RED. Depuis le bucket de sauvegardes uniquement. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -487,7 +491,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_custom_domain` | `true` | Provisionne l'Ingress pour les noms d'hôte personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôte à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `["nfsserver"]` | Requis pour la connectivité du pare-feu NFS. |
+| `network_tags` | `["nfsserver"]` | Requis pour la connectivité du pare-feu NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 20 — Proxy conscient de l'identité (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -496,7 +500,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exige une connexion Google devant Node-RED. Fortement recommandé pour la production — l'éditeur expose l'édition complète des flux. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -542,6 +549,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). `false` lors du premier apply d'un nouveau cluster intégré — un second apply est requis. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
@@ -556,7 +564,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `NODE_RED_CREDENTIAL_SECRET` (de `database_password_length`) | auto-généré | Critique | Chiffre tous les identifiants de flux. La rotation ou la modification de la clé après le déploiement des flux rend les identifiants existants définitivement illisibles. |
 | `enable_auto_password_rotation` | `false` | Critique | La rotation automatique modifie la clé de chiffrement ; tous les identifiants de flux stockés deviennent inaccessibles. N'activez cette option qu'avec une procédure de rechiffrement en place. |
 | `application_name` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée toutes les ressources GCP et Kubernetes et déconnecte le partage NFS. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_file` valide fait échouer le job de restauration. |
+| `enable_backup_import` | `false` sauf en cas de restauration dans un nouveau site | Critique | L'étape de restauration s'exécute avant le démarrage de Node-RED ; sans `backup_file` valide, ou sur un site dont le dossier contient déjà des fichiers, elle s'arrête avec une erreur et le pod ne démarre pas. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod. |
 | `max_instance_count` | `1` | Élevé | Node-RED n'est pas conçu pour une mise à l'échelle active-active. Plusieurs instances sans contexte partagé entraînent un état conflictuel. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, le WebSocket de l'éditeur se déconnecte et les opérations de déploiement échouent. |

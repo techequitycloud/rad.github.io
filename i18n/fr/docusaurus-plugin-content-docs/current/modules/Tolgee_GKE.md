@@ -3,11 +3,11 @@ title: "Tolgee sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Tolgee sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Tolgee_GKE.md @ d8297b62 sha256:db9fae43f6fd -->
+<!-- translated-from: docs/modules/Tolgee_GKE.md @ cd6b5825 sha256:bc4d22f78b25 -->
 
 # Tolgee sur GKE Autopilot {#tolgee-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_GKE.png" alt="Tolgee sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_GKE.png" alt="Tolgee on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Tolgee est une plateforme open source de **gestion de la localisation (i18n) et de la
 traduction** conviviale pour les développeurs, basée sur Spring Boot. Ce module déploie
@@ -66,7 +66,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des clés de traduction et un historique que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une réelle lacune : les sauvegardes nocturnes sont écrites dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous possédez des clés de traduction et un historique que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -91,7 +91,7 @@ assemble un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods Spring Boot, 2 vCPU / 4 GiB par défaut, autoscalés horizontalement |
+| Calcul | GKE Autopilot | Pods Spring Boot, 2 vCPU / 4 GiB par défaut, un pod par défaut |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Tolgee ne prend pas en charge MySQL ou d'autres moteurs |
 | Stockage d'objets | Cloud Storage | Un bucket pour le stockage de fichiers optionnel (captures d'écran/importations) |
 | Secrets | Secret Manager | Mot de passe administrateur initial et secret de signature JWT auto-générés ; mot de passe de la base de données |
@@ -114,10 +114,10 @@ assemble un ensemble ciblé de services Google Cloud :
   utilisateur du même client reviennent au même pod.
 - **Pas de Redis.** Tolgee stocke tout l'état de traduction dans PostgreSQL ; `enable_redis`
   est par défaut `false`.
-- **Un minimum de 1 réplica est maintenu** (GKE ne prend pas en charge la mise à l'échelle
-  à zéro) ; `max_instance_count` est par défaut `5`, mais maintenez-le à `1` pour un
-  déploiement à un seul rédacteur avec état, sauf si vous avez validé la sécurité des
-  rédacteurs concurrents.
+- **Un réplica minimum est maintenu** (GKE ne prend pas en charge la mise à l'échelle à zéro) ;
+  `max_instance_count` a pour valeur par défaut `1`. Sans Redis partagé, chaque pod conserve son propre état
+  de job par lots, de sorte qu'avec plus d'un réplica, un job par lots peut se bloquer ou s'exécuter
+  deux fois. N'augmentez cette valeur que si vous l'acceptez.
 - **Le schéma est créé par Liquibase au premier démarrage** — pas de job de migration
   séparé.
 
@@ -132,9 +132,9 @@ autres identifiants sont rapportés dans les [Sorties](#5-outputs) du déploieme
 
 ### A. GKE Autopilot — la charge de travail Tolgee {#a-gke-autopilot--the-tolgee-workload}
 
-Les pods Tolgee sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods
-demandent réellement. L'autoscaling horizontal des pods dimensionne le déploiement entre
-les nombres minimum et maximum de réplicas.
+Les pods Tolgee sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement
+demandés par les pods. Le Horizontal Pod Autoscaler maintient le déploiement entre les nombres de
+réplicas minimal et maximal, qui sont tous deux fixés à 1 par défaut.
 
 - **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail
   Tolgee pour voir les pods, les révisions et les événements. Kubernetes Engine → Services
@@ -164,8 +164,8 @@ rôle, et Tolgee exécute ses propres migrations Liquibase au démarrage.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret
@@ -226,7 +226,7 @@ Groupe 19](#group-19--custom-domain-static-ip--networking)).
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -262,11 +262,10 @@ politiques d'alerte sont disponibles.
   écrit dans Secret Manager et maintenu stable à travers les redémarrages et les réplicas.
   La rotation de `TOLGEE_AUTHENTICATION_JWT_SECRET` invalide immédiatement toutes les sessions utilisateur
   actives — ne la faites pivoter que pendant une fenêtre de maintenance planifiée.
-- **Connexion au premier démarrage.** Après le déploiement, connectez-vous en tant que
-  propriétaire initial : `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (par défaut `admin@techequity.cloud`) avec le mot de passe
-  généré par Secret Manager. Changez le mot de passe et configurez des fournisseurs
-  d'authentification supplémentaires (Google/OAuth2/SSO) depuis l'interface utilisateur de
-  Tolgee avant de passer en production.
+- **Connexion lors du premier lancement.** Après le déploiement, connectez-vous en tant que propriétaire initial :
+  `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (par défaut `admin@example.com`) avec le
+  mot de passe généré dans Secret Manager. Changez le mot de passe et configurez des fournisseurs
+  d'authentification supplémentaires (Google/OAuth2/SSO) depuis l'interface utilisateur de Tolgee avant de passer en production.
 - **Chemin de santé.** Les sondes de disponibilité/démarrage/vivacité ciblent
   **`/actuator/health`**, qui renvoie un `200` non authentifié uniquement après la
   fin des migrations Liquibase. Prévoyez plusieurs minutes au premier démarrage (délai
@@ -280,6 +279,8 @@ politiques d'alerte sont disponibles.
   ```bash
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'SPRING_DATASOURCE|SERVER_PORT'
   ```
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ---
 
@@ -295,7 +296,7 @@ valeurs par défaut standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `tolgee` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image Tolgee utilisé comme `FROM tolgee/tolgee:<tag>` pour le build du wrapper personnalisé léger. Épinglez à une version (par exemple `v3.130.4`) en production. |
+| `application_version` | `latest` | Version (release) de Tolgee à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v3.269.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez (apply). |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -304,7 +305,7 @@ valeurs par défaut standard.
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `container_resources` | `cpu_limit=2000m`, `memory_limit=4Gi` | Tolgee nécessite **au moins 2 GiB** de mémoire pour un fonctionnement fiable. |
 | `min_instance_count` | `1` | Nombre minimum de réplicas ; GKE nécessite ≥ 1 (pas de mise à l'échelle à zéro). |
-| `max_instance_count` | `5` | Nombre maximum de réplicas. Gardez à `1` sauf si la sécurité des rédacteurs concurrents est validée. |
+| `max_instance_count` | `1` | Nombre maximal de réplicas. Par défaut 1 : sans Redis partagé, chaque pod conserve son propre état de job par lots, de sorte qu'avec plus d'un réplica, un job par lots peut se bloquer ou s'exécuter deux fois. |
 | `container_port` | `8080` | `SERVER_PORT` de Spring Boot de Tolgee. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy — requis ; Tolgee se connecte au proxy sur `127.0.0.1` via TCP. |
 
@@ -349,7 +350,7 @@ valeurs par défaut standard.
 | `application_domains` | `[]` | Noms d'hôte servis par l'Ingress. |
 | `reserve_static_ip` | `true` | **Valeur par défaut essentielle, pas seulement "peut être réservée".** `App_GKE` calcule le `GKE_SERVICE_URL` injecté (et toute URL auto-référente que Tolgee intègre dans la configuration au démarrage) à partir de l'adresse IP statique *réservée* ; avec `reserve_static_ip = false`, Terraform revient au nom d'hôte interne au cluster `*.svc.cluster.local` si l'adresse IP éphémère du LoadBalancer n'est pas encore connue lorsque les variables d'environnement du déploiement sont rendues — une véritable course, reproductible, pas un cas limite théorique. Tolgee est l'un des modules corrigés en basculant cela à `true` pendant la campagne de vérification GKE à l'échelle de la flotte ; le laisser `false` risque que le service pointe vers une adresse inaccessible depuis l'extérieur du cluster. |
 | `static_ip_name` | `""` | Nom de l'adresse IP statique réservée. Laissez vide pour générer automatiquement. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` est requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods ; `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gateway_backend_stage` | `"dev"` | Étape Cloud Deploy dont le service est ciblé par la passerelle HTTPRoute (ignoré lorsque `enable_cloud_deploy = false`). |
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
@@ -387,6 +388,7 @@ rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 ---
 
@@ -411,11 +413,11 @@ rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
 | `enable_cloudsql_volume` | `true` | Critique | Le sidecar Auth Proxy est requis pour la connexion JDBC TCP de Tolgee ; le désactiver supprime le point de terminaison `127.0.0.1` et interrompt la connexion à la base de données. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | Élevé | En dessous de ~2 GiB, la JVM Spring Boot OOM lors des migrations Liquibase au premier démarrage. |
-| `max_instance_count` | `1` sauf validation | Élevé | Tolgee n'a pas de couche de coordination ; plusieurs rédacteurs concurrents sur un même volume de base de données/NFS peuvent entrer en conflit. |
+| `max_instance_count` | `1` (par défaut) sauf si validé | Élevé | Tolgee ne dispose pas d'couche de coordination ; plusieurs rédacteurs simultanés sur une même base de données ou un même volume NFS peuvent entrer en conflit, et un job par lots peut se bloquer ou s'exécuter deux fois. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, les sessions d'interface utilisateur rebondissent entre les pods et les utilisateurs sont déconnectés de manière inattendue. |
 | `min_instance_count` | `1` | Élevé | GKE nécessite min ≥ 1 ; la garde de validation rejette `0`. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `application_version` | Épinglez en production | Élevé | `latest` peut tirer une nouvelle version majeure avec des migrations incompatibles lors du redéploiement. |
+| `application_version` | Épingler en production | Élevé | Version de Tolgee à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `v3.269.4`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, faites une sauvegarde, définissez le tag exact de cette release et lancez un apply. |
 | `startup_probe` (`/actuator/health`) | Gardez la large fenêtre de premier démarrage | Moyen | Une fenêtre trop courte fait échouer le pod pendant que les migrations Liquibase sont toujours en cours sur une nouvelle base de données. |
 | `enable_redis` | `false` | Moyen | Redis est inutilisé ; l'activer ajoute des coûts sans avantage. |
 

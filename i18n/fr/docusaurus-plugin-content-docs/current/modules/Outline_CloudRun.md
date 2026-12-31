@@ -3,11 +3,11 @@ title: "Outline sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Outline sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Outline_CloudRun.md @ d8297b62 sha256:d9bdc64387c6 -->
+<!-- translated-from: docs/modules/Outline_CloudRun.md @ cd6b5825 sha256:e29eb92e735d -->
 
 # Outline sur Google Cloud Run {#outline-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_CloudRun.png" alt="Outline sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_CloudRun.png" alt="Outline on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Outline est une base de connaissances et un wiki d'équipe rapide et collaboratif, de style Notion, avec édition en temps réel, documents Markdown riches et recherche puissante — une alternative open source à Confluence et Notion. Ce module déploie Outline sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -67,7 +67,8 @@ Si Outline s'exécute dans **un projet géré par RAD pour vous**, vous avez une
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Outline, utilisez-le un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et le temps pendant lequel Outline a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'Outline sont écrites dans un bucket à l'intérieur du projet, et ce bucket **n'est pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à Outline que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme dans le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'Outline sont écrites dans un
+  bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté des modifications à Outline que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de procéder à la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -144,7 +145,8 @@ Outline stocke toutes les données de l'application (documents, collections, uti
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -156,7 +158,7 @@ Les pièces jointes et images téléchargées sont écrites sur un partage **Fil
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/        # bucket name is in the Outputs
   ```
@@ -170,6 +172,7 @@ Outline **nécessite** Redis pour les sessions, la mise en cache et sa file d'at
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -307,11 +310,16 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé générée par ce module et conservée dans un secret du site (la sortie `data_key_secrets` l'indique) — `SECRET_KEY` : les champs chiffrés de la base de données d'Outline (jetons des intégrations et des fournisseurs de connexion). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne une empreinte de cette clé, et une restauration sur un site doté d'une autre clé s'arrête avant d'effectuer le moindre changement et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "..." }`. Une clé n'est définie que lors de la création du secret du site ; sur un site existant, ce paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -338,8 +346,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_Clou
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Outline nécessite PostgreSQL — ne pas changer pour MySQL. |
-| `db_name` | `outline` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `outline` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `outline` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `outline` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `service_url_env_var_name` | `URL` | Injecte l'URL de service prévue en tant que `URL`. **Ne pas laisser vide** — sans `URL`, Outline n'enregistre aucun fournisseur d'authentification. |
 
@@ -417,7 +425,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | variables d'environnement `OIDC_*` | configurées après le déploiement | Critique | Livrer intentionnellement vide — tant qu'un IdP n'est pas configuré, la page de connexion affiche **zéro fournisseur** et le wiki est inutilisable, même si le déploiement est sain. |
 | `service_url_env_var_name` | `URL` | Critique | Le vider supprime l'`URL` injecté ; Outline ne peut pas construire l'OIDC `redirect_uri` et n'enregistre aucun fournisseur d'authentification. |
 | `database_type` | `POSTGRES_15` | Critique | Outline nécessite PostgreSQL ; MySQL provoque un échec au démarrage. |
-| `db_name` / `db_user` | défini une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les documents. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_redis` | `true` | Critique | Outline nécessite Redis pour les sessions et sa file d'attente ; sans cela, le conteneur ne devient jamais sain. |
 | `enable_nfs` | `true` | Critique | Sans stockage partagé, les pièces jointes téléchargées sont perdues entre les instances/redémarrages. |
 | `enable_cloudsql_volume` | `true` | Critique | La connexion Postgres du point d'entrée utilise le socket du proxy d'authentification ; le TCP direct par IP privée est rejeté par Cloud SQL sans configuration SSL. |

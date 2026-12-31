@@ -3,7 +3,7 @@ title: "SimpleRisk sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de SimpleRisk sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/SimpleRisk_CloudRun.md @ d8297b62 sha256:852f90351461 -->
+<!-- translated-from: docs/modules/SimpleRisk_CloudRun.md @ cd6b5825 sha256:4a153afa9972 -->
 
 # SimpleRisk sur Google Cloud Run {#simplerisk-on-google-cloud-run}
 
@@ -54,7 +54,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -81,14 +81,17 @@ SimpleRisk s'exécute en tant qu'application PHP sous Apache sur Cloud Run v2. L
 | Calcul | Cloud Run v2 | Apache + PHP, 1 vCPU / 2 Gio par défaut ; mise à l'échelle à zéro par défaut |
 | Base de données | Cloud SQL pour MySQL 8.0 | Obligatoire — `SimpleRisk_Common` fixe le moteur ; contient le registre des risques, les utilisateurs et les sessions |
 | Stockage d'objets | Cloud Storage (GCS FUSE) | Un bucket `storage` monté à `/var/www/simplerisk/files` pour les fichiers téléchargés ; un bucket générique `data` est également créé mais inutilisé |
-| Secrets | Secret Manager | Le mot de passe de la base de données uniquement — SimpleRisk n'a pas besoin d'autres secrets générés |
+| Secrets | Secret Manager | Le mot de passe de la base de données et le premier mot de passe administrateur |
 | Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL par défaut `run.app` ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **L'image du fournisseur n'est pas utilisée telle quelle.** `simplerisk/simplerisk` est une appliance tout-en-un qui exécute son propre serveur MySQL à l'intérieur du conteneur et conserve chaque élément d'état dans des volumes Docker — éphémères sur Cloud Run, de sorte que l'image standard reviendrait avec un registre des risques vide après chaque démarrage à froid, sans erreur. `SimpleRisk_Common` construit une image wrapper dont le point d'entrée pointe SimpleRisk vers Cloud SQL à la place (voir [SimpleRisk_Common](SimpleRisk_Common.md)).
 - **MySQL 8.0 est obligatoire**, accessible via l'**IP privée** de l'instance (`DB_IP`) — `enable_cloudsql_volume = false`, pas de socket Auth Proxy.
-- **Il n'y a pas de identifiants par défaut.** Lors du premier accès, SimpleRisk affiche un formulaire *Création de compte administrateur par défaut*, et quiconque le soumet devient l'administrateur. Le service est public par défaut, alors créez le compte dès que le déploiement est terminé (voir [§6](#6-configuration-pitfalls--sensible-defaults)).
+- **L'administrateur est créé lors du déploiement.** SimpleRisk n'a pas de
+  mot de passe par défaut ; tant qu'il n'a pas d'utilisateurs, il permet au premier visiteur de créer
+  l'administrateur. Le job de configuration `create-admin` crée l'utilisateur `admin`, avec un
+  mot de passe généré, avant que le site ne soit créé ou mis à jour.
 - **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`, `max_instance_count = 1`). Les sessions sont stockées dans la base de données, de sorte que l'augmentation de `max_instance_count` ne déconnecte pas les utilisateurs lorsque les requêtes arrivent sur différentes instances.
 - **Épingler une balise d'image exacte.** Les balises SimpleRisk sont des identifiants de build datés (`20260909-001`, la valeur par défaut), pas semver.
 - **NFS n'est pas utilisé** (`enable_nfs = false`) ; les fichiers téléchargés vont dans le volume GCS FUSE.
@@ -122,7 +125,8 @@ Toutes les données SimpleRisk — risques, évaluations, atténuations, utilisa
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -140,7 +144,12 @@ Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de 
 
 ### D. Secret Manager {#d-secret-manager}
 
-SimpleRisk lui-même ne génère aucun secret. La seule information d'identification générée est le mot de passe de la base de données, que la fondation crée et injecte sous le nom `DB_PASSWORD` ; son nom secret est la sortie `database_password_secret`. Le chiffrement des données au repos (un extra SimpleRisk) n'est délibérément pas activé : il introduirait un fichier clé sur le système de fichiers du conteneur, qui est éphémère sur Cloud Run.
+Le module génère un secret, le premier mot de passe de l'utilisateur `admin` (nommé
+par la sortie `admin_password_secret`). Le mot de passe de la base de données est créé par le
+socle et injecté en tant que `DB_PASSWORD` ; le nom de son secret est
+la sortie `database_password_secret`. Le chiffrement des données au repos (une extension SimpleRisk)
+n'est délibérément pas activé : il introduirait un fichier de clés sur le système
+de fichiers du conteneur, qui est éphémère sur Cloud Run.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -179,12 +188,27 @@ Les journaux de conteneurs sont acheminés vers Cloud Logging ; les métriques C
 - **Ce que fait le point d'entrée du wrapper à chaque démarrage.** Il rend `/var/www/simplerisk/includes/config.php` à partir du `config.sample.php` du fournisseur, en substituant les `DB_IP`, `DB_PORT`, `DB_NAME`, `DB_USER` et `DB_PASSWORD` injectés par la fondation avec PHP `str_replace` (un mot de passe généré contenant `/`, `&` ou `\` casserait une substitution `sed`), et définit `USE_DATABASE_FOR_SESSIONS` à `true`. Il démarre ensuite Apache. Si `DB_IP`, `DB_NAME`, `DB_USER` ou `DB_PASSWORD` est manquant, le conteneur se ferme plutôt que de démarrer sans rien.
 - **Le port 80 sert l'application.** L'image du fournisseur sert SimpleRisk uniquement sur le port 443 et transforme le port 80 en une redirection HTTP vers HTTPS, ce qui, derrière la terminaison TLS de Cloud Run, est une boucle de redirection infinie. Le wrapper réécrit l'hôte virtuel du port 80 pour servir `/var/www/simplerisk` directement (en conservant les en-têtes de sécurité du fournisseur, en abandonnant délibérément HSTS) et supprime l'hôte virtuel 443.
 - **Chaîne d'initialisation en deux étapes.** `db-init` (`mysql:8.0-debian`, jusqu'à 3 tentatives) crée l'utilisateur et la base de données, accorde les privilèges et vérifie que l'utilisateur de l'application peut se connecter. `schema-load` (image de l'application, dépend de `db-init`, jusqu'à 2 tentatives) compte les tables de la base de données et charge `/simplerisk.sql` uniquement s'il n'y en a pas, puis compte à nouveau pour confirmer que le chargement a eu lieu. Les deux jobs sont créés avec `execute_on_apply = true` et peuvent être réexécutés en toute sécurité. Un nouveau chargement produit environ 154 tables.
-- **Comportement de la vérification de l'état.** Les sondes de démarrage et de vivacité sont HTTP `GET /` (démarrage : délai initial de 30 s, période de 15 s, 20 échecs autorisés). Notez que la page se rend avant que SimpleRisk n'ait besoin de la base de données, donc une sonde réussie ne prouve pas que la connexion à la base de données fonctionne — utilisez le formulaire de première exécution ou une connexion pour vérifier cela.
+- **Comportement des sondes de santé.** Les sondes de démarrage et de vivacité sont de type HTTP `GET /`
+  (démarrage : délai initial de 30 s, période de 15 s, 20 échecs autorisés). Notez que la
+  page s'affiche avant que SimpleRisk n'ait besoin de la base de données, de sorte qu'une sonde qui réussit ne
+  prouve pas que la connexion à la base de données fonctionne — utilisez une connexion pour le vérifier.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   ```
-- **Administrateur de première exécution.** Lors du premier accès, SimpleRisk affiche un formulaire *Création de compte administrateur par défaut* ; la soumission de ce formulaire crée l'administrateur. Voir ce formulaire est également la preuve que l'application communique avec la base de données Cloud SQL (vide d'utilisateurs).
-- **Tâches planifiées.** Le wrapper n'exécute qu'Apache — le `cron` géré par supervisord du fournisseur n'est pas démarré — de sorte que les rapports et notifications planifiés de SimpleRisk ne s'exécutent pas à l'intérieur du conteneur. Utilisez `cron_jobs` si vous en avez besoin ; une entrée sans `image` exécute l'image de l'application.
+- **Premier administrateur.** Le job `create-admin` (image de l'application, après
+  `schema-load`) crée l'utilisateur `admin`, avec `admin_email` comme adresse et
+  un mot de passe généré. Lisez le mot de passe avec
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Un site qui possède déjà des utilisateurs n'est pas modifié, de sorte qu'un mot de passe que vous choisissez n'est jamais
+  modifié. Si la vérification n'est pas claire, le déploiement s'arrête avec une erreur.
+- **Tâches planifiées.** Le wrapper exécute uniquement Apache — le composant 
+  `cron` géré par supervisord de l'éditeur n'est pas démarré dans le conteneur. Le module exécute
+  plutôt le planificateur de SimpleRisk sous forme de job planifié : `simplerisk-cron` (un job
+  Cloud Run déclenché par Cloud Scheduler) exécute `cron-once.php` à partir de l'image
+  via le script de démarrage selon la planification définie dans `scheduler_schedule` (par défaut
+  `*/15 * * * *`). Il lance le travail chronométré de SimpleRisk, tel que les e-mails de notification et
+  les rapports planifiés. Définissez `scheduler_schedule = ""` pour le désactiver. Vos propres
+  `cron_jobs` sont ajoutés après celui-ci ; une entrée sans `image` exécute l'image de l'application.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -221,7 +245,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `description` | `SimpleRisk IT asset management on Cloud Run` | Description du service Cloud Run ; la formulation fournie est un vestige et purement cosmétique. |
 | `application_version` | `20260909-001` | Balise `simplerisk/simplerisk`, passée au build en tant que `SIMPLERISK_VERSION`. Identifiants de build datés, pas semver. |
 | `php_memory_limit` | `512M` | Injecté en tant que variable d'environnement `memory_limit` en minuscules. Le point d'entrée du fournisseur qui la lisait est remplacé par celui du module, qui ne le fait pas. |
-| `admin_email` | `admin@example.com` | Non utilisé — l'administrateur est créé via le formulaire de première exécution de SimpleRisk. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur `admin`. Utilisé uniquement lorsque le job `create-admin` crée le compte. |
 | `enable_gcs_storage_volume` | `true` | Monte le bucket `storage` avec GCS-FUSE à `/var/www/simplerisk/files`. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -266,12 +290,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde de base de données automatisée (UTC), exécuté par Cloud Scheduler. |
-| `backup_retention_days` | `7` | Rétention, appliquée comme règle de cycle de vie sur le bucket de sauvegardes. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives : une fois qu'une nouvelle sauvegarde est terminée, il supprime les plus anciennes et conserve les trois plus récentes. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
 Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés et instance NFS {#group-9--custom-sql-scripts--nfs-instance}
 
@@ -311,8 +337,9 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir [App
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser la chaîne intégrée `db-init` → `schema-load` ; une liste non vide remplace les deux. |
-| `cron_jobs` | `[]` | Pas de tâches planifiées par défaut. Une entrée sans `image` exécute l'image de l'application. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `schema-load` → `create-admin`. Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. |
+| `scheduler_schedule` | `*/15 * * * *` | Fréquence d'exécution du travail chronométré de SimpleRisk, en tant que job `simplerisk-cron` : e-mails de notification, rapports planifiés. Chaque exécution est facturée pour au moins une minute, un intervalle plus court coûte donc plus cher. Laisser vide le désactive. |
+| `cron_jobs` | `[]` | Vos propres tâches planifiées, ajoutées après `simplerisk-cron`. Une entrée sans `image` exécute l'image de l'application. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -357,13 +384,14 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et référentiel Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `schema-load`). |
+| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `schema-load`, `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `github_repository_url` / `cicd_configuration` | État et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
 ---
 
@@ -376,14 +404,14 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Formulaire d'administrateur de première exécution | Créez le compte administrateur immédiatement après le déploiement, ou restreignez d'abord l'accès | **Critique** | SimpleRisk n'a pas d'identifiants par défaut ; quiconque soumet le formulaire *Création de compte administrateur par défaut* en premier devient administrateur. Avec `ingress_settings = "all"` et la liaison d'invocateur `allUsers`, cela peut être n'importe qui qui trouve l'URL. `ingress_settings = "internal-and-cloud-load-balancing"` ou `enable_iap = true` ferme l'URL publique. |
+| Mot de passe du premier administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Une base de données restaurée qui ne contient aucun utilisateur affiche le formulaire de création d'administrateur à tout visiteur jusqu'à ce que le déploiement suivant crée `admin`. Une base de données restaurée contenant des utilisateurs conserve ses propres mots de passe. |
 | `container_image_source` | `custom` | **Critique** | `prebuilt` déploie une image sans le point d'entrée du wrapper ; l'image standard ignore Cloud SQL, exécute son propre MySQL dans le conteneur et perd toutes les données à chaque démarrage à froid, silencieusement. |
-| `db_name` / `db_user` | Définir une fois | **Critique** | Les modifier pointe SimpleRisk vers une nouvelle base de données vide. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | Laisser inchangé après le premier déploiement | **Élevé** | Le modifier écrit un nouveau mot de passe dans Secret Manager sans mettre à jour l'utilisateur Cloud SQL, de sorte que le service et les deux jobs ne parviennent pas à s'authentifier. Les sondes HTTP restent vertes car `/` se rend sans la base de données. Réexécutez le job `db-init` (il exécute `ALTER USER`) pour resynchroniser. |
 | `application_version` | Une balise datée exacte | **Élevé** | Une reconstruction sous une balise inchangée ne produit pas de différence Terraform et pas de nouvelle révision — le service en cours d'exécution conserve l'ancienne image. |
-| `initialization_jobs` | `[]` | **Élevé** | Toute liste non vide remplace `db-init` et `schema-load` ; le schéma n'est alors jamais chargé dans une nouvelle base de données. |
+| `initialization_jobs` | `[]` | **Élevé** | L'un de vos jobs nommé `db-init` ou `schema-load` remplace celui intégré ; sans `schema-load`, une base de données fraîche n'a pas de schéma. |
 | `db_host_env_var_name` | `DB_IP` | **Élevé** | Le point d'entrée nécessite `DB_IP` ; sans cela, le conteneur se ferme au démarrage. |
-| `enable_backup_import` | `false` sauf restauration | **Critique** | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | **Critique** | L'activation sans `backup_file` valide provoque l'échec du job d'import. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'import s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique la permission unique qui remplace intentionnellement les données. |
 | `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro ajoute une latence de démarrage à froid, et aucun test de disponibilité n'est créé tant qu'il est `0`. |
 | `enable_cloud_armor` | activer pour la production | Moyen | Le service est publiquement accessible sans protection WAF par défaut. |
 | `service_annotations` | clés d'espace de noms personnalisées uniquement | Faible | Les clés `run.googleapis.com/*` passent le plan et échouent à l'application ("les annotations système ne sont pas prises en charge"). |

@@ -3,11 +3,11 @@ title: "Netdata sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Netdata sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Netdata_CloudRun.md @ d8297b62 sha256:b390bf17da9e -->
+<!-- translated-from: docs/modules/Netdata_CloudRun.md @ cd6b5825 sha256:16e1a8827705 -->
 
 # Netdata sur Google Cloud Run {#netdata-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netdata_CloudRun.png" alt="Netdata sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netdata_CloudRun.png" alt="Netdata on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Netdata est un agent de surveillance d'infrastructure et d'applications open source
 en temps réel qui collecte des milliers de métriques par seconde et fournit des
@@ -128,14 +128,7 @@ démo, une évaluation, un projet saisonnier — que de le faire fonctionner en 
   niveau sandbox qui convient à la plupart des études et des démos). Google indique
   que la plupart des services sont de nouveau pleinement fonctionnels dans les 36
   heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket
-  n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc
-  très probable qu'il disparaisse dès que vous supprimez le projet — même si le
-  projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-  Netdata et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers
-  Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une
-  installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une lacune notable : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Netdata et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -202,21 +195,9 @@ Netdata s'exécute comme un conteneur unique sur Cloud Run v2, écoutant sur le 
 - **Pas de base de données.** Netdata est un agent autonome ; il n'y a pas
   d'instance Cloud SQL, pas de job `db-init` et pas de migration de schéma.
   `database_type = NONE`.
-- **L'ingress est par défaut `all` (public), associé à un
-  identifiant de mot de passe administrateur généré.** Le tableau de bord de
-  Netdata n'a pas d'authentification intégrée, donc une garde au moment de la
-  planification **rejette `ingress_settings = "all"` à moins que `enable_admin_password =
-  true`** — les deux sont
-  par défaut ainsi pour qu'un nouveau déploiement passe la planification
-  immédiatement.
-- **Le tableau de bord n'est pas authentifié, quelle que soit la valeur de
-  `enable_admin_password`.** Cet indicateur (activé par défaut) ne génère qu'un
-  `NETDATA_ADMIN_PASSWORD` basé sur Secret Manager pour une couche d'authentification côté
-  opérateur (proxy inverse / revendication Netdata Cloud) — il n'ajoute pas, à
-  lui seul, une page de connexion au tableau de bord brut. Restreignez
-  `ingress_settings` à `internal` ou placez le service derrière
-  `enable_iap` si le tableau de bord exposé et non authentifié est une
-  préoccupation.
+- **Le tableau de bord demande une connexion.** Avec `enable_admin_password = true` (la valeur par défaut), le module génère un mot de passe, le conserve dans Secret Manager, et un petit proxy dans l'image du module le demande : nom d'utilisateur `admin`, tous les chemins sauf `/api/v1/info`, dont les sondes de santé ont besoin. Netdata lui-même n'a pas de système de connexion, donc avec `false`, quiconque accède à l'adresse voit toutes les métriques.
+- **L'ingress utilise par défaut `all` (public).** Une règle de validation au moment du plan rejette `ingress_settings = "all"` avec
+  `enable_admin_password = false`, sauf si `enable_iap = true`. Définissez `internal` pour un accès depuis le VPC uniquement.
 - **Instance unique par défaut.** `min_instance_count = 1`, `max_instance_count = 1`. Chaque
   instance Netdata contient sa propre base de données de métriques locale, elle ne
   s'adapte donc pas horizontalement à un stockage partagé — maintenez-la à une
@@ -230,9 +211,8 @@ Netdata s'exécute comme un conteneur unique sur Cloud Run v2, écoutant sur le 
 - **Le chemin de santé est `/api/v1/info`.** Les sondes de démarrage et de
   vivacité atteignent ce point de terminaison, qui renvoie un corps JSON
   `200` une fois l'agent initialisé.
-- **L'image est épinglée par version via `NETDATA_VERSION`.** `application_version = "latest"` se
-  résout en `v2.2.6` au moment de la build plutôt qu'en un wrapper
-  `latest` inexistant.
+- **L'image est épinglée à une version via `NETDATA_VERSION`.** `application_version = "latest"`
+  se résout en `v2.13.1` au moment du build plutôt qu'en un wrapper `latest` inexistant.
 
 ---
 
@@ -283,10 +263,9 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
 ### C. Secret Manager {#c-secret-manager}
 
-Par défaut (`enable_admin_password = true`), un secret unique de 32 caractères
+Par défaut (`enable_admin_password = true`), un unique secret de 32 caractères
 (`secret-<prefix>-netdata-admin-password`) est généré et injecté en tant que
-`NETDATA_ADMIN_PASSWORD`. Aucun autre secret d'application n'est créé (il n'y a pas
-de mot de passe de base de données car il n'y a pas de base de données).
+`NETDATA_ADMIN_PASSWORD` : le mot de passe de l'utilisateur `admin` sur le tableau de bord. Aucun autre secret d'application n'est créé (il n'y a pas de mot de passe de base de données puisqu'il n'y a pas de base de données).
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -300,13 +279,11 @@ Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotatio
 ### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, le service utilise `ingress_settings = "all"` (public) associé à
-`enable_admin_password = true` — la garde de validation du module exige l'indicateur de mot
-de passe chaque fois que l'ingress est `all`, et les deux sont par
-défaut ainsi. Le tableau de bord lui-même n'a pas de connexion intégrée, donc
-pour un déploiement véritablement sécurisé, définissez `ingress_settings = "internal"` (VPC
-uniquement) ou placez le service public derrière `enable_iap` / un
-équilibreur de charge HTTPS externe + authentification de base. La sortie
-`netdata_url` indique l'URL du service (port 19999).
+`enable_admin_password = true` — la garde de validation du module exige le paramètre
+de mot de passe (ou `enable_iap = true`) chaque fois que l'ingress est `all`, et les deux partagent cette valeur par défaut de concert. Les visiteurs se connectent ensuite en tant que `admin`
+avec ce mot de passe. Pour un déploiement inaccessible de l'extérieur, définissez `ingress_settings = "internal"`
+(VPC uniquement). La sortie `netdata_url`
+indique l'URL du service (port 19999).
 
 - **Console :** Cloud Run (URL du service) ; Services réseau → Équilibrage de charge.
 - **CLI :**
@@ -333,6 +310,13 @@ optionnelle (ciblant `/api/v1/info`) et des politiques d'alerte.
 
 ## 3. Comportement de l'application Netdata {#3-netdata-application-behaviour}
 
+> **La dernière minute peut manquée après un crash.** La base de données en direct, avec son historique de métriques, réside dans un
+> bucket Cloud Storage, et le bucket reçoit les modifications un peu plus tard que le moment où l'application les écrit.
+> Mesuré sur PocketBase : une copie du bucket avait 53 secondes de retard, et 7 enregistrements sur 115 manquaient après
+> une restauration depuis celui-ci. Cela n'a pas été mesuré sur cette application, qui stocke ses données de la même manière. La même chose
+> s'applique à chaque sauvegarde nocturne, qui copie le bucket. Pour des travaux que vous ne pouvez pas refaire, utilisez
+> [Netdata_GKE](Netdata_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+
 - **Pas de bootstrap de base de données.** Il n'y a pas de job `db-init` et pas de
   migration de schéma. L'agent écrit sa base de données de métriques round-robin
   directement dans `/var/lib/netdata` (le volume GCS FUSE) au premier démarrage.
@@ -340,14 +324,9 @@ optionnelle (ciblant `/api/v1/info`) et des politiques d'alerte.
   redémarrages que parce que `/var/lib/netdata` est sauvegardé par le bucket Cloud
   Storage. Si vous désactivez `enable_gcs_storage_volume` (ou si le bucket est vide), chaque
   nouvelle révision démarre avec une base de données de métriques vierge.
-- **Tableau de bord non authentifié.** Le tableau de bord local et l'API REST de
-  Netdata sur le port 19999 n'ont pas de connexion intégrée, même si
-  `ingress_settings = "all"` et `enable_admin_password = true` sont tous deux les valeurs par défaut du
-  module. Définissez `ingress_settings = "internal"` ou placez un proxy d'authentification devant
-  si le tableau de bord exposé publiquement et non authentifié est une
-  préoccupation. `enable_admin_password` fournit un identifiant stable pour ce proxy /
-  pour le flux de revendication Netdata Cloud — il ne verrouille pas le tableau de
-  bord brut par lui-même.
+- **Connexion.** Le navigateur demande un nom d'utilisateur et un mot de passe : `admin` et la valeur du secret (voir
+  [Secret Manager](#c-secret-manager)). L'API REST en a également besoin, par exemple `curl -u admin` ; seul
+  `/api/v1/info` répond sans.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent
   **`/api/v1/info`**, qui renvoie un corps JSON `200` une fois
   l'agent initialisé. Vérifiez-le :
@@ -378,8 +357,8 @@ avec son comportement standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `netdata` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de l'image Netdata ; `latest` se résout en `v2.2.6` au moment de la build. Épinglez un tag spécifique en production. |
-| `enable_admin_password` | `true` | Génère un `NETDATA_ADMIN_PASSWORD` de 32 caractères dans Secret Manager. **Requis pour être `true` chaque fois que `ingress_settings = "all"`** (le couplage par défaut du module). |
+| `application_version` | `latest` | Netdata image tag; `latest` resolves to `v2.13.1` at build time. Pin a specific tag in production. |
+| `enable_admin_password` | `true` | Demander une connexion sur le tableau de bord : utilisateur `admin`, un mot de passe généré de 32 caractères dans Secret Manager. **Doit être `true` lorsque `ingress_settings = "all"`** (le couplage par défaut), sauf si `enable_iap = true`. |
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
@@ -391,6 +370,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 | `cpu_limit` | `1000m` | CPU par instance. |
 | `memory_limit` | `1Gi` | Mémoire par instance ; augmentez si vous surveillez de nombreuses collections. |
 | `min_instance_count` | `1` | Maintenez à 1 — Netdata contient une base de données de métriques locale par instance. |
+| `cpu_always_allocated` | `false` | Conserver le CPU entre les requêtes (facturation basée sur l'instance). Nécessaire pour les tâches que l'application effectue sans requête : planificateurs, workers de file d'attente, jobs temporisés. Valeur par défaut `false` : CPU uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
 | `max_instance_count` | `1` | Maintenez à 1 ; la mise à l'échelle produit des agents indépendants et non fédérés. |
 | `container_port` | `19999` | Port sur lequel Netdata écoute (tableau de bord + API REST). |
 | `enable_cloudsql_volume` | `false` | Pas de Cloud SQL — Netdata n'a pas de base de données. |
@@ -401,7 +381,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `ingress_settings` | `all` | Public par défaut, associé à `enable_admin_password = true` (une garde au moment de la planification exige le couplage). Définissez `internal` pour un accès VPC uniquement, car le tableau de bord lui-même n'a pas de connexion intégrée, quel que soit l'indicateur de mot de passe. |
+| `ingress_settings` | `all` | Public par défaut, couplé à `enable_admin_password = true` (une vérification au moment du plan impose ce couplage, sauf si `enable_iap = true`). Définissez `internal` pour un accès depuis le VPC uniquement. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Acheminer uniquement le trafic RFC 1918 via le VPC. |
 | `enable_iap` | `false` | Connexion Google devant un équilibreur de charge externe — la méthode recommandée pour exposer Netdata publiquement. |
 
@@ -461,6 +441,7 @@ d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du tableau de bord (nom d'utilisateur : admin). Vide lorsque enable_admin_password est false. |
 
 ---
 
@@ -469,25 +450,19 @@ d'explorer les ressources en cours d'exécution.
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de la fondation [App_CloudRun](App_CloudRun.md), qui
-> valide les valeurs *et les combinaisons* au moment de la planification. De plus,
-> `Netdata_CloudRun` ajoute ses propres gardes : `min_instance_count ≤ max_instance_count`, et
-> `ingress_settings = "all"` est rejeté à moins que `enable_admin_password = true`. Une configuration
-> invalide échoue la **planification** avec une erreur claire et nommée avant la
-> création de toute ressource.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan. De plus, `Netdata_CloudRun` ajoute ses propres protections : `min_instance_count ≤ max_instance_count`, et `ingress_settings = "all"` est rejeté sauf si `enable_admin_password = true` ou `enable_iap = true`. Une configuration non valide fait échouer le **plan** avec une erreur claire et nommée avant qu'aucune ressource ne soit créée. |
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `ingress_settings` + `enable_admin_password` | Par défaut `all` + `enable_admin_password = true` ; utilisez `internal` pour un déploiement véritablement sécurisé | Critique | Le tableau de bord/API REST n'a pas de connexion intégrée, quel que soit `enable_admin_password` — l'ingress par défaut `all` expose publiquement toutes les métriques de l'hôte à moins d'être précédé par `enable_iap` ou une autre couche d'authentification. La garde de planification ne bloque que `all` *sans* identifiant de mot de passe ; elle ne sécurise pas le tableau de bord par elle-même. |
+| `ingress_settings` + `enable_admin_password` | Conserver la valeur par défaut (`all` avec une connexion), ou utiliser `internal` | Critique | Sans connexion, toute personne accédant à l'adresse voit toutes les métriques de l'hôte. Le plan refuse `all` sans cela, sauf si `enable_iap = true`. |
 | `enable_gcs_storage_volume` (Commun) / bucket de données | Maintenez le montage GCS FUSE activé | Élevé | Sans le bucket `/var/lib/netdata`, chaque révision démarre avec une base de données de métriques vide — tout l'historique est perdu au redémarrage. |
 | `max_instance_count` | `1` | Élevé | La mise à l'échelle au-delà de 1 crée des agents indépendants avec des bases de données de métriques locales distinctes, et non un tableau de bord partagé — données confuses et non fédérées. |
 | `application_name` | Définir une fois | Élevé | Immuable après le premier déploiement ; le renommage recrée le service, le secret et le bucket. |
 | `container_port` | `19999` | Élevé | Netdata n'écoute que sur 19999 ; changer le port sans changer `NETDATA_LISTENER_PORT` interrompt la sonde de démarrage. |
 | `execution_environment` | `gen2` | Élevé | GCS FUSE pour `/var/lib/netdata` nécessite gen2 ; gen1 ne peut pas le monter. |
-| `enable_iap` | Activer lors de l'exposition externe | Élevé | Un équilibreur de charge externe sans IAP (ou une autre couche d'authentification) laisse le tableau de bord non authentifié accessible. |
+| `enable_iap` | Activer lorsque les utilisateurs doivent se connecter avec leur compte Google | Moyen | Sans cela, le mot de passe partagé unique de `admin` protège le tableau de bord. |
 | `memory_limit` | `1Gi` (augmenter pour de nombreuses collections) | Moyen | Une mémoire sous-dimensionnée peut provoquer un OOM de l'agent lors de la surveillance d'un grand nombre de graphiques. |
-| `application_version` | Épinglez un tag en production | Moyen | `latest` flotte vers `v2.2.6` au moment de la build ; épinglez pour contrôler les mises à niveau. |
+| `application_version` | Fixer une version (tag) en production | Moyen | `latest` pointe vers `v2.13.1` au moment du build ; fixez-la pour contrôler les mises à niveau. |
 
 ---
 

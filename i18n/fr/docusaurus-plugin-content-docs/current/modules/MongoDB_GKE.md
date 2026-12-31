@@ -3,11 +3,11 @@ title: "MongoDB sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de MongoDB sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/MongoDB_GKE.md @ d8297b62 sha256:4c68e1bc46d4 -->
+<!-- translated-from: docs/modules/MongoDB_GKE.md @ cd6b5825 sha256:dd9334e2393b -->
 
 # MongoDB sur GKE Autopilot {#mongodb-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MongoDB_GKE.png" alt="MongoDB sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/MongoDB_GKE.png" alt="MongoDB on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 MongoDB est la base de données de documents NoSQL la plus populaire au monde,
 utilisée par des organisations de toutes tailles pour la gestion de contenu,
@@ -91,14 +91,7 @@ palier sandbox qui convient à la plupart des utilisations d'étude/démo). Goog
 indique que la plupart des services sont à nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en
-dehors du projet) avant de la supprimer. Pour une installation par défaut sans
-rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -156,9 +149,24 @@ relie un ensemble ciblé de services Google Cloud :
 
 - **Pas de Cloud SQL.** MongoDB est son propre moteur de base de données ; Cloud
   SQL n'est pas provisionné et `enable_cloudsql_volume` est codé en dur à `false`.
-- **Le PVC basé sur SSD est essentiel.** Sans PVC StatefulSet, toutes les
-  données sont perdues à chaque redémarrage de pod. `stateful_pvc_enabled = true` sélectionne
-  automatiquement un StatefulSet.
+- **Le PVC sur SSD est indispensable.** Sans PVC StatefulSet, toutes les données sont perdues à
+  chaque redémarrage de pod. Il est activé par défaut (`stateful_pvc_enabled = true`) et sélectionne un StatefulSet.
+- **Sites créés avant que le disque ne soit la valeur par défaut.** Si `stateful_pvc_enabled` n'a jamais été défini, la base de données n'avait
+  pas de disque. La mise à jour suivante dote le site d'un nouveau disque **vide** : exportez les données avec `mongodump` avant la
+  mise à jour et importez-les avec `mongorestore` après. Cela restaure les bases de données, les index et
+  les utilisateurs de la base de données.
+
+  ```bash
+  # Before the update: the pod of the running site
+  kubectl get pods -n NAMESPACE
+  kubectl exec -n NAMESPACE POD -- sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" \
+    -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' > mongo.archive.gz
+  ls -l mongo.archive.gz   # must not be empty
+
+  # After the update: the new pod is NAME-0. Stop the applications that write to it first.
+  kubectl exec -i -n NAMESPACE POD -- sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" \
+    -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' < mongo.archive.gz
+  ```
 - **Mode nœud unique uniquement.** `min_instance_count` et `max_instance_count` sont
   tous deux fixés à 1. Les ensembles de répliques MongoDB nécessitent une clé
   d'authentification supplémentaire et une configuration `rs.initiate()` qui
@@ -242,10 +250,16 @@ clair.
     --secret=<secret-name> --project "$PROJECT"
   ```
 
+Le secret s'appelle `secret-<resource-prefix>-mongo-root-password`. Un site doté d'un `application_name` qui lui est propre intègre
+également ce nom : `secret-<resource-prefix>-<application_name>-mongo-root-password`.
+Un site portant son propre nom qui a été installé avant la version 13.14 reçoit ce secret lors de sa mise à jour suivante ; le mot de passe reste
+le même. Effectuez cette mise à jour sans modifier `database_password_length` ou `restore_data_keys`, sous peine de voir le secret obtenir
+un mot de passe différent de celui de la base de données. Mettez à jour un tel site avant d'installer un deuxième MongoDB pour le même tenant.
+
 Pour récupérer le mot de passe root pour une connexion `mongosh` :
 ```bash
 ROOT_PASS=$(gcloud secrets versions access latest \
-  --secret=<resource-prefix>-mongo-root-password --project "$PROJECT")
+  --secret=<secret-name> --project "$PROJECT")
 kubectl exec -n "$NAMESPACE" <pod-name> -- \
   mongosh --username admin --password "$ROOT_PASS" --authenticationDatabase admin
 ```
@@ -410,7 +424,7 @@ standards.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `service_type` | `ClusterIP` | `ClusterIP` restreint l'accès à l'intérieur du cluster (suffisant pour les consommateurs intra-cluster via DNS) ; `LoadBalancer` expose le port 27017 avec une IP externe. |
-| `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
+| `workload_type` | `null` | Toujours un `StatefulSet` avec le disque (`stateful_pvc_enabled = true`, la valeur par défaut), même lorsque `Deployment` est défini ici. |
 | `session_affinity` | `None` | Aucune persistance de session requise pour les connexions au protocole filaire MongoDB. |
 | `gke_cluster_name` | `""` | Nom du cluster GKE ; laisser vide pour la découverte automatique. |
 | `namespace_name` | `""` | Espace de noms Kubernetes ; laisser vide pour la génération automatique. |
@@ -422,7 +436,7 @@ standards.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Définir `true` pour activer le StatefulSet basé sur PVC. **Requis pour la durabilité des données.** |
+| `stateful_pvc_enabled` | `true` | Un disque propre pour `/data/db`, activé par défaut. Avec `false`, **toutes les données sont perdues à chaque redémarrage**. |
 | `stateful_pvc_size` | `20Gi` | Taille de stockage. Ne peut pas être diminuée après la création ; provisionner 2 à 3 fois le volume de données attendu. |
 | `stateful_pvc_mount_path` | `/data/db` | Doit correspondre à `--dbpath` de MongoDB. Ne pas modifier. |
 | `stateful_pvc_storage_class` | `standard-rwo` | SSD par défaut de GKE Autopilot. Utiliser `premium-rwo` pour les charges de travail à haut débit. |
@@ -468,6 +482,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -486,8 +502,21 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée `mongodump` (UTC). **Vérifiez que le job de sauvegarde est actif** — une sauvegarde manquée combinée à la suppression du PVC entraîne une perte de données permanente. |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
+| `backup_schedule` | `0 2 * * *` | Expression cron (UTC) du CronJob `SERVICE-files-export`, attribué à un site disposant d'un disque de données (`stateful_pvc_enabled = true`) : un instantané (snapshot) du disque est archivé dans le bucket de sauvegardes (`backups/backup-<time>.tar.gz`). L'archive contient les fichiers de données de MongoDB tels qu'ils étaient à ce moment-là, comme après une coupure de courant ; il ne s'agit **pas** d'un `mongodump`, et le module ne comporte aucun job `mongodump` (ajoutez-en un avec `cron_jobs` si vous souhaitez des dumps). Sans disque de données, aucun job de sauvegarde n'est présent. Voir [App_GKE](App_GKE.md), Groupe 17. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives (les plus anciennes sont supprimées une fois qu'une nouvelle est terminée ; les trois plus récentes sont conservées) ; augmentez cette valeur à 30–90 pour la production ou la conformité. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : le mot de passe du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Le mot de passe après une restauration.** MongoDB conserve son administrateur dans les fichiers de données, avec le mot de passe du site qui a réalisé
+la sauvegarde. Le mot de passe en lui-même ne figure que dans le secret de ce site (la sortie `data_key_secrets` l'indique), et non dans une sauvegarde. Conservez
+sa valeur là où vous conservez vos copies de sauvegardes (`gcloud secrets versions access latest --secret=NAME`), et fournissez-la au
+site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { MONGO_INITDB_ROOT_PASSWORD = "..." }`. À partir de la version
+13.14, chaque sauvegarde consigne une empreinte de celui-ci, et une restauration dans un site ayant un autre mot de passe s'arrête avant de modifier
+quoi que ce soit en indiquant la marche à suivre. Sans l'ancien mot de passe, les données ne sont pas perdues, mais seule la méthode native de démarrage de MongoDB
+sans connexion permet d'y accéder. Un mot de passe que vous fournissez vous-même dans `secret_environment_variables` n'est pas comparé : donnez au nouveau
+site le même secret. L'administrateur conserve également le nom de l'ancien site : donnez au nouveau site le même `mongo_root_username`.
+
+Après la mise à jour vers la version 13.14, effectuez une nouvelle sauvegarde et notez le mot de passe : les anciennes sauvegardes ne comportent pas d'empreinte, et une restauration à partir
+de celles-ci génère seulement un avertissement.
 
 ### Groupe 19 — Domaine personnalisé et IP statique {#group-19--custom-domain--static-ip}
 
@@ -496,7 +525,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_custom_domain` | `true` | Provisionne l'ingress HTTPS de la passerelle (nom d'hôte `<ip>.nip.io` sans configuration lorsque `application_domains` est vide) — inhabituel pour un service de base de données non-HTTP ; le trafic `mongodb://` réel est servi par le service LoadBalancer L4, pas par cet ingress HTTP(S). |
 | `application_domains` | `[]` | Noms de domaine personnalisés. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod pour les règles de pare-feu. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -506,6 +535,9 @@ web). Restreignez plutôt l'accès via `service_type = "ClusterIP"` ou Kubernete
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Non recommandé pour MongoDB. Utilisez NetworkPolicy ou ClusterIP. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -561,16 +593,16 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `stateful_pvc_enabled` | `true` | Critique | Sans PVC, toutes les données MongoDB sont perdues à chaque redémarrage de pod, mise à jour progressive ou éviction de nœud. |
+| `stateful_pvc_enabled` | `true` (par défaut) | Critique | Sans PVC, toutes les données MongoDB sont perdues à chaque redémarrage de pod, mise à jour par roulement (rolling update) ou expulsion de nœud. |
 | `stateful_pvc_mount_path` | `/data/db` (par défaut) | Critique | Doit correspondre à `--dbpath` de MongoDB. Le montage ailleurs entraîne l'écriture de `mongod` dans la couche éphémère — toutes les données sont perdues au redémarrage. |
 | `MONGO_INITDB_ROOT_PASSWORD` | auto-généré (par défaut) | Critique | MongoDB démarre sans authentification si la variable d'environnement est absente. Tout appelant à l'intérieur du cluster obtient un accès administrateur illimité. Ne jamais le supprimer ou l'effacer. |
 | `mongo_root_username` / `mongo_initdb_database` | défini une fois | Critique | Intégré au répertoire de données lors de la première initialisation. La modification après l'existence du PVC entraîne un échec au démarrage. |
 | `quota_memory_requests` / `quota_memory_limits` | unités binaires (`4Gi`) | Critique | Les entiers bruts sont lus comme des octets par Kubernetes, bloquant toute planification de pod. |
 | `stateful_pvc_size` | `20Gi` min, taille pour la charge de travail | Élevé | Un disque plein provoque le crash de `mongod` avec `No space left on device`. Provisionner 2 à 3 fois le volume de données attendu. La taille ne peut pas être diminuée après la création. |
 | `memory_limit` | `4Gi` pour la production | Élevé | Le cache WiredTiger représente environ 50 % de `(limit − 1 GiB)`. Un cache insuffisant entraîne des E/S disque excessives et une dégradation sévère des requêtes. |
-| `workload_type` | `null` (StatefulSet automatique avec PVC) | Élevé | La définition explicite de `Deployment` en même temps que `stateful_pvc_enabled = true` échoue au moment de la planification. MongoDB autonome nécessite StatefulSet pour une liaison PVC stable. |
+| `workload_type` | `null` (par défaut) | Faible | En présence du disque, le module utilise toujours un `StatefulSet` ; un `Deployment` défini ici n'a aucun effet. |
 | `application_version` | tester d'abord les mises à niveau majeures | Élevé | Les mises à niveau de version majeure de MongoDB modifient le format de stockage sur disque. La rétrogradation n'est pas prise en charge. Toujours tester par rapport à une réplique du PVC de production. |
-| `backup_schedule` | actif et testé | Élevé | MongoDB n'a pas de sauvegarde automatique intégrée en dehors du job `mongodump` de ce module. Une sauvegarde manquée combinée à la suppression du volume persistant lors de la destruction entraîne une perte de données permanente. |
+| `backup_schedule` | actif et testé | Élevé | La seule sauvegarde planifiée est l'archive par le socle d'un instantané du disque de données (pas un `mongodump`), et uniquement sur un site disposant d'un disque de données. Une sauvegarde manquée combinée à la suppression du volume persistant lors de la destruction (destroy) entraîne une perte de données permanente. |
 | `service_type` | `ClusterIP` pour les services de niveau DB (déjà la valeur par défaut) | Élevé | `LoadBalancer` expose le port 27017 avec une IP publique. Laissez la valeur par défaut `ClusterIP` en place, sauf si un accès externe est explicitement requis, et utilisez des règles de pare-feu ou NetworkPolicy si vous le modifiez. |
 | `termination_grace_period_seconds` | `60` (par défaut) | Élevé | Une période de grâce trop courte risque une corruption du journal lors de l'arrêt si les écritures en cours n'ont pas été vidées. |
 | `cpu_limit` | `2000m` pour la production | Moyen | Les pipelines d'agrégation et les constructions d'index sont gourmands en CPU. En dessous de `500m`, les requêtes complexes se dégradent considérablement. |

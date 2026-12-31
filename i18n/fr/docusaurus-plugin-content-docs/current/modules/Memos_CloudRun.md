@@ -3,11 +3,11 @@ title: "Memos sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Memos sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Memos_CloudRun.md @ d8297b62 sha256:b7834ed54f4b -->
+<!-- translated-from: docs/modules/Memos_CloudRun.md @ cd6b5825 sha256:112e33e738e2 -->
 
 # Memos sur Google Cloud Run {#memos-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_CloudRun.png" alt="Memos sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_CloudRun.png" alt="Memos on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Memos est un service de prise de notes auto-hébergé, open source, sous licence MIT, conçu pour la capture rapide de markdown — un binaire Go unique d'environ 20 Mo avec un frontend React. Ce module déploie Memos sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -57,7 +57,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -77,7 +77,9 @@ La suppression ne permet d'économiser de l'argent que si Memos reste inutilisé
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Memos s'exécute comme un conteneur Go unique sur Cloud Run v2. Le déploiement connecte un ensemble délibérément restreint de services Google Cloud — Memos n'a pas de file d'attente, pas de cache et pas de workers en arrière-plan :
+Memos s'exécute sous la forme d'un conteneur Go unique sur Cloud Run v2. Le déploiement associe
+un ensemble délibérément restreint de services Google Cloud — Memos ne comporte aucun service de file d'attente, aucun cache
+et aucune tâche planifiée :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
@@ -85,7 +87,7 @@ Memos s'exécute comme un conteneur Go unique sur Cloud Run v2. Le déploiement 
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — ce module standardise sur Postgres via une URL de connexion unique `MEMOS_DSN` |
 | Stockage de fichiers | Cloud Filestore (NFS) | `enable_nfs = true` par défaut, monté dans le répertoire de données de Memos `/var/opt/memos` — voir la note sur les pièces jointes ci-dessous |
 | Cache et file d'attente | aucun | Memos n'a pas de dépendance de file d'attente ou de cache |
-| Secrets | Secret Manager | Seul le mot de passe de la base de données (géré par la Fondation) ; Memos lui-même n'a pas de secret au niveau de l'application |
+| Secrets | Secret Manager | Le mot de passe de la base de données (géré par le module socle) et le mot de passe du premier administrateur |
 | Ingress | URL Cloud Run | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -93,14 +95,23 @@ Memos s'exécute comme un conteneur Go unique sur Cloud Run v2. Le déploiement 
 - **PostgreSQL 15 est le moteur standardisé.** `Memos_Common` corrige
   `database_type = "POSTGRES_15"`. Memos prend également en charge MySQL et SQLite
   en amont, mais ce module ne connecte pas ces chemins.
-- **Aucun secret d'amorçage administrateur n'existe.** Le **premier compte créé via l'interface web devient l'hôte/administrateur** — il n'y a pas de variable d'environnement de type `DEFAULTUSER` et rien à récupérer de Secret Manager pour la première connexion.
-- **Le scale-to-zero est activé par défaut** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Memos ne fait aucun travail sans requête entrante, donc
-  la facturation basée sur les requêtes est la valeur par défaut correcte — contrairement aux applications avec des planificateurs en arrière-plan ou des push WebSocket, il n'y a aucune raison de forcer le CPU toujours actif ici.
+- **Mot de passe administrateur généré.** Le job de configuration `create-admin` crée
+  l'utilisateur `admin` avant que le site ne soit public. La sortie `admin_password_secret` nomme
+  le secret Secret Manager qui contient le mot de passe.
+- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`,
+  `cpu_always_allocated = false`), et Memos ne comporte aucune tâche planifiée. Les webhooks constituent
+  la seule exception : Memos les envoie une fois la réponse apportée, depuis la mémoire. Avec la configuration par défaut,
+  un webhook accuse généralement un retard d'environ une minute (mesuré avec une autre application, Rallly).
+  Il ne peut être perdu que si le conteneur est arrêté avant d'avoir terminé. Si vous avez besoin de webhooks immédiats,
+  définissez `cpu_always_allocated = true`. Le site continue de se mettre en veille en cas d'inactivité, mais vous payez
+  alors pour toute la durée où le conteneur est actif (au format par défaut, environ 0,07 $ par heure,
+  tarif public dans us-central1, décembre 2026).
 - **Le DSN de la base de données est calculé au démarrage du conteneur**, non intégré à l'image.
   `memos-entrypoint.sh` lit les variables `DB_*` injectées par la plateforme et construit l'URL de connexion unique `MEMOS_DSN` que Memos attend, en fonction de si Cloud Run lui a fourni un répertoire de socket Unix ou un hôte TCP, et en encodant le mot de passe dans l'URL.
 - **Les pièces jointes sont sur NFS par défaut.** Memos écrit les pièces jointes téléchargées sous forme de fichiers sous `/var/opt/memos/assets`, et non dans PostgreSQL. `enable_nfs = true` monte le volume Filestore partagé à `nfs_mount_path` (`/var/opt/memos`), de sorte que les pièces jointes survivent aux révisions et au scale-to-zero. Gardez NFS activé à moins que le déploiement ne soit en texte seul ; s'il est désactivé, les pièces jointes résident sur le système de fichiers éphémère du conteneur et sont perdues à chaque redémarrage.
-- **L'inscription publique est ouverte par défaut**, comme toute nouvelle installation de Memos. Désactivez l'auto-inscription depuis l'interface utilisateur de Memos après avoir créé le premier compte (administrateur), si le déploiement ne doit pas accepter d'autres inscriptions publiques.
+- **L'inscription publique est ouverte par défaut**, comme sur toute nouvelle installation de Memos : les visiteurs
+  peuvent créer des comptes ordinaires. Désactivez l'auto-inscription depuis l'interface utilisateur de Memos
+  si le déploiement ne doit pas les accepter.
 
 ---
 
@@ -132,7 +143,8 @@ Memos stocke toutes les données de l'application (notes, tags, utilisateurs, m�
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -180,7 +192,10 @@ Les journaux des conteneurs sont envoyés à Cloud Logging ; les métriques Clou
   SQL Auth Proxy et crée de manière idempotente le rôle et la base de données de l'application. Le
   job peut être réexécuté en toute sécurité.
 - **Migrations de schéma au démarrage.** Memos applique sa propre configuration de schéma GORM auto-migrate interne à chaque démarrage — aucun job de migration séparé n'est nécessaire, et la mise à niveau de `application_version` applique les modifications de schéma automatiquement.
-- **Aucun identifiant d'amorçage administrateur à récupérer.** Le premier compte créé via le formulaire d'inscription de l'interface web devient l'hôte/administrateur. Il n'y a rien dans Secret Manager à récupérer avant la première connexion — cela diffère de la plupart des applications de ce catalogue.
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. Un site qui
+  possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
 - **Le DSN de la base de données est calculé, pas statique.** `memos-entrypoint.sh` construit
   `MEMOS_DSN` à partir de `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_NAME`/`DB_PASSWORD` au
   démarrage du conteneur (voir [Memos_Common](Memos_Common.md) pour la logique de branchement exacte), puis enchaîne avec le point d'entrée de l'image amont, qui abandonne les privilèges à un utilisateur non root avant de lancer le binaire compilé.
@@ -230,12 +245,12 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `container_image` | `ghcr.io/usememos/memos` | Référence de l'image de base utilisée par le build personnalisé. |
 | `cpu_limit` | `1000m` | CPU par instance. |
 | `memory_limit` | `512Mi` | Mémoire par instance — suffisante pour la petite empreinte de Memos. |
-| `min_instance_count` | `0` | Scale-to-zero — Memos n'a pas de travail en arrière-plan à maintenir actif. |
+| `min_instance_count` | `0` | Mise à l'échelle à zéro — Memos ne nécessite aucune tâche planifiée à maintenir active. |
 | `max_instance_count` | `1` | Valeur par défaut d'une seule instance ; augmenter pour une charge concurrente plus élevée. |
 | `container_port` | `5230` | Port par défaut natif de Memos — aucune remappage effectué. |
 | `execution_environment` | `gen2` | La Gen2 est requise pour le montage NFS qui contient les pièces jointes. |
 | `timeout_seconds` | `300` | Durée maximale de la requête (0 à 3600 secondes). |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes — Memos ne fait aucun travail entre les requêtes. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Les webhooks sont envoyés après la réponse, avec un retard généralement inférieur à une minute ; définissez `true` si vous en avez besoin immédiatement. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions par socket. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Memos dans Artifact Registry. |
 
@@ -271,6 +286,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé et NFS {#group-9--custom-sql--nfs}
 
@@ -312,7 +329,7 @@ exécutent du SQL à partir d'un bucket GCS après le provisionnement. `nfs_inst
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init` et `create-admin`. |
 | `cron_jobs` | `[]` | Non utilisé — Memos n'a pas de tâches récurrentes planifiées par la plateforme. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -354,12 +371,13 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés — vides par défaut. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (inclut `db-init`). |
+| `initialization_jobs` | Noms des jobs de configuration (inclut `db-init` et `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
@@ -381,8 +399,8 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| Premier compte créé via l'inscription | Le créer immédiatement après le déploiement | Critique | Le **premier** compte à s'inscrire devient hôte/administrateur — s'il est laissé ouvert, tout visiteur qui atteint l'URL en premier revendique ce rôle. |
-| Auto-inscription publique | Désactiver après le premier administrateur | Élevé | Memos est livré avec l'inscription ouverte par défaut ; le laisser activé permet à toute personne ayant l'URL de créer un compte. |
+| Mot de passe du premier administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Le secret conserve uniquement le premier mot de passe ; il ne suit pas un mot de passe que vous choisissez dans Memos. |
+| Auto-inscription publique | Désactiver dans l'interface utilisateur de Memos | Élevé | Memos active l'inscription par défaut ; laisser cette option activée permet à quiconque disposant de l'URL de créer un compte. |
 | `container_image_source` | `custom` (par défaut) | Élevé | `"prebuilt"` déploie directement l'image officielle, mais cette image n'a aucune logique pour calculer `MEMOS_DSN` à partir des variables `DB_*` de la plateforme — elle doit être câblée manuellement via `environment_variables` ou l'application ne parvient pas à se connecter à la base de données. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_file` valide fait échouer le job d'importation. |
 | `memory_limit` | `512Mi` (la valeur par défaut est suffisante) | Moyen | L'empreinte de Memos est petite ; l'augmenter affecte principalement le coût, pas la correction. |

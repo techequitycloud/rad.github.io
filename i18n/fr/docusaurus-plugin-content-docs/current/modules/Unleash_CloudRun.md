@@ -3,11 +3,11 @@ title: "Unleash sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Unleash sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Unleash_CloudRun.md @ d8297b62 sha256:00e0b3da45a1 -->
+<!-- translated-from: docs/modules/Unleash_CloudRun.md @ cd6b5825 sha256:6a7ab42f9148 -->
 
 # Unleash sur Google Cloud Run {#unleash-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Unleash_CloudRun.png" alt="Unleash sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Unleash_CloudRun.png" alt="Unleash on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Unleash est une plateforme open source, sous licence Apache 2.0, de gestion de
 fonctionnalités (feature flags) et de bascules (toggles) pour la livraison
@@ -53,6 +53,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 US$ |
 | **Total** | **67,80 US$** |
 
+
 ### Comment cela se compare {#how-it-compares}
 
 - Le cloud hébergé d'Unleash est tarifé par **siège** : le paiement à l'usage est de 75 $/siège/mois avec un minimum de 5 sièges, donc une petite équipe est facturée à partir de 375 $/mois, et l'édition Enterprise est sur devis — vérifié sur la page de tarification d'Unleash, le 8 octobre 2026. Le coût de RAD pour un projet propre (environ 68 $/mois, forfaitaire, sans minimum de sièges) est une fraction de l'engagement le plus petit d'Unleash Cloud.
@@ -87,13 +88,7 @@ nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le
 Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36
 heures suivant une restauration.
 
-Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est
-donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet
-lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Unleash et que vous
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une vraie lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression réversible Cloud Storage, telle que le module la configure). Par conséquent, ne comptez pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Unleash et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -205,7 +200,8 @@ schéma au démarrage.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe
@@ -285,10 +281,7 @@ règles d'alerte facultatifs.
   que CI, l'interface de ligne de commande Unleash et les backends SDK puissent
   appeler l'API d'administration sans connexion à l'interface utilisateur.
   Récupérez-le depuis Secret Manager (§2C).
-- **Identifiants d'interface utilisateur par défaut.** L'interface
-  utilisateur d'administration fournit un compte de première exécution bien
-  connu — `admin` / `unleash4all`. Changez le mot de passe immédiatement après
-  la première connexion.
+- **Premier administrateur.** Le déploiement remplace le mot de passe connu publiquement `unleash4all` de l'utilisateur `admin` par un mot de passe généré, conservé dans le secret nommé par la sortie `admin_password_secret`. Un mot de passe que vous avez choisi vous-même n'est jamais modifié.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent
   `/health` — un point de terminaison public, non authentifié, qui renvoie 200
   uniquement lorsque le serveur est initialisé et connecté à PostgreSQL. L'API
@@ -331,7 +324,7 @@ Unleash sont listés ; toute autre entrée est héritée de
 | `application_name` | `unleash` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Unleash` | Nom lisible par l'homme affiché dans la console. |
 | `application_description` | `Unleash Analytics on Cloud Run` | Description du service. |
-| `application_version` | `5.7.0` | Tag d'image `unleashorg/unleash-server` ; `latest` est remappé vers un tag épinglé au moment du build. |
+| `application_version` | `7.6.5` | Tag d'image `unleashorg/unleash-server` ; `latest` est réassocié à un tag épinglé au moment du build. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -343,7 +336,7 @@ Unleash sont listés ; toute autre entrée est héritée de
 | `memory_limit` | `512Mi` | Mémoire par instance ; augmentez à `1Gi` pour une utilisation intensive de l'administration/des rapports. |
 | `min_instance_count` | `0` | `0` active la mise à l'échelle à zéro ; définissez `1` pour un sondage SDK serré. |
 | `max_instance_count` | `3` | Unleash s'adapte horizontalement — tout l'état est dans PostgreSQL. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes ; Unleash n'effectue aucun travail en arrière-plan nécessitant un CPU toujours actif. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Unleash envoie des messages aux intégrations et écrit les chiffres d'utilisation selon une minuterie. Avec la valeur par défaut, les messages attendent la requête suivante, et les chiffres des dernières secondes avant que le site ne se mette en veille peuvent être perdus. Pour un travail ponctuel, définissez `true` avec `min_instance_count = 1`. |
 | `container_port` | `4242` | Unleash écoute sur le port 4242. |
 | `execution_environment` | `gen2` | Gen2 recommandé. |
 | `timeout_seconds` | `300` | Durée maximale de la requête (0–3600 secondes). |
@@ -385,6 +378,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -420,7 +415,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `application_database_user` | `unleash` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
-| `enable_postgres_extensions` / `postgres_extensions` | désactivé / `[]` | Extensions PostgreSQL facultatives. |
+| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Extensions PostgreSQL facultatives. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste d'extensions de base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -476,6 +471,7 @@ d'explorer les ressources en cours d'exécution.
 | `container_image` | Image déployée. |
 | `cicd_enabled` / `github_repository_url` | Statut CI/CD et dépôt connecté. |
 | `deployment_id` / `project_id` | Identifiants de nommage et de projet. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
 ---
 
@@ -496,7 +492,7 @@ d'explorer les ressources en cours d'exécution.
 | `enable_iap` | uniquement sans trafic SDK | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les appels SDK/CI authentifiés par jeton vers l'API Unleash. |
 | `ingress_settings` | `all` | Élevé | `internal` bloque les clients SDK externes et CI d'atteindre l'API Unleash. |
 | `INIT_ADMIN_API_TOKENS` (auto) | Récupérer de Secret Manager | Moyen | Le jeton injecté accorde des droits d'API administrateur à accès complet — traitez-le comme un secret et faites-le pivoter s'il est exposé. |
-| Connexion UI par défaut `admin` / `unleash4all` | Changer lors de la première connexion | Élevé | Laisser le mot de passe par défaut expose le contrôle administrateur complet de chaque drapeau. |
+| Mot de passe de `admin` | Généré (`admin_password_secret`) | Élevé | Une sauvegarde restaurée à partir d'un site plus ancien peut réintroduire le `unleash4all` connu publiquement ; redémarrez Unleash pour le remplacer. |
 | `min_instance_count` | `0` (par défaut) ou `1` | Moyen | La mise à l'échelle à zéro ajoute quelques secondes de latence de démarrage à froid à la première requête après l'inactivité. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 

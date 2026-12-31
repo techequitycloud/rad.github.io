@@ -3,11 +3,11 @@ title: "UrBackup sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'UrBackup sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/UrBackup_GKE.md @ d8297b62 sha256:8c80407d1811 -->
+<!-- translated-from: docs/modules/UrBackup_GKE.md @ cd6b5825 sha256:51a774714ab0 -->
 
 # UrBackup sur GKE Autopilot {#urbackup-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UrBackup_GKE.png" alt="UrBackup sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UrBackup_GKE.png" alt="UrBackup on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 UrBackup est un système de sauvegarde réseau client/serveur open source pour
 Windows, Linux et macOS, prenant en charge les sauvegardes au niveau des
@@ -80,6 +80,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 US$ |
 | **Total** | **42,08 US$** |
 
+
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont partagés entre toutes les applications GKE du projet — 0 $ si c'est la seule, sinon environ 73 $/mois répartis entre le nombre d'applications que vous exécutez.*
 
 ### Comment cela se compare {#how-it-compares}
@@ -110,12 +111,7 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le
 seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé UrBackup et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une réelle lacune : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) situé à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). N'y comptez donc pas une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé UrBackup et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un compartiment externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'inremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -159,9 +155,9 @@ données externe) :
 |---|---|---|
 | Calcul | GKE Autopilot | Un pod exécute le serveur UrBackup, 1 vCPU / 1 Gio par défaut |
 | Base de données | Aucune (SQLite intégré) | Le serveur amorce sa propre base de données au premier démarrage |
-| Stockage persistant | Volume persistant GKE (bloc, StorageClass HDD `standard`) | Contient À LA FOIS la base de données du serveur et toutes les données de sauvegarde du client — voir §3 |
+| Stockage persistant | GKE Persistent Volume (bloc, StorageClass HDD `rad-hdd-rwo`) | Contient À LA FOIS la base de données du serveur et toutes les données de sauvegarde des clients — voir §3 |
 | Accès client | Un service `LoadBalancer` multi-port dédié, provisionné directement par ce module | Couvre 55413/55414/55415 tcp + 35622-35623 udp — au-delà de ce que la ressource de service d'App_GKE peut exprimer |
-| Secrets | Aucun | Le compte administrateur est créé via l'assistant de configuration de l'interface utilisateur web d'UrBackup lors de la première exécution |
+| Secrets | Secret Manager | Le premier mot de passe administrateur |
 | Entrée (interface utilisateur web uniquement) | Cloud Load Balancing (facultatif, via Gateway) | Le service géré par la Fondation utilise par défaut `ClusterIP` — voir §6 |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -176,10 +172,9 @@ données externe) :
   pris en charge par le StatefulSet de ce module — vérifié localement : le
   point d'entrée corrigé démarre sur un serveur fonctionnel. `stateful_pvc_enabled = true`
   par défaut.
-- **La classe de stockage est HDD (`standard`), pas SSD.** Les données de
-  sauvegarde sont écrites séquentiellement et lues rarement ; le HDD utilise
-  le quota `DISKS_TOTAL_GB` beaucoup plus grand au lieu du quota serré
-  `SSD_TOTAL_GB`.
+- **La classe de stockage est HDD (`rad-hdd-rwo`), et non SSD.** Les données de sauvegarde sont écrites
+  de manière séquentielle et rarement lues ; le HDD puise dans le quota
+  `DISKS_TOTAL_GB`, beaucoup plus vaste, au lieu du quota restrictif `SSD_TOTAL_GB`.
 - **`stateful_pvc_size` nécessite une planification de capacité réelle.** Le
   défaut de 200 Gio est un point de départ pour un petit pilote — dimensionnez-le
   pour votre flotte de clients réelle et votre politique de rétention.
@@ -189,9 +184,7 @@ données externe) :
   silencieusement les enregistrements. `max_instance_count` est plafonné à 1 —
   SQLite intégré + déduplication par liens physiques ne prennent pas en charge
   les instances concurrentes.
-- **Pas de secret d'amorçage administrateur.** La première visite du
-  navigateur à l'interface utilisateur web présente l'assistant de
-  configuration d'UrBackup pour créer le compte administrateur.
+- **Mot de passe administrateur généré.** Le conteneur crée le compte à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` indique le secret Secret Manager qui détient le mot de passe de `admin`.
 - **Un service multi-port dédié est le véritable point d'entrée externe**,
   pas le service de la Fondation (qui est par défaut `ClusterIP`) — voir §6.
 
@@ -227,12 +220,11 @@ kubectl get pvc -n "$NAMESPACE"
 kubectl describe pvc -n "$NAMESPACE" <pvc-name>
 ```
 
-Confirmez que la StorageClass du PVC est HDD (`standard`) et que sa capacité
-correspond à ce que vous avez configuré dans `stateful_pvc_size`. Il est monté à
-`/var/urbackup` et contient À LA FOIS la base de données du serveur (directement)
-et toutes les données de sauvegarde du client (redirigées vers un
-sous-répertoire `backups/` par un patch au moment de la construction du point
-d'entrée de l'image de base — voir [UrBackup_Common](UrBackup_Common.md)).
+Confirmez que la StorageClass du PVC est du HDD (`rad-hdd-rwo`) et que sa capacité correspond
+à celle configurée dans `stateful_pvc_size`. Il est monté sur `/var/urbackup`
+et contient À LA FOIS la base de données du serveur (directement) et toutes les données de sauvegarde des clients
+(redirigées vers un sous-dossier `backups/` par un correctif appliqué au moment du build sur le point d'entrée
+de l'image de base — voir [UrBackup_Common](UrBackup_Common.md)).
 
 ### C. Le service d'accès client multi-port dédié {#c-the-dedicated-multi-port-client-access-service}
 
@@ -247,6 +239,12 @@ réels ont besoin : `55413` (backend FastCGI), `55414` (interface
 utilisateur web), `55415` (transfert client en mode internet, TCP) et
 `35622`-`35623` (découverte LAN, UDP). Configurez les agents clients pour
 qu'ils se connectent à son IP externe (sortie `urbackup_client_external_ip`).
+
+**Avant de télécharger des clients depuis le serveur, saisissez cette IP** dans **Settings › Internet ›
+Server URL clients connect to** (`urbackup://<IP>`). Sans cela, le client préconfiguré ne sait
+pas où se trouve le serveur et ne s'y connecte jamais. Sur Linux, une restauration lancée depuis la page
+du serveur nécessite également `RESTORE=server-confirms` dans le `/etc/default/urbackupclient` du client ;
+les créateurs le fournissent sous le nom `disabled`.
 
 ### D. Réseau et entrée (interface utilisateur web uniquement) {#d-networking--ingress-web-ui-only}
 
@@ -277,23 +275,29 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 
 ## 3. Comportement de l'application UrBackup {#3-urbackup-application-behaviour}
 
-- **Un patch au moment de la construction redirige les données de sauvegarde
-  vers le seul PVC monté.** L'image amont attend `/var/urbackup` (base de
-  données SQLite du serveur) et `/backups` (données de sauvegarde client,
-  liées en dur pour la déduplication entre les sauvegardes incrémentielles)
-  comme volumes séparés. Puisqu'un seul chemin de montage PVC est disponible,
-  le Dockerfile de ce module `sed`-patche le point d'entrée de l'image
-  de base afin qu'il écrive sa destination de données de sauvegarde
-  (`/var/urbackup/backupfolder`) comme un sous-répertoire de `/var/urbackup` au lieu du
-  chemin séparé `/backups` — vérifié localement (voir la note en haut de
-  ce guide) : le point d'entrée patché démarre sur un serveur fonctionnel.
+- **Un correctif au moment du build redirige les données de sauvegarde vers le seul PVC monté.** L'image
+  amont attend `/var/urbackup` (la base de données SQLite du serveur) et
+  `/backups` (les données de sauvegarde du client, reliées par liens physiques pour la déduplication lors
+  des sauvegardes incrémentielles) en tant que volumes séparés. Un seul chemin de montage PVC étant
+  disponible, le Dockerfile de ce module applique un correctif `sed` au point d'entrée de l'image de base
+  afin qu'elle écrive sa destination de données de sauvegarde
+  (`/var/urbackup/backupfolder`) dans un sous-dossier de `/var/urbackup` au lieu
+  du chemin `/backups` séparé. L'image nomme également ce dossier dans
+  `/etc/urbackup/backupfolder`, car UrBackup stocke le dossier dans sa base de données lors
+  de son tout premier démarrage et ne le lit plus jamais.
+- **Les sites déployés pour la première fois entre le 25/12/2026 et le 27/12/2026 ont perdu leurs sauvegardes à chaque
+  redémarrage.** Ils avaient stocké `/backups`, qui se trouve à l'intérieur du conteneur. Mettez un tel site à jour : à
+  son prochain démarrage, le dossier de sauvegarde est déplacé vers le disque, et les logs l'indiquent. Les sauvegardes faites avant
+  cela sont perdues bien que la page les liste, alors **lancez une sauvegarde complète de chaque machine**. Pour
+  vérifier n'importe quel site, ouvrez **Settings › Server › Backup storage path** : il doit s'agir de
+  `/var/urbackup/backups`.
+- **Testé avec un vrai client (27/12/2026) :** un client Linux s'est connecté via Internet et
+  a sauvegardé un dossier ; après le remplacement du pod, les fichiers téléchargés depuis le serveur avaient leurs
+  sommes de contrôle d'origine.
 - **Pas de migration de base de données ni de job d'initialisation.** UrBackup
   amorce sa propre base de données SQLite au premier démarrage ; il n'y a pas
   d'étape de schéma gérée par Terraform.
-- **Pas de credential administrateur injecté par env.** L'interface utilisateur
-  web (port 55414) présente l'assistant de configuration d'UrBackup lors de la
-  première visite pour créer le compte administrateur (confirmé en direct lors
-  des tests locaux).
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour identifier les comptes que vous ne connaissez pas.
 - **Les sondes de santé sont TCP, pas HTTP.** Les tests locaux ont confirmé que
   le chemin `/` de l'interface utilisateur web renvoie bien un
   véritable `HTTP 200` non authentifié — mais comme cette confirmation
@@ -367,7 +371,7 @@ groupe par groupe.
 | `stateful_pvc_enabled` | `true` | Obligatoire en pratique — voir §1/§3. |
 | `stateful_pvc_size` | `200Gi` | **Planifiez la capacité pour votre flotte de clients réelle + la rétention.** |
 | `stateful_pvc_mount_path` | `/var/urbackup` | Doit rester `/var/urbackup` — le propre répertoire de base de données du serveur ; le patch au moment de la construction de l'image personnalisée dépend de ce chemin exact pour rediriger également les données de sauvegarde. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Les données de sauvegarde n'ont pas besoin d'IOPS SSD. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Les données de sauvegarde n'ont pas besoin des IOPS des SSD. |
 | `stateful_fs_group` | `0` (non défini) | Le point d'entrée root-run du conteneur gère déjà la propriété. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
@@ -392,9 +396,27 @@ groupe par groupe.
 
 ### Groupe 16-17 — Base de données, sauvegarde et maintenance {#group-16-17--database-backup--maintenance}
 
-Non applicable — UrBackup n'a pas de base de données SQL. Toutes les variables
-liées à la base de données sont des miroirs inertes conservés pour la
-convention de mise en miroir des variables de la Fondation.
+Les variables de base de données ne sont pas applicables — UrBackup n'a pas de base de données SQL ; ce sont des miroirs inertes
+conservés par convention de mise en miroir des variables du module socle.
+
+Les variables de sauvegarde s'appliquent. En l'absence de base de données SQL, le module socle crée le CronJob
+`<service>-files-export` sur `backup_schedule` (par défaut `0 2 * * *`). Chaque exécution archive un instantané du
+disque `/var/urbackup` dans le bucket de sauvegardes — incluant les sauvegardes de vos clients, de sorte que chaque archive
+est aussi volumineuse que ce qui se trouve sur le disque ; définissez `backup_schedule = ""` pour n'avoir aucune sauvegarde planifiée.
+`backup_retention_days` indique la durée pendant laquelle ce job conserve ses archives (il supprime les plus anciennes après qu'une nouvelle
+est terminée et conserve toujours les trois plus récentes), et `enable_backup_import` restaure une archive
+dans un nouveau site. Voir [App_GKE](App_GKE.md), Groupe 17. *Lu dans le code du module socle ; non exécuté sur
+UrBackup.*
+
+**Pourquoi `rad-hdd-rwo` et non `standard`.** La classe `standard` propre à GKE n'est pas utilisée : elle appartient à l'ancien
+pilote de disque intégré (in-tree), et un disque créé avec celle-ci ne peut pas prendre d'instantané (snapshot), de sorte que la sauvegarde
+de fichiers ne peut pas fonctionner. `rad-hdd-rwo` est une classe créée par le module socle : toujours un disque dur (`pd-standard`), un
+par cluster, partagé par tous les sites, et il subsiste lorsqu'un site est supprimé. Un site créé avant cette
+modification conserve son disque `standard` : la classe d'un disque ne peut pas être modifiée, et le module ignore la
+modification de ce paramètre sur un site existant. Son job de sauvegarde échoue en une demi-minute environ avec un
+message indiquant la cause et le remède, se terminant par « THIS SITE HAS NO BACKUP ». Le remède consiste en un nouveau
+site, les données étant migrées par l'export et l'import propres à l'application. (Prouvé sur Radicale ; non exécuté
+sur UrBackup.)
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -428,6 +450,7 @@ VPC Service Controls. Voir [App_GKE](App_GKE.md).
 | `urbackup_client_service_name` | Nom du service multi-port dédié auquel les clients réels se connectent. |
 | `urbackup_client_external_ip` | IP externe du service multi-port dédié — configurez les clients pour qu'ils se connectent à celle-ci. |
 | `urbackup_client_ports` | La carte de ports fixe (55413/55414/55415 tcp, 35622-35623 udp). |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 | `storage_buckets` | Le bucket GCS de secours facultatif (non monté par défaut). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
@@ -453,7 +476,7 @@ VPC Service Controls. Voir [App_GKE](App_GKE.md).
 |---|---|---|---|
 | `stateful_pvc_size` | Planifiez la capacité pour votre flotte de clients réelle + la politique de rétention | **Critique** | Un sous-dimensionnement signifie que les sauvegardes client commenceront à échouer avec "disque plein" une fois que le PVC sera rempli — il s'agit d'une application à grandes données, pas à petite configuration ; la valeur par défaut de 200 Gio n'est qu'un point de départ pour un petit pilote. |
 | `stateful_pvc_mount_path` | Laisser à `/var/urbackup` | **Critique** | Le patch du point d'entrée au moment de la construction de l'image personnalisée redirige les données de sauvegarde vers un sous-répertoire de ce chemin exact ; le modifier sans modifier également le Dockerfile rompt entièrement la disposition de la base de données/des données de sauvegarde. |
-| `stateful_pvc_storage_class` | Laisser à `standard` (HDD) sauf si vous avez un besoin spécifique en IOPS élevé | **Moyen** | Le SSD (`standard-rwo`/`premium-rwo`) utilise le quota serré `SSD_TOTAL_GB` (aussi peu que 500 Go sur certains projets contraints) — un grand PVC de capacité de sauvegarde sur SSD peut épuiser ce quota rapidement sans réel avantage de performance (les écritures de sauvegarde sont séquentielles, non limitées par les IOPS). |
+| `stateful_pvc_storage_class` | Laissez sur `rad-hdd-rwo` (HDD) sauf si vous avez un besoin spécifique de IOPS élevées ; ne définissez pas `standard` | **Moyen** | Le SSD (`standard-rwo`/`premium-rwo`) puise dans le quota restreint `SSD_TOTAL_GB` (qui peut descendre à 500 Go sur certains projets contraints) — un PVC de grande capacité de sauvegarde sur SSD peut épuiser rapidement ce quota sans réel gain de performance (les écritures de sauvegarde sont séquentielles, et non limitées par les IOPS). |
 | Connectivité client | Pointer les agents clients vers `urbackup_client_external_ip`, jamais `service_url`/`service_external_ip` | **Élevé** | Ces dernières sorties suivent le service Foundation interne uniquement (port de l'interface utilisateur web uniquement) ; les clients pointés là ne peuvent pas terminer le protocole de transfert de données de sauvegarde réel. |
 | `min_instance_count` | Laisser à `1` | **Élevé** | La mise à l'échelle à zéro signifie que le serveur peut ne pas être en cours d'exécution lorsqu'une tentative de sauvegarde non surveillée et arbitrairement planifiée d'un client arrive — sauvegardes manquées silencieusement, pas une erreur visible. |
 | `max_instance_count` | Laisser à `1` | **Critique** | La base de données SQLite intégrée et la déduplication basée sur les liens physiques n'ont pas de coordination multi-instances ; les serveurs concurrents corrompraient ou se concurrenceraient l'état de l'autre. |

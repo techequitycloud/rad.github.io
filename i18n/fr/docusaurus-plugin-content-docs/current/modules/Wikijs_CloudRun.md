@@ -3,11 +3,11 @@ title: "Wiki.js sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Wiki.js sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wikijs_CloudRun.md @ d8297b62 sha256:97379847cfbe -->
+<!-- translated-from: docs/modules/Wikijs_CloudRun.md @ cd6b5825 sha256:ddc4b8233529 -->
 
 # Wiki.js sur Google Cloud Run {#wikijs-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wikijs_CloudRun.png" alt="Wiki.js sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wikijs_CloudRun.png" alt="Wiki.js on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wiki.js est une plateforme wiki open source puissante conçue pour les équipes qui ont besoin d'une gestion des connaissances moderne et rapide avec un contrôle de version basé sur Git et une expérience d'écriture claire. Ce module déploie Wiki.js sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -69,12 +69,7 @@ admise comme la création d'un nouveau projet, de sorte que votre solde de créd
 le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart
 des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Wiki.js et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Un point important à noter : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Wiki.js et souhaitez conserver ce travail, effectuez une copie de sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune incidence.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -138,6 +133,16 @@ ensemble ciblé de services Google Cloud :
   l'utilisateur, la base de données et le schéma PostgreSQL. La sonde de démarrage utilise `/healthz` avec un
   délai initial de 60 secondes pour permettre cela.
 
+- **L'administrateur est créé pour vous.** Sur un nouveau site, le job `wiki-prepare` le crée à partir de `admin_email` avec un mot de passe généré avant que le site ne devienne public. Lisez le mot de passe dans le secret indiqué par la sortie `admin_password_secret` :
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Vous pourrez le modifier ultérieurement dans Wiki.js si vous le souhaitez ; le module ne le réinitialise jamais.
+- **Mise à jour d'un site que vous utilisez déjà.** Rien ne change et il n'y a rien à préparer : le job laisse intact un site déjà configuré, et votre administrateur ainsi que votre mot de passe sont conservés. Le nouveau secret n'y est pas utilisé. Avant cette version, n'importe qui pouvait ouvrir la page de configuration d'un nouveau site ; vérifiez donc sous **Administration → Users** (utilisateurs) s'il y a des comptes que vous ne connaissez pas.
+- **La page de configuration ne s'ouvre jamais au public.** Son achèvement supprime tous les utilisateurs, c'est pourquoi Wiki.js ne démarre pas si ses paramètres sont manquants. La raison est consignée dans les logs. Restaurez la base de données à partir d'une sauvegarde, puis déployez à nouveau.
+
 ---
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
@@ -175,7 +180,8 @@ se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
@@ -192,7 +198,7 @@ monté à `/wiki-storage` via GCS Fuse.
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/       # bucket name is in the Outputs
   ```
@@ -207,6 +213,7 @@ Redis est désactivé par défaut. Lorsqu'il est activé, il fournit une mise en
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -306,6 +313,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `application_name` | `wikijs` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Wiki.js` | Nom convivial affiché dans la console. |
 | `application_version` | `2.5.311` | Tag de version de l'image Wiki.js ; incrémenter pour déclencher une nouvelle révision. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement sur un nouveau site. |
 | `db_name` | `wikijs` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement ; doit correspondre à `DB_NAME`. |
 | `db_user` | `wikijs` | Utilisateur PostgreSQL. Immuable après le premier déploiement ; doit correspondre à `DB_USER`. |
 
@@ -348,7 +356,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -357,11 +365,13 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Instance NFS et SQL personnalisé {#group-9--nfs-instance--custom-sql}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `nfs_instance_name` / `nfs_instance_base_name` | _(défini)_ | Instance NFS existante / nom de base pour une instance intégrée. |
+| `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | désactivé | Exécuter SQL à partir d'un bucket GCS après le provisionnement. |
 
 ### Groupe 10 — Domaine, CDN, Cloud Armor et rétention d'images {#group-10--domain-cdn-cloud-armor--image-retention}
@@ -435,6 +445,7 @@ ressources en cours d'exécution.
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier administrateur. |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
@@ -466,7 +477,7 @@ ressources en cours d'exécution.
 | `database_type` | `POSTGRES_15` | Critique | Wiki.js nécessite PostgreSQL ; MySQL/`NONE` interrompt le démarrage. |
 | `db_name` / `DB_NAME` | les deux `wikijs` | Critique | Incohérence : `db-init` crée une base de données différente de celle à laquelle Wiki.js se connecte — boucle de crash. Immuable après le premier déploiement. |
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation supprime le sidecar Auth Proxy — toutes les connexions PostgreSQL échouent. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `db_user` / `DB_USER` | les deux `wikijs` | Élevé | Incohérence : les autorisations sont pour un utilisateur mais Wiki.js s'authentifie en tant qu'un autre — échec d'authentification. |
 | `enable_nfs` | `true` | Élevé | Sans stockage partagé, les téléchargements écrits par une instance sont invisibles pour les autres. |
 | `nfs_mount_path` + `HA_STORAGE_PATH` | les deux `/wiki-storage` | Élevé | Si le chemin de montage et `HA_STORAGE_PATH` ne concordent pas, Wiki.js écrit sur un disque éphémère. |

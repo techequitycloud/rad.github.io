@@ -3,11 +3,11 @@ title: "Zammad sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Zammad sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Zammad_CloudRun.md @ d8297b62 sha256:19ab131d57d4 -->
+<!-- translated-from: docs/modules/Zammad_CloudRun.md @ cd6b5825 sha256:f2d02ad8ce16 -->
 
 # Zammad sur Google Cloud Run {#zammad-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zammad_CloudRun.png" alt="Zammad sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Zammad_CloudRun.png" alt="Zammad on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Zammad est une plateforme open source de helpdesk et de support client — une
 alternative conforme au RGPD à Zendesk et Freshdesk. Ce module déploie Zammad sur
@@ -22,21 +22,23 @@ Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cyc
 de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
 plutôt que de les répéter ici.
 
+> **Avec les valeurs par défaut, un conteneur Zammad s'exécute en permanence.** Les jobs d'arrière-plan de Zammad
+> (récupération des e-mails, escalades, déclencheurs) s'exécutent à l'intérieur du conteneur, ce qui nécessite qu'il tourne et dispose de processeurs (CPU) même lorsque personne ne visite le site. Les valeurs par défaut sont donc `min_instance_count = 1` et `cpu_always_allocated = true`.
+> Une instance est facturée 24h/24 : environ 116 $ par mois pour 2 CPU et 4 Go (prix indicatif, calculé,
+> non tiré d'une facture).
+> Pour permettre au site de se mettre en veille lorsqu'il est inactif, définissez `min_instance_count = 0` et `cpu_always_allocated = false`. C'est
+> beaucoup moins cher, mais la récupération des e-mails, les déclencheurs et les escalades attendent alors la prochaine visite.
+> Mesuré le 25 décembre 2026, après 25 minutes sans visite chacun : avec les paramètres de mise en veille, la vérification des e-mails,
+> prévue toutes les 30 secondes, datait de 11 minutes auparavant ; avec les paramètres désormais par défaut, elle datait
+> de 15 secondes auparavant. Un site qui avait enregistré ses propres valeurs pour ces deux paramètres les conserve,
+> de même qu'un 0 enregistré. Un site qui n'a jamais enregistré de valeur récupère la nouvelle valeur par défaut, et son coût, lors de sa prochaine mise à jour : définissez
+> `min_instance_count = 0` et `cpu_always_allocated = false` avant la mise à jour si vous ne le souhaitez pas.
+
 ---
 
 ## Ce que coûte Zammad sur RAD, et comment cela se compare {#what-zammad-costs-on-rad-and-how-that-compares}
 
-**L'exécution de Zammad sur Cloud Run dans votre propre projet Google Cloud coûte
-environ 101,98 $/mois en frais Google Cloud**, en plus d'un frais de module RAD
-unique de 110 crédits facturé une fois au moment du déploiement. Zammad a besoin
-d'une base de données PostgreSQL et d'un serveur de fichiers NFS/cache partagé
-pour les pièces jointes, qui représentent ensemble la majeure partie des 101,98 $
-ci-dessus. Dans un projet géré par RAD, les frais de module tombent à 99 crédits
-(10 % de moins) et le coût d'exécution est mesuré à l'heure en crédits au lieu
-d'être facturé directement par Google — voir [Mettez-le en pause gratuitement](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it)
-ci-dessous pour le seul avantage géré par RAD qu'un VPS auto-hébergé ne peut pas
-égaler — ou voir le [guide GKE](Zammad_GKE.md) si vous préférez l'exécuter sur
-Kubernetes.
+**L'exécution de Zammad sur Cloud Run dans votre propre projet Google Cloud coûte environ 186 $/mois en frais Google Cloud avec les paramètres par défaut (un conteneur toujours actif), ou environ 101,98 $/mois si vous laissez le site se mettre en veille en cas d'inactivité**, en plus d'une redevance unique de module RAD de 110 crédits facturée au moment du déploiement. Zammad a besoin d'une base de données PostgreSQL et d'un serveur de fichiers NFS/cache partagé pour les pièces jointes, qui représentent l'essentiel des 101,98 $. Dans un projet géré par RAD, la redevance de module descend à 99 crédits (10 % de moins) et le coût de fonctionnement est décompté à l'heure en crédits au lieu d'être facturé directement par Google — voir [Pause it for free](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous pour le seul avantage géré par RAD qu'un VPS auto-hébergé ne peut égaler — ou consultez le [guide GKE](Zammad_GKE.md) si vous préférez l'exécuter sur Kubernetes.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -44,23 +46,25 @@ Kubernetes.
 |---|---|---|
 | Frais de module (unique) | 110 crédits | 99 crédits (10 % de moins) |
 | Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | 101,98 $/mois, facturé par Google au prix catalogue | ~67 crédits/jour, mesuré au prix catalogue plus la marge de RAD |
+| Coût d'exécution Google Cloud | Environ 186 $/mois avec les valeurs par défaut, 101,98 $/mois si le site se met en veille en cas d'inactivité ; facturé par Google au tarif public | ~67 crédits/jour si le site se met en veille, davantage avec les valeurs par défaut ; comptabilisé au tarif public majoré de la marge de RAD |
 
 Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que
 soit le montant : une fois par compte, pour un module que vous déployez et payez
 vous-même (dans une solution, les frais d'une application : la première à réussir ;
 jamais une session de lab ou un projet client).
 
-**Coût d'exécution par défaut dans votre propre projet**
+**Coût d'exécution dans votre propre projet, pour un site qui se met en veille en cas d'inactivité**
 
 | Ressource | US$/mois (prix catalogue Google, us-central1) |
 |---|---|
-| Cloud Run, 2x vCPU / 4 Gio (scaleToZero) | 31,53 $ |
+| Cloud Run, 2x vCPU / 4 GiB avec `min_instance_count = 0` et `cpu_always_allocated = false` (scaleToZero, pas la valeur par défaut) | 31,53 $ |
 | Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ |
 | Serveur de fichiers NFS/cache (petite VM) | 13,43 $ |
 | Cloud NAT et réseau | 5,00 $ |
 | Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
 | **Total** | **101,98 $** |
+
+Avec les valeurs par défaut (`min_instance_count = 1`, `cpu_always_allocated = true`), la ligne Cloud Run s'élève à environ 116 $ (tarif public) au lieu de 31,53 $, ce qui porte le total à environ 186 $ par mois.
 
 ### Comment cela se compare {#how-it-compares}
 
@@ -69,12 +73,7 @@ jamais une session de lab ou un projet client).
   le 8 octobre 2026) liste Starter v2 à 7-9 €/agent/mois (jusqu'à 5 agents),
   Professional v2 à 16-18 €/agent/mois (jusqu'à 35 agents) et Plus v2 à 25-27 €/agent/mois
   (agents illimités), hors TVA.
-- Cette tarification par agent signifie que le cloud de Zammad devient plus cher à
-  mesure que vous ajoutez du personnel de support — une équipe professionnelle de 10
-  agents coûterait environ 160-180 €/mois (environ 170-195 $) — tandis que le coût
-  d'exécution fixe de 101,98 $/mois de RAD plus les frais de module uniques ne
-  changent pas avec les effectifs, ce qui favorise RAD une fois qu'une équipe de
-  support dépasse une poignée d'agents.
+- Cette tarification par agent signifie que le propre cloud de Zammad devient plus cher à mesure que vous ajoutez du personnel de support — une équipe Professionnelle de 10 agents coûterait environ 160-180 €/mois (environ 170-195 $) —, tandis que le coût d'exécution de RAD (environ 186 $/mois avec les valeurs par défaut, 101,98 $/mois si le site se met en veille en cas d'inactivité) plus les frais de module uniques ne change pas avec l'effectif, ce qui avantage RAD dès qu'une équipe de support dépasse la dizaine d'agents.
 - Une alternative VPS nu fonctionne également : un GCP Compute Engine e2-standard-2
   (2 vCPU/8 Go) à environ 49 $/mois, ou une machine Hetzner/DigitalOcean de taille
   similaire à environ 24 $/mois, peut auto-héberger Zammad et Postgres ensemble —
@@ -121,14 +120,7 @@ adapté à la plupart des utilisations d'étude/démo). Google indique que la pl
 des services sont de nouveau entièrement fonctionnels dans les 36 heures suivant
 une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours.
-Si vous avez personnalisé Zammad et que vous souhaitez conserver ce travail,
-copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant
-de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela
-n'a pas d'importance.
+Un réel manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression différée Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Zammad et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -137,13 +129,8 @@ géré par RAD, il n'y a pas de pause gratuite — la suppression supprime les
 ressources définitivement, et ramener Zammad signifie le redéployer à partir de
 zéro. Cela coûte 110 crédits (les frais de module ; les builds sont inclus).
 
-La suppression ne permet d'économiser de l'argent que si Zammad reste inutilisé
-assez longtemps pour que le coût de redéploiement soit compensé par son propre
-coût d'exécution — pour Zammad, c'est environ 4 jours ou plus. La majeure partie
-de ce coût d'exécution est généralement la base de données et toute VM de fichier/cache
-partagée — celles-ci ne s'arrêtent que lorsque rien d'autre dans le projet ne les
-utilise, donc la suppression de cette application alors que quelque chose d'autre
-partage le projet n'économise que sa propre part de calcul.
+La suppression ne fait économiser de l'argent que lorsque Zammad resterait par ailleurs inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution — pour Zammad, cela représente environ 4 jours ou plus pour un site qui se met en veille en cas d'inactivité, et plus tôt avec la valeur par défaut toujours active.
+La majeure partie de ce coût d'exécution provient généralement de la base de données et de toute machine virtuelle de fichiers/cache partagée — celles-ci ne s'arrêtent que lorsque plus rien d'autre dans le projet ne les utilise. Supprimer cette application alors qu'une autre partage le projet n'économise donc que sa propre part de ressources de calcul.
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à
 l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière
@@ -180,12 +167,12 @@ Le déploiement relie un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Rails, 2 vCPU / 4 Gio par défaut, autoscaling basé sur les requêtes |
+| Calcul | Cloud Run v2 | Service Rails, 2 vCPU / 4 GiB par défaut, une seule instancia au plus par défaut |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Zammad ne prend pas en charge MySQL |
 | Stockage des pièces jointes | Filestore (NFS) | Pièces jointes des tickets à `/opt/zammad/storage`, partagées entre toutes les instances |
 | Stockage d'objets | Cloud Storage | Un bucket `zammad-attachments` dédié, toujours provisionné |
 | Cache et file d'attente de jobs | Redis | Activé par défaut ; requis pour ActionCable WebSocket pub/sub et Sidekiq |
-| Secrets | Secret Manager | Mot de passe de la base de données géré automatiquement |
+| Secrets | Secret Manager | Mot de passe de la base de données et premier mot de passe administrateur gérés automatiquement |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -205,9 +192,9 @@ Le déploiement relie un ensemble ciblé de services Google Cloud :
 - **Les migrations de base de données s'exécutent à chaque démarrage d'instance**
   (idempotent via `zammad-init`), de sorte que les mises à niveau de version appliquent
   automatiquement les modifications de schéma.
-- `min_instance_count = 0` est la valeur par défaut (mise à l'échelle à zéro) ; remplacez par
-  `1` pour éliminer les démarrages à froid de 60 à 90 secondes sur un
-  helpdesk de production.
+- **Mot de passe administrateur généré.** Le conteneur crée le compte à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` nomme le secret Secret Manager qui contient le mot de passe de `admin@example.com`.
+- **Un conteneur reste actif par défaut** (`min_instance_count = 1`,
+  `cpu_always_allocated = true`), de sorte que la récupération des e-mails, les déclencheurs et les escalades s'exécutent sur un site inactif. Il est facturé 24h/24. Définissez `0` et `false` pour permettre au site de se mettre en veille : moins cher, mais ce travail attend la visite suivante, ce qui entraîne également un démarrage à froid (cold start) de 60 à 90 secondes.
 
 ---
 
@@ -218,10 +205,7 @@ services et de ressources sont rapportés dans les [Sorties](#5-outputs) du dép
 
 ### A. Cloud Run — le service Zammad {#a-cloud-run--the-zammad-service}
 
-Zammad s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement
-en fonction de la charge des requêtes entre le nombre minimum et maximum d'instances.
-Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre
-les révisions pour des déploiements sûrs.
+Zammad s'exécute en tant que service Cloud Run v2 qui met à l'échelle ses instances en fonction de la charge de requêtes, entre les nombres minimum et maximum d'instances. Le maximum est fixé à un par défaut : chaque conteneur exécute le planificateur de Zammad, et Zammad s'attend à en trouver exactement un. Il peut être augmenté avec `max_instance_count` ; la récupération des e-mails et les jobs planifiés s'exécutent alors une fois par conteneur. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements en toute sécurité.
 
 - **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic,
   les logs et les métriques.
@@ -257,7 +241,8 @@ place pour cette vérification.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -275,7 +260,7 @@ d'exécution Gen2 est requis pour les montages NFS.
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<attachments-bucket>/    # bucket name is in the Outputs
   ```
@@ -299,16 +284,14 @@ utilisez une instance Google Cloud Memorystore pour Redis dédiée et définisse
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
 ### E. Secret Manager {#e-secret-manager}
 
-Le mot de passe de la base de données est stocké dans Secret Manager et injecté
-dans le service au moment de l'exécution. Zammad gère ses propres clés de
-signature internes — aucun secret au niveau de l'application n'est généré
-automatiquement par ce module.
+Le mot de passe de la base de données et le premier mot de passe administrateur sont stockés dans Secret Manager et injectés dans le service au moment de l'exécution. Zammad gère ses propres clés de signature internes.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -379,6 +362,8 @@ et des stratégies d'alerte facultatifs.
   sonde de démarrage autorise jusqu'à 510 secondes au total (délai initial de 60
   secondes, 30 tentatives à intervalles de 15 secondes) pour s'adapter à la
   migration de schéma au premier démarrage.
+- **Adresse du site.** Zammad écrit sa propre adresse dans ses e-mails. Le conteneur stocke l'adresse du site lors de son démarrage, tant que personne n'en a saisi une autre dans **Admin → Branding / System → Base**. Si vous disposez de votre propre nom de domaine, saisissez-le à cet endroit ; il sera alors conservé.
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu via `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
 - **Intégration de la messagerie.** Configurez SMTP après la première connexion
   dans **Admin → Channels → Email**. Les identifiants SMTP peuvent être injectés
   via `secret_environment_variables`.
@@ -421,7 +406,7 @@ avec son comportement standard.
 | `application_name` | `zammad` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Zammad Helpdesk` | Nom convivial affiché dans la console. |
 | `description` | _(défini)_ | Description du service. |
-| `application_version` | `6.4.1` | Tag de version de l'image Zammad ; incrémenter pour déclencher un nouveau build. |
+| `application_version` | `7.3.1` | Tag de version de l'image Zammad ; incrémentez-le pour déclencher un nouveau build. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -434,9 +419,9 @@ avec son comportement standard.
 | `memory_limit` | `4Gi` | Mémoire par instance. Minimum 2 Gio ; 4 Gio recommandés. |
 | `container_port` | `3000` | Port du railsserver Zammad. Doit correspondre à `ZAMMAD_RAILSSERVER_PORT`. |
 | `execution_environment` | `gen2` | Gen2 requis pour les montages NFS et GCS Fuse. |
-| `cpu_always_allocated` | `false` | Valeur par défaut de démarrage à froid axée sur les coûts. `false` limite le CPU à ~0 entre les requêtes, ce qui arrête le planificateur Sidekiq intégré (déclencheurs, escalades) et ActionCable. Définir `true` (avec `min_instance_count >= 1`) pour restaurer le fonctionnement continu. |
-| `min_instance_count` | `0` | Instances minimales (mise à l'échelle à zéro). Définir ≥ 1 pour éviter les démarrages à froid sur un helpdesk de production. |
-| `max_instance_count` | `5` | Instances maximales (plafond de coût). |
+| `cpu_always_allocated` | `true` | Le conteneur conserve son vCPU entre les requêtes, ce qui permet au planificateur (récupération des e-mails, déclencheurs, escalades) de fonctionner sans visiteur. Définissez `false` avec `min_instance_count = 0` pour ne payer que lorsque le site est utilisé ; la récupération des e-mails, les déclencheurs et les escalades attendent la visite suivante. |
+| `min_instance_count` | `1` | Nombre minimal d'instances. Un conteneur s'exécute, et est facturé, 24h/24, de sorte que le planificateur (récupération des e-mails, déclencheurs, escalades) continue de fonctionner sur un site inactif. Définissez `0` avec `cpu_always_allocated = false` pour permettre au site de se mettre en veille en cas d'inactivité : moins cher, mais la récupération des e-mails, les déclencheurs et les escalades attendent la visite suivante. Le conteneur toujours actif coûte environ 116 $ par mois (2 vCPU, 4 GiB ; tarif public, calculé). |
+| `max_instance_count` | `1` | Nombre maximal d'instances (plafond de coût). Par défaut 1 : chaque conteneur exécute le planificateur de Zammad, et Zammad s'attend à en trouver exactement un ; avec un nombre supérieur, la récupération des e-mails et les jobs planifiés s'exécutent une fois par conteneur. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions socket. Ne pas désactiver. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image Zammad Docker Hub dans Artifact Registry avant le déploiement. |
 | `traffic_split` | `[]` | Répartir le trafic entre les révisions pour les déploiements échelonnés. |
@@ -476,6 +461,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
@@ -505,8 +492,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — ne pas modifier. Zammad nécessite PostgreSQL. |
-| `db_name` | `zammad` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `zammad` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `zammad` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `zammad` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 
@@ -514,7 +501,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. Une liste non vide le remplace entièrement. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. Zammad gère sa propre planification interne ; ajoutez ici des jobs de maintenance personnalisés. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -560,6 +547,7 @@ d'explorer les ressources en cours d'exécution.
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés (y compris `zammad-attachments`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
@@ -585,19 +573,19 @@ d'explorer les ressources en cours d'exécution.
 | `database_type` | `POSTGRES_15` | Critique | Zammad nécessite PostgreSQL ; MySQL est rejeté au moment de la planification. |
 | `container_image_source` | `custom` (par défaut) | Critique | L'utilisation de `prebuilt` sans le point d'entrée personnalisé signifie que le mappage `DB_*` → `POSTGRESQL_*` ne se produit pas et que toutes les connexions à la base de données échouent au démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation supprime le socket du proxy d'authentification ; toutes les connexions à la base de données échouent. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données du helpdesk. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans sauvegarde valide échoue le job d'importation ; l'activation à chaque apply écrase les données en direct. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans sauvegarde valide provoque l'échec du job d'importation. Ne restaure que dans une base de données vide. Sur un site en cours d'exécution, l'importation s'arrête, rien n'est modifié et la mise à jour échoue. |
 | `enable_redis` | `true` | Critique | Sans Redis, ActionCable et Sidekiq ne parviennent pas à s'initialiser ; Zammad ne démarrera pas. |
 | `redis_host` | IP explicite ou NFS | Critique | Vide avec NFS désactivé signifie aucun point de terminaison Redis valide — Zammad ne démarre pas. |
 | `memory_limit` | `4Gi` | Élevé | Zammad OOM (Out Of Memory) pendant la migration de schéma ou sous charge en dessous de 2 Gio. |
 | `nfs_mount_path` | `/opt/zammad/storage` | Élevé | La modification de ceci entraîne l'écriture des pièces jointes dans le stockage d'instance éphémère ; les pièces jointes NFS existantes deviennent inaccessibles. |
 | `enable_nfs` | `true` | Élevé | Sans NFS, toutes les pièces jointes téléchargées sont perdues au redémarrage de l'instance. |
-| `cpu_always_allocated` | `true` pour la production | Élevé | La valeur par défaut `false` (démarrage à froid axé sur les coûts) limite le CPU à ~0 entre les requêtes, arrêtant le planificateur Sidekiq intégré (déclencheurs, escalades) et ActionCable. Définir `true` avec `min_instance_count >= 1` pour un helpdesk de production qui doit traiter les événements chronométrés en continu. |
-| `min_instance_count` | `1` | Élevé | `0` (la valeur par défaut) provoque des démarrages à froid de 60 à 90 secondes pour le premier agent qui ouvre un ticket. |
+| `cpu_always_allocated` | `true` (default) | Élevé | `false` limite le processeur à ~0 entre les requêtes, ce qui arrête le planificateur Sidekiq intégré (récupération de e-mails, déclencheurs, escalades). N'utilisez `false` qu'avec `min_instance_count = 0`, lorsque ce travail peut attendre la visite suivante. |
+| `min_instance_count` | `1` (default) | Élevé | `0` arrête le planificateur lorsque personne n'utilise le site et provoque des démarrages à froid de 60 à 90 secondes pour le premier agent qui ouvre un ticket. |
 | ActionCable / port 6042 | non configurable par l'opérateur | Moyen | Les mises à jour de tickets WebSocket en temps réel ne fonctionnent jamais sur Cloud Run, quelles que soient les paramètres `enable_redis`/`session` — seul le `container_port` déclaré est accessible, de sorte que la poignée de main ActionCable du navigateur ne peut pas atteindre le port 6042. L'interface utilisateur revient gracieusement au polling ; ne vous fiez pas aux notifications push en direct. |
 | `vpc_egress_setting` | `ALL_TRAFFIC` lors de l'utilisation de Memorystore | Élevé | L'IP privée de Memorystore Redis peut ne pas être accessible avec `PRIVATE_RANGES_ONLY` ; les connexions Redis sont refusées. |
 | `startup_probe.initial_delay_seconds` | `60` (ou plus) | Élevé | Trop court provoque des boucles de redémarrage pendant l'exécution de la migration de schéma au premier démarrage. |
-| `max_instance_count` > 1 sans Redis | configurer Redis d'abord | Moyen | Plusieurs instances sans Redis provoquent des conditions de concurrence sur l'affectation des tickets et une divergence d'état en temps réel. |
+| `max_instance_count` > 1 | conserver `1` ; configurez Redis d'abord si vous l'augmentez | Moyen | Chaque conteneur exécute le planificateur de Zammad, de sorte que la récupération des e-mails et les tâches planifiées s'exécutent une fois par conteneur. De multiples instances sans Redis provoquent également des conditions de concurrence sur l'attribution des tickets et une divergence d'état en temps réel. |
 | `enable_iap` / `enable_cloud_armor` | activer pour l'interface d'administration | Moyen | L'interface utilisateur d'administration de Zammad est autrement accessible publiquement. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 | `enable_cdn` | désactivé (par défaut) | Moyen | Les réponses de l'API de Zammad sont dynamiques ; la mise en cache CDN interrompt les listes de tickets et les vues en temps réel à moins que les en-têtes `Cache-Control: no-cache` ne soient définis. |

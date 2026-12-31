@@ -3,11 +3,11 @@ title: "Mixpost sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Mixpost sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Mixpost_GKE.md @ d8297b62 sha256:0eba6187bc02 -->
+<!-- translated-from: docs/modules/Mixpost_GKE.md @ cd6b5825 sha256:eb0abb42a7ce -->
 
 # Mixpost sur GKE Autopilot {#mixpost-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mixpost_GKE.png" alt="Mixpost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Mixpost_GKE.png" alt="Mixpost on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Mixpost est une plateforme open source et auto-hébergée de planification et de
 gestion des médias sociaux — une alternative à Buffer/Hootsuite pour composer,
@@ -90,13 +90,7 @@ niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'é
 conviennent). Google indique que la plupart des services sont à nouveau pleinement
 opérationnels dans les 36 heures suivant une restauration.
 
-**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est
-donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet
-lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -170,23 +164,15 @@ Google Cloud :
   par défaut l'IP du serveur NFS — une garde de validation au moment de la
   planification impose que soit `redis_host` est défini, soit
   `enable_nfs` est `true`.
-- **`min_instance_count = 1`, `max_instance_count = 5`.** Contrairement au
-  démarrage à froid par défaut de la variante Cloud Run, GKE maintient au moins
-  un pod en fonctionnement continu, de sorte que le planificateur Laravel géré
-  par supervisord et le worker de file d'attente fonctionnent sans cron externe
-  — la convention CLAUDE.md d'externalisation du travail planifié via Cloud
-  Scheduler (utilisée pour `schedule:run` de la variante Cloud Run) ne
-  s'applique **pas** ici.
+- **`min_instance_count = 1`, `max_instance_count = 1`.** Un seul réplica par défaut :
+  chaque conteneur exécute le planificateur et les workers de file d'attente de Mixpost. Par conséquent, avec plus d'un réplica, une publication planifiée pourrait être traitée plusieurs fois. Augmentez
+  `max_instance_count` uniquement si vous l'acceptez. Contrairement au comportement par défaut de démarrage à froid de la variante Cloud Run, GKE maintient au moins un pod en cours d'exécution en permanence. Ainsi, le planificateur Laravel et le worker de file d'attente gérés par supervisord fonctionnent sans aucun cron externe — la convention du fichier CLAUDE.md consistant à externaliser le travail planifié via Cloud Scheduler (utilisé pour `schedule:run` de la variante Cloud Run) ne s'applique **pas** ici.
 - **NFS est activé par défaut** (`enable_nfs = true`, monté à `/mnt/nfs`)
   pour le stockage partagé de médias/fichiers, et sert également d'hôte Redis
   par défaut.
 - **L'affinité de session est `ClientIP`** afin que les requêtes d'un client
   atteignent le même pod.
-- **Pas de job de migration séparé.** L'image `inovector/mixpost` pré-construite
-  exécute `php artisan migrate --force` et initialise le compte administrateur lui-même à
-  chaque démarrage via son point d'entrée supervisord intégré ; le seul job
-  d'initialisation est la création de base de données/utilisateur
-  `db-init` idempotente.
+- **Pas de job de migration distinct.** L'image préconstruite `inovector/mixpost` exécute elle-même `php artisan migrate --force` à chaque démarrage. Jobs d'initialisation : `db-init` (base de données et utilisateur) et `first-account` (le premier compte, uniquement sur un site qui n'en a pas).
 - **Mappage des variables d'environnement de la base de données Laravel.**
   `main.tf` code en dur `db_user_env_var_name = "DB_USERNAME"` et `db_name_env_var_name = "DB_DATABASE"`
   afin que les `DB_USER`/`DB_NAME` à portée locataire créés par la
@@ -222,7 +208,7 @@ données partagée et provoquerait un blocage).
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
@@ -244,7 +230,8 @@ autorisations, puis signale au sidecar du proxy de s'arrêter.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret
@@ -282,7 +269,7 @@ trouve sur **NFS (Cloud Filestore)** à `/mnt/nfs`, partagée entre les pods.
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
@@ -315,7 +302,7 @@ peut être activé.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -348,17 +335,8 @@ d'alerte optionnels sont disponibles.
   l'utilisateur de l'application peut se connecter, puis envoie
   `quitquitquit` au sidecar du proxy sur le port 9091 pour l'arrêter. Le job
   peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 1`).
-- **Pas de job de migration séparé.** Le point d'entrée supervisord intégré
-  de l'image `inovector/mixpost` pré-construite exécute `php artisan migrate --force` et
-  initialise le compte administrateur à chaque démarrage ; il n'y a pas de job
-  d'initialisation de migration distinct.
-- **Les valeurs par défaut du compte administrateur sont intégrées à l'image,
-  non configurables via ce module.** La connexion initiale utilise par défaut
-  `admin@example.com` / `changeme` quelle que soit la valeur de
-  `mixpost_admin_email` — cette variable est déclarée pour le transfert de variante
-  mais n'est **pas actuellement injectée** dans la configuration en cours
-  d'exécution (l'image initialise elle-même le compte administrateur). Changez
-  le mot de passe administrateur immédiatement après la première connexion.
+- **Pas de job de migration distinct.** Le point d'entrée supervisord intégré de l'image préconstruite `inovector/mixpost` exécute `php artisan migrate --force` à chaque démarrage ; il n'y a pas de job d'initialisation de migration distinct.
+- **Le premier compte est créé pour vous.** Tant que Mixpost ne possède aucun compte, chaque visiteur accède à sa page d'installation et crée l'unique compte. Le job `first-account` le crée donc avant que le site ne soit public : e-mail de connexion `mixpost_admin_email`, mot de passe généré et conservé dans Secret Manager (sortie `admin_password_secret`). Le site ne démarre pas tant qu'il n'a pas de compte. Un site qui possède déjà un compte n'est pas modifié. Changez le mot de passe après la première connexion.
 - **Mappage des variables d'environnement de la base de données.** La fondation
   injecte `DB_HOST` (`127.0.0.1`, le sidecar du proxy),
   `DB_PORT` et `DB_PASSWORD` ; `main.tf` code en dur
@@ -374,21 +352,11 @@ d'alerte optionnels sont disponibles.
   terminent l'ancien pod avant de démarrer le nouveau, évitant ainsi que deux
   pods ne se bloquent sur le volume NFS partagé et les verrous de la base de
   données.
-- **Les sondes de santé sont TCP, pas HTTP, au niveau du pod.** Mixpost répond
-  `/` avec une redirection `302` vers
-  `https://<app_url>/` ; la sonde HTTP kubelet GKE **suit les redirections**,
-  atterrissant sur `https://<pod-ip>:443` où rien n'écoute — connexion refusée,
-  échec de la sonde, boucle de redémarrage (pods `0/1`) même si
-  l'application fonctionne correctement sur `:80`. `startup_probe_config`
-  et `health_check_config` (les variables que la fondation utilise réellement
-  pour `startupProbe`/`livenessProbe` du déploiement) sont donc par
-  défaut `type = "TCP"` sur le port 80. (La sonde de Cloud Run ne suit pas
-  les redirections, c'est pourquoi la même sonde HTTP fonctionne sans
-  modification sur cette variante.) Les variables séparées
-  `startup_probe`/`liveness_probe` transférées dans la configuration de
-  l'application sont par défaut HTTP et sont cosmétiques au niveau de l'objet
-  de configuration — les véritables sondes de pod proviennent de
-  `startup_probe_config`/`health_check_config`.
+- **Kubernetes interroge la page `/` ; l'équilibreur de charge vérifie uniquement le port.** Mixpost répond à
+  `/` par une redirection `302` vers sa page de connexion. Kubernetes accepte cette réponse, tandis que l'équilibreur de charge
+  n'accepte qu'un `200`. Un test HTTP à cet endroit rendrait le site inaccessible (`503`) bien que
+  le pod soit sain. Tout ceci est configuré dans le module : les variables `startup_probe_config`,
+  `health_check_config`, `startup_probe` et `liveness_probe` n'ont aucun effet.
 - **Le planificateur s'exécute en continu dans le pod.** Avec `min_instance_count = 1`,
   un pod est toujours en cours d'exécution, de sorte que le planificateur
   Laravel géré par supervisord et le worker de file d'attente publient les
@@ -427,7 +395,7 @@ standard.
 | `cpu_limit` | `2000m` | 2 vCPU par défaut. |
 | `memory_limit` | `2Gi` | 2 GiB par défaut. |
 | `min_instance_count` | `1` | Maintient le planificateur/worker de file d'attente Laravel dans le pod en fonctionnement continu. |
-| `max_instance_count` | `5` | Plafond maxReplicas HPA. |
+| `max_instance_count` | `1` | Plafond maxReplicas du HPA. Valeur par défaut 1 : chaque conteneur exécute le planificateur et les workers de file d'attente de Mixpost. Par conséquent, avec plus d'un réplica, une publication planifiée pourrait être traitée plusieurs fois. Augmentez cette valeur uniquement si vous l'acceptez. |
 | `container_port` | `80` | nginx + PHP-FPM servent du HTTP simple. |
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale TCP) — requis sur GKE ; le désactiver bloque le job `db-init`. |
 
@@ -443,9 +411,8 @@ standard.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe_config` | TCP `/`, délai 90s, période 15s, failure_threshold 20 | La sonde de démarrage réelle au niveau du pod. TCP évite le piège de la redirection 302. |
-| `health_check_config` | TCP `/`, délai 120s, période 30s, failure_threshold 3 | La sonde de vivacité réelle au niveau du pod. TCP pour la même raison. |
-| `startup_probe` / `liveness_probe` | HTTP `/` (90s / 120s) | Transféré dans l'objet de configuration de l'application ; cosmétique — remplacé par les sondes TCP ci-dessus pour la spécification réelle du déploiement. |
+| `startup_probe_config` / `health_check_config` | TCP `/` | Aucun effet : le module configure lui-même ces deux tests. |
+| `startup_probe` / `liveness_probe` | HTTP `/` (90s / 120s) | Aucun effet, pour la même raison. |
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -482,11 +449,13 @@ standard.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `mixpost_admin_email` | `admin@example.com` | Déclaré pour le transfert de variante ; **non actuellement injecté dans la configuration en cours d'exécution** — l'image initialise `admin@example.com` / `changeme` elle-même indépendamment. |
+| `mixpost_admin_email` | `admin@example.com` | E-mail de connexion du premier compte. Le job `first-account` le crée avec un mot de passe généré (Secret Manager, sortie `admin_password_secret`) avant que le site ne soit public. Utilisé uniquement tant que le site n'a pas de compte. |
 | `mail_from_name` | `Mixpost` | Nom d'affichage de l'expéditeur sur les e-mails sortants. |
 | `mail_from_address` | `mixpost@example.com` | Adresse de l'expéditeur sur les e-mails sortants. |
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
+
+**Clés après un restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `APP_KEY` : les jetons d'accès des comptes sociaux connectés et les autres valeurs chiffrées dans Mixpost. Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant d'apporter le moindre changement et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez une restauration lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
 
 ---
 
@@ -520,6 +489,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier compte (e-mail de connexion : mixpost_admin_email) |
 
 ---
 
@@ -532,15 +502,15 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
 |---|---|---|---|
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | **Ne restaure que dans une base de données vide.** Effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | `database_type` | `MYSQL_8_0` (fixe) | Critique | Non modifiable pour un autre moteur ; `Mixpost_Common` code en dur MySQL quelle que soit la valeur nominale de cette variable. |
 | `application_database_name` / `application_database_user` | Défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline toutes les données. |
 | `APP_KEY` (auto-généré) | Ne jamais changer | Critique | La rotation de la clé Laravel après le premier démarrage invalide les données de session/cookie chiffrées et tous les champs de base de données chiffrés. |
 | `enable_cloudsql_volume` | `true` | Critique | Le désactiver fait que le signal d'arrêt `db-init` du job `quitquitquit` manque le proxy pas encore démarré, bloquant le job indéfiniment sur GKE. |
 | `enable_redis` + `redis_host` / `enable_nfs` | `true` + NFS activé, ou un `redis_host` explicite | Élevé | L'activation de Redis sans source d'hôte (pas de `redis_host`, pas de NFS) laisse `REDIS_HOST` vide — bloqué au moment de la planification par `validation.tf`, mais désactiver les deux ou les laisser vides interrompt la mise en file d'attente, la mise en cache et les sessions. |
-| `startup_probe_config` / `health_check_config` | `type = "TCP"` | Élevé | Le passage à HTTP réintroduit l'échec de la redirection 302 vers `:443` — le déploiement redémarre en boucle à `0/1` même si l'application est saine. |
 | `enable_nfs` | `true` | Élevé | Le désactiver supprime à la fois la persistance des médias partagés et (sauf si `redis_host` est défini) l'hôte Redis par défaut, dégradant la fiabilité de la publication. |
 | `min_instance_count` | `1` | Élevé | La mise à l'échelle à `0` arrête le planificateur Laravel et le worker de file d'attente dans le pod — les publications sociales planifiées cessent de publier silencieusement. |
-| `mixpost_admin_email` | Récupérer les véritables identifiants après le déploiement | Moyen | La variable n'est pas injectée dans la configuration en cours d'exécution ; la première connexion est toujours `admin@example.com` / `changeme` indépendamment — changez-la immédiatement après la première connexion. |
+| `mixpost_admin_email` | Définissez votre propre adresse avant le premier déploiement | Moyen | Il s'agit de l'e-mail de connexion du premier compte. Récupérez le mot de passe dans le secret indiqué par la sortie `admin_password_secret` et changez-le après la première connexion. |
 | `memory_limit` | `2Gi` | Élevé | En dessous de l'ensemble de travail pour PHP-FPM + les workers gérés par supervisord, les pods OOM sous charge. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
 | `reserve_static_ip` | `true` | Moyen | Sans cela, l'IP externe peut changer lors des redéploiements, ce qui rompt le DNS et toutes les URI de redirection OAuth de plateforme sociale enregistrées. |

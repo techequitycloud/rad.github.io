@@ -3,11 +3,11 @@ title: "Qdrant sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Qdrant sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Qdrant_GKE.md @ d8297b62 sha256:a968e5a4bf04 -->
+<!-- translated-from: docs/modules/Qdrant_GKE.md @ cd6b5825 sha256:b6128203b76b -->
 
 # Qdrant sur GKE Autopilot {#qdrant-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Qdrant_GKE.png" alt="Qdrant sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Qdrant_GKE.png" alt="Qdrant on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Qdrant est une base de données vectorielle et un moteur de recherche de similarité
 hautes performances conçus pour les charges de travail d'IA — pipelines RAG,
@@ -78,12 +78,7 @@ le supprime définitivement — et la restauration est admise comme la création
 achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démonstration
 correspondent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement supprimé
-dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -168,10 +163,10 @@ demande réellement. L'autoscaling horizontal des pods est configuré, bien que 
 - **CLI :**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   # Or for StatefulSet:
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de l'autoscaling et du type de charge de travail
@@ -238,7 +233,7 @@ un domaine personnalisé avec `enable_custom_domain = true` pour l'ingress HTTPS
 - **CLI :**
   ```bash
   kubectl get svc -n "$NAMESPACE"
-  kubectl get ingress -n "$NAMESPACE"
+  kubectl get gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -344,7 +339,7 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `gke_cluster_name` | `""` | Nom du cluster cible. Découvert automatiquement si vide. |
-| `gke_cluster_selection_mode` | `primary` | Stratégie de sélection de cluster : `explicit`, `round-robin`, ou `primary`. |
+| `gke_cluster_selection_mode` | `primary` | Stratégie de sélection du cluster : `explicit`, `round-robin` ou `primary`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; la plateforme trouve le cluster par elle-même. |
 | `namespace_name` | `""` | Espace de noms Kubernetes. Généré automatiquement si vide. |
 | `workload_type` | `null` | `Deployment` ou `StatefulSet`. Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
 | `service_type` | `ClusterIP` | Comment le service est exposé. `ClusterIP` (recommandé), `LoadBalancer`, ou `NodePort`. |
@@ -404,13 +399,15 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — NFS {#group-13--nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Qdrant utilise GCS ou un PVC pour le stockage — n'activez NFS que pour les jobs d'initialisation personnalisés qui nécessitent un système de fichiers partagé. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod GKE ; `nfsserver` est requis lorsque NFS est activé. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods GKE ; `nfsserver` est requis lorsque NFS est activé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -425,17 +422,17 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) de la sauvegarde des fichiers : sans base de données SQL, le CronJob `<service>-files-export` archive un instantané du disque de données dans le bucket de sauvegardes. |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | options de restauration | Restaure une sauvegarde de fichiers du disque de données dans un nouveau site (voir [App_GKE](App_GKE.md), Groupe 17). `backup_uri` n'est pas transmis au socle. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner l'API Kubernetes Gateway avec des certificats SSL (une Gateway avec une IP statique est provisionnée automatiquement). |
+| `enable_custom_domain` | `false` | Provisionne l'API Gateway de Kubernetes avec des certificats SSL (une passerelle avec une IP statique est provisionnée automatiquement). |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
-| `reserve_static_ip` | `true` | Réserver une IP externe stable. |
+| `reserve_static_ip` | `false` | Réserve une IP externe stable. |
 
 ### Groupe 20 — Proxy conscient de l'identité (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -444,6 +441,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google via Kubernetes Gateway. Nécessite `enable_custom_domain`. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 

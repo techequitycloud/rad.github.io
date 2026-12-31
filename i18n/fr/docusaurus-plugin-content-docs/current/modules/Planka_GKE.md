@@ -3,11 +3,11 @@ title: "Planka sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Planka sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Planka_GKE.md @ d8297b62 sha256:5d0da3328e0b -->
+<!-- translated-from: docs/modules/Planka_GKE.md @ cd6b5825 sha256:97d22b8743a3 -->
 
 # Planka sur GKE Autopilot {#planka-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Planka_GKE.png" alt="Planka sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Planka_GKE.png" alt="Planka on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Planka est une application de tableau kanban open source, auto-hébergée,
 similaire à Trello, avec un backend Node.js (Sails.js) et un frontend React,
@@ -79,12 +79,7 @@ RAD qui gère sa facturation), vous devez le restaurer vous-même dans les 30 jo
 le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés
 doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement parti
-dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -167,7 +162,8 @@ Les pods atteignent la base de données en privé via le sidecar **cloud-sql-pro
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage {#c-cloud-storage}
@@ -229,7 +225,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `planka` | Nom de base des ressources. |
-| `application_version` | `latest` | Utilisé comme ARG de build `PLANKA_VERSION`. |
+| `application_version` | `latest` | Release de Planka à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `2.3.1`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, effectuez une sauvegarde, définissez le tag exact de cette release et faites un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -298,6 +294,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `database_instance_name` / `database_name` / `database_user` / `database_host` / `database_port` | Détails de connexion Cloud SQL. |
 | `storage_buckets` | Le bucket `storage` pour les pièces jointes. |
 | `kubernetes_ready` | Indique si la charge de travail a atteint l'état Prêt. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 ---
 

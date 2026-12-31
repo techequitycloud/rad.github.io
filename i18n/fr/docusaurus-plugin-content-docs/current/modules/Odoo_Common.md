@@ -3,7 +3,7 @@ title: "Configuration applicative partagée d'Odoo"
 description: "Référence de la configuration partagée du module Odoo — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Odoo_Common.md @ 3055034 sha256:7e1d093858af -->
+<!-- translated-from: docs/modules/Odoo_Common.md @ cd6b5825 sha256:1072cd05e651 -->
 
 # Configuration applicative partagée d'Odoo {#odoo-shared-application-configuration}
 
@@ -25,8 +25,7 @@ n'interagissez pas directement avec ce module ; vous interagissez avec lui au tr
 de déploiement :
 
 1. **Secret d'administration généré automatiquement** — crée `ODOO_MASTER_PASS` dans Secret Manager.
-2. **Câblage de l'image de conteneur** — définit la source de l'image (`custom`), le canal de version (`18.0` par
-   défaut) et toutes les variables d'environnement propres à Odoo.
+2. **Câblage de l'image conteneur** — définit la source de l'image (`custom`), la version d'Odoo (`20.0` par défaut) et toutes les variables d'environnement spécifiques à Odoo.
 3. **Définitions de stockage** — définit le bucket GCS `odoo-addons` pour les addons personnalisés et
    communautaires.
 4. **Jobs d'initialisation** — définit la séquence ordonnée de deux jobs (`nfs-init` → `db-init`)
@@ -59,14 +58,10 @@ Pour utiliser un mot de passe maître précis au lieu de celui généré, transm
 
 ## 3. Image de conteneur et build personnalisé {#3-container-image--custom-build}
 
-Odoo est déployé à partir d'une **image Ubuntu Noble personnalisée** construite par Cloud Build à partir du Dockerfile
-situé dans `Odoo_Common/scripts/`. Le build :
+Odoo est déployé à partir d'une **image personnalisée** construite par Cloud Build à partir du Dockerfile dans `Odoo_Common/scripts/`. Le build :
 
-- Installe Odoo Community Edition depuis le dépôt officiel de paquets `.deb` nightly d'Odoo
-  pour le canal de version sélectionné (par défaut `18.0`).
-- Installe `wkhtmltopdf` pour la génération des rapports PDF (factures, bons de commande clients, bons de commande fournisseurs,
-  rapports financiers).
-- Installe `postgresql-client` pour le job `db-init` et les scripts de contrôle de santé.
+- Part de l'image officielle `odoo:<version>` (par défaut `20.0`).
+- Ajoute `rad_proxy.py`, qui indique à Odoo qui visite le site. Odoo ne lit les en-têtes de son proxy que lorsque `X-Forwarded-Host` est présent, et Google ne l'envoie jamais : tous les visiteurs partageraient une seule adresse, et dix mots de passe erronés saisis par n'importe qui bloqueraient la connexion pour tout le monde. L'adresse du visiteur provient désormais uniquement des frontends de Google, et `X-Forwarded-Host` est ignoré. Un proxy personnel placé devant le site compte pour un seul visiteur. Le build s'arrête si une version d'Odoo ne possède plus la ligne que ceci remplace.
 - Configure l'utilisateur du processus Odoo (UID 101) et le fichier de configuration qui lit les informations
   de connexion à la base de données à partir des variables d'environnement injectées à l'exécution.
 

@@ -3,11 +3,11 @@ title: "TechnitiumDNS sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de TechnitiumDNS sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/TechnitiumDNS_GKE.md @ d8297b62 sha256:31dbad3738bc -->
+<!-- translated-from: docs/modules/TechnitiumDNS_GKE.md @ cd6b5825 sha256:91fa1a44888c -->
 
 # TechnitiumDNS sur GKE Autopilot {#technitiumdns-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_GKE.png" alt="TechnitiumDNS sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/TechnitiumDNS_GKE.png" alt="TechnitiumDNS on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > ⚠️ **Divulgation de la portée :** ce module déploie **uniquement la console d'administration web + l'API REST** de Technitium
 > (port 5380/HTTP). La fonction de résolveur DNS principale de Technitium (port 53/udp+tcp) **ne peut pas** être exposée
@@ -72,7 +72,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez une configuration de zone personnalisée que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous possédez une configuration de zone personnalisée que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance. |
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre solution : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -192,7 +192,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe Cloud 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -278,6 +278,9 @@ comportement et ses valeurs par défaut standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger la connexion Google. **Fortement recommandé** — nécessite `iap_oauth_client_id` / `_secret`. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
@@ -379,6 +382,7 @@ ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 

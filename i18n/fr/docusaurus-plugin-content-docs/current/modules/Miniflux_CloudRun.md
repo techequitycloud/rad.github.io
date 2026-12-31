@@ -3,11 +3,11 @@ title: "Miniflux sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Miniflux sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Miniflux_CloudRun.md @ d8297b62 sha256:d7709e59ff4f -->
+<!-- translated-from: docs/modules/Miniflux_CloudRun.md @ cd6b5825 sha256:ec85bb22f57f -->
 
 # Miniflux sur Google Cloud Run {#miniflux-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Miniflux_CloudRun.png" alt="Miniflux sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Miniflux_CloudRun.png" alt="Miniflux on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Miniflux est un lecteur de flux RSS/Atom minimaliste auto-hébergé — un seul binaire Go statique qui stocke tout son état dans PostgreSQL. Ce module déploie Miniflux sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -54,7 +54,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce que cela nécessite : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -125,7 +125,8 @@ Miniflux stocke **toutes** les données de l'application (flux, entrées, utilis
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=miniflux --database=miniflux --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -137,7 +138,7 @@ Miniflux n'a **pas besoin** de stockage d'objets — il conserve tout son état 
 - **Console :** Filestore → Instances (si NFS est activé) ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   ```
 
@@ -230,7 +231,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 |---|---|---|
 | `application_name` | `miniflux` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Miniflux` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag de l'image Miniflux (`FROM miniflux/miniflux:<tag>`). Épinglez à une version (par exemple `2.2.15`) en production. |
+| `application_version` | `latest` | Version (release) de Miniflux à exécuter, sous la forme d'un tag exact de son image. `latest` désigne la version testée `2.3.7`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. |
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
@@ -287,6 +288,8 @@ Intégration standard d'App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
@@ -304,8 +307,8 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Miniflux nécessite PostgreSQL. |
-| `db_name` | `miniflux` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `miniflux` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `miniflux` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `miniflux` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 
@@ -373,6 +376,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
@@ -386,7 +390,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critique | Miniflux ne prend en charge que PostgreSQL ; tout autre moteur interrompt le démarrage. |
-| `db_name` / `db_user` | Définir une fois (`miniflux`) | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les flux et entrées. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans source de sauvegarde valide fait échouer le job d'importation. |
 | `ADMIN_PASSWORD` (auto-généré) | Récupérer de Secret Manager | Élevé | C'est la seule credential de propriétaire injectée au premier démarrage ; sans elle, vous ne pouvez pas vous connecter tant que vous ne la réinitialisez pas dans la base de données. |
 | `cpu_always_allocated` + `min_instance_count` | `true` + `1` | Élevé | La définition de `false`/`0` sans polling externalisé arrête les rafraîchissements de flux pendant que le service est inactif. |

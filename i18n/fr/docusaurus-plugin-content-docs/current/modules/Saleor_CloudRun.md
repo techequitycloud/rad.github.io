@@ -3,11 +3,11 @@ title: "Saleor sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Saleor sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Saleor_CloudRun.md @ d8297b62 sha256:eddb8205f87b -->
+<!-- translated-from: docs/modules/Saleor_CloudRun.md @ cd6b5825 sha256:5b04075931bf -->
 
 # Saleor sur Google Cloud Run {#saleor-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Saleor_CloudRun.png" alt="Saleor sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Saleor_CloudRun.png" alt="Saleor on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Saleor est une plateforme e-commerce headless open source, GraphQL-first, basée
 sur Python/Django (catalogue de produits, paiement, commandes et plugins de
@@ -88,14 +88,7 @@ niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Goog
 affirme que la plupart des services sont entièrement fonctionnels dans les 36
 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-jours. Si vous avez personnalisé l'application et que vous souhaitez conserver
-ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du
-projet) avant de la supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -151,7 +144,7 @@ ciblé de services Google Cloud :
 | Calcul | Cloud Run v2 | Deux services Cloud Run : l'API Saleor principale (uvicorn, 2 workers + worker/beat Celery colocalisé) et un service Dashboard pré-construit séparé ; 2 vCPU / 3 GiB par défaut sur le service principal |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — fixé par `Saleor_Common` quelle que soit la valeur de `database_type` |
 | Stockage d'objets | Cloud Storage | Un bucket `media` dédié provisionné automatiquement |
-| Cache et broker | Redis (facultatif) | Prend en charge `CACHE_URL`/`CELERY_BROKER_URL` pour le worker Celery colocalisé |
+| Cache & broker | Redis | Prend en charge `CACHE_URL`/`CELERY_BROKER_URL` pour le worker Celery co-localisé |
 | Secrets | Secret Manager | `SECRET_KEY`, `RSA_PRIVATE_KEY`, `DJANGO_SUPERUSER_PASSWORD` générés automatiquement ; mot de passe de la base de données |
 | Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut, entièrement publique ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
@@ -182,9 +175,8 @@ ciblé de services Google Cloud :
   est déployé à côté de l'API en tant qu'entrée `additional_services`. Son `API_URL` est
   intégré à l'interface utilisateur servie au démarrage du conteneur, calculé à
   partir de l'URL de service prédite de l'API principale + `/graphql/`.
-- **Redis est facultatif et désactivé par défaut** (`enable_redis = false`). Lorsqu'il est
-  activé, `redis_host` doit être défini explicitement — Cloud Run n'a pas de
-  solution de repli NFS-IP automatique.
+- **Redis est activé par défaut** (`enable_redis = true`) : le worker a besoin de sa file d'attente. Si `redis_host` est vide,
+  le Redis du serveur de fichiers du tenant est utilisé.
 - **Les sondes de santé ciblent `/health/`**, non authentifiées, confirmées 200
   à la fois localement et en direct.
 - **`min_instance_count = 0`** par défaut — l'API principale passe à zéro lorsqu'elle est
@@ -234,7 +226,8 @@ de données et le rôle de l'application, puis `db-migrate` (qui dépend de
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -248,6 +241,16 @@ Un bucket **Cloud Storage** `media` dédié est provisionné
 automatiquement pour les ressources multimédias/produits téléchargées de
 Saleor. Des buckets supplémentaires peuvent être déclarés via `storage_buckets`.
 
+Les visiteurs récupèrent les fichiers importés (images de produits, fichiers téléversés) directement depuis le site, à l'adresse `<site>/media/...`.
+Le bucket reste privé : sa propre adresse renvoie une erreur 403 et il ne peut pas être listé. Les fichiers sont transmis en tant que téléchargements
+au type fixe, de sorte qu'un fichier HTML ou SVG importé ne peut pas s'exécuter en tant que page du site. Les produits numériques
+ne sont pas servis de cette manière ; Saleor les distribue via des liens qui expirent.
+
+Le site est informé de sa propre adresse (`PUBLIC_URL`) au démarrage, et le mode débogage est désactivé (`DEBUG = False`). Lorsque
+le mode débogage est désactivé, Saleor n'accepte les liens dans les e-mails (réinitialisation de mot de passe, confirmation de compte)
+que vers les hôtes spécifiés dans `ALLOWED_CLIENT_HOSTS` ; par défaut, il s'agit du site et du tableau de bord. Une vitrine e-commerce sur son
+propre domaine doit y être ajoutée via `environment_variables`, ainsi que l'adresse publique du tableau de bord sur GKE.
+
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
   ```bash
@@ -259,14 +262,19 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
 ### D. Redis (cache et broker Celery) {#d-redis-cache--celery-broker}
 
-Redis est **désactivé par défaut**. Lorsque `enable_redis = true` est défini, `redis_host`
-et `redis_port` sont injectés en tant que `REDIS_HOST`/`REDIS_PORT`, et le point
-d'entrée cloud compose `CACHE_URL` (base de données Redis `/0`) et
-`CELERY_BROKER_URL` (base de données Redis `/1`) à partir de ceux-ci.
+Redis est **activé par défaut**. Le worker de Saleor récupère ses tâches (e-mails, webhooks, tâches planifiées) dans une file d'attente
+située dans Redis ; sans Redis, ces tâches ne s'exécutent jamais. Si `redis_host` est vide, le site utilise le Redis situé
+sur le serveur de fichiers du tenant et y obtient ses propres bases de données : le cache dans la première, la file d'attente dans la suivante.
+Si vous utilisez votre propre instance Redis (`redis_host` défini), il utilise les bases de données 0 et 1. `CACHE_URL` ou
+`CELERY_BROKER_URL` dans `environment_variables` priment sur les deux configurations.
+
+Un site installé avant l'application de cette valeur par défaut récupère sa file d'attente lors de la prochaine mise à jour ; le worker se met alors au travail.
+Le travail qui était en retard n'est pas rattrapé.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the composed URLs in the running revision's logs (entrypoint echoes on start):
   gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50
@@ -490,8 +498,8 @@ App_CloudRun — voir [App_CloudRun](App_CloudRun.md).
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | Active le cache/broker de Saleor sur Redis. |
-| `redis_host` | `""` | Doit être défini explicitement lorsqu'il est activé — pas de solution de repli automatique sur Cloud Run. |
+| `enable_redis` | `true` | Le cache de Saleor et la file d'attente du worker. Désactivé : le travail en arrière-plan (e-mails, webhooks) ne s'exécute jamais. |
+| `redis_host` | `""` | Votre propre instance Redis. Vide : le Redis du serveur de fichiers du tenant. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
 
@@ -529,6 +537,7 @@ et d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 L'URL du service Dashboard est renvoyée dans l'environnement de l'API
 principale en tant que `SALEOR_DASHBOARD_URL` plutôt que comme une sortie Terraform de

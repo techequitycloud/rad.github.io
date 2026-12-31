@@ -3,11 +3,11 @@ title: "Supabase sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Supabase sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Supabase_GKE.md @ 6e077a3 sha256:38b092d3df36 -->
+<!-- translated-from: docs/modules/Supabase_GKE.md @ cd6b5825 sha256:d4711f258f35 -->
 
 # Supabase sur GKE Autopilot {#supabase-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Supabase_GKE.png" alt="Supabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Supabase_GKE.png" alt="Supabase on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Supabase est une alternative open source à Firebase — un backend complet en tant que service
 basé sur PostgreSQL. Il fournit une base de données PostgreSQL 15 avec l'extension pgvector,
@@ -63,10 +63,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 
 **Les neuf conteneurs fonctionnent en permanence.** Chacun conserve une réplique, donc rien ici ne descend à zéro.
 
-**Aucune base de données Cloud SQL n'est nécessaire.** Supabase exécute son propre PostgreSQL dans le cluster. Avant le
-22 décembre 2026, RAD créait aussi dans le projet une instance Cloud SQL partagée (environ 51 $ US par mois), que Supabase
-n'utilisait jamais. Un projet existant conserve cette instance, et Google continue de la facturer. Le trafic et la règle
-de transfert de l'équilibreur de charge externe sont en supplément.
+**Aucune base de données Cloud SQL n'est nécessaire.** Supabase exécute son propre PostgreSQL au sein du cluster. Avant le 22 décembre 2026, RAD créait également une instance Cloud SQL partagée (environ 51 $ par mois) dans le projet, que Supabase n'a jamais utilisée. Un projet existant conserve cette instance, et Google continue de la facturer. Le trafic, la règle de transfert de l'équilibreur de charge externe et les deux disques de 10 Gio pour la base de données et les fichiers importés (environ 2 $ par mois au total) sont en sus.
 
 ### Comment cela se compare {#how-it-compares}
 
@@ -84,7 +81,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : **vos données Supabase ne sont pas sauvegardées et ne survivent pas à une mise en pause.** La tâche de sauvegarde nocturne de RAD ne couvre que les bases de données Cloud SQL. Supabase conserve ses tables dans son propre pod PostgreSQL et les fichiers téléversés dans son pod de stockage, tous deux sur un disque temporaire effacé au redémarrage du pod. Si vous avez des tables ou des fichiers à conserver, exportez-les vous-même avant de supprimer, et stockez la copie en dehors du projet. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Sauvegardes des tables et des fichiers.** Supabase conserve ses tables et les fichiers importés sur leurs propres disques dans le cluster, qui survivent aux redémarrages et aux mises à jour mais sont supprimés avec le déploiement. La sauvegarde planifiée de RAD effectue un instantané de chaque disque chaque nuit, l'un peu après l'autre, et en stocke une archive dans le bucket de sauvegardes, ainsi qu'une copie des buckets Cloud Storage du module. Ce bucket se trouve dans le même projet : pour conserver une sauvegarde au-delà du projet, copiez-la ailleurs avant la suppression. Une restauration s'effectue dans un nouveau déploiement (`enable_backup_import`, Groupe 17).
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -122,10 +119,7 @@ devant un ensemble de microservices Supabase. Il relie les services Google Cloud
   interrompt le démarrage.
 - **Kong s'exécute en mode déclaratif (sans base de données).** Le routage est défini dans
   `/home/kong/kong.yml` intégré à l'image du conteneur — aucune base de données Kong n'est nécessaire.
-- **Les identifiants JWT sont auto-générés ou des espaces réservés.** Le secret de signature JWT est
-  auto-généré (32 caractères aléatoires). La clé anonyme et la clé de rôle de service sont stockées
-  comme espaces réservés et **doivent être remplacées par des JWT signés valides** avant utilisation
-  en production.
+- **Les clés sont générées pour vous.** Laissez `jwt_secret`, `anon_key` et `service_role_key` vides : le module crée un secret de signature et deux clés correspondantes, et stocke les trois dans Secret Manager. L'exemple de secret de la documentation de Supabase est refusé, car tout le monde connaît la clé qui lui est associée.
 - **Le mot de passe du super-utilisateur Postgres dans l'espace de noms est auto-généré.** Comme le
   Realtime `SECRET_KEY_BASE`/`DB_ENC_KEY`, c'est un `random_password` sans
   variable d'entrée correspondante — non fourni par l'utilisateur, et interne uniquement (ClusterIP,
@@ -182,15 +176,28 @@ SQL, et sans proxy d'authentification impliqué. Lors du premier déploiement, l
 en tant que `supabase_admin` et définit les mots de passe des rôles de service, crée les schémas Supabase
 et applique les autorisations du schéma `public`.
 
-> **Les données sont éphémères.** Le pod postgres écrit sur le disque local du pod
-> (`ephemeral_storage_limit = "4Gi"`), de sorte que les données sont réinitialisées lorsque le pod redémarre —
-> acceptable pour un déploiement de lab/test ; un déploiement de production nécessite un PVC de bloc par pod.
+Les données résident sur leur propre disque (`stateful_pvc_size`, 10 Gio par défaut), monté sur `/var/lib/postgresql/disk`, et survivent aux redémarrages et aux mises à jour. La clé avec laquelle Supabase Vault chiffre les secrets (`pgsodium_root.key`) se trouve sur le même disque : une copie des tables sans ce fichier ne peut pas lire les secrets enregistrés.
 
-- **Console :** Kubernetes Engine → Charges de travail → le déploiement `postgres`.
+> **Sites installés avant ce changement.** Leur base de données résidait dans le conteneur et était perdue à chaque redémarrage. La mise à jour dote le site d'une base de données nouvelle et **vide** (`<service-name>-db` ; auparavant, `<service-name>-postgres`). Exportez ce que vous souhaitez conserver au préalable, puis importez-le après la mise à jour :
+>
+> ```bash
+> kubectl exec -n "$NAMESPACE" deploy/<service-name>-postgres -- sh -c \
+>   'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h localhost -U supabase_admin -d postgres -n public' > public.sql
+> ```
+>
+> ```bash
+> # After the update. One message, 'schema "public" already exists', is expected.
+> kubectl exec -i -n "$NAMESPACE" deploy/<service-name>-db -- sh -c \
+>   'PGPASSWORD="$POSTGRES_PASSWORD" psql -h localhost -U supabase_admin -d postgres' < public.sql
+> ```
+>
+> Cela restitue les tables de `public` avec leurs index, règles et autorisations (grants). Les comptes et les fichiers importés ont leurs enregistrements dans les schémas `auth` et `storage`, qu'elle omet : les utilisateurs doivent s'inscrire à nouveau, et une table faisant référence à `auth.users` génère des erreurs pour les lignes de comptes qui ont disparu.
+
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → le déploiement `<service-name>-db`.
 - **CLI :**
   ```bash
-  kubectl get deploy,svc -n "$NAMESPACE" | grep postgres
-  kubectl exec -n "$NAMESPACE" deploy/<postgres-workload> -- \
+  kubectl get deploy,svc,pvc -n "$NAMESPACE" | grep -- -db
+  kubectl exec -n "$NAMESPACE" deploy/<service-name>-db -- \
     psql -U supabase_admin -d postgres -c '\dn'
   ```
 
@@ -218,9 +225,9 @@ L'authentification Supabase est basée sur les JWT. Six secrets sont stockés da
 
 | Suffixe du secret | Contenu | Notes |
 |---|---|---|
-| `-jwt-secret` | Secret de signature JWT de 32 caractères | Auto-généré si `jwt_secret` est vide |
-| `-anon-key` | JWT anonyme public | **Espace réservé par défaut — doit être remplacé** |
-| `-service-role-key` | JWT de rôle de service | **Espace réservé par défaut — doit être remplacé** |
+| `-jwt-secret` | Secret de signature JWT à 32 caractères | Créé par le module si `jwt_secret` est vide |
+| `-anon-key` | JWT anonyme public | Créé par le module si l'entrée est vide |
+| `-service-role-key` | JWT de rôle de service | Créé par le module si l'entrée est vide |
 | `-publishable-key` | Clé API opaque publiable (anonyme) | Espace réservé si non fournie |
 | `-secret-key` | Clé API opaque côté serveur | Espace réservé si non fournie |
 | `-key-base` | `secret_key_base` de 64 caractères pour Realtime/Supavisor | Auto-généré si `secret_key_base` est vide |
@@ -250,7 +257,7 @@ Un domaine personnalisé avec un certificat géré par Google peut être activé
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -272,17 +279,14 @@ Les sorties standard/erreur des pods sont acheminées vers Cloud Logging ; les m
 ## 3. Comportement de l'application Supabase {#3-supabase-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` se connecte au service `supabase/postgres` dans l'espace de noms en tant que `supabase_admin` et définit de manière idempotente les mots de passe LOGIN sur les rôles de service que l'image laisse sans mot de passe (`authenticator`, `supabase_auth_admin`, `supabase_storage_admin`), crée les schémas `auth`, `storage`, `_realtime` et `realtime` avec leurs autorisations, et définit les GUC de base de données `app.settings.jwt_secret`/`jwt_exp`. Il s'exécute sans blocage (`execute_on_apply = false`) avec sa propre boucle d'attente `pg_isready`, car la fondation crée des jobs d'initialisation avant les services supplémentaires. Il peut être réexécuté en toute sécurité.
-- **Remplacement de l'espace réservé JWT.** Après le premier déploiement, les secrets de clé anonyme et de clé de rôle de service contiennent des chaînes d'espace réservé. Ceux-ci **doivent être remplacés** par des JWT valides signés par le `jwt_secret` auto-généré avant que les clients Supabase puissent s'authentifier :
-  1. Récupérez le secret JWT : `gcloud secrets versions access latest --secret=<prefix>-jwt-secret`
-  2. Générez un JWT anonyme (`role: anon`) et un JWT de rôle de service (`role: service_role`) en utilisant [jwt.io](https://jwt.io) ou le [générateur JWT Supabase](https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys).
-  3. Téléchargez chaque JWT : `echo -n "<jwt>" | gcloud secrets versions add <secret-name> --data-file=-`
-  4. Redémarrez le pod Kong pour prendre en compte les secrets mis à jour :
-     `kubectl rollout restart deploy/<kong-workload> -n "$NAMESPACE"`
+- **Lecture des clés.** `gcloud secrets versions access latest --secret=<prefix>-anon-key` fournit la clé pour les applications et les navigateurs, `<prefix>-service-role-key` celle pour les serveurs. Ne placez jamais la seconde dans une application ou une page. Pour utiliser vos propres clés, renseignez les trois entrées ensemble ; une valeur modifiée dans Secret Manager seule n'atteint pas les services. Ne collez jamais le secret de signature sur un site web.
 - **Les identifiants JWT sont immuables en tant qu'ensemble.** Les `jwt_secret`, `anon_key` et `service_role_key` doivent toujours être régénérés ensemble. Modifier le secret JWT tout en laissant les clés dérivées inchangées invalide immédiatement tous les jetons émis.
 - **Kong est sans état.** La passerelle lit le routage à partir du `kong.yml` déclaratif intégré à l'image. Aucune base de données Kong n'est utilisée.
 - **Les sondes de santé sont TCP, pas HTTP `/health`.** Les variables `startup_probe`/`liveness_probe` (et `startup_probe_config`/`health_check_config`) déclarent toutes une valeur par défaut HTTP `GET /health`, mais la configuration déclarative sans base de données de `kong.yml` ne définit aucune route `/health` (seulement `/rest/v1`, `/auth/v1`, `/realtime/v1`, `/storage/v1`, `/pg` et `/` pour Studio) — une sonde HTTP contre elle renverrait 404. `main.tf` remplace inconditionnellement les sondes de démarrage et de vivacité du conteneur Kong déployé par **TCP** sur le port du conteneur, quelle que soit la valeur de ces variables. La sonde de démarrage permet toujours environ 5 minutes (`15 s initial delay × 30
   failures × 10 s period`) pour que la configuration de la base de données au premier démarrage soit terminée.
 - **Realtime utilise PostgreSQL LISTEN/NOTIFY.** Aucun Redis n'est requis pour la pile Supabase de base ; `enable_redis` est par défaut `false`.
+- **Realtime est accessible à `/realtime/v1/`.** Les bibliothèques clientes de Supabase construisent elles-mêmes cette adresse à partir de l'adresse du site et de la clé `anon`. Les messages entre clients fonctionnent immédiatement. Pour recevoir les modifications d'une table, ajoutez-la d'abord à la publication :
+  `alter publication supabase_realtime add table public.my_table;`
 
 ---
 
@@ -336,15 +340,15 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Les valeurs principales de Kong/Supabase sont définies automatiquement. |
 | `secret_environment_variables` | `{}` | Références Secret Manager supplémentaires injectées comme variables d'environnement. |
-| `jwt_secret` | `""` | Secret de signature JWT. Laissez vide pour générer automatiquement 32 caractères aléatoires. **Traiter comme immuable de manière permanente après le premier déploiement.** |
-| `anon_key` | `""` | JWT anonyme public. Laissez vide ; un espace réservé est stocké — remplacez après le déploiement. |
-| `service_role_key` | `""` | JWT de rôle de service (accès complet à la base de données). Laissez vide ; remplacez après le déploiement. **Ne jamais exposer dans le code client.** |
+| `jwt_secret` | `""` | Secret de signature, 32 caractères ou plus. Vide : le module en crée un. **Ne le modifiez pas après le premier déploiement.** |
+| `anon_key` | `""` | Clé pour les applications et les navigateurs. Vide : le module en crée une qui correspond au secret. |
+| `service_role_key` | `""` | Clé avec accès complet à la base de données. Vide : le module en crée une. **Ne l'exposez jamais dans le code client.** |
 | `publishable_key` | `""` | Clé API opaque publiable (anonyme) pour les clients Supabase plus récents. Espace réservé si vide. |
 | `supabase_secret_key` | `""` | Clé API opaque côté serveur pour les clients Supabase plus récents. Espace réservé si vide. |
 | `secret_key_base` | `""` | Secret de chiffrement interne de 64 caractères pour Realtime/Supavisor. Auto-généré si vide. |
-| `site_url` | `http://localhost:3000` | URL de base pour les redirections d'authentification GoTrue. Définissez-la sur votre domaine public. |
-| `api_external_url` | `http://localhost:8000` | URL API Supabase externe pour la construction de la redirection OAuth. |
-| `supabase_public_url` | `http://localhost:8000` | URL de base publique pour le tableau de bord et l'API REST. |
+| `site_url` | `""` | Adresse de votre propre application, où les utilisateurs atterrissent après s'être connectés ou après avoir cliqué sur un lien dans un e-mail. Vide : l'adresse de ce site. |
+| `api_external_url` | `""` | Adresse figurant dans les liens des e-mails et pour la connexion via un fournisseur. Vide : l'adresse de ce site. |
+| `supabase_public_url` | `""` | Adresse de ce site Supabase. Vide : celle attribuée par le module. |
 | `jwt_expiry` | `3600` | Expiration JWT en secondes pour les jetons émis par GoTrue. |
 | `pgrst_db_schemas` | `public,storage,graphql_public` | Schémas PostgreSQL exposés par PostgREST. |
 
@@ -364,8 +368,8 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Activer les modèles PVC dans le StatefulSet. S'applique uniquement à la passerelle Kong, qui ne conserve aucun état. Cela ne rend pas la base de données persistante : voir la section 2.B. |
-| `stateful_pvc_size` | `10Gi` | Taille du PVC par pod (si les PVC du StatefulSet sont activés). |
+| `stateful_pvc_enabled` | `null` | Activer les modèles de PVC dans le StatefulSet. S'applique uniquement à la passerelle Kong, qui ne détient aucun état. La base de données et les fichiers importés disposent toujours de leur propre disque : voir la section 2.B. |
+| `stateful_pvc_size` | `10Gi` | Taille du disque de la base de données et du disque pour les fichiers importés. |
 
 ### Groupe 8 — Quota de ressources {#group-8--resource-quota}
 
@@ -406,6 +410,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -437,9 +443,11 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Couvre uniquement Cloud SQL : la base de données propre à Supabase n'est pas sauvegardée. |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Expression cron (UTC) du CronJob `SERVICE-files-export`. Il archive le disque de la base de données sous la forme `backups/backup-TIME.tar.gz` et le disque des fichiers importés sous la forme `disk-backups/storage/backup-TIME.tar.gz`, à partir d'instantanés, et copie les buckets Cloud Storage du module vers `files/<bucket>/` dans le bucket de sauvegardes. La base de données est dans l'état d'une coupure de courant à ce moment-là ; PostgreSQL la répare au démarrage. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels un job de sauvegarde conserve ses archives. La copie des buckets dans `files/` n'est jamais purgée. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaure à la fois les disques et les buckets dans un nouveau site, avant le démarrage des services. Copiez d'abord les dossiers `backups/`, `disk-backups/` et `files/` de l'ancien bucket de sauvegardes vers le nouveau. La base de données prend automatiquement le mot de passe du nouveau site. Définissez `jwt_secret`, `anon_key` et `service_role_key` avec les valeurs de l'ancien site si des applications externes utilisent ses clés ; avec d'autres valeurs, elles obtiennent de nouvelles clés et leurs utilisateurs doivent se reconnecter. |
+
+**La sauvegarde contient la clé du coffre-fort de Supabase.** Les secrets enregistrés dans le coffre-fort sont chiffrés avec une clé que Supabase conserve sur le disque de la base de données (`pgsodium_root.key`), de sorte que la clé et les secrets chiffrés se trouvent dans la même archive. C'est fait exprès : sans la clé, un site restauré ne pourrait pas lire son coffre-fort. Cela signifie également que quiconque peut lire l'archive peut lire tous les secrets du coffre-fort, en plus des tables et des comptes. Donnez l'accès en lecture au bucket de sauvegardes uniquement aux personnes habilitées à administrer le site, et protégez chaque copie d'une archive de la même manière.
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -454,7 +462,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `[]` | Tags réseau appliqués aux nœuds et pods GKE. |
+| `network_tags` | `[]` | Tags réseau appliqués aux nœuds et aux pods GKE. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -463,7 +471,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google devant la passerelle Kong. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -515,6 +526,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du tableau de bord, Supabase Studio (nom d'utilisateur : supabase). |
 
 ---
 
@@ -527,18 +539,18 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `jwt_secret` | auto-généré ou fixé au premier déploiement | Critique | Le modifier après le déploiement invalide chaque JWT émis ; toutes les connexions client sont interrompues. `anon_key` et `service_role_key` doivent être régénérés ensemble. |
-| `anon_key` / `service_role_key` | JWT signés (remplacer les espaces réservés) | Critique | Les valeurs d'espace réservé entraînent un retour 401 pour chaque appel d'API Supabase. Les trois identifiants JWT doivent être régénérés comme un ensemble atomique. |
+| `anon_key` / `service_role_key` | laisser vide ou JWT signés | Critique | Une clé qui n'est pas signée avec `jwt_secret` renvoie une erreur 401 à chaque appel. Définissez les trois ensemble ou aucun. |
 | `enable_cloudsql_volume` | `false` | Faible | Inerte pour Supabase — GoTrue, PostgREST, Realtime et Storage se connectent tous à `supabase/postgres` dans l'espace de noms via leurs propres URL `postgres://`, et non via l'Auth Proxy. |
 | `database_type` | `NONE` | Moyen | Avec toute autre valeur, RAD crée une instance Cloud SQL (environ 51 $ US par mois) que Supabase n'utilise jamais : PostgreSQL 15 s'exécute comme un service `supabase/postgres` dans l'espace de noms. |
 | `application_database_name` / `_user` | défini une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod. |
 | `enable_postgres_extensions` | `false` | Faible | Remplacé par `false` dans `main.tf` (les jobs d'extension de la fondation ciblent Cloud SQL, que ce module n'utilise pas) ; les extensions sont livrées dans l'image `supabase/postgres`. |
 | `min_instance_count` | `1` | Élevé | Le réglage à `0` permet une mise à l'échelle à zéro ; les démarrages à froid de Kong prennent 15 à 30 s et perturbent les flux de redirection OAuth. |
 | `container_resources` CPU | `2000m` pour la production | Élevé | Un CPU insuffisant entraîne une latence élevée et des délais d'attente 504 sous charge. |
 | `container_resources` mémoire | `2Gi` minimum | Élevé | Trop peu de mémoire provoque des arrêts OOM sous charge concurrente. |
 | `startup_probe_config` / `startup_probe` | inerte — `main.tf` code en dur la sonde déployée en TCP (`failure_threshold=30`, `period_seconds=10`, ~5 min) | Élevé | La définition de ces variables n'a aucun effet sur le conteneur Kong déployé ; ne vous fiez pas à elles pour prolonger la tolérance au premier démarrage — voir §3. |
-| `site_url` / `api_external_url` / `supabase_public_url` | URL publiques réelles | Élevé | Les valeurs par défaut de localhost empêchent les flux OAuth et la construction de redirections de fonctionner en dehors du cluster. |
+| `site_url` | l'adresse de votre application | Moyen | Vide signifie ce site Supabase, de sorte que les personnes qui se connectent ou suivent un lien dans un e-mail arrivent là et non dans votre application. |
 | `application_version` | épinglé (pas `latest`) | Moyen | Tirer `latest` risque des versions de Kong incompatibles avec la configuration déclarative fournie. |
 | `enable_nfs` | `false` | Faible | NFS est inutile pour Supabase ; l'activer ajoute des coûts Filestore et une dépendance qui peut retarder le provisionnement. |
 | `enable_redis` | `false` | Moyen | Redis est facultatif. Si défini sur `true`, `redis_host` doit pointer vers un point de terminaison accessible ; un hôte inaccessible provoque des délais d'attente au démarrage de Kong. |

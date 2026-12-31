@@ -3,11 +3,11 @@ title: "Stirling-PDF sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Stirling-PDF sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/StirlingPDF_GKE.md @ d8297b62 sha256:827212a1317b -->
+<!-- translated-from: docs/modules/StirlingPDF_GKE.md @ cd6b5825 sha256:9d3a4e421a79 -->
 
 # Stirling-PDF sur GKE Autopilot {#stirling-pdf-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_GKE.png" alt="Stirling-PDF sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/StirlingPDF_GKE.png" alt="Stirling-PDF on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Stirling-PDF est une boîte à outils PDF web open source (noyau sous licence MIT),
 hébergée localement — fusionner, diviser, convertir, OCR, compresser, filigraner,
@@ -72,7 +72,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet que RAD gère uniquement pour la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Stirling-PDF lui-même ne contient aucune base de données, donc pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Stirling-PDF ne détient lui-même aucune base de données, donc pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance. |
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -188,7 +188,7 @@ redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -227,6 +227,9 @@ n'atteigne la charge de travail.
   ```
 
 Voir [App_GKE](App_GKE.md) pour le câblage OAuth IAP.
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
@@ -336,7 +339,7 @@ défaut.
 | `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
 | `workload_type` | `null` | Se résout automatiquement en un déploiement sans état. StatefulSet est inutile. |
 | `session_affinity` | `None` | Stirling-PDF est sans état — aucun routage persistant n'est requis. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster décide des tags de ses machines. |
 | `termination_grace_period_seconds` | `30` | Secondes à attendre après SIGTERM avant SIGKILL. |
 | `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
 | `enable_cloudsql_volume` | `false` | Non utilisé — Stirling-PDF n'a pas de base de données. |
@@ -379,6 +382,8 @@ défaut.
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 

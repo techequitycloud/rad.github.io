@@ -3,11 +3,11 @@ title: "PhotoPrism sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de PhotoPrism sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PhotoPrism_CloudRun.md @ d8297b62 sha256:b55c31d2bd4c -->
+<!-- translated-from: docs/modules/PhotoPrism_CloudRun.md @ cd6b5825 sha256:06dea178c85f -->
 
 # PhotoPrism sur Google Cloud Run {#photoprism-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhotoPrism_CloudRun.png" alt="PhotoPrism sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PhotoPrism_CloudRun.png" alt="PhotoPrism on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PhotoPrism est une application auto-hébergée de gestion de photos et de vidéos basée sur l'IA : elle
 parcourt, organise et partage une bibliothèque multimédia personnelle avec un étiquetage automatique,
@@ -74,11 +74,7 @@ RAD qui gère sa facturation), vous devez le restaurer vous-même dans les 30 jo
 le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits
 achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement parti dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -136,11 +132,25 @@ une instance. Le déploiement relie un ensemble délibérément restreint de ser
   bucket monté par gcsfuse risque la corruption de la base de données et de l'index.
 - **Redis est désactivé de force, quelle que soit la variable.** La valeur par défaut de la fondation App_CloudRun pour `enable_redis` est `true`, mais `main.tf` code en dur `enable_redis = false` inconditionnellement — PhotoPrism n'a pas d'intégration Redis et aucun `REDIS_HOST`/`REDIS_PORT` n'est jamais injecté.
 - **Le mot de passe administrateur est auto-généré.** Un mot de passe de 24 caractères (sans caractères spéciaux) est créé et stocké dans Secret Manager, puis injecté comme variable d'environnement secrète `PHOTOPRISM_ADMIN_PASSWORD` ; le nom d'utilisateur est la variable simple `admin_username` (par défaut `admin`).
-- **La construction d'image personnalisée est un miroir mince, pas une logique d'application.** La construction enveloppe l'image amont `photoprism/photoprism` (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`) afin que la fondation puisse la refléter dans Artifact Registry ; l'ARG de construction spécifique à l'application est `PHOTOPRISM_VERSION` (pas le générique `APP_VERSION`), épinglé à `240915` lorsque `application_version = "latest"`.
+- **Le build d'image personnalisée est un miroir léger, sans logique applicative.** Le build encapsule
+  l'image amont `photoprism/photoprism` (`FROM photoprism/photoprism:${PHOTOPRISM_VERSION}`)
+  afin que le socle puisse la mettre en miroir dans Artifact Registry ; l'argument de build (ARG) spécifique à l'application est
+  `PHOTOPRISM_VERSION` (et non le générique `APP_VERSION`), épinglé à `261223` lorsque
+  `application_version = "latest"`.
 - **L'environnement d'exécution `gen2` est obligatoire.** Les volumes GCS FUSE nécessitent `execution_environment = "gen2"` (la valeur par défaut) ; passer à `gen1` rompt complètement le montage du stockage.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux le point de terminaison non authentifié `GET /api/v1/status`.
 
 ---
+
+
+**Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version pendant
+que l'ancienne s'exécute encore, et toutes deux écriraient dans les mêmes fichiers du bucket. Les enregistrements
+écrits pendant ce laps de temps ont été perdus lors d'un test. Un petit conteneur supplémentaire (`rad-one-owner`) évite
+cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas accessible pendant un court
+moment lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un conteneur s'exécute, également avec un
+`max_instance_count` supérieur. La **première** mise à jour d'un site antérieur à cette modification prend plus
+de temps (environ 3 minutes mesurées). Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur et ne répartissez pas
+le trafic des visiteurs entre deux versions ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -233,6 +243,13 @@ avec une vérification de disponibilité facultative (désactivée par défaut) 
 
 ## 3. Comportement de l'application PhotoPrism {#3-photoprism-application-behaviour}
 
+> **Les derniers changements précédant un plantage peuvent manquer.** La base de données en direct, avec son index, ses albums et ses utilisateurs,
+> réside dans un bucket Cloud Storage. De par son format de fichier, elle devrait y enregistrer chaque modification immédiatement, comme le fait Chroma,
+> où huit copies du bucket n'ont rien perdu. Cela n'a pas été mesuré sur cette application. La
+> sauvegarde nocturne récupère toutes les parties de la base de données telles qu'elles se présentaient à un moment donné, et ouvre et vérifie cette
+> copie (jusqu'à 1 Go de bases de données). Pour un travail que vous ne pouvez pas refaire, utilisez [PhotoPrism_GKE](PhotoPrism_GKE.md), qui
+> conserve par défaut la base de données sur son propre disque.
+
 - **Pas de job d'initialisation/création de base de données par défaut.** `initialization_jobs` par défaut à `[]` —
   il n'y a pas de base de données externe à amorcer. PhotoPrism crée et migre son
   propre schéma SQLite au premier démarrage, directement sur le volume monté par gcsfuse.
@@ -247,11 +264,12 @@ avec une vérification de disponibilité facultative (désactivée par défaut) 
 - **URL du site.** `PHOTOPRISM_SITE_URL` est vide par défaut — PhotoPrism tolère
   cela et revient à l'hôte de la requête, mais définissez `site_url` sur l'URL Cloud Run déployée
   pour des liens absolus et des URL de vignettes correctement générés.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `GET /api/v1/status`, un
-  point de terminaison non authentifié qui renvoie 200 une fois que le serveur HTTP est opérationnel et que l'index
-  SQLite est prêt. La sonde de démarrage permet environ 15s + 10×10s (~1 minute
-  55 secondes) après le délai initial pour la création du schéma au premier démarrage et le
-  réchauffement de l'index ; la sonde de vivacité revérifie toutes les 30 secondes avec un seuil de 3 échecs.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité (liveness) ciblent toutes deux `GET /api/v1/status`, un
+  point de terminaison non authentifié qui renvoie 200 une fois que le serveur HTTP est opérationnel et que
+  l'index SQLite est prêt. La sonde de démarrage alloue environ 10 minutes
+  au total pour la création du schéma au premier démarrage et
+  la mise en cache de l'index ; la sonde de vivacité effectue une nouvelle vérification toutes les 30 secondes avec un seuil de
+  3 échecs.
 - **Pas de mise à l'échelle horizontale, pas de coordination de file d'attente.** Parce que l'état complet de l'application — base de données SQLite, index, cache de vignettes et originaux — réside sur un seul volume gcsfuse inscriptible, PhotoPrism doit s'exécuter en une seule instance (`min_instance_count = max_instance_count = 1`) ; il n'y a pas de prise en charge multi-rédacteurs.
 - **Inspecter la configuration et le stockage en cours d'exécution :**
   ```bash
@@ -288,7 +306,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `photoprism` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `PhotoPrism` | Nom lisible par l'homme affiché dans la console. |
 | `description` | `PhotoPrism — AI-powered photo management app` | Description du service. |
-| `application_version` | `latest` | Tag d'image `photoprism/photoprism` utilisé comme base de build personnalisée ; `latest` est épinglé à un tag connu et fonctionnel (`240915`) au moment du build. |
+| `application_version` | `latest` | Tag de l'image `photoprism/photoprism` utilisé comme base du build personnalisé ; `latest` est épinglé à un tag valide connu (`261223`) au moment du build. |
 | `admin_username` | `admin` | Nom d'utilisateur initial du compte administrateur (`PHOTOPRISM_ADMIN_USER`) ; le mot de passe est généré séparément. |
 | `site_url` | `""` | URL publique du site (`PHOTOPRISM_SITE_URL`). Vide, revient à l'hôte de la requête ; à définir une fois que l'URL Cloud Run est connue pour des liens absolus corrects. |
 
@@ -300,6 +318,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cpu_limit` | `1000m` | CPU par instance. |
 | `memory_limit` | `2Gi` | "PhotoPrism charge les index vectoriels en mémoire ; dimensionnez-le en fonction de vos collections." 2 Gio est le minimum qui maintient la reconnaissance faciale/le support RAW activés — la valeur par défaut de `PhotoPrism_Common` est `4Gi` pour les charges de travail d'indexation réelles sur de grandes bibliothèques. |
 | `min_instance_count` | `1` | Fixé à 1 pour éviter les démarrages à froid pendant le chargement de l'index. |
+| `cpu_always_allocated` | `false` | Conserver le CPU entre les requêtes (facturation basée sur l'instance). Nécessaire pour les tâches que l'application effectue sans requête : planificateurs, workers de file d'attente, jobs temporisés. Valeur par défaut `false` : CPU uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
 | `max_instance_count` | `1` | **Maintenir à 1** — une seule instance PhotoPrism pour la cohérence des données. |
 | `container_port` | `2342` | Port du serveur HTTP de PhotoPrism. |
 | `execution_environment` | `gen2` | **Obligatoire** — les volumes GCS FUSE ne fonctionnent qu'avec gen2. |
@@ -332,12 +351,12 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisé (UTC). En l'absence de base de données SQL, le job `SERVICE-files-export` copie le bucket de la bibliothèque vers `files/storage/` du bucket de sauvegardes ; il n'y a pas d'archive. Voir [App_CloudRun](App_CloudRun.md). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` | `false` | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` | `false` | Restauration lors du déploiement, uniquement vers un site **neuf** : le job `SERVICE-files-import` recopie le bucket de la bibliothèque depuis `files/storage/` du bucket de sauvegardes, et ce uniquement dans un bucket qui ne contient aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre de fichier de sauvegarde peut donc rester à sa valeur par défaut ; commencez par copier le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *Un site doté uniquement de buckets* dans [App_CloudRun](App_CloudRun.md). *Lu dans le code ; non exécuté en direct.* |
 | `backup_source` | `gcs` | `gcs` ou `gdrive`. |
-| `backup_uri` | `""` | Emplacement de la sauvegarde ; utilisé uniquement lorsque `enable_backup_import = true`. |
-| `backup_format` | `tar` | Puisque PhotoPrism n'a pas de base de données SQL, une restauration de sauvegarde est une archive de système de fichiers du bucket média/bibliothèque, pas un dump de base de données — gardez ceci orienté archive de fichiers (`tar`/`zip`/etc.), pas `sql`. |
+| `backup_uri` | `""` | Non utilisé. L'import lit `backup_file` : un nom de fichier dans le bucket de sauvegardes, ou l'ID de fichier lorsque `backup_source = "gdrive"`. |
+| `backup_format` | `tar` | Lu uniquement par un import, qui ne nécessite aucun fichier de sauvegarde sur ce site composé uniquement de buckets (voir `enable_backup_import`). PhotoPrism n'a pas de base de données SQL, il n'y a donc pas de dump de base de données — privilégiez un format orienté archive de fichiers (`tar`/`zip`/etc.), et non `sql`. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -346,13 +365,15 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9 — Instance NFS et SQL personnalisé {#group-9--nfs-instance--custom-sql}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Non applicable — PhotoPrism n'a pas de base de données SQL. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | _(vide)_ | Non applicable à PhotoPrism. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Découverte facultative de VM NFS préexistante/intégrée. Transféré mais inutilisé par défaut — PhotoPrism s'appuie sur le volume GCS FUSE, pas NFS, pour la persistance (`enable_nfs = false`). |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Découverte de VM NFS préexistante ou intégrée (inline) facultative. Transmis mais inutilisé par défaut — PhotoPrism s'appuie sur le volume GCS FUSE, et non sur NFS, pour la persistance (`enable_nfs = false`). Parmi ceux-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -395,7 +416,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/v1/status`, délai de 15s, période de 10s, seuil de 10 échecs | Sonde de démarrage principale (fenêtre d'environ 1m55s après le délai). |
+| `startup_probe` | HTTP `/api/v1/status`, délai de 15 s, période de 10 s, seuil de 60 échecs | Sonde de démarrage principale (environ 10 minutes au total). |
 | `liveness_probe` | HTTP `/api/v1/status`, délai de 30s, période de 30s, seuil de 3 échecs | Sonde de vivacité principale. |
 | `startup_probe_config` | `enabled = true`, chemin `/api/v1/status` | Surface de sonde de démarrage structurée alternative. {/* TODO: vérifier la précédence par rapport à `startup_probe` si les deux sont définis sur des valeurs conflictuelles — contrairement à certains modules frères, cette surface alternative par défaut `enabled = true` ici, non désactivée. */} |
 | `health_check_config` | `enabled = true`, chemin `/api/v1/status` | Surface de sonde de vivacité structurée alternative (même mise en garde de précédence que ci-dessus). |
@@ -438,6 +459,7 @@ ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, valeur par défaut admin). |
 
 Notez qu'il n'y a pas de sorties `database_*` — aucune instance Cloud SQL n'est provisionnée par
 défaut (contrairement aux modules de style Activepieces/BookStack).
@@ -462,7 +484,7 @@ défaut (contrairement aux modules de style Activepieces/BookStack).
 | `PHOTOPRISM_ADMIN_PASSWORD` (auto-généré) | Récupérer avant la première connexion | Moyen | Ne pas le connaître vous bloque l'accès au premier compte administrateur jusqu'à la réinitialisation via la base de données. |
 | `site_url` | Définir sur l'URL Cloud Run déployée une fois connue | Moyen | Laissé vide, PhotoPrism revient à l'hôte de la requête ; les liens absolus/URL de vignettes peuvent être incorrects derrière un équilibreur de charge ou un domaine personnalisé. |
 | `ingress_settings` | `all` pour un accès direct à l'interface utilisateur web | Moyen | La définition sur `internal` bloque l'accès du navigateur à l'interface utilisateur sauf si elle est atteinte via un client connecté au VPC ou un équilibreur de charge interne. |
-| `backup_format` | Un format d'archive de fichiers (`tar`, `zip`, …), pas `sql` | Moyen | PhotoPrism n'a pas de base de données SQL — un `backup_uri` pointant vers un dump de base de données n'a pas de sens pour cette application ; les sauvegardes doivent cibler le contenu du bucket média/bibliothèque. |
+| `backup_format` | Un format d'archive de fichiers (`tar`, `zip`, …), et non `sql` | Moyen | PhotoPrism ne possède pas de base de données SQL — un `backup_file` qui consisterait en un dump de base de données n'a aucun sens pour cette application ; les sauvegardes doivent cibler le contenu du bucket de médias/bibliothèque. |
 | `enable_nfs` | `false` | Faible | Valeur par défaut correcte — PhotoPrism n'a pas besoin de NFS puisque le volume GCS FUSE est son stockage principal ; l'activer ajoute des coûts sans avantage à moins que des jobs personnalisés n'aient besoin d'un accès au système de fichiers partagé. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 | `enable_cloud_armor` | activer pour la production | Moyen | L'interface utilisateur web publique et la connexion administrateur sont accessibles sans protection WAF par défaut. |

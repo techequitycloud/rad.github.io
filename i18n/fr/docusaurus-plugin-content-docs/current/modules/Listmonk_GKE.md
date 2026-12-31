@@ -3,11 +3,11 @@ title: "Module Listmonk GKE — Guide de configuration"
 description: "Référence de configuration pour le déploiement de Listmonk sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Listmonk_GKE.md @ d8297b62 sha256:a8f8707a526b -->
+<!-- translated-from: docs/modules/Listmonk_GKE.md @ cd6b5825 sha256:d15bad3fc05c -->
 
 # Module Listmonk GKE — Guide de configuration {#listmonk-gke-module--configuration-guide}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Listmonk_GKE.png" alt="Module Listmonk GKE — Guide de configuration" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Listmonk_GKE.png" alt="Listmonk GKE Module — Configuration Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Ce guide décrit chaque variable de configuration disponible dans le module `Listmonk_GKE`. `Listmonk_GKE` est un **module wrapper** qui combine le module d'infrastructure générique [`App_GKE`](./App_GKE.md) avec la configuration d'application partagée [`Listmonk_Common`](./Listmonk_Common) pour déployer [Listmonk](https://listmonk.app/), le gestionnaire de newsletters et de listes de diffusion auto-hébergé, sur Google Kubernetes Engine (GKE) Autopilot.
 
@@ -51,7 +51,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 
 - **Il n'existe pas de SaaS Listmonk hébergé officiel** — il est auto-hébergé par conception.
 - Un GCE e2-standard-2 (2 vCPU/8 Go, environ 49 $ US/mois) est la comparaison auto-gérée de taille plus proche pour le pod GKE plus son Postgres, moins les sauvegardes gérées et l'autoscaling de pod que RAD inclut.
-- Ou consultez le [guide Cloud Run](Listmonk_CloudRun.md) pour l'option à moindre coût, qui s'adapte également à zéro entre les envois.
+- Ou consultez le [guide Cloud Run](Listmonk_CloudRun.md) pour l'option à moindre coût, qui peut descendre à zéro instance entre les envois (ce n'est pas le comportement par défaut).
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
@@ -62,7 +62,7 @@ Si Listmonk s'exécute dans **un projet géré par RAD pour vous**, vous avez un
 - **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL ou le calcul propre à Listmonk un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Listmonk sont écrites dans un bucket à l'intérieur du projet, et ce bucket **n'est pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Listmonk et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le workflow de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une lacune notable : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Listmonk sont écrites dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Listmonk et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket hors du projet) avant la suppression, selon la même méthode que le flux de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -95,7 +95,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 | Jobs d'initialisation et CronJobs | §3.E Jobs d'initialisation et CronJobs | Job PostgreSQL `db-init` fourni automatiquement par `Listmonk Common` ; voir [Groupe 8 : Jobs et tâches planifiées](#group-8-jobs--scheduled-tasks). |
 | Services supplémentaires | §3.F Services supplémentaires | Identique. |
 | Stockage — NFS | §3.C Stockage (NFS / GCS / GCS Fuse) | `enable_nfs` par défaut à `false` ; Listmonk utilise GCS Fuse pour les téléchargements ; voir [Groupe 9 : Stockage et système de fichiers — NFS](#group-9-storage--filesystem--nfs). |
-| Stockage — GCS | §3.C Stockage (NFS / GCS / GCS Fuse) | Bucket GCS provisionné automatiquement pour les téléchargements de médias ; voir [Groupe 10 : Stockage et système de fichiers — GCS](#group-10-storage--filesystem--gcs). |
+| Storage — GCS | §3.C Storage (NFS / GCS / GCS Fuse) | Bucket GCS provisionné et monté automatiquement sur `/listmonk/uploads` pour les imports de médias ; voir [Group 10: Storage & Filesystem — GCS](#group-10-storage--filesystem--gcs). |
 | Configuration de la base de données | §3.B Base de données (Cloud SQL) | **PostgreSQL 15 requis** ; voir [Groupe 11 : Configuration de la base de données](#group-11-database-configuration). |
 | Planification et rétention des sauvegardes | §3.B Base de données (Cloud SQL) | Identique. |
 | Scripts SQL personnalisés | §3.E Jobs d'initialisation et CronJobs | Identique. |
@@ -127,10 +127,10 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 `Listmonk GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `Listmonk Common` qui fournit des valeurs par défaut et une configuration d'application spécifiques à Listmonk. Les principaux effets sont les suivants :
 
 1.  **PostgreSQL 15 est requis.** Listmonk utilise PostgreSQL comme seul backend de base de données pris en charge. La valeur par défaut `database_type` est définie sur `"POSTGRES_15"` et ne doit pas être modifiée pour MySQL ou tout autre moteur.
-2.  **`LISTMONK_ADMIN_PASSWORD` est auto-généré.** `Listmonk Common` crée un mot de passe administrateur généré aléatoirement et le stocke dans Secret Manager, injecté dans le conteneur sous le nom `LISTMONK_ADMIN_PASSWORD` — vous n'avez pas besoin de le configurer manuellement. Le nom d'utilisateur administrateur correspondant est codé en dur à `"admin"` via `LISTMONK_ADMIN_USER`.
-3.  **Listmonk exécute automatiquement les migrations de schéma au premier démarrage.** Aucune initialisation manuelle du schéma n'est requise au-delà du job `db-init` qui crée la base de données et l'utilisateur. Le binaire propre à Listmonk applique toutes les migrations en attente lors de son démarrage.
-4.  **Un job `db-init` s'exécute lors du premier déploiement.** `Listmonk Common` fournit un job Kubernetes `db-init` par défaut utilisant une image `postgres:15-alpine` qui crée la base de données et l'utilisateur dans Cloud SQL. Remplacez `initialization_jobs` pour le remplacer par un job personnalisé.
-5.  **GCS Fuse est utilisé pour les téléchargements de médias au lieu de NFS.** `enable_nfs` par défaut à `false`. Listmonk stocke les fichiers d'abonnés, les pièces jointes et les médias téléchargés via GCS Fuse, qui fournit un stockage d'objets durable sans nécessiter de volume NFS partagé.
+2. **`LISTMONK_ADMIN_PASSWORD` est généré automatiquement.** `Listmonk Common` crée un mot de passe administrateur généré aléatoirement et le stocke dans Secret Manager, injecté dans le conteneur sous la forme `LISTMONK_ADMIN_PASSWORD` — vous n'avez pas besoin de le configurer manuellement. Le nom de connexion correspondant provient de `admin_username` (par défaut `admin`).
+3. **Listmonk exécute automatiquement les migrations de schéma au premier démarrage.** Aucune initialisation manuelle du schéma n'est requise au-delà du job `db-init` qui crée la base de données et l'utilisateur. Le script de démarrage exécute `--install --idempotent` puis `--upgrade`, ce qui applique les migrations en attente à chaque démarrage et ne fait rien lorsque la base de données est à jour.
+4. **Un job `db-init` s'exécute lors du premier déploiement.** `Listmonk Common` fournit un Job Kubernetes `db-init` par défaut utilisant une image `postgres:15-alpine` qui crée la base de données et l'utilisateur dans Cloud SQL. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré.
+5. **GCS Fuse est utilisé pour les imports de médias à la place de NFS.** `enable_nfs` utilise par défaut `false`. Les fichiers importés sous Media sont écrits dans le bucket d'imports, monté sur `/listmonk/uploads` avec GCS Fuse par défaut, afin qu'ils survivent à un redémarrage de pod sans volume NFS partagé.
 6.  **Les valeurs par défaut des ressources sont dimensionnées pour Listmonk.** Les valeurs par défaut `cpu_limit` (`1000m`) et `memory_limit` (`512Mi`) sont appropriées pour les opérations de listes de diffusion de petite à moyenne taille. Augmentez `container_resources` pour les campagnes avec un grand nombre d'abonnés ou une utilisation élevée et concurrente de l'API.
 7.  **L'affinité de session est par défaut `"ClientIP"`.** L'interface de gestion de campagne de Listmonk maintient l'état de la session en cours de traitement. Sans affinité de session, l'interface utilisateur web peut perdre son état entre les requêtes lorsque plusieurs réplicas de pod sont en cours d'exécution. L'affinité de session `"ClientIP"` par défaut maintient chaque session de navigateur acheminée vers le même pod.
 8.  **Redis n'est pas requis.** Listmonk n'utilise pas de couche de cache — `enable_redis` par défaut à `false`. Vous n'avez pas besoin d'une instance Memorystore pour exécuter Listmonk.
@@ -164,9 +164,14 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 | `application_name` | `"listmonk"` | `"gkeapp"` | Utilisé comme nom de base pour toutes les ressources GCP et Kubernetes. **Ne pas modifier après le déploiement.** |
 | `application_display_name` | `"Listmonk"` | `"App GKE Application"` | Affiché dans l'interface utilisateur et les tableaux de bord de la plateforme. Peut être modifié librement. |
 | `application_description` | `"Listmonk Newsletter Manager on GKE Autopilot"` | `"App GKE Custom Application…"` | Libellé descriptif. Peut être modifié librement. |
-| `application_version` | `"latest"` | `"1.0.0"` | Le tag d'image Listmonk à déployer. L'utilisation de `"latest"` est acceptable pour le développement ; épinglez à une version spécifique (par exemple `"v4.1.0"`) pour la production afin d'assurer des déploiements reproductibles. |
-| `admin_username` | `"listmonk"` | *(pas dans App GKE)* | Déclaré et transmis à `Listmonk_Common`, mais actuellement inutilisé là-bas — le nom d'utilisateur du super-administrateur amorcé est codé en dur à `"admin"` via `LISTMONK_ADMIN_USER`, quelle que soit la valeur de cette variable. |
+| `application_version` | `"v6.2.0"` | `"1.0.0"` | La version de Listmonk à builder (`listmonk/listmonk:<tag>`). `latest` désigne la version avec laquelle ce module a été testé (`v6.2.0`). Un tag inexistant provoque l'échec du build et le site en cours d'exécution reste actif. Une version plus récente peut mettre à niveau la base de données lors de son démarrage, effectuez donc une sauvegarde au préalable. |
+| `admin_username` | `"admin"` | *(absent dans App GKE)* | Nom de connexion du premier administrateur, utilisé uniquement lors de la configuration d'un nouveau site. Au moins 3 caractères. |
 | `deploy_application` | `true` | `true` | Défini sur `false` pour provisionner l'infrastructure sans déployer la charge de travail Listmonk — utile pour les déploiements échelonnés ou les actualisations d'infrastructure uniquement. |
+
+> **Noms acceptés.** `admin_username` a besoin d'au moins 3 caractères : lettres, chiffres, points, tirets ou
+> underscores. Avant le 28 décembre 2026, le paramètre n'avait aucun effet et le premier administrateur était toujours
+> `admin`. Si votre déploiement a un autre type de valeur enregistré, comme une adresse e-mail, la prochaine mise à jour s'arrête
+> avec un message et ne modifie rien : définissez `admin_username` sur `admin` et relancez la mise à jour. Cela ne renomme pas un compte.
 
 ---
 
@@ -203,13 +208,13 @@ Les variables réseau suivantes sont disponibles dans `Listmonk GKE` :
 | `service_type` | `"LoadBalancer"` | Type de service Kubernetes. `"LoadBalancer"` provisionne un équilibreur de charge externe GCP. Utilisez `"ClusterIP"` avec `enable_custom_domain = true` pour le routage basé sur Gateway. |
 | `enable_network_segmentation` | `false` | Déploie une NetworkPolicy Kubernetes restreignant le trafic pod-à-pod aux chemins explicitement autorisés. |
 | `namespace_name` | `""` | Espace de noms Kubernetes pour la charge de travail Listmonk. Auto-généré à partir de `application_name` et `tenant_id` si vide. |
-| `network_tags` | `["nfsserver"]` | Tags de pare-feu appliqués aux nœuds du cluster GKE. |
+| `network_tags` | `["nfsserver"]` | Tags de pare-feu appliqués aux nœuds du cluster GKE. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `enable_iap` | `false` | Active l'authentification Identity-Aware Proxy sur l'équilibreur de charge. |
 | `iap_authorized_users` | `[]` | Utilisateurs individuels ou comptes de service ayant accès à IAP. |
 | `iap_authorized_groups` | `[]` | Groupes Google ayant accès à IAP. |
 | `iap_oauth_client_id` | `""` | ID client OAuth pour la configuration IAP. |
 | `iap_oauth_client_secret` | `""` | Secret client OAuth pour la configuration IAP. |
-| `iap_support_email` | `""` | E-mail de support affiché sur l'écran de consentement Google OAuth. |
+| `iap_support_email` | `""` | E-mail du support affiché sur l'écran de consentement Google OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 | `enable_custom_domain` | `true` | Configure Ingress/Gateway pour le routage de domaine personnalisé avec des certificats SSL gérés. Activé par défaut. |
 | `application_domains` | `[]` | Noms de domaine personnalisés (par exemple `["listmonk.example.com"]`). |
 | `reserve_static_ip` | `true` | Réserve une IP statique globale pour l'équilibreur de charge. |
@@ -236,7 +241,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 | Variable d'environnement secrète | Objectif |
 |---|---|
-| `LISTMONK_ADMIN_PASSWORD` | Mot de passe administrateur généré aléatoirement pour l'interface utilisateur web de Listmonk (le nom d'utilisateur est le `admin` codé en dur). Récupérer depuis Secret Manager après le déploiement pour se connecter pour la première fois. |
+| `LISTMONK_ADMIN_PASSWORD` | Mot de passe administrateur généré aléatoirement pour l'interface web de Listmonk (nom d'utilisateur : `admin_username`, valeur par défaut `admin`). Récupérez-le dans Secret Manager après le déploiement pour vous connecter pour la première fois. |
 | `LISTMONK_API_TOKEN` | Jeton API déterministe pour l'utilisateur API programmatique auto-réparateur (`LISTMONK_API_USER`, par défaut `rad-api`), réaffirmé dans la base de données à chaque démarrage. |
 
 Des variables d'environnement `LISTMONK_*` supplémentaires (par exemple, la configuration SMTP pour les e-mails transactionnels) peuvent être ajoutées via `environment_variables`. La configuration de Listmonk utilise une notation hiérarchique à double underscore (`__`) :
@@ -271,7 +276,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_backup_import` | `false` | Lorsque `true`, exécute un job d'importation unique pendant le déploiement pour restaurer la sauvegarde spécifiée par `backup_source` et `backup_file`. Configurer avant d'activer. |
-| `backup_source` | `"gcs"` | Système source pour le fichier de sauvegarde. `"gcs"` importe depuis un URI Cloud Storage ; `"gdrive"` importe depuis un ID de fichier Google Drive. |
+| `backup_source` | `"gcs"` | Laisser à `gcs` : sur GKE, l'importation ne lit que le bucket de sauvegardes. `gdrive` est refusé au moment du plan. |
 | `backup_file` | `"backup.sql"` | Nom de fichier d'une sauvegarde stockée dans le bucket GCS de sauvegardes créé automatiquement par le module. |
 | `backup_format` | `"sql"` | Format du fichier de sauvegarde. Valeurs prises en charge : `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
@@ -283,6 +288,8 @@ Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-12--cicd).
 
 Les variables CI/CD suivantes sont disponibles : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config` (par défaut `{ branch_pattern = "^main$" }`), `enable_cloud_deploy`, `cloud_deploy_stages` (par défaut `[dev, staging, prod]`), `enable_binary_authorization`, `binauthz_evaluation_mode` (par défaut `"ALWAYS_ALLOW"` ; options : `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY`).
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ---
 
 ## Groupe 8 : Jobs et tâches planifiées {#group-8-jobs--scheduled-tasks}
@@ -291,7 +298,7 @@ Ces variables se comportent comme décrit dans [App_GKE](./App_GKE.md#group-11--
 
 **Job `db-init` par défaut de Listmonk :**
 
-Lorsque `initialization_jobs` est laissé par défaut (liste vide `[]`), `Listmonk Common` fournit automatiquement un job `db-init` :
+`Listmonk Common` fournit automatiquement un job `db-init` :
 
 | Champ | Valeur |
 |---|---|
@@ -301,7 +308,7 @@ Lorsque `initialization_jobs` est laissé par défaut (liste vide `[]`), `Listmo
 | Exécuter à chaque apply | `true` |
 | CPU / Mémoire | `1000m` / `512Mi` |
 
-Remplacez `initialization_jobs` par une liste non vide pour remplacer cette valeur par défaut par vos propres jobs. Chaque job personnalisé doit spécifier au moins l'un des `command`, `args` ou `script_path`.
+Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. Chaque job personnalisé doit spécifier au moins l'un des éléments suivants : `command`, `args` ou `script_path`.
 
 > **Migrations de schéma :** Contrairement à certaines applications, Listmonk ne nécessite pas de job d'initialisation de schéma séparé. Le binaire propre à Listmonk détecte une base de données vierge et applique la migration complète du schéma au premier démarrage. Le job `db-init` n'a besoin que de créer la base de données et l'utilisateur — Listmonk gère le reste.
 
@@ -325,7 +332,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 | `nfs_mount_path` | `"/mnt/nfs"` | Chemin où le volume NFS est monté si NFS est activé. Non utilisé par défaut. |
 | `nfs_volume_name` | `"nfs-data-volume"` | Nom du volume Kubernetes pour le montage NFS. |
 | `nfs_instance_name` | `""` | Nom d'une instance Filestore existante à utiliser. Auto-découvert si vide. |
-| `nfs_instance_base_name` | `"app-nfs"` | Nom de base de l'instance Filestore lors de la création d'une nouvelle instance. |
+| `nfs_instance_base_name` | `"app-nfs"` | Nom de base pour l'instance Filestore lors de la création d'une nouvelle instance. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
 ---
 
@@ -335,11 +342,17 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE Gr
 
 **Valeurs par défaut spécifiques à Listmonk :**
 
-`Listmonk Common` provisionne automatiquement un bucket GCS pour le stockage des médias et des pièces jointes de Listmonk via GCS Fuse. Ce bucket est monté dans le conteneur à un chemin que Listmonk utilise pour les fichiers téléchargés. Vous n'avez pas besoin de le définir manuellement dans `storage_buckets`.
+`Listmonk Common` provisionne automatiquement le bucket GCS `gcs-<application_name><prefix>-uploads` et le monte dans le conteneur sur `/listmonk/uploads`, le chemin utilisé par Listmonk pour les fichiers importés dans Media. Vous n'avez pas besoin de le définir dans `storage_buckets` ou `gcs_volumes`. Testé sur un site GKE réel le 25 décembre 2026 : le fichier importé était toujours présent, identique, après un redémarrage et après un nouvel apply. Avec l'ancien code, le bucket n'était pas monté et le fichier avait disparu après un redémarrage.
 
 | Bucket | `name_suffix` | Objectif |
 |---|---|---|
-| Auto-provisionné | `listmonk-uploads` | Médias téléchargés par Listmonk, fichiers d'importation d'abonnés et pièces jointes de campagne via GCS Fuse CSI Driver |
+| Provisionné automatiquement | `uploads` | Fichiers importés dans Media, montés sur `/listmonk/uploads` via le pilote GCS Fuse CSI |
+
+Vos propres entrées `gcs_volumes` sont ajoutées à ce point de montage ; un volume supplémentaire ne le supprime pas. Le point de montage est omis uniquement si un autre élément occupe déjà `/listmonk/uploads` : votre propre entrée `gcs_volumes` avec ce chemin de montage, ou NFS (`enable_nfs`) avec `nfs_mount_path` configuré sur celui-ci, ou un disque persistant (`stateful_pvc_enabled`) avec `stateful_pvc_mount_path` configuré sur celui-ci. Les fichiers importés sont alors conservés sur ce montage à la place. Vérifié dans un plan, et non sur un site en cours d'exécution.
+
+Avec `create_cloud_storage = false`, le module ne crée aucun bucket mais monte tout de même `gcs-<application_name><prefix>-uploads`. Créez d'abord un bucket portant ce nom, faute de quoi le site ne démarre pas (d'après le code, non testé).
+
+> **Sites existants : téléchargez vos fichiers importés avant la mise à jour.** Les fichiers importés avant ce changement se trouvent à l'intérieur du conteneur et non dans le bucket. La mise à jour remplace le conteneur et ils sont perdus. Rien ne les copie. Téléchargez-les d'abord depuis la page Média (Media), puis importez-les à nouveau après la mise à jour.
 
 Des buckets GCS supplémentaires peuvent être définis dans `storage_buckets` — par exemple, un bucket séparé pour les exportations de sauvegarde ou les actifs de modèles personnalisés.
 
@@ -488,7 +501,7 @@ Variables disponibles : `stateful_pvc_enabled` (par défaut `null`), `stateful_p
 
 > **Sélection automatique de StatefulSet :** Définir `stateful_pvc_enabled = true` sans `workload_type` explicite se résout automatiquement en `"StatefulSet"`. Définir `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` échoue au moment de la planification.
 
-Listmonk stocke tout l'état persistant dans PostgreSQL plutôt que sur le disque local, donc `stateful_pvc_enabled` n'est pas requis pour un fonctionnement normal. Activez les PVC StatefulSet uniquement si votre déploiement nécessite un système de fichiers local stable — par exemple, pour des données de plugin personnalisées ou des tampons de file d'attente locaux.
+Listmonk stocke son état persistant dans PostgreSQL et les médias importés dans le bucket d'importation, plutôt que sur le disque local. Par conséquent, `stateful_pvc_enabled` n'est pas requis pour un fonctionnement normal. N'activez les PVC StatefulSet que si votre déploiement nécessite un système de fichiers local stable — par exemple, pour des données de plugins personnalisés ou des tampons de file d'attente locaux.
 
 ---
 
@@ -513,6 +526,7 @@ Listmonk stocke tout l'état persistant dans PostgreSQL plutôt que sur le disqu
 | `cicd_enabled` | Indique si le pipeline CI/CD est activé |
 | `github_repository_url` | URL du dépôt GitHub connecté pour le CI/CD |
 | `kubernetes_ready` | `true` lorsque le point de terminaison du cluster GKE est accessible et que toutes les ressources de charge de travail Kubernetes sont déployées. `false` lors du premier apply d'un nouveau cluster inline — le cluster est créé mais le point de terminaison n'est pas encore lisible, donc les ressources Kubernetes sont ignorées. Le pipeline CI/CD doit relancer l'apply pour terminer le déploiement. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, valeur par défaut admin). |
 
 ---
 
@@ -544,7 +558,7 @@ Accédez à **SQL** dans la console GCP.
 Accédez à **Security → Secret Manager** dans la console GCP.
 
 - **Mot de passe de la base de données :** Un secret nommé `secret-<resource_prefix>-<app>-db-password` (ou similaire, géré par Foundation) contient l'identifiant de base de données auto-généré. Cliquez sur le secret et naviguez vers **Versions** pour confirmer qu'une version `ENABLED` actuelle existe. Ne désactivez ni ne détruisez cette version — elle est montée dans le pod Listmonk au moment de l'exécution.
-- **Mot de passe administrateur :** Un secret nommé `secret-<resource_prefix>-listmonk-admin-password` (injecté comme `LISTMONK_ADMIN_PASSWORD`) contient le mot de passe aléatoire de l'interface d'administration de Listmonk (le nom d'utilisateur est le `admin` codé en dur). Cliquez sur la dernière version et utilisez **Access secret value** pour récupérer le mot de passe de votre première connexion. Stockez immédiatement cet identifiant dans un gestionnaire de mots de passe.
+- **Admin password :** Un secret nommé `secret-<resource_prefix>-listmonk-admin-password` (injecté en tant que `LISTMONK_ADMIN_PASSWORD`) contient le mot de passe de l'interface d'administration de Listmonk généré de manière aléatoire (nom d'utilisateur : `admin_username`, par défaut `admin`). Cliquez sur la dernière version et utilisez **Access secret value** (Accéder à la valeur du secret) pour récupérer le mot de passe pour votre première connexion. Stockez immédiatement cet identifiant dans un gestionnaire de mots de passe.
 - **Jeton API :** Un secret nommé `secret-<resource_prefix>-listmonk-api-token` (injecté comme `LISTMONK_API_TOKEN`) contient le jeton API déterministe pour l'utilisateur API programmatique auto-réparateur.
 - **Journal d'accès :** L'onglet **Access log** de chaque secret affiche un journal d'audit Cloud de chaque fois qu'une version a été accédée, par quel compte de service et depuis quelle IP. Vérifiez que seul le compte de service d'identité de charge de travail Listmonk accède au secret du mot de passe de la base de données.
 
@@ -576,7 +590,7 @@ Accédez à **Cloud Build → History** dans la console GCP.
 
 ## Exploration avec gcloud / kubectl {#exploring-with-gcloud--kubectl}
 
-Les commandes suivantes vous permettent d'inspecter chaque couche d'un déploiement Listmonk GKE depuis la ligne de commande. Remplacez `PROJECT_ID`, `REGION`, `CLUSTER_NAME`, `NAMESPACE` et `POD_NAME` par vos valeurs réelles. L'espace de noms et le nom du déploiement sont généralement `listmonk-<tenant_id>`.
+Les commandes suivantes vous permettent d'inspecter chaque couche d'un déploiement Listmonk sur GKE à partir de la ligne de commande. Remplacez `PROJECT_ID`, `REGION`, `CLUSTER_NAME`, `NAMESPACE` et `POD_NAME` par vos valeurs réelles. L'espace de noms et la charge de travail portent normalement tous deux le nom du service, `SERVICE_NAME` ; `RESOURCE_PREFIX` est également une sortie (voir [App_GKE](App_GKE.md#finding-your-sites-names)).
 
 ```bash
 # ── Cluster Access ──────────────────────────────────────────────────────────
@@ -597,7 +611,7 @@ gcloud container clusters list \
 kubectl get pods -n NAMESPACE -o wide
 
 # Show full details of the Listmonk Deployment (replicas, strategy, conditions)
-kubectl describe deployment listmonk-DEPLOYMENT_ID -n NAMESPACE
+kubectl describe deployment SERVICE_NAME -n NAMESPACE
 
 # Watch pods in real time during a rolling update or new deployment
 kubectl get pods -n NAMESPACE --watch
@@ -631,7 +645,7 @@ kubectl exec -n NAMESPACE POD_NAME -c listmonk -- \
 kubectl get service -n NAMESPACE
 
 # Describe the LoadBalancer service to see provisioned IP and port mappings
-kubectl describe service listmonk-DEPLOYMENT_ID -n NAMESPACE
+kubectl describe service SERVICE_NAME -n NAMESPACE
 
 # ── Initialization Jobs ───────────────────────────────────────────────────────
 
@@ -639,7 +653,7 @@ kubectl describe service listmonk-DEPLOYMENT_ID -n NAMESPACE
 kubectl get jobs -n NAMESPACE
 
 # Show the logs from the db-init job pod to confirm successful DB creation
-kubectl logs -n NAMESPACE -l job-name=db-init
+kubectl logs -n NAMESPACE job/SERVICE_NAME-db-init
 
 # ── Cloud SQL ─────────────────────────────────────────────────────────────────
 
@@ -719,7 +733,7 @@ kubectl top nodes
 | `min_instance_count` | `1` | **Élevé** | Définir à `0` active la mise à l'échelle à zéro, ce qui ne convient pas à Listmonk. Le planificateur de campagne et le gestionnaire de rebonds nécessitent un processus en cours d'exécution continue. Les démarrages à froid lors de la mise à l'échelle retardent les envois de campagnes en attente. |
 | `enable_nfs` | `false` | **Faible** | Listmonk utilise GCS Fuse pour le stockage, pas NFS. L'activation de NFS provisionne inutilement une instance Filestore et entraîne des coûts supplémentaires sans avantage pour Listmonk. |
 | `enable_redis` | `false` | **Faible** | Listmonk n'utilise pas Redis. L'activer sans `redis_host` valide peut amener le module à tenter de se connecter à l'IP du serveur NFS sur le port 6379, générant des erreurs de connexion si aucun processus Redis n'y est en cours d'exécution. |
-| `application_version` | `"latest"` | **Moyen** | L'utilisation de `"latest"` pour la production n'est pas recommandée — cela rend les déploiements non reproductibles et peut introduire des changements cassants lorsque l'image amont est mise à jour. Épinglez à un tag de version spécifique (par exemple `"v4.1.0"`) pour la production. |
+| `application_version` | `"v6.2.0"` | **Moyen** | Conservez une version fixe en production. Le passage à une version plus récente peut mettre à niveau la base de données au démarrage, et cette opération ne peut pas être annulée sans sauvegarde. |
 | `backup_retention_days` | `7` | **Moyen** | Trop court pour les listes de diffusion actives. Une importation d'abonné corrompue ou une suppression accidentelle de liste peut ne pas être découverte dans les 7 jours. Augmentez à plus de 30 jours pour la production. |
 | `enable_pod_disruption_budget` | `true` | **Moyen** | Déjà activé. La désactivation permet à tous les pods Listmonk d'être terminés simultanément lors des mises à niveau des nœuds GKE, provoquant une interruption de service pour les envois de campagnes en cours. |
 | `pdb_min_available` | `"1"` | **Moyen** | Avec un seul réplica, PDB empêche indéfiniment le drainage volontaire des nœuds. Utilisez au moins 2 réplicas en production pour permettre une maintenance glissante sans bloquer les mises à niveau du cluster. |

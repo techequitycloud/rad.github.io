@@ -3,11 +3,11 @@ title: "Logto sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Logto sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Logto_GKE.md @ d8297b62 sha256:de8b65bd0213 -->
+<!-- translated-from: docs/modules/Logto_GKE.md @ cd6b5825 sha256:9717004a52f1 -->
 
 # Logto sur GKE Autopilot {#logto-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Logto_GKE.png" alt="Logto sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Logto_GKE.png" alt="Logto on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Logto est un fournisseur d'identité open source sous licence MPL-2.0 — une
 alternative à Auth0 qui prend en charge OIDC et OAuth 2.0 et qui est livré avec
@@ -38,6 +38,7 @@ moins chère. Si vous n'en avez besoin qu'occasionnellement, un projet géré pa
 RAD peut être supprimé et restauré dans les 30 jours sans frais
 supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars
 seulement — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -83,6 +84,7 @@ catalogue Google) :
   Compute Engine e2-standard-2 de GCP (~49 $ US/mois) ou d'une machine Hetzner/DigitalOcean
   plus grande, et vous auriez toujours besoin d'exécuter et de patcher
   PostgreSQL et la couche NFS/cache dont il dépend vous-même.
+
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
@@ -135,15 +137,8 @@ ou intermittente — que de le faire fonctionner en continu.
   crédits pour le niveau sandbox que la plupart des utilisations d'évaluation
   correspondent). Google indique que la plupart des services sont de nouveau
   pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes et autres fichiers générés sont écrits dans un bucket à
-  l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression
-  logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès
-  que vous supprimez le projet — même si le projet lui-même est récupérable
-  pendant 30 jours. Si vous avez personnalisé Logto et que vous souhaitez
-  conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket
-  en dehors du projet) avant de supprimer. Pour une installation par défaut
-  sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez personnalisé Logto et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -168,6 +163,7 @@ en avez besoin.**
   bucket à l'intérieur du déploiement et sont supprimées avec lui, donc copiez
   la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour
@@ -186,6 +182,7 @@ en avez besoin.**
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud
 Billing Catalog ; frais RAD et estimation des crédits quotidiens de
 [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et
@@ -193,6 +190,7 @@ restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-res
 pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud
 Storage sans suppression logicielle ; [Auth0](https://auth0.com/pricing). Les
 prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -212,12 +210,8 @@ un ensemble ciblé de services Google Cloud :
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par
   la couche d'application partagée ; une garde au moment de la planification
   rejette tout ce qui n'est pas PostgreSQL `database_type`.
-- **Le cœur de Logto est publié sur le port 3001 ; la console d'administration
-  (3002) ne l'est pas.** Un seul service GKE publie un port, donc seul le point
-  de terminaison de l'API/OIDC principal (3001) est accessible. La console
-  d'administration — où le premier compte administrateur et les applications
-  sont enregistrés — s'exécute sur 3002 et nécessite une route séparée (par
-  exemple `kubectl port-forward`) pour la configuration initiale (voir §3).
+- **Le site est public, la console d'administration est privée.** Le Service publie le site (port 3001), qui connecte vos utilisateurs. La console, où la première personne qui l'ouvre devient l'administrateur, se trouve sur le port 3002 et n'est accessible qu'avec `kubectl
+  port-forward` (voir §3).
 - **Il n'y a pas de secret d'application à protéger.** Logto génère ses clés de
   signature OIDC au premier démarrage et les stocke **dans la base de
   données**. Rien dans Secret Manager n'a besoin d'être protégé ou renouvelé,
@@ -286,7 +280,8 @@ RLS par locataire de Logto).
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données (`logto`), l'utilisateur (`logto`) et le
@@ -341,12 +336,14 @@ le domaine du LoadBalancer est attribué.
   IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
 Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les
 détails de l'IP statique.
+
+**Adresses dans le journal d'audit.** Avec `enable_custom_domain = false` (l'équilibreur de charge simple), le journal d'audit de Logto peut afficher une adresse inventée par le visiteur : Logto la récupère dans l'en-tête `X-Forwarded-For`. Logto n'impose aucune limite par adresse, rien ne peut donc être contourné par ce biais, mais ne vous fiez pas à ces adresses à cet endroit. Derrière l'équilibreur de charge d'application (la valeur par défaut), cela n'a pas été testé.
 
 ### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
@@ -385,15 +382,15 @@ d'émetteur.
 - **Pas de secret d'application à renouveler.** Il n'y a pas de clé de
   chiffrement ou de secret JWT dans Secret Manager — seulement le mot de passe
   de la base de données géré par la fondation.
-- **La console d'administration (3002) n'est pas publiée.** Le service expose
-  uniquement le cœur (3001). Accédez à la console d'administration pour créer
-  le premier administrateur et enregistrer les applications via un transfert de
-  port :
+- **Ouverture de la console d'administration.** Elle n'est pas publiée. Redirigez son port et ouvrez-la :
   ```bash
   kubectl port-forward -n "$NAMESPACE" deploy/<service-name> 3002:3002
   # then open http://localhost:3002
   ```
-  `ADMIN_ENDPOINT` est par défaut le même hôte que `ENDPOINT` pour la cohérence des URL.
+  Sur un nouveau site, faites-le immédiatement : la première personne qui ouvre la console crée le compte administrateur. Enregistrez ensuite vos applications à cet endroit. Toute personne autorisée à rediriger des ports dans l'espace de noms peut l'ouvrir.
+  - Le port 3002 de votre ordinateur doit être libre : la console ne répond qu'à l'adresse
+    `http://localhost:3002`. Ne modifiez pas `ADMIN_ENDPOINT`, il s'agit de cette adresse.
+  - L'adresse publique ne répond jamais pour la console, quel que soit le nom porté par une requête. Les sites déployés avant cette modification servaient également la console sur l'adresse publique, où n'importe quel visiteur pouvait créer l'administrateur. Après la mise à jour, ouvrez la console et vérifiez la liste des administrateurs.
 - **`ENDPOINT` doit correspondre à l'hôte visible par le navigateur.** Logto
   construit son émetteur OIDC et ses URL de redirection à partir de `ENDPOINT` ; le
   point d'entrée le définit à partir de `GKE_SERVICE_URL`. Mettez-le à jour vers l'URL
@@ -409,6 +406,7 @@ d'émetteur.
   kubectl port-forward -n "$NAMESPACE" deploy/<service-name> 3001:3001 &
   curl -s http://localhost:3001/oidc/.well-known/openid-configuration
   ```
+- **Après une restauration sur un nouveau site.** Logto utilise un compte de base de données par locataire, et les comptes ne se trouvent pas dans une sauvegarde. Le job `db-init` les recrée pour le nouveau site, avec leurs propres mots de passe, et ne touche pas aux comptes de l'ancien site. Son journal indique alors « The database accounts of the tenants were set up for this site. »
 - **Inspecter l'exécution du job d'initialisation :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -445,7 +443,7 @@ standards.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `logto` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image Logto (`svhd/logto:<tag>`) ; épingler à une version spécifique (par exemple `1.33`) en production. |
+| `application_version` | `latest` | Version de Logto à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `1.47.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -526,6 +524,9 @@ standards.
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
 
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
+
 ---
 
 ## 5. Sorties {#5-outputs}
@@ -589,7 +590,7 @@ d'exécution.
 | `enable_iap` | `false` pour un IdP public | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les flux OIDC/de connexion que Logto est censé servir. |
 | `container_resources.memory_limit` | `4Gi` (≥ 2 Gio) | Élevé | En dessous de ~2 Gio, Logto est sujet aux OOM sous charge. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, les requêtes séquentielles d'un client peuvent atteindre différents pods en cours de flux. |
-| Accès à la console d'administration (3002) | `kubectl port-forward` pour la configuration | Élevé | L'interface utilisateur du premier administrateur/de la configuration est sur 3002, inaccessible via le LoadBalancer — la configuration initiale est bloquée sans transfert de port. |
+| Console d'administration (3002) | `kubectl port-forward`, jamais publié | Critique | La première personne qui ouvre la console d'un nouveau site devient l'administrateur. |
 | `min_instance_count` | `1` | Élevé | GKE nécessite min ≥ 1 ; la garde de validation rejette les valeurs invalides. |
 | `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour le chemin PostgreSQL en boucle de rappel sur GKE. |
 | `enable_redis` | `false` | Faible | Logto n'utilise pas Redis ; l'activer connecte une dépendance inutilisée. |

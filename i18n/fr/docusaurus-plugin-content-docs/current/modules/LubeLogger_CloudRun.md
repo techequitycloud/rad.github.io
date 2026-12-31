@@ -3,11 +3,11 @@ title: "LubeLogger sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de LubeLogger sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LubeLogger_CloudRun.md @ d8297b62 sha256:2cee76ae6ca9 -->
+<!-- translated-from: docs/modules/LubeLogger_CloudRun.md @ cd6b5825 sha256:f6985e852fb5 -->
 
 # LubeLogger sur Google Cloud Run {#lubelogger-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_CloudRun.png" alt="LubeLogger sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LubeLogger_CloudRun.png" alt="LubeLogger on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LubeLogger est un outil de suivi de l'entretien des véhicules et de la consommation de carburant, gratuit et open-source, basé sur ASP.NET Core (.NET), livré sous forme d'une image conteneur unique avec une base de données LiteDB intégrée. Ce module déploie LubeLogger sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -18,6 +18,7 @@ Ce guide se concentre sur les services cloud utilisés par LubeLogger et sur la 
 ## Ce que coûte LubeLogger sur RAD, et comment cela se compare {#what-lubelogger-costs-on-rad-and-how-that-compares}
 
 **LubeLogger sur le module Cloud Run de RAD coûte environ 33 US$ par mois dans votre propre projet, sans frais par véhicule.** RAD facture 40 crédits une fois par déploiement dans votre propre projet (36 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. LubeLogger se déploie également sur GKE Autopilot pour environ 42 US$ par mois — consultez le [guide GKE](LubeLogger_GKE.md) si vous avez besoin qu'il y fonctionne à la place. Si vous n'en avez besoin qu'occasionnellement, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars à la place — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -53,6 +54,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
   une droplet DigitalOcean 2 vCPU/4 Go (~24 US$/mois) ferait fonctionner LubeLogger correctement, mais vous
   devriez toujours gérer le système d'exploitation, les sauvegardes et les mises à niveau vous-même.
 
+
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si LubeLogger fonctionne dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va
@@ -79,12 +81,8 @@ presque rien.** Cela convient bien mieux à LubeLogger dont vous n'avez besoin q
   La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours
   dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'évaluation conviennent). Google
   affirme que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont
-  écrits dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même
-  si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé LubeLogger et
-  que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket au sein du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé LubeLogger et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -100,6 +98,7 @@ fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le 
 - **Conservez vos données en premier.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont
   supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant reçoit
@@ -114,7 +113,9 @@ fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le 
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par
 carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle ; [AUTOsist](https://www.autosist.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -128,7 +129,7 @@ la configuration par défaut :
 | Base de données | Aucune (par défaut) | Le mode par défaut de LubeLogger utilise un fichier de base de données LiteDB intégré interne — aucune instance Cloud SQL n'est créée |
 | Stockage d'objets | Cloud Storage | Deux buckets : `storage` (fichier de base de données LiteDB + photos/reçus/documents téléchargés) et `dpkeys` (clés de protection des données ASP.NET Core) |
 | Cache et file d'attente | Aucun | LubeLogger n'utilise pas Redis et n'a pas de worker/file d'attente en arrière-plan |
-| Secrets | Aucun | Aucun secret n'est généré — le premier compte est créé via l'auto-inscription |
+| Secrets | One | Le mot de passe de l'administrateur, dans le secret se terminant par `-admin-password` |
 | Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut (`ingress_settings = "all"`) ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -141,9 +142,7 @@ la configuration par défaut :
 - **Une seule instance.** `min_instance_count = 1` et `max_instance_count = 1` —
   le mode par défaut de LubeLogger sert un fichier de base de données partagé à partir d'un seul volume ; l'exécution
   de plusieurs instances sur le même fichier le corrompt.
-- **Sécurisé par défaut.** `EnableAuth = "true"` remplace le
-  paramètre par défaut `appsettings.json` de LubeLogger, qui est un accès entièrement ouvert. Il n'y a pas de compte administrateur pré-rempli —
-  la première personne à remplir le formulaire d'inscription sur `/Login` obtient l'accès.
+- **Sécurisé par défaut.** `EnableAuth = "true"` remplace le paramètre par défaut `appsettings.json` de LubeLogger qui prévoit un accès totalement ouvert. L'administrateur existe dès le départ.
 - **Clés de protection des données persistantes.** Un petit bucket `dpkeys` dédié est toujours
   monté à `/root/.aspnet/DataProtection-Keys` afin que les sessions de connexion survivent aux redémarrages des conteneurs ;
   ceci est distinct du bucket principal `storage`.
@@ -152,6 +151,7 @@ la configuration par défaut :
   défaut) — il n'y a pas de Dockerfile ou de Cloud Build impliqué.
 - **Les sondes de santé utilisent `/Login`,** pas `/` — la racine de l'application est protégée par `[Authorize]`
   et échouerait à une sonde de plateforme non authentifiée même sur un conteneur sain.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` plus élevée. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ une fois sur trois ; consultez le guide App_CloudRun.
 
 ---
 
@@ -227,11 +227,7 @@ avec des tests de disponibilité et des politiques d'alerte facultatifs.
   initialise son propre fichier de base de données LiteDB et sa structure de répertoires (`config/`,
   `documents/`, `images/`, `temp/`, `themes/`, `translations/` sous `/App/data`) au
   premier démarrage.
-- **Pas de mot de passe administrateur fixe.** Ouvrez le service, allez à `/Login`, et soumettez le
-  formulaire **Register** — cela devient le compte utilisable. Complétez cela immédiatement
-  après le premier déploiement : `EnableAuth = "true"` restreint le reste de l'application, mais
-  l'inscription elle-même est ouverte à toute personne pouvant atteindre l'URL jusqu'à ce qu'un premier compte
-  existe.
+- **Pas d'identifiant administrateur fixe.** Ouvrez le service, accédez à `/Login` et validez le formulaire **Register** (S'inscrire) — il devient le compte utilisable. Effectuez cette opération immédiatement après le premier déploiement : l'administrateur existe dès le départ.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/Login` — la page publique et
   non authentifiée de LubeLogger. La racine de l'application `/` est protégée par `[Authorize]`
   et renverrait un 401/redirigerait une sonde non authentifiée même sur un conteneur sain.
@@ -278,7 +274,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `application_name` | `lubelogger` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `LubeLogger` | Nom lisible par l'homme affiché dans la console. |
 | `description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag d'image sur `ghcr.io/hargata/lubelogger`. L'image étant pré-construite (non construite sur mesure), cela sélectionne directement la version publiée. |
+| `application_version` | `latest` | Version de LubeLogger à exécuter, sous forme de balise exacte de son image. `latest` désigne la version testée `v1.7.5`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez la balise exacte de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -310,6 +306,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
+| `admin_username` | `siteadmin` | Nom du premier compte. Utilisé une seule fois, sur un site sans aucun compte. |
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires, fusionnés avec les `EnableAuth = "true"` par défaut du module. |
 | `secret_environment_variables` | `{}` | Mappage variable d'environnement → nom de secret Secret Manager. Utilisez ceci pour `POSTGRES_CONNECTION` si vous connectez le backend Postgres externe facultatif. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
@@ -319,9 +316,9 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatique (UTC). En l'absence de base de données SQL, le job `SERVICE-files-export` archive le dossier du site sur le disque partagé, avec une copie vérifiée de chaque fichier SQLite, et copie les buckets `storage` et `dpkeys`. |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaure les fichiers du site à partir d'une archive de son job de sauvegarde (`backup_source = "gcs"` uniquement) dans un **nouveau** site, avant le démarrage de l'application ; un site dont le dossier sur le disque partagé contient déjà des fichiers est refusé. Voir [App_CloudRun](App_CloudRun.md). Testé en conditions réelles sur LubeLogger : une sauvegarde effectuée alors que des enregistrements étaient écrits a été restaurée dans un nouveau site, et tous les enregistrements acceptés avant le début de la sauvegarde ont été récupérés. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -329,6 +326,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 10 — Stockage et système de fichiers {#group-10--storage--filesystem}
 
@@ -353,6 +352,10 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `initialization_jobs` | `[]` | Le mode par défaut de LubeLogger n'a pas besoin de job d'initialisation. |
 | `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut. |
+
+**E-mails de rappel.** LubeLogger n'envoie des e-mails de rappel que lorsqu'un appel est effectué sur son adresse
+`/api/vehicle/reminders/send` en tant qu'utilisateur root ; l'application ne dispose pas de son propre planificateur. Si vous souhaitez en bénéficier, configurez la messagerie dans LubeLogger et appelez cette adresse selon l'intervalle souhaité, par exemple une fois par jour avec un job Cloud Scheduler. Les rappels affichés sur la page
+elle-même ne nécessitent rien de tout cela.
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -397,6 +400,7 @@ ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de l'audit logging et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, siteadmin par défaut). |
 
 ---
 
@@ -412,7 +416,7 @@ ressources en cours d'exécution.
 | `max_instance_count` | `1` | Critique | Le mode par défaut de LubeLogger sert un fichier de base de données intégré partagé à partir d'un seul volume ; plus d'une instance risque la corruption de la base de données par des écrivains concurrents. |
 | Buckets `storage`/`dpkeys` | Ne jamais supprimer | Critique | La perte de `storage` entraîne la perte de tous les enregistrements de véhicules ; la perte de `dpkeys` invalide toutes les sessions de connexion existantes (récupérable — force uniquement une nouvelle connexion). |
 | `EnableAuth` | `true` (par défaut) | Critique | Le définir sur `false` rétablit le mode d'accès entièrement ouvert de LubeLogger — toute personne ayant l'URL peut consulter/modifier toutes les données sans aucune connexion. |
-| Enregistrement initial | Compléter immédiatement après le déploiement | Élevé | Tant qu'un premier compte n'est pas enregistré, le formulaire d'inscription est accessible à toute personne pouvant atteindre l'URL. |
+| Administrator password | Changez-le après la première connexion | Moyen | Le mot de passe généré reste dans Secret Manager. Un nom et un mot de passe enregistrés dans LubeLogger le remplacent. Un mot de passe modifié prend effet en 24 secondes environ. |
 | Chemin `startup_probe`/`liveness_probe` | `/Login` | Critique | Pointer les sondes vers `/` (ou tout chemin protégé par `[Authorize]`) fait échouer la sonde sur un conteneur par ailleurs sain — la révision ne devient jamais prête. |
 | `database_type` | `NONE` (par défaut) | Élevé | Le mode par défaut de LubeLogger ignore entièrement ce paramètre ; le modifier ne connecte pas LubeLogger à une instance Cloud SQL — utilisez `POSTGRES_CONNECTION` à la place pour le chemin Postgres externe facultatif. |
 | `min_instance_count` | `1` | Moyen | Le définir sur `0` permet les démarrages à froid ; comme `max_instance_count` est fixé à `1`, il n'y a pas de risque de répartition du trafic, seulement une latence supplémentaire lors de la première requête après l'inactivité. |

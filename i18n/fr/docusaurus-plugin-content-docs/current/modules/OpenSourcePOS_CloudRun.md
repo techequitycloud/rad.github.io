@@ -3,7 +3,7 @@ title: "OpenSourcePOS sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Open Source POS sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/OpenSourcePOS_CloudRun.md @ d8297b62 sha256:e97cd4ff5415 -->
+<!-- translated-from: docs/modules/OpenSourcePOS_CloudRun.md @ cd6b5825 sha256:fdddcd3dd98a -->
 
 # OpenSourcePOS sur Google Cloud Run {#opensourcepos-on-google-cloud-run}
 
@@ -74,7 +74,12 @@ Si OpenSourcePOS s'exécute dans **un projet que RAD gère pour vous**, vous ave
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 183 $ US par mois pour le maintenir en fonctionnement.** Déployez OpenSourcePOS, utilisez-le un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour le temps où OpenSourcePOS était réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenSourcePOS sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenSourcePOS que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Un véritable écart : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenSourcePOS sont écrites dans un
+  bucket au sein du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même
+  si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenSourcePOS
+  que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de
+  supprimer, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien
+  d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -107,7 +112,7 @@ de services Google Cloud :
 | Calcul | Cloud Run v2 | Service Apache + PHP, 1 vCPU / 2 Gio par défaut ; mise à l'échelle à zéro par défaut |
 | Base de données | Cloud SQL pour MySQL 8.0 | Requis — `OpenSourcePOS_Common` fixe le moteur. Contient toutes les données POS **et** les sessions utilisateur |
 | Stockage d'objets | Cloud Storage | Un bucket `storage`, monté via GCS-Fuse à `/app/public/uploads` pour les images d'articles et le logo de l'entreprise ; plus un bucket générique `data` que l'application n'utilise pas |
-| Secrets | Secret Manager | Mot de passe de la base de données uniquement — OpenSourcePOS n'a pas de secret de signature d'application |
+| Secrets | Secret Manager | Mot de passe de la base de données, mot de passe du premier administrateur et clé pour les paramètres chiffrés |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app` ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître à l'avance :**
@@ -162,7 +167,8 @@ OpenSourcePOS stocke tout — ventes, articles, clients, fournisseurs, réceptio
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -188,7 +194,14 @@ La Fondation crée également un bucket de sauvegardes pour le job de sauvegarde
 
 ### D. Secret Manager {#d-secret-manager}
 
-OpenSourcePOS n'a pas de secret au niveau de l'application : `OpenSourcePOS_Common` ne renvoie aucun secret propre. La seule information d'identification est le mot de passe de la base de données, que la Fondation génère et stocke dans Secret Manager (son nom est la sortie `database_password_secret`).
+Secret Manager contient trois secrets : le mot de passe de la base de données, que le
+module socle génère (nommé par la sortie `database_password_secret`), le premier
+mot de passe de l'utilisateur `admin` (nommé par la sortie `admin_password_secret`) et
+`...-encryption-key`. OpenSourcePOS chiffre avec cette clé les mots de passe de ses paramètres de messagerie, de SMS et
+de Mailchimp, et sa page de vente ne s'ouvre pas sans elle.
+Une sauvegarde ne la contient pas. Après une restauration sur un nouveau site, la page de vente ne
+s'ouvre pas tant qu'un ancien mot de passe de messagerie est enregistré : saisissez à nouveau le mot de passe de messagerie sous
+**Office > Store Config > Email**, ainsi que les paramètres SMS et Mailchimp si vous les utilisez.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -254,10 +267,15 @@ Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques 
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   ```
-- **Compte administrateur.** L'administrateur est créé par le schéma fourni
-  avec le nom d'utilisateur `admin` ; le module ne le crée ni ne le modifie, et l'entrée
-  `admin_email` n'est pas appliquée. Changez le mot de passe de l'administrateur après
-  la première connexion.
+- **Compte administrateur.** Le schéma fourni crée l'utilisateur `admin` avec un
+  mot de passe connu publiquement. Le job de configuration `secure-admin` le remplace par un
+  mot de passe généré avant que le site ne soit créé ou mis à jour ; lisez-le avec
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Seul le mot de passe connu publiquement est remplacé ; un mot de passe que vous choisissez n'est
+  jamais modifié. Si la vérification n'est pas claire, le déploiement s'arrête avec une erreur.
+  L'entrée `admin_email` n'est pas appliquée.
+  Dès la toute première connexion, l'application finalise sa propre base de données, ce qui prend quelques secondes, puis affiche à nouveau
+  le formulaire de connexion. Connectez-vous une deuxième fois ; cela ne se produit qu'une seule fois.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -337,8 +355,11 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Âge du cycle de vie appliqué au bucket de sauvegardes. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives : une fois qu'une nouvelle sauvegarde est terminée, il supprime les plus anciennes et conserve les trois plus récentes. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après un restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `OSPOS_ENCRYPTION_KEY` : les mots de passe pour les e-mails et les SMS, ainsi que la clé Mailchimp. Elle ne se trouve pas dans une sauvegarde. Chaque sauvegarde la nomme dans son journal. Une restauration ne s'arrête pas à cause d'elle : avec une autre clé, tout le reste est présent, seule cette clé est absente. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { OSPOS_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Clés après une restauration ».
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -346,6 +367,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés et instance NFS {#group-9--custom-sql-scripts--nfs-instance}
 
@@ -389,7 +412,7 @@ groupe contient également `nfs_instance_name` / `nfs_instance_base_name`, perti
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser la chaîne intégrée `db-init` → `schema-load`. Fournir un job remplace les deux. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `schema-load` → `secure-admin`. Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Pas de tâches planifiées par défaut ; OpenSourcePOS n'en a pas besoin. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -436,13 +459,14 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `schema-load`). |
+| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `schema-load`, `secure-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
 ---
 
@@ -458,14 +482,14 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | `application_version` | Une version exacte (par défaut `3.4.1`) | **Critique** | `latest` se résout en une image avec une disposition différente ; l'historique du module enregistre son échec de déploiement. Un tag flottant se reconstruit également sous une chaîne inchangée, de sorte qu'aucune nouvelle révision n'est déployée et que le conteneur en cours d'exécution conserve silencieusement l'ancienne image. |
 | `container_image_source` | `custom` | **Critique** | `prebuilt` ignore le wrapper : pas de mappage `DB_*` → `MYSQL_*` (OpenSourcePOS revient alors aux informations d'identification `localhost` intégrées et ne peut pas atteindre Cloud SQL), et aucun des correctifs de fuseau horaire / `CI_ENVIRONMENT` / réécriture TLS. |
 | `db_host_env_var_name` | `DB_IP` | **Critique** | Le point d'entrée du wrapper lit `DB_IP` ; il refuse de démarrer si celui-ci est vide. |
-| `db_name` / `db_user` | Définir une fois | **Critique** | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et perd toutes les données de vente. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | Laisser à `32` après le déploiement | Élevé | Le modifier sur un déploiement en cours écrit un nouveau secret de mot de passe tandis que la base de données conserve l'ancien ; les connexions échouent jusqu'à ce que le job `db-init` soit réexécuté. |
 | `enable_gcs_storage_volume` | `true` | Élevé | Sans le montage, les images d'articles et le logo de l'entreprise sont écrits dans le système de fichiers éphémère du conteneur et perdus à chaque démarrage à froid ou nouvelle révision. |
-| `initialization_jobs` | `[]` | Élevé | Fournir un job remplace toute la chaîne par défaut, y compris `schema-load` ; l'application démarre alors avec une base de données vide. |
+| `initialization_jobs` | `[]` | Élevé | Un de vos jobs nommé `db-init` ou `schema-load` remplace le job intégré ; sans `schema-load`, l'application démarre sur une base de données vide. |
 | `min_instance_count` | `1` pour une caisse en cours d'utilisation | Moyen | La mise à l'échelle à zéro (`0`) fait attendre la première vente après l'inactivité pour un démarrage à froid. |
-| Mot de passe administrateur (schéma fourni, utilisateur `admin`) | Changer après la première connexion | Élevé | Le compte est créé par le schéma amont, pas par ce module, et n'est pas aléatoire. |
+| Mot de passe administrateur (utilisateur `admin`) | Généré (`admin_password_secret`) | Moyen | Une sauvegarde restaurée à partir d'un site plus ancien peut réintroduire le mot de passe connu publiquement ; le déploiement suivant le remplace. |
 | `enable_cloud_armor` / `enable_iap` | Activer pour la production | Moyen | La page de connexion POS est accessible publiquement par défaut. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `enable_redis` / `enable_nfs` | `false` | Faible / coût | OpenSourcePOS n'utilise ni l'un ni l'autre ; les activer provisionne des ressources que rien ne lit. |
 
 ---

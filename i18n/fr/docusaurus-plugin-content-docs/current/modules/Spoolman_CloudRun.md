@@ -3,11 +3,11 @@ title: "Spoolman sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Spoolman sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Spoolman_CloudRun.md @ d8297b62 sha256:782dbc3ad49b -->
+<!-- translated-from: docs/modules/Spoolman_CloudRun.md @ cd6b5825 sha256:3deea71de524 -->
 
 # Spoolman sur Google Cloud Run {#spoolman-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Spoolman_CloudRun.png" alt="Spoolman sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Spoolman_CloudRun.png" alt="Spoolman on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Spoolman est un outil gratuit et open-source de suivi d'inventaire et d'utilisation des bobines de filament pour l'impression 3D — fournisseurs, matériaux, poids restant, coût par bobine et consommation par impression. Il est livré sous la forme d'un backend Python/FastAPI à processus unique avec un frontend statique Vue/Quasar intégré. Ce module déploie Spoolman sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
@@ -58,7 +58,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce dont cela a besoin : vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé les données de Spoolman et que vous souhaitez les conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé les données de Spoolman et souhaitez les conserver, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut sans données irremplaçables, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -87,7 +87,7 @@ Spoolman s'exécute en tant que conteneur Python/FastAPI unique sur Cloud Run v2
 | Stockage d'objets | Aucun | Spoolman conserve tout l'état dans Postgres ; aucun bucket GCS n'est provisionné |
 | Cache | Aucun | Spoolman n'a pas d'intégration Redis/cache |
 | Secrets | Secret Manager | Seul le mot de passe de la base de données auto-généré — Spoolman n'a pas de secret d'amorçage admin/clé API propre |
-| Ingress | URL Cloud Run | URL `run.app` par défaut, publique par défaut (`ingress_settings = "all"`) |
+| Ingress | URL Cloud Run | URL `run.app`, accessible uniquement depuis le réseau propre du projet par défaut (`ingress_settings = "internal"`) |
 
 **Valeurs par défaut judicieuses à connaître dès le départ :**
 
@@ -100,11 +100,9 @@ Spoolman s'exécute en tant que conteneur Python/FastAPI unique sur Cloud Run v2
 - **Pas de job d'initialisation.** La fondation crée automatiquement le rôle et la base de données Postgres ;
   Spoolman exécute ses propres migrations Alembic automatiquement à chaque démarrage de conteneur.
   Il n'y a rien à attendre au-delà du bon fonctionnement du conteneur.
-- **Pas de secrets d'application.** Spoolman est livré **sans aucune authentification** —
-  quiconque peut atteindre l'URL a un accès complet en lecture/écriture à l'inventaire. Il
-  n'y a pas de portail de connexion à amorcer et rien n'est généré dans Secret Manager au-delà
-  du mot de passe de la base de données. Si cela n'est pas acceptable pour votre déploiement, placez le
-  service derrière IAP (`enable_iap = true`) ou une liste d'autorisation IP Cloud Armor.
+- **Pas de secrets d'application.** Spoolman est livré **sans aucune authentification** — quiconque peut atteindre l'URL dispose d'un accès complet en lecture/écriture à l'inventaire. Il n'y a pas de page de connexion à amorcer ni rien de généré dans Secret Manager en dehors du mot de passe de la base de données. Le site est donc **fermé à Internet par défaut** (`ingress_settings = "internal"`).
+- **Pour l'utiliser depuis Internet**, définissez `ingress_settings = "all"`, `enable_iap = true` et `iap_authorized_users` en une seule mise à jour : les utilisateurs se connectent alors d'abord avec Google. IAP nécessite un écran de consentement OAuth, qu'une personne doit créer une fois par projet. Les imprimantes et les scripts qui appellent l'API ne peuvent pas passer par IAP ; exécutez-les à l'intérieur du réseau du projet.
+- **Un site installé avant cette valeur par défaut** se ferme lors de sa prochaine mise à jour, sauf si `ingress_settings` a été défini. Ses données sont conservées.
 - **La mise à l'échelle à zéro est la valeur par défaut** (`min_instance_count = 0`,
   `cpu_always_allocated` hérite de la valeur par défaut basée sur les requêtes de la fondation).
   Spoolman n'effectue aucun travail en arrière-plan — pas de planificateur, pas de file d'attente, pas de WebSocket — il n'y a donc
@@ -150,7 +148,8 @@ n'est exposée. Il n'y a pas de job d'initialisation — Spoolman applique ses p
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
@@ -199,7 +198,7 @@ Cloud Monitoring, avec des tests de disponibilité et des politiques d'alerte fa
 ## 3. Comportement de l'application Spoolman {#3-spoolman-application-behaviour}
 
 - **Pas de job de configuration de base de données au premier déploiement.** Contrairement à la plupart des modules d'application de ce catalogue, Spoolman n'a pas besoin de job `db-init` — la fondation crée le rôle et la base de données Postgres, et les propres migrations Alembic de Spoolman s'exécutent automatiquement à chaque démarrage de conteneur (y compris le tout premier démarrage).
-- **Pas d'authentification.** Il n'y a pas de page de connexion, pas de compte administrateur et pas de porte d'accès par clé API. Quiconque peut atteindre l'URL du service peut consulter et modifier l'intégralité de l'inventaire. Décidez de votre approche de contrôle d'accès (IAP, liste d'autorisation Cloud Armor ou accepter la lecture/écriture publique) avant de partager l'URL.
+- **Pas d'authentification.** Il n'y a pas de page de connexion, pas de compte administrateur et pas de clé d'API. Quiconque peut atteindre l'URL du service peut afficher et modifier l'intégralité de l'inventaire. Par défaut, seul le réseau propre du projet le peut ; conservez ce réglage ou ouvrez-le conjointement avec IAP.
 - **Chemin de santé.** `/api/health` est public et non authentifié, renvoyant un statut JSON 200/OK une fois que le serveur (et sa connexion à la base de données) est opérationnel. Les sondes de démarrage et de vivacité ciblent toutes deux ce chemin.
 - **Moteur de base de données verrouillé sur Postgres.** La propre variable d'environnement `SPOOLMAN_DB_TYPE` de Spoolman sélectionne le moteur ; ce module la définit toujours sur `postgres`. Ne la désactivez jamais via `environment_variables` — sans elle, Spoolman revient silencieusement à un fichier SQLite local au conteneur jetable sans aucune erreur (une classe d'échec documentée dans ce catalogue — voir le tableau des pièges du guide de configuration).
 - **Inspecter la connectivité Cloud SQL :**
@@ -270,7 +269,7 @@ aucune par défaut.
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `service_url` | URL `run.app` par défaut du service. |
+| `service_url` | URL `run.app` du service. Depuis Internet, il répond par 404 tant que `ingress_settings` est `internal`. |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom de la base de données / utilisateur de l'application. |
@@ -294,13 +293,14 @@ aucune par défaut.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| Pas d'authentification (intégrée) | Protéger avec IAP ou Cloud Armor si nécessaire | Critique | Quiconque dispose de l'URL peut lire et modifier l'intégralité de l'inventaire de filaments — il n'y a pas de portail de connexion à désactiver. |
+| `ingress_settings` | `internal` (par défaut), ou `all` ainsi que `enable_iap = true` | Critique | Spoolman ne possède pas de connexion. Avec `all` seul, quiconque dispose de l'URL peut lire et modifier l'intégralité de l'inventaire des filaments. |
 | `SPOOLMAN_DB_TYPE` (auto-injecté `postgres`) | Ne jamais désactiver via `environment_variables` | Critique | Le désactiver revient silencieusement à un fichier SQLite local au conteneur jetable — aucune erreur, et toutes les données sont perdues à chaque redémarrage. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
 | `container_image_source` | `prebuilt` (ne pas remplacer par `custom`) | Critique | La définition de `"custom"` déclenche une tentative Kaniko/Cloud Build contre un module sans Dockerfile — le build échoue purement et simplement. |
 | `enable_cloudsql_volume` | `true` | Élevé | Le désactiver supprime le socket Unix dont dépend `SPOOLMAN_DB_HOST` de Spoolman pour le chemin de connexion sans TLS documenté. |
 | `SPOOLMAN_DB_QUERY` | Laisser vide sauf en cas de dépannage | Moyen | C'est une échappatoire pour un repli TCP + `sslmode` — nécessaire uniquement si le chemin de connexion basé sur le socket s'avère un jour peu fiable sur un déploiement en production ; non requis pour un fonctionnement normal. |
-| `ingress_settings` | `all` (par défaut) | Moyen | La restriction à `internal` rend le service inaccessible depuis un navigateur à moins d'être protégé par un équilibreur de charge. |
+| `ingress_settings` | `internal` (par défaut) | Moyen | Un navigateur situé en dehors du VPC ne peut pas ouvrir le site. Utilisez `all` uniquement conjointement avec `enable_iap = true`. |
+
 | `min_instance_count` | `0` (par défaut) | Faible | Spoolman n'a pas de travail en arrière-plan, donc la mise à l'échelle à zéro est sûre ; n'augmenter que pour éviter la latence de démarrage à froid pour une utilisation interactive. |
 
 ---

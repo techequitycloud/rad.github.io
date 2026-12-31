@@ -3,11 +3,11 @@ title: "Moodle sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Moodle sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Moodle_CloudRun.md @ d8297b62 sha256:826bcdbb0312 -->
+<!-- translated-from: docs/modules/Moodle_CloudRun.md @ cd6b5825 sha256:0d4aac2b3bdb -->
 
 # Moodle sur Google Cloud Run {#moodle-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Moodle_CloudRun.png" alt="Moodle sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Moodle_CloudRun.png" alt="Moodle on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Moodle est le système de gestion de l'apprentissage (LMS) open source le plus
 populaire au monde, utilisé par les universités, les écoles, les entreprises et
@@ -89,14 +89,7 @@ sandbox qui convient à la plupart des utilisations d'étude/démo). Google
 indique que la plupart des services sont de nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans
-rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -223,8 +216,8 @@ intégral de Moodle.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
@@ -247,7 +240,7 @@ provisionné ; le compte de service se voit accorder l'accès automatiquement.
   Buckets pour le bucket de données.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   ```
@@ -263,10 +256,13 @@ l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis —
 adapté au développement. Pour la production avec plusieurs instances, définissez
 `redis_host` sur une adresse IP d'instance Cloud Memorystore.
 
+Moodle conserve ses sessions de connexion dans Redis, et le Redis par défaut est partagé par chaque application du tenant. Chaque installation utilise par conséquent son propre préfixe de clé, construit à partir de son nom de base de données et de son mot de passe cron généré, de sorte qu'un site n'accepte jamais les connexions d'un autre site. La rotation du mot de passe cron déconnecte tout le monde une fois. Ne définissez pas `session_redis_prefix` à la même valeur sur deux sites.
+
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping           # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -285,13 +281,7 @@ clair n'apparaît jamais dans les fichiers de configuration.
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Le nom du secret du mot de passe de la base de données se trouve dans les
-[Sorties](#5-outputs). Après le déploiement, mettez à jour le secret du mot de
-passe SMTP avec votre véritable identifiant SMTP :
-```bash
-echo -n "your-smtp-password" | \
-  gcloud secrets versions add <smtp-password-secret> --data-file=- --project "$PROJECT"
-```
+Le nom du secret du mot de passe de la base de données se trouve dans la section [Sorties](#5-outputs). Le secret du mot de passe SMTP n'est pas utilisé : saisissez votre serveur de messagerie et son mot de passe dans les pages d'administration de Moodle (voir *Courrier sortant* ci-dessous).
 
 Voir [App_CloudRun](App_CloudRun.md) pour les détails de rotation.
 
@@ -358,20 +348,12 @@ facultatifs sont disponibles.
   réexécuté en toute sécurité). Le job `nfs-init` crée les sous-répertoires
   Moodle requis (`filedir`, `temp`, `cache`, `localcache`) sur le
   partage NFS et définit la propriété `www-data`.
-- **Planification cron automatique.** Un job Cloud Scheduler se déclenche toutes
-  les minutes en ciblant `/admin/cron.php?password=<MOODLE_CRON_PASSWORD>`. Cela pilote toutes les tâches
-  planifiées de Moodle : sauvegardes de cours, notifications par e-mail,
-  traitement des badges et achèvements d'activités. Le job est toujours créé et
-  ne peut pas être désactivé.
+- **Planification cron automatique.** Un job Cloud Scheduler appelle `/admin/cron.php` chaque minute. Il envoie le mot de passe cron dans le corps d'une requête POST et non dans l'adresse, car les adresses sont écrites dans les journaux de requêtes. Cela pilote l'ensemble des tâches planifiées de Moodle : sauvegardes de cours, notifications par e-mail, traitement des badges et achèvements d'activités. Le job est toujours créé et ne peut pas être désactivé.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité utilisent HTTP
   `/health.php`, qui renvoie HTTP 200 lorsque PHP est opérationnel. La sonde de
   démarrage autorise jusqu'à 10 minutes (`failure_threshold = 20`, `period_seconds = 30`) pour la
   création du schéma au premier démarrage et l'enregistrement des plugins.
-- **E-mail sortant SMTP.** Les paramètres SMTP sont injectés en tant que
-  variables d'environnement. Remplacez les valeurs par défaut à l'aide de
-  `environment_variables` (voir Groupe 6). Le mot de passe SMTP est généré
-  automatiquement et stocké dans Secret Manager ; mettez à jour le secret avec
-  votre véritable identifiant après le déploiement.
+- **Courrier sortant.** Configurez votre serveur de messagerie dans Moodle : connectez-vous en tant qu'administrateur et ouvrez *Administration du site → Serveur → Messagerie → Configuration du courrier sortant*. Les valeurs sont conservées dans la base de données. Les variables `MOODLE_SMTP_*` et le mot de passe SMTP généré n'ont aucun effet. Utilisez le port 587 ou 465 ; Google Cloud bloque le port 25.
 - **Résolution `wwwroot`.** Le `config.php` de Moodle résout `wwwroot` à
   partir de la variable d'environnement `APP_URL`, en revenant à `CLOUDRUN_SERVICE_URL`.
   Lorsque `application_domains` est défini, `MOODLE_REVERSE_PROXY` et `ENABLE_REVERSE_PROXY` sont
@@ -381,10 +363,7 @@ facultatifs sont disponibles.
   première requête après l'inactivité démarrera à froid le conteneur
   PHP/Apache. Définissez `min_instance_count = 1` en production pour éliminer la latence de
   démarrage à froid pour les étudiants.
-- **Connexion administrateur.** Le nom d'utilisateur et l'e-mail de
-  l'administrateur initial sont configurables via `environment_variables`. Le mot de passe
-  administrateur est défini lors de la première installation de Moodle via
-  `admin/cli/install_database.php`.
+- **Connexion administrateur.** L'administrateur est `admin` ; le mot de passe se trouve dans Secret Manager (`…-admin-password`). L'adresse est `admin@example.com` jusqu'à ce que vous la modifiiez dans le profil de l'administrateur dans Moodle.
 
 ---
 
@@ -418,7 +397,7 @@ standards.
 | `application_name` | `moodle` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Moodle LMS` | Nom convivial affiché dans la console. |
 | `description` | `Moodle LMS - Online learning and course management platform` | Annotation de description du service. |
-| `application_version` | `4.5.1` | Tag de version de l'image conteneur ; incrémenter pour déployer une nouvelle version. |
+| `application_version` | `4.5.17` | Version de Moodle à builder et exécuter (un tag du dépôt Moodle sans le `v` ; `latest` désigne la version testée). Définir une version supérieure met à niveau la base de données dans le job `moodle-install` ; les visiteurs voient une page de maintenance pendant ce temps. Effectuez d'abord une sauvegarde : Moodle ne peut pas être rétrogradé, et une version inférieure est refusée par ce job. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -446,7 +425,7 @@ standards.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Remplacer les valeurs par défaut SMTP auto-injectées ici (par exemple, `MOODLE_SMTP_HOST`, `MOODLE_ADMIN_EMAIL`). |
+| `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Ils ne peuvent pas remplacer les valeurs `MOODLE_*` définies par le module ; le courrier sortant et l'adresse de l'administrateur se configurent dans Moodle. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 
@@ -456,13 +435,15 @@ standards.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et intégration GitHub {#group-8--cicd--github-integration}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -495,8 +476,8 @@ supplémentaires ou des données d'amorçage. Voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixé à PostgreSQL 15 — ne pas modifier. |
-| `db_name` | `moodle` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `moodle` | Utilisateur de la base de données de l'application. Immuable après le premier déploiement. |
+| `db_name` | `moodle` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci ainsi que son utilisateur portent le nom du déploiement. |
+| `db_user` | `moodle` | Utilisateur de la base de données de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci ainsi que son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
@@ -568,6 +549,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'administrateur Moodle (nom d'utilisateur \"admin\"). Lisez-le avec : `gcloud secrets versions access latest --secret=<this value>` |
 
 ---
 
@@ -580,10 +562,10 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critique | Moodle nécessite PostgreSQL ; `MOODLE_DB_TYPE = "pgsql"` est codé en dur — tout autre moteur interrompt le démarrage. |
-| `enable_nfs` | `true` | Critique | Sans stockage NFS partagé, `moodledata` n'est pas partagé entre les instances et les téléchargements sont perdus au redémarrage. |
+| `enable_nfs` | `true` | Critique | Moodle n'a pas d'autre emplacement pour ses fichiers téléversés. Sans cela, le déploiement est refusé. |
 | `execution_environment` | `gen2` (par défaut) | Critique | Les montages de volume NFS ne sont pas pris en charge dans la gen1 ; le service ne démarrera pas avec NFS activé. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `enable_redis` | `true` | Élevé | Sans magasin de sessions partagé, les utilisateurs sur les déploiements multi-instances sont déconnectés à chaque nouvelle instance. |
 | `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison valide si Redis est activé mais NFS est désactivé et aucun hôte n'est défini. |
 | `memory_limit` | `2Gi` | Élevé | Trop peu de mémoire provoque des OOM PHP lors des importations de cours ou des téléchargements de fichiers volumineux. |

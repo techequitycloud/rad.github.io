@@ -3,11 +3,11 @@ title: "Metabase sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Metabase sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Metabase_GKE.md @ d8297b62 sha256:268fa08c3543 -->
+<!-- translated-from: docs/modules/Metabase_GKE.md @ cd6b5825 sha256:a3310757768d -->
 
 # Metabase sur GKE Autopilot {#metabase-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Metabase_GKE.png" alt="Metabase sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Metabase_GKE.png" alt="Metabase on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Metabase est une plateforme open source de business intelligence et d'analyse qui
 permet aux utilisateurs non techniques d'interroger, de visualiser et de partager des
@@ -83,14 +83,7 @@ dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient �
 plupart des utilisations d'étude/démo). Google affirme que la plupart des services
 sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours.
-Si vous avez personnalisé l'application et que vous souhaitez conserver ce travail,
-copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant
-de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a
-pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -117,7 +110,7 @@ relie un ensemble ciblé de services Google Cloud :
 |---|---|---|
 | Calcul | GKE Autopilot | Pods JVM, 2 vCPU / 4 Gio par défaut, mise à l'échelle horizontale automatique |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Metabase stocke tout l'état de l'application (questions, tableaux de bord, utilisateurs) dans PostgreSQL |
-| Secrets | Secret Manager | Mot de passe de base de données auto-généré ; aucun mot de passe administrateur n'est géré ici (Metabase gère le sien) |
+| Secrets | Secret Manager | Mot de passe de base de données généré automatiquement et mot de passe du premier administrateur |
 | Ingress | Cloud Load Balancing | LoadBalancer externe avec un nom d'hôte HTTPS `<ip>.nip.io` sans configuration par défaut (`enable_custom_domain = true`) ; définissez `application_domains` pour un vrai domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -135,6 +128,7 @@ relie un ensemble ciblé de services Google Cloud :
   automatiquement** — ne les surchargez pas.
 - **Aucun bucket de stockage GCS n'est créé par défaut.** Metabase stocke tout dans
   PostgreSQL. Ajoutez un bucket via `storage_buckets` uniquement si nécessaire.
+- **Mot de passe administrateur généré.** Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. La sortie `admin_password_secret` indique le secret Secret Manager qui contient le mot de passe de `admin@example.com`.
 
 ---
 
@@ -180,8 +174,8 @@ un Job d'initialisation crée la base de données et l'utilisateur de l'applicat
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -216,7 +210,7 @@ réservée par défaut afin que l'adresse survive aux redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -254,9 +248,7 @@ Cloud SQL sont acheminées vers Cloud Monitoring. Des vérifications de disponib
   HTTP 200 uniquement lorsque la JVM est entièrement initialisée et connectée à PostgreSQL.
   La sonde de démarrage utilise un délai initial de 60 secondes avec 18 tentatives (période de 10 s),
   ce qui donne une tolérance totale d'environ 240 secondes. Ne réduisez pas ces valeurs.
-- **Configuration administrateur.** Au premier démarrage, Metabase présente un assistant de configuration dans le navigateur.
-  Après la configuration, les identifiants administrateur sont gérés à l'intérieur de Metabase lui-même — aucun
-  `SECRET_KEY` ou mot de passe administrateur n'est géré par ce module.
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. Un site qui contient déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour repérer les comptes que vous ne connaissez pas.
 - **Sources de données.** Metabase est un outil de BI qui interroge des bases de données externes. Après
   le déploiement, configurez les sources de données dans Metabase Admin → Bases de données. Les sources
   natives GCP courantes incluent BigQuery, Cloud SQL PostgreSQL/MySQL et Google
@@ -293,7 +285,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `metabase` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Metabase Analytics` | Nom convivial affiché dans la Console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `v0.51.3` | Tag de version de l'image Metabase ; incrémenter pour déployer une nouvelle version. **Ne jamais rétrograder** — les migrations sont irréversibles. |
+| `application_version` | `v0.66.3` | Tag de version de l'image Metabase ; incrémentez-le pour déployer une nouvelle version. **Ne rétrogradez jamais** (never downgrade) — les migrations sont irréversibles. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -356,7 +348,7 @@ les mécanismes de StatefulSet si nécessaire.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (création de base de données PostgreSQL + utilisateur). |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init` (création de la base de données PostgreSQL et de l'utilisateur) et `create-admin` (premier administrateur). |
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés pour toute tâche récurrente. |
 
 ### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
@@ -364,6 +356,8 @@ les mécanismes de StatefulSet si nécessaire.
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -388,8 +382,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `application_database_user` | `metabase` | Entrée générique d'utilisateur de base de données App_GKE. **Inerte pour ce module** — voir `db_user` ci-dessous. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
-| `db_name` | `metabase` | Nom de base de données **autoritaire**, transmis à `Metabase_Common`. Immuable après le premier déploiement — le renommage recrée la base de données et détruit les données. |
-| `db_user` | `metabase` | Utilisateur d'application **autoritaire**, transmis à `Metabase_Common`. Immuable après le premier déploiement. |
+| `db_name` | `metabase` | Nom de base de données **faisant autorité**, transmis à `Metabase_Common`. — Le renommage recrée la base de données et détruit les données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `metabase` | Utilisateur de l'application **faisant autorité**, transmis à `Metabase_Common`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
 ### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
@@ -397,7 +391,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -412,7 +406,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_custom_domain` | `true` | Provisionne l'ingress HTTPS de la passerelle ; dérive un nom d'hôte `<ip>.nip.io` sans configuration lorsque `application_domains` est vide. |
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `['nfsserver']` | Tags de nœuds/pods pour les règles de pare-feu. |
+| `network_tags` | `['nfsserver']` | Tags de nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -421,7 +415,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google devant Metabase. Fortement recommandé — la propre connexion de Metabase est autrement accessible publiquement. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor et CDN {#group-21--cloud-armor--cdn}
 
@@ -459,6 +456,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (vides par défaut). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
@@ -485,8 +483,8 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `database_type` | `POSTGRES_15` | Critique | Metabase nécessite PostgreSQL ; tout autre moteur interrompt le démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation interrompt toutes les connexions à la base de données (sidecar Auth Proxy requis). |
 | `container_resources.memory_limit` | `4Gi` | Critique | En dessous de 2 Gio, la JVM plante avec OutOfMemoryError au démarrage. |
-| `db_name` / `db_user` | défini une fois | Critique | Le nom/utilisateur **réel** de la base de données contrôle (transmis à `Metabase_Common`) ; immuable après le premier déploiement — le renommage recrée la base de données/l'utilisateur et détruit toutes les données de l'application. `application_database_name`/`application_database_user` sont les entrées génériques App_GKE mais sont masquées/inertes pour ce module (App_GKE dérive le nom réel de la configuration `db_name` du module), donc les modifier n'a aucun effet. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `application_version` | incrémenter avec précaution | Critique | Les migrations Metabase sont unidirectionnelles ; la rétrogradation corrompt le schéma. Toujours tester les mises à niveau en staging. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers nus sont des octets et bloquent toute planification. |
 | `startup_probe_config.failure_threshold` | `18` (≥ 18) | Élevé | La réduction entraîne des arrêts prématurés des pods avant que la JVM ne termine son démarrage. |

@@ -3,11 +3,11 @@ title: "Wiki.js sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Wiki.js sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wikijs_GKE.md @ d8297b62 sha256:8ec67bc0fcc8 -->
+<!-- translated-from: docs/modules/Wikijs_GKE.md @ cd6b5825 sha256:2c497e4c0a48 -->
 
 # Wiki.js sur GKE Autopilot {#wikijs-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wikijs_GKE.png" alt="Wiki.js sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Wikijs_GKE.png" alt="Wiki.js on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Wiki.js est une plateforme wiki open source puissante conçue pour les équipes qui ont besoin d'une gestion des connaissances moderne et rapide, avec un contrôle de version basé sur Git et une expérience d'écriture claire. Ce module déploie Wiki.js sur **GKE Autopilot** en s'appuyant sur le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -72,12 +72,7 @@ admise comme la création d'un nouveau projet, donc votre solde de crédits ache
 seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart
 des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Wiki.js et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Un point important à noter : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Wiki.js et souhaitez conserver ce travail, effectuez une copie de sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune incidence.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -131,6 +126,16 @@ Wiki.js s'exécute comme une charge de travail web Node.js. Le déploiement conn
 - **Le chemin de stockage des actifs est important.** `HA_STORAGE_PATH=/wiki-storage` indique à Wiki.js où
   écrire les téléchargements. Le volume NFS ou GCS Fuse doit être monté au même chemin.
 
+- **L'administrateur est créé pour vous.** Sur un nouveau site, le job `wiki-prepare` le crée à partir de `admin_email` avec un mot de passe généré avant que le site ne devienne public. Lisez le mot de passe dans le secret indiqué par la sortie `admin_password_secret` :
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Vous pourrez le modifier ultérieurement dans Wiki.js si vous le souhaitez ; le module ne le réinitialise jamais.
+- **Mise à jour d'un site que vous utilisez déjà.** Rien ne change et il n'y a rien à préparer : le job laisse intact un site déjà configuré, et votre administrateur ainsi que votre mot de passe sont conservés. Le nouveau secret n'y est pas utilisé. Avant cette version, n'importe qui pouvait ouvrir la page de configuration d'un nouveau site ; vérifiez donc sous **Administration → Users** (utilisateurs) s'il y a des comptes que vous ne connaissez pas.
+- **La page de configuration ne s'ouvre jamais au public.** Son achèvement supprime tous les utilisateurs, c'est pourquoi Wiki.js ne démarre pas si ses paramètres sont manquants. La raison est consignée dans les logs. Restaurez la base de données à partir d'une sauvegarde, puis déployez à nouveau.
+
 ---
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
@@ -169,8 +174,8 @@ Wiki.js stocke toutes les données de l'application (pages, utilisateurs, naviga
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
@@ -188,7 +193,7 @@ via le pilote CSI GCS Fuse.
   le bucket de stockage.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<storage-bucket>/       # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
@@ -205,6 +210,7 @@ les réplicas. Définissez `enable_redis = true` et fournissez `redis_host` pour
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -230,7 +236,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe de Clo
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -288,6 +294,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_display_name` | `Wiki.js` | Nom convivial affiché dans la console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
 | `application_version` | `2.5.311` | Tag de version de l'image Wiki.js ; incrémenter pour déployer une nouvelle version. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement sur un nouveau site. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -318,7 +325,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `ClientIP` | Routage persistant pour le contexte de session en mémoire. |
 | `workload_type` | `null` | Se résout automatiquement en Deployment ; définir `StatefulSet` pour le stockage par pod. |
-| `network_tags` | `["nfsserver"]` | Requis pour la connectivité NFS — ne pas supprimer. |
+| `network_tags` | `["nfsserver"]` | Requis pour la connectivité NFS — ne pas supprimer. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
@@ -366,6 +373,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -433,7 +442,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google devant Wiki.js. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -465,6 +477,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à l'étape (Cloud Deploy). |
 | `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
 | `service_url` | URL pour atteindre Wiki.js. |
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier administrateur. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
@@ -507,7 +520,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro provoque des démarrages à froid de 15 à 30 s et une reconnexion à la base de données en cours. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, les déploiements multi-réplicas perdent le contexte de session en mémoire. |
 | `application_version` | `2.5.311` | Élevé | Wiki.js 2.x et 3.x ont des schémas incompatibles. Tester les mises à niveau en pré-production. |
-| `network_tags` | `["nfsserver"]` | Élevé | La suppression du tag rompt la règle de pare-feu NFS — le montage échoue. |
+| `network_tags` | `["nfsserver"]` | Élevé | La suppression du tag rompt la règle de pare-feu NFS — le montage échoue. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `enable_iap` / `enable_cloud_armor` | activer pour les wikis internes | Moyen | La page de connexion de Wiki.js est autrement accessible publiquement. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 | `pdb_min_available` vs `min_instance_count` | laisser une marge | Moyen | `1`/`1` peut bloquer les mises à niveau des nœuds (un seul pod ne peut pas être évincé). |

@@ -3,11 +3,11 @@ title: "Vikunja sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Vikunja sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Vikunja_CloudRun.md @ d8297b62 sha256:3864d80081e1 -->
+<!-- translated-from: docs/modules/Vikunja_CloudRun.md @ cd6b5825 sha256:3a944431818c -->
 
 # Vikunja sur Google Cloud Run {#vikunja-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vikunja_CloudRun.png" alt="Vikunja sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vikunja_CloudRun.png" alt="Vikunja on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vikunja est une application open source auto-hébergée de gestion de tâches et de
 projets — listes, tableaux kanban, diagrammes de Gantt, calendriers, rappels et
@@ -54,6 +54,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 US$ |
 | **Total** | **115,17 US$** |
 
+
 ### Comment cela se compare {#how-it-compares}
 
 - Les frais d'hébergement cloud de Vikunja sont facturés par utilisateur : Personnel coûte 4 €/mois (utilisateur unique), Famille coûte 10 €/mois pour jusqu'à 5 utilisateurs, et Organisation coûte 5 €/mois par utilisateur pour les équipes — vérifié sur la page de tarification de Vikunja, le 8 octobre 2026. Une équipe de 5 personnes sur le plan Famille coûte 10 €/mois (environ 11 $), bien en dessous du coût d'exécution de RAD dans son propre projet ici ; l'hébergement cloud de Vikunja est vraiment bon marché car il s'agit d'un service mutualisé partagé, tandis que RAD vous offre un projet dédié et isolé.
@@ -87,12 +88,7 @@ niveau sandbox qui convient à la plupart des utilisations d'étude/démo). Goog
 plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une
 restauration.
 
-Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet,
-et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très
-probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-récupérable pendant 30 jours. Si vous avez personnalisé Vikunja et que vous souhaitez conserver ce
-travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de
-supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce (soft delete) Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Vikunja et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -196,7 +192,8 @@ Aucune IP publique n'est exposée.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -296,21 +293,14 @@ disponibilité et des politiques d'alerte facultatifs.
   écrit dans Secret Manager. Le modifier invalide toutes les sessions
   utilisateur actives. Ne le faites pivoter que pendant une fenêtre de
   maintenance planifiée.
-- **Le premier compte enregistré devient le propriétaire.** Vikunja n'est pas
-  livré avec un administrateur pré-initialisé. Ouvrez `$SERVICE_URL` et
-  enregistrez-vous — le premier compte est propriétaire de l'instance. Ensuite,
-  désactivez l'enregistrement ouvert :
-  ```bash
-  # add VIKUNJA_SERVICE_ENABLEREGISTRATION="false" to environment_variables and Update
-  ```
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/health` —
-  un point de terminaison public et non authentifié qui renvoie 200 une fois
-  que le serveur lie son port.
-- **Inspecter l'exécution du job :**
-  ```bash
-  gcloud run jobs list --project "$PROJECT" --region "$REGION"
-  gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
-  ```
+- **Le premier compte est créé avant que le site ne soit public.** Sur un site sans aucun compte, le
+  script de démarrage crée le compte `admin_username` (par défaut `siteadmin`) avec le
+  mot de passe généré à partir du secret Secret Manager se terminant par `-admin-password`.
+  Les comptes existants ne sont jamais modifiés ; s'ils ne peuvent pas être lus, le serveur web ne
+  démarre pas. L'inscription est fermée sur un nouveau site ; un site existant conserve son paramètre.
+  L'entrée `registration` détermine ce choix : `auto`, `open` ou
+  `closed`. Pour ajouter des personnes, définissez `registration = "open"` jusqu'à ce qu'elles
+  se soient inscrites, puis `closed`.
 
 ---
 
@@ -377,7 +367,10 @@ Vikunja sont listés ; toutes les autres entrées sont héritées de
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres `VIKUNJA_*` supplémentaires (par exemple `VIKUNJA_SERVICE_ENABLEREGISTRATION`). Ne pas définir `VIKUNJA_DATABASE_*` ou `VIKUNJA_SERVICE_JWTSECRET` ici. |
+| `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
+| `admin_username` | `siteadmin` | Nom du premier compte. Utilisé une seule fois, sur un site sans aucun compte. |
+| `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
+| `environment_variables` | `{}` | Paramètres `VIKUNJA_*` supplémentaires (par ex. `VIKUNJA_SERVICE_TIMEZONE`). Ne définissez pas `VIKUNJA_DATABASE_*` ni `VIKUNJA_SERVICE_JWTSECRET` ici. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
@@ -388,7 +381,7 @@ Vikunja sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde Cloud SQL automatisé (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -396,6 +389,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -483,6 +478,7 @@ et d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, siteadmin par défaut). |
 
 ---
 
@@ -506,14 +502,14 @@ et d'explorer les ressources en cours d'exécution.
 |---|---|---|---|
 | `VIKUNJA_SERVICE_JWTSECRET` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Sa rotation invalide toutes les sessions utilisateur actives, forçant une reconnexion immédiate pour tout le monde. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `enable_nfs` | `true` (par défaut) | Élevé | Sans NFS, les pièces jointes vivent sur un disque éphémère et sont perdues à chaque révision/redémarrage. |
 | `memory_limit` | `512Mi` (plancher gen2) | Élevé | Les valeurs inférieures à 512 Mio sont rejetées au moment de la planification sur gen2. |
 | `cpu_always_allocated` | `true` | Moyen | Passer à `false` met en pause le planificateur de rappels intégré pendant que l'instance est inactive — les rappels ne se déclencheront pas avant la prochaine requête. |
 | `container_image_source` | `custom` | Élevé | `prebuilt` déploie l'image brute `scratch` sans mappage shell/point d'entrée — le conteneur ne peut pas mapper `DB_*` et échoue à se connecter. |
 | `ingress_settings` | `all` | Moyen | `internal` rend l'interface utilisateur/API inaccessible depuis l'extérieur du VPC. |
 | `enable_iap` | activer pour les instances privées | Moyen | Sans IAP, l'interface utilisateur est publique ; toute personne ayant l'URL peut atteindre la page de connexion/inscription. |
-| `VIKUNJA_SERVICE_ENABLEREGISTRATION` (variable d'environnement) | `"false"` après le premier administrateur | Élevé | Laisser l'inscription ouverte permet à toute personne ayant l'URL de créer un compte. |
+| `registration` | `closed` | Élevé | Un site issu d'une ancienne version du module maintient les inscriptions ouvertes tant que vous ne modifiez pas ce paramètre. Vérifiez d'abord ses comptes pour y repérer des inconnus ; le premier compte dispose généralement des droits les plus étendus. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 
 ---

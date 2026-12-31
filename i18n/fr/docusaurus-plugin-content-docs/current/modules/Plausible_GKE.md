@@ -3,11 +3,11 @@ title: "Plausible Analytics sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Plausible Analytics sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Plausible_GKE.md @ d8297b62 sha256:7d1d9f0ee222 -->
+<!-- translated-from: docs/modules/Plausible_GKE.md @ cd6b5825 sha256:f742e1a7fd62 -->
 
 # Plausible Analytics sur GKE Autopilot {#plausible-analytics-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Plausible_GKE.png" alt="Plausible Analytics sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Plausible_GKE.png" alt="Plausible Analytics on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Plausible Analytics Community Edition est la principale plateforme d'analyse web open source, sous licence AGPL-3.0, axée sur la confidentialité — une alternative légère, sans cookies, conforme au RGPD/CCPA/PECR à Google Analytics que vous possédez et auto-hébergez entièrement. Ce module déploie Plausible CE sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -58,7 +58,7 @@ C'est l'option phare sur un projet **géré par RAD**, et elle est gratuite pend
 
 La restauration — dans les 30 jours, et uniquement par le propriétaire du projet — demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes : c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Ce qu'il faut : vous devez être propriétaire du projet (pas seulement avoir RAD qui gère sa facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement parti dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -85,7 +85,7 @@ Plausible fonctionne comme une charge de travail web Elixir/Phoenix (BEAM) sur l
 | Calcul | GKE Autopilot | Pods Plausible, 1 vCPU par défaut, mise à l'échelle horizontale automatique de 1 à 10 réplicas |
 | Base de données de configuration | Cloud SQL pour PostgreSQL 15 | Comptes, sites et paramètres UNIQUEMENT — pas d'événements analytiques |
 | Stockage d'événements | ClickHouse ([ClickHouse_GKE](ClickHouse_GKE.md)) | **Obligatoire** — chaque page vue/événement atterrit ici ; déployez-le en premier |
-| Secrets | Secret Manager | `SECRET_KEY_BASE` et `TOTP_VAULT_KEY` générés automatiquement ; mot de passe DB ; le mot de passe ClickHouse (propriété de ClickHouse_GKE) |
+| Secrets | Secret Manager | `SECRET_KEY_BASE` et `TOTP_VAULT_KEY` générés automatiquement ; mot de passe du premier administrateur ; mot de passe de la base de données ; mot de passe ClickHouse (géré par ClickHouse_GKE) |
 | Build d'image | Cloud Build + Artifact Registry | Build personnalisé léger À PARTIR de `ghcr.io/plausible/community-edition` |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
@@ -95,7 +95,8 @@ Plausible fonctionne comme une charge de travail web Elixir/Phoenix (BEAM) sur l
 - **Le mot de passe ClickHouse traverse les limites des modules en toute sécurité.** Plausible fait référence au secret Secret Manager *créé par ClickHouse_GKE* ; la fondation accorde au SA de la charge de travail de Plausible `secretAccessor` sur celui-ci et l'injecte comme `CLICKHOUSE_PASSWORD`. Aucun mot de passe n'apparaît jamais dans les variables Terraform.
 - **`application_version = "latest"` est une épingle, pas une étiquette.** CE ne publie **aucune étiquette `latest`** sur `ghcr.io/plausible/community-edition` ; le build épingle la version connue et fonctionnelle `v3.2.1` via l'ARG de build spécifique à l'application `PLAUSIBLE_VERSION` (la Fondation injecte `APP_VERSION` et gagne cette fusion, d'où le nom d'ARG spécifique à l'application).
 - **`SECRET_KEY_BASE` et `TOTP_VAULT_KEY` sont générés automatiquement** et stockés dans Secret Manager. Les deux doivent rester stables : la rotation de `SECRET_KEY_BASE` invalide toutes les sessions et déconnecte tous les utilisateurs ; la rotation de `TOTP_VAULT_KEY` rompt tous les appareils 2FA enregistrés.
-- **L'inscription est ouverte par défaut.** Créez le premier compte à `<service URL>/register`, puis définissez `DISABLE_REGISTRATION = "true"` (ou `"invite_only"`) via `environment_variables`.
+- **Mot de passe administrateur généré.** Le conteneur crée le compte à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` nomme le secret Secret Manager qui contient le mot de passe de `admin@example.com`.
+- **L'inscription est ouverte par défaut.** Toute personne trouvant l'URL peut créer un compte ordinaire. Définissez `DISABLE_REGISTRATION = "true"` (ou `"invite_only"`) via `environment_variables` pour la fermer.
 - **Port 8000 ; sondes sur `/api/health`.** Le point de terminaison de santé répond sans authentification, de sorte que les sondes de démarrage/vivacité ne voient jamais de 401/403.
 - **La valeur par défaut livrée est de 512 Mio de mémoire**, pas 1 Gio — `container_resources` prend par défaut la valeur `1000m` / `512Mi` dans ce module (voir § 4 ci-dessous), remplaçant la valeur par défaut de 1 Gio de la couche partagée. 1 Gio est un seuil recommandé pour l'exécution de BEAM plus la file d'attente de jobs Oban en cours de processus que les opérateurs devraient augmenter pour la production, et non ce qui est déployé tel quel.
 - **Pas de NFS, pas de buckets GCS.** Tout l'état réside dans PostgreSQL et ClickHouse.
@@ -130,7 +131,8 @@ Plausible stocke les comptes, les sites, les objectifs et les paramètres dans u
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 **Les événements analytiques ne sont PAS ici.** Si vous interrogez PostgreSQL à la recherche de pages vues, vous ne trouverez rien — les événements résident dans ClickHouse.
@@ -151,12 +153,13 @@ Chaque page vue et événement personnalisé est écrit dans ClickHouse, déploy
 
 ### D. Secret Manager {#d-secret-manager}
 
-Quatre secrets sont importants pour une exécution de Plausible :
+Cinq secrets importent pour un Plausible en cours d'exécution :
 
 | Secret | Propriétaire | But |
 |---|---|---|
 | `secret-<prefix>-plausible-secret-key-base` | Plausible_Common | Signature de session Phoenix — **ne jamais faire pivoter** (déconnecte tout le monde) |
 | `secret-<prefix>-plausible-totp-vault-key` | Plausible_Common | Chiffre les secrets TOTP 2FA au repos — **ne jamais faire pivoter** (casse tous les 2FA) |
+| `secret-<prefix>-plausible-admin-password` | Plausible_Common | Premier mot de passe de `admin@example.com` |
 | Secret du mot de passe DB | Fondation App_GKE | Mot de passe de l'utilisateur de l'application Cloud SQL |
 | Secret du mot de passe ClickHouse | ClickHouse_GKE | Injecté comme `CLICKHOUSE_PASSWORD` ; le SA de Plausible se voit accorder `secretAccessor` |
 
@@ -187,7 +190,7 @@ Sur les projets plafonnés en **quota d'adresses IP statiques externes globales*
 
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT" --filter="name~plausible"
   ```
 
@@ -209,7 +212,9 @@ Les flux stdout/stderr des pods vers Cloud Logging ; les métriques GKE et Cloud
 
 - **Amorçage de la base de données en deux phases.** Le job `db-init` crée le rôle et la base de données PostgreSQL (idempotent, sûr à réexécuter). Ensuite, à chaque démarrage de conteneur, le point d'entrée exécute `db createdb` de CE (crée la base de données d'événements ClickHouse si manquante) et `db migrate` (migrations PostgreSQL + ClickHouse, verrouillées de manière consultative afin que les réplicas concurrents ne se fassent pas concurrence), avant `exec /entrypoint.sh run`.
 - **Échec brutal en cas de ClickHouse manquant.** Si `PLATFORM_CLICKHOUSE_URL` est vide à l'exécution, le point d'entrée se termine avec le code 1 et une erreur explicite nommant la correction (déployer ClickHouse_GKE et définir `clickhouse_url`). En pratique, vous ne verrez jamais cela car la validation au moment du plan le détecte en premier.
-- **Premier compte via `/register`.** Il n'y a pas d'identifiants pré-remplis. Ouvrez `<service URL>/register`, créez le premier compte, ajoutez votre site, et Plausible affiche l'extrait de suivi (`<script defer data-domain="yourdomain.com" src=".../js/script.js"></script>`). Après cela, fermez l'inscription avec `DISABLE_REGISTRATION = "true"` (ou `"invite_only"`) dans `environment_variables` et appliquez via **Mise à jour**.
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu via `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
+- **Premier site.** Après vous être connecté, ajoutez votre site, et Plausible affiche l'extrait de code de suivi (`<script defer data-domain="yourdomain.com" src=".../js/script.js"></script>`).
+- **Inscription ouverte.** Les visiteurs peuvent toujours créer des comptes ordinaires à l'adresse `<service URL>/register`. Fermez l'inscription avec `DISABLE_REGISTRATION = "true"` (ou `"invite_only"`) dans `environment_variables` et appliquez via **Update**.
 - **`BASE_URL` est important pour la justesse.** Il pilote l'URL de l'extrait et les liens des e-mails. Le point d'entrée le définit par défaut sur l'URL de service prédite par la plateforme (`GKE_SERVICE_URL`) ; définissez `base_url` explicitement lors de la diffusion derrière un domaine personnalisé.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `GET /api/health`, qui n'est pas authentifié par conception et renvoie un corps de statut JSON tel que `{"sessions":"ok","postgres":"ok","clickhouse":"ok",...}` — une vérification rapide de bout en bout que les deux magasins de données sont accessibles. Ne redirigez pas les sondes vers des pages authentifiées (elles renverraient 401/403 et le pod ne deviendrait jamais Prêt).
 - **Mises à niveau de version.** Définissez `application_version` sur une balise CE explicite (par exemple `v3.2.1`) et appliquez ; une nouvelle image est construite et les migrations s'exécutent au prochain démarrage.
@@ -264,7 +269,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres supplémentaires — par exemple `{ DISABLE_REGISTRATION = "true" }` après le premier compte. Ne définissez pas `DATABASE_URL`, `CLICKHOUSE_DATABASE_URL`, `SECRET_KEY_BASE` ou `TOTP_VAULT_KEY` ici. |
+| `environment_variables` | `{}` | Paramètres supplémentaires — p. ex. `{ DISABLE_REGISTRATION = "true" }` pour fermer l'inscription. Ne définissez pas `DATABASE_URL`, `CLICKHOUSE_DATABASE_URL`, `SECRET_KEY_BASE` ou `TOTP_VAULT_KEY` ici. |
 | `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. |
 | `gke_cluster_name` / `namespace_name` | `""` | Vide découvre automatiquement le cluster Services_GCP / génère automatiquement l'espace de noms. |
 | `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
@@ -282,7 +287,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré (`postgres:15-alpine` + `create-db-and-user.sh`). |
+| `initialization_jobs` | `[]` | Les jobs que vous ajoutez s'exécutent parallèlement au job intégré `db-init` (`postgres:15-alpine` + `create-db-and-user.sh`). |
 | `cron_jobs` / `additional_services` | `[]` | CronJobs planifiés / services d'aide. |
 
 ### Groupe 15 — Redis {#group-15--redis}
@@ -299,6 +304,8 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Les groupes 5 (IAP), 7 (sauvegarde/StatefulSet), 8 (ResourceQuota), 9 (SQL/PDB personnalisé), 12 (CI/CD), 13 (NFS — désactivé), 14 (stockage/registre), 17 (importation de sauvegarde), 19 (domaine personnalisé/IP statique), 21 (Cloud Armor/CDN) et 22 (VPC-SC/journalisation d'audit) sont des entrées App_GKE standard — voir [App_GKE](App_GKE.md).
 
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `TOTP_VAULT_KEY` : les secrets d'authentification à deux facteurs des comptes Plausible. Elle ne se trouve pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { TOTP_VAULT_KEY = "..." }`. Une clé n'est attribuée qu'à la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
+
 ---
 
 ## 5. Sorties {#5-outputs}
@@ -311,10 +318,11 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
 | `service_cluster_ip` / `stage_service_cluster_ips` | ClusterIP(s) intra-cluster. |
 | `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Plausible (ouvrir `/register` ici en premier). |
+| `service_url` | URL pour accéder à Plausible (connectez-vous ici). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur (magasin de configuration uniquement). |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (vide pour Plausible). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
@@ -346,7 +354,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `TOTP_VAULT_KEY` (généré automatiquement) | Ne jamais faire pivoter | Critique | La rotation rend chaque appareil 2FA enregistré inutilisable ; les utilisateurs affectés sont bloqués de la connexion 2FA. |
 | `clickhouse_url` | `clickhouse_internal_endpoint` de ClickHouse_GKE | Élevé (bloqué) | Laissé vide, le déploiement est **bloqué au moment du plan** par la garde de validation — déployez ClickHouse_GKE d'abord et collez sa sortie. Une URL incorrecte mais non vide échoue à l'exécution (le point d'entrée/les migrations ne peuvent pas atteindre le magasin d'événements). |
 | `clickhouse_password_secret` | `clickhouse_password_secret_id` de ClickHouse_GKE | Élevé | Secret manquant ou incorrect → `CLICKHOUSE_PASSWORD` est absent et l'authentification ClickHouse échoue ; les pods bouclent en cas de crash lors de la migration. |
-| `DISABLE_REGISTRATION` | `"true"` (ou `"invite_only"`) après le premier compte | Moyen | L'inscription reste **ouverte par défaut** — quiconque trouve l'URL peut créer un compte sur votre instance d'analyse. |
+| `DISABLE_REGISTRATION` | `"true"` (ou `"invite_only"`) sur un site public | Moyen | L'inscription reste **ouverte par défaut** — quiconque trouve l'URL peut créer un compte sur votre instance d'analytique. |
 | `application_version` | `latest` (épingle `v3.2.1`) ou une balise CE explicite | Élevé | CE ne publie pas de balise `latest` ; sans l'épingle, le build échouerait `MANIFEST_UNKNOWN`. Épinglez les versions explicites en production. |
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et orpheline la configuration du compte/site. |
 | `container_resources.memory_limit` | `1Gi` | Élevé | En dessous du seuil BEAM + Oban en cours de processus, les pods OOM sous charge ou pendant les migrations. |
@@ -368,4 +376,4 @@ Pour le comportement de la fondation référencé tout au long — IAM et Worklo
 
 - [Lab pratique : Plausible Analytics sur GKE Autopilot](../labs/Plausible_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Plausible Common — Configuration d'application partagée](Plausible_Common.md) — la configuration partagée par les deux cibles de déploiement.
-- Déployé avec [ClickHouse sur GKE Autopilot](ClickHouse_GKE.md), [PostHog sur GKE Autopilot](PostHog_GKE.md), [Metabase sur GKE Autopilot](Metabase_GKE.md) dans la solution **Product Analytics**.
+- Déployé conjointement avec [ClickHouse on GKE Autopilot](ClickHouse_GKE.md) et [Metabase on GKE Autopilot](Metabase_GKE.md) dans la solution **Product Analytics**.

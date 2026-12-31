@@ -3,11 +3,11 @@ title: "Meilisearch sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Meilisearch sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Meilisearch_GKE.md @ d8297b62 sha256:4d3595c1bfa9 -->
+<!-- translated-from: docs/modules/Meilisearch_GKE.md @ cd6b5825 sha256:2bdfa24330e9 -->
 
 # Meilisearch sur GKE Autopilot {#meilisearch-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Meilisearch_GKE.png" alt="Meilisearch sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Meilisearch_GKE.png" alt="Meilisearch on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Meilisearch est un moteur de recherche rapide et open source — un binaire Rust
 unique qui offre une recherche instantanée, tolérante aux fautes de frappe et
@@ -90,14 +90,7 @@ sandbox que la plupart des utilisations d'étude/démo conviennent). Google
 indique que la plupart des services sont de nouveau pleinement fonctionnels
 dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé l'application et que vous
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un
-bucket en dehors du projet) avant de la supprimer. Pour une installation par
-défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -164,9 +157,9 @@ relie un ensemble ciblé de services Google Cloud :
   `/meili_data`. La configuration du PVC ignore le montage FUSE pour éviter un
   double montage.
 - **LoadBalancer par défaut.** `service_type = "LoadBalancer"` expose l'API de
-  recherche en externe. Définissez `service_type = "ClusterIP"` pour la maintenir à
-  l'intérieur du cluster, ou utilisez la Gateway (`enable_custom_domain`, également
-  activée par défaut) pour un domaine personnalisé avec un certificat géré.
+  recherche en externe. Définissez `service_type = "ClusterIP"` et `enable_custom_domain = false`
+pour la conserver au sein du cluster à la place, ou utilisez la passerelle (`enable_custom_domain`, également active par défaut) pour un
+  domaine personnalisé avec un certificat géré.
 - **Réplica unique.** `max_instance_count = 1`. Meilisearch est à écriture unique ;
   plusieurs pods partageant un PVC (RWO) ou un bucket corrompent l'index.
   Mettre à l'échelle verticalement.
@@ -246,12 +239,12 @@ Voir [App_GKE](App_GKE.md) pour le modèle d'injection et de rotation des secret
 
 ### D. Réseau et ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée en tant que service LoadBalancer,
-accessible en externe. Définissez `service_type = "ClusterIP"` pour la restreindre à
-l'intérieur du cluster. Un domaine personnalisé avec un certificat géré par
-Google peut être activé via l'API Gateway (`enable_custom_domain`, activée par
-défaut), et une IP statique est réservée par défaut (`reserve_static_ip = true`) afin que
-l'adresse survive aux redéploiements.
+Par défaut, la charge de travail est exposée en tant que Service LoadBalancer, accessible de l'extérieur.
+Définissez `service_type = "ClusterIP"` et `enable_custom_domain = false`
+pour restreindre l'accès à l'intérieur du cluster à la place. Un
+domaine personnalisé avec un certificat géré par Google peut être activé via la Gateway
+API (`enable_custom_domain`, active par défaut), et une IP statique est réservée par défaut
+(`reserve_static_ip = true`) afin que l'adresse persiste après les redéploiements.
 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
@@ -436,13 +429,15 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
 `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Meilisearch utilise GCS ou un PVC pour le stockage ; NFS est désactivé par défaut. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` est requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods ; `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -458,9 +453,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) de la sauvegarde des fichiers : sans base de données SQL, le CronJob `<service>-files-export` archive un instantané du disque de données dans le bucket de sauvegardes. |
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde/dump lors du déploiement (`backup_format` par défaut à `tar`). |
+| `enable_backup_import` / `backup_file` / `backup_source` / `backup_format` | options de restauration | Restaure une sauvegarde de fichiers du disque de données dans un nouveau site (voir [App_GKE](App_GKE.md), Groupe 17). `backup_uri` n'est pas transmis au socle. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -483,6 +478,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exige une connexion Google devant Meilisearch (nécessite `enable_custom_domain`). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 

@@ -3,11 +3,11 @@ title: "SearXNG sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de SearXNG sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/SearXNG_GKE.md @ d8297b62 sha256:5bafd9a9b4f9 -->
+<!-- translated-from: docs/modules/SearXNG_GKE.md @ cd6b5825 sha256:5c2bbcc0c511 -->
 
 # SearXNG sur GKE Autopilot {#searxng-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SearXNG_GKE.png" alt="SearXNG sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SearXNG_GKE.png" alt="SearXNG on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 SearXNG est un métamoteur de recherche auto-hébergé respectueux de la vie privée qui
 agrège les résultats de plus de 70 services de recherche sans suivre les utilisateurs
@@ -84,13 +84,7 @@ dépasser le seuil du niveau (100 crédits pour le niveau sandbox qui convient �
 plupart des utilisations d'étude/démo). Google affirme que la plupart des services
 fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez
-une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer.
-Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -197,7 +191,8 @@ d'éviter l'épuisement des quotas d'API des moteurs de recherche en amont. Lors
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -228,7 +223,7 @@ redéploiements.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -313,7 +308,7 @@ valeurs par défaut standard.
 | `application_name` | `searxng` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `SearXNG Search` | Nom convivial affiché dans la console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `latest` | Tag d'image SearXNG ; épingler à une version spécifique pour la production. |
+| `application_version` | `latest` | Release de SearXNG à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `2026.12.26-34c191342`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, effectuez une sauvegarde, définissez le tag exact de cette release et faites un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -343,7 +338,7 @@ valeurs par défaut standard.
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `None` | SearXNG est sans état ; une distribution égale est préférée. |
 | `workload_type` | `null` | Se résout automatiquement en `Deployment` (SearXNG est sans état — laisser null). |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod pour les règles de pare-feu. |
+| `network_tags` | `['nfsserver']` | Tags de nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -386,6 +381,8 @@ s'applique.
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -443,7 +440,10 @@ Non applicable à SearXNG (pas de base de données). Voir
 | `enable_iap` | `false` | Exiger la connexion Google devant SearXNG (déploiements internes). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -506,7 +506,7 @@ rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `enable_limiter` | `true` pour les déploiements publics | Élevé | Sans cela, le limiteur reste désactivé quelle que soit la configuration de Redis, et une instance invocable publiquement est ouverte au scraping qui épuise les quotas des moteurs en amont. |
 | `redis_host` | IP Memorystore ou valeur explicite | Élevé | Lorsque `enable_redis = true` et `redis_host = ""`, le module utilise par défaut `127.0.0.1` — il n'y a pas de Redis sidecar dans la configuration GKE par défaut, donc la limitation de débit est silencieusement désactivée. |
 | `vpc_egress_setting` (via la fondation) | assurer l'accès Internet sortant | Élevé | SearXNG récupère les résultats des moteurs externes ; l'accès Internet sortant ne doit pas être bloqué. |
-| `application_version` | épinglé (pas `latest`) | Moyen | L'utilisation de `latest` rend les déploiements non reproductibles ; une nouvelle version de SearXNG peut modifier le schéma de configuration. |
+| `application_version` | `latest` (`2026.12.26-34c191342`) ou un tag exact | Moyen | Release de SearXNG à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `2026.12.26-34c191342`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, effectuez une sauvegarde, définissez le tag exact de cette release et faites un apply. |
 | `enable_cloud_armor` | `true` pour les déploiements publics | Moyen | Sans Cloud Armor, il n'y a pas de protection WAF/DDoS sur le point de terminaison public. |
 | `enable_iap` | `true` pour les déploiements internes uniquement | Moyen | Pour les déploiements de recherche internes, IAP restreint l'accès aux comptes Google authentifiés. |
 | `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peut bloquer les mises à niveau de nœuds (un seul pod ne peut pas être évincé). |

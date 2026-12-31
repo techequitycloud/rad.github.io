@@ -3,11 +3,11 @@ title: "n8n sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de n8n sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/N8N_GKE.md @ d8297b62 sha256:9ff059370980 -->
+<!-- translated-from: docs/modules/N8N_GKE.md @ cd6b5825 sha256:76e00b82657d -->
 
 # n8n sur GKE Autopilot {#n8n-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_GKE.png" alt="n8n sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/N8N_GKE.png" alt="n8n on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 n8n est une plateforme d'automatisation de flux de travail à code équitable qui
 connecte les API, les bases de données et les services avec un éditeur de nœuds
@@ -83,13 +83,7 @@ palier (100 crédits pour le palier sandbox que la plupart des utilisations d'é
 conviennent). Google indique que la plupart des services sont à nouveau entièrement
 fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et la suppression logique de Cloud Storage est explicitement désactivée pour ce bucket,
-il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le
-projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé l'application et
-souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en
-dehors du projet) avant de la supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -141,17 +135,20 @@ ensemble ciblé de services Google Cloud :
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — n8n utilise PostgreSQL pour toutes les données de flux de travail et d'informations d'identification |
 | Fichiers partagés | Filestore (NFS) | Données de fichiers binaires partagées entre tous les réplicas ; sert également de point de terminaison Redis par défaut |
 | Stockage d'objets | Cloud Storage | Un bucket de données dédié |
-| File d'attente et coordination | Redis | Activé par défaut ; active le mode file d'attente n8n pour la mise à l'échelle horizontale |
-| Secrets | Secret Manager | Clé de chiffrement auto-générée et espace réservé au mot de passe SMTP |
+| Queue & coordination | Redis | Adresse transmise à n8n ; utilisée uniquement si vous configurez vous-même le mode file d'attente (queue) |
+| Secrets | Secret Manager | Clé de chiffrement générée automatiquement, mot de passe du premier propriétaire et espace réservé pour le mot de passe SMTP |
 | Ingress | Cloud Load Balancing | Équilibreur de charge externe, domaine personnalisé facultatif + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixe ; la
   sélection de tout autre moteur ou `NONE` interrompt le démarrage.
-- **Redis est activé par défaut.** Le mode file d'attente permet à plusieurs
-  réplicas n8n de distribuer l'exécution des flux de travail. Sans Redis, un
-  seul réplica peut traiter les flux de travail de manière fiable.
+- **Une seule copie de n8n s'exécute.** Sans le mode file d'attente (queue mode), plusieurs copies peuvent exécuter le même déclencheur plus d'une fois : avec deux copies, n8n 2.4.7 exécutait chaque planification deux fois. Le module exécute donc un seul réplica, sauf si `environment_variables` définit `EXECUTIONS_MODE = "queue"`.
+- **Le premier propriétaire est créé pour vous.** Le job `n8n-prepare` le crée à partir de `admin_email`
+  et d'un mot de passe généré avant que le site ne soit public. Lisez le mot de passe dans le secret nommé dans
+  la sortie `admin_password_secret`. Un site qui possède déjà un propriétaire n'est pas modifié.
+- **`/metrics` est désactivé.** Le module ne disposant pas de connexion, il serait public. Définissez `N8N_METRICS = "true"` dans
+  `environment_variables` uniquement si le site n'est pas accessible depuis Internet.
 - **La clé de chiffrement est irremplaçable.** `N8N_ENCRYPTION_KEY` est générée une
   fois et stockée dans Secret Manager. Toutes les informations d'identification
   des flux de travail sont chiffrées avec elle. Si la clé est renouvelée ou
@@ -166,6 +163,9 @@ ensemble ciblé de services Google Cloud :
   mettez-le à jour dans Secret Manager avant de configurer l'envoi d'e-mails.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en attente. Lors de la première mise à jour suivant cette date, le site bascule vers ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent avoir à se reconnecter, et un job qui était en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un serveur Redis qui vous est propre), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -211,8 +211,8 @@ l'utilisateur de l'application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
@@ -233,7 +233,7 @@ est provisionné pour une persistance des données plus large.
   Buckets pour le bucket de données.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
@@ -243,20 +243,20 @@ est provisionné pour une persistance des données plus large.
 Voir [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options
 CMEK.
 
-### D. File d'attente Redis {#d-redis-queue}
+### D. Redis {#d-redis}
 
-Redis active le mode file d'attente de n8n, qui distribue les exécutions de
-flux de travail sur plusieurs réplicas à l'aide de Bull. En mode file d'attente,
-une ou plusieurs instances "worker" récupèrent les exécutions de la file
-d'attente tandis que l'instance principale gère l'éditeur et l'enregistrement
-des webhooks. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est
-activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison
-Redis.
+Le module transmet une adresse Redis à n8n, mais n8n n'utilise Redis qu'en **mode file d'attente (queue mode)**. Ce
+module ne configure pas le mode file d'attente : il ne définit aucune `EXECUTIONS_MODE` et ne lance aucun worker, de sorte que n8n
+s'exécute dans son mode par défaut et n'utilise pas Redis. Pour configurer vous-même le mode file d'attente, définissez
+`EXECUTIONS_MODE = "queue"` dans `environment_variables` et exécutez les workers n8n ; cela n'a
+pas été testé avec ce module. Lorsqu'aucun hôte Redis n'est défini et que NFS est activé, l'adresse est l'IP
+du serveur NFS.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
@@ -292,7 +292,7 @@ survive aux redéploiements.
   IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -326,11 +326,11 @@ d'alerte facultatifs sont disponibles.
   plateforme) aux équivalents `DB_POSTGRESDB_*` natifs de n8n au démarrage du
   conteneur. Le chemin du socket Cloud SQL Auth Proxy est réécrit en un lien
   symbolique que les pilotes PostgreSQL peuvent localiser.
-- **Fonctionnement en mode file d'attente.** Avec `enable_redis = true` (par défaut),
-  n8n démarre en mode file d'attente. Le pod principal gère l'enregistrement des
-  webhooks, l'interface utilisateur de l'éditeur et la coordination de
-  l'exécution ; les réplicas supplémentaires agissent comme des workers
-  récupérant les jobs de la file d'attente Bull.
+- **Compte propriétaire.** `n8n-prepare` s'exécute après `db-init` et crée le premier propriétaire si le site
+  n'en a pas. Ensuite, n8n gère le mot de passe ; modifier le secret ne le modifie pas.
+- **Mises à jour de version.** Modifier `application_version` builde une image avec cette version de n8n, et
+  n8n met à niveau sa base de données au premier démarrage. Sauvegardez d'abord la base de données : n8n ne prend pas en charge
+  le retour à une version antérieure sur une base de données mise à niveau.
 - **Stabilité de l'URL du webhook.** `WEBHOOK_URL` et `N8N_EDITOR_BASE_URL` sont
   définis sur l'URL de service prédite avant le déploiement. Si l'adresse IP
   externe ou le domaine personnalisé change, ces valeurs doivent être mises à
@@ -382,7 +382,7 @@ défaut.
 | `application_name` | `n8n` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `N8N Workflow Automation` | Nom convivial affiché dans la console. |
 | `description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `2.4.7` | Tag de version de l'image n8n ; incrémenter pour déployer une nouvelle version. |
+| `application_version` | `2.49.9` | La version de n8n à installer : une version exacte, 2.4.7 ou plus récente. `latest` installe la version 2.49.9. |
 | `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -391,8 +391,8 @@ défaut.
 |---|---|---|
 | `cpu_limit` | `2000m` | CPU par pod ; 2 vCPU recommandés pour l'exécution des flux de travail n8n. |
 | `memory_limit` | `4Gi` | Mémoire par pod. |
-| `min_instance_count` | `1` | Réplicas minimum. Garder ≥ 1 pour que les flux de travail en file d'attente aient toujours un worker. |
-| `max_instance_count` | `3` | Réplicas maximum (plafond de l'autoscaler). |
+| `min_instance_count` | `1` | Réplicas minimum. Conservez 1 : les planifications et le polling s'exécutent à l'intérieur du pod. |
+| `max_instance_count` | `1` | Utilisé uniquement avec `EXECUTIONS_MODE = "queue"` ; sinon, une seule copie s'exécute. |
 | `container_port` | `5678` | n8n écoute sur le port 5678. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions socket. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image n8n dans Artifact Registry avant le déploiement. |
@@ -407,6 +407,12 @@ défaut.
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager (~30 jours). |
 
+**Courrier.** Remplissez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SSL` et `EMAIL_FROM` dans `environment_variables` ; le script
+de démarrage les transmet à n8n sous les noms propres de n8n (`N8N_SMTP_*`). `SMTP_SSL` est `true` pour le port 465 et `false` pour le port 587,
+où n8n active le chiffrement de lui-même. `EMAIL_FROM` est nécessaire lorsque le nom d'utilisateur n'est pas une adresse e-mail (SendGrid : `apikey`). Google Cloud bloque le port 25 vers les serveurs externes. Le mot de passe est `SMTP_PASSWORD`
+(sous forme de référence dans `secret_environment_variables`) ou une nouvelle version du secret derrière `N8N_SMTP_PASS`. Quiconque définit
+`N8N_SMTP_HOST` utilise les noms propres de n8n pour tous ces éléments, et les noms ci-dessus sont alors ignorés.
+
 ### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
@@ -414,7 +420,7 @@ défaut.
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `session_affinity` | `ClientIP` | Routage persistant requis pour les sessions d'éditeur WebSocket de n8n. |
 | `workload_type` | `null` | Se résout automatiquement en StatefulSet lorsque le stockage par pod est activé. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `network_tags` | `['nfsserver']` | Tags des nœuds/réplicas (pods) ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gke_cluster_name` | `""` | Laisser vide pour la découverte automatique. |
 | `namespace_name` | `""` | Laisser vide pour la génération automatique. |
 | `configure_service_mesh` | `false` | Activer l'injection Istio pour l'espace de noms. |
@@ -450,7 +456,7 @@ défaut.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job de configuration de base de données `db-init` intégré. |
+| `initialization_jobs` | `[]` | Vos propres jobs de configuration. Ils s'exécutent en plus de `db-init` et `n8n-prepare` ; un job portant l'un de ces noms remplace le job existant. |
 | `cron_jobs` | `[]` | CronJobs planifiés. Le planificateur intégré de n8n gère les déclencheurs de flux de travail ; utilisez-les pour les opérations externes (scripts de maintenance, jobs de données personnalisés). |
 | `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés avec n8n. |
 
@@ -461,6 +467,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
@@ -469,7 +477,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
 | `nfs_volume_name` | `nfs-data-volume` | Nom du volume Kubernetes pour le montage NFS. |
 | `nfs_instance_name` | `""` | Nom d'une VM NFS GCE existante. Laisser vide pour la découverte automatique. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM NFS GCE intégrée lorsqu'aucune n'existe. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM GCE NFS intégrée (inline) lorsqu'aucune n'existe. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -484,7 +492,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `true` | Utiliser Redis pour l'exécution de flux de travail en mode file d'attente. |
+| `enable_redis` | `true` | Transmettre une adresse Redis à n8n. Utilisé uniquement en mode file d'attente (queue mode), que le module ne configure pas. |
 | `redis_host` | `""` | Laisser vide pour utiliser l'adresse IP de l'hôte NFS ; définir explicitement lorsque NFS est désactivé. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
@@ -493,8 +501,8 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `n8n_db` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `n8n_user` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `n8n_db` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `n8n_user` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16-64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
@@ -504,7 +512,24 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30-90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `N8N_ENCRYPTION_KEY` : tous les identifiants enregistrés dans n8n. Elle ne figure pas dans une sauvegarde effectuée depuis cette version ; les plus anciennes la contiennent, voir ci-dessous. Chaque sauvegarde en note une empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique comment procéder. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { N8N_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, « Keys after a restore ».
+
+**Les sauvegardes plus anciennes contiennent la clé.** n8n écrit sa clé en clair dans son propre dossier sur le disque partagé, et les sauvegardes effectuées
+avant cette version copiaient ce dossier. La clé se trouve dans une telle archive sous le nom `nfs_files/n8n/.n8n/config`, à côté de la
+base de données : quiconque peut lire l'archive peut ouvrir tous les identifiants enregistrés dans n8n. Les sauvegardes effectuées depuis omettent
+ce fichier unique, et le journal du job de sauvegarde l'indique ; n8n recrée le fichier à son prochain démarrage. Pour les plus anciennes :
+
+- Vérifiez quelles archives la contiennent : `gcloud storage cat gs://BUCKET/backups/backup-TIME.tar.gz | tar -tz | grep n8n/.n8n/config`
+- Restreignez l'accès au bucket de sauvegardes, ainsi qu'à tout emplacement où vous avez copié une archive.
+- Effectuez d'abord une nouvelle sauvegarde. Supprimez ensuite les anciennes archives dont vous n'avez plus besoin :
+  `gcloud storage rm gs://BUCKET/backups/backup-TIME.tar.gz`. Une archive supprimée peut encore être récupérée pendant un certain temps,
+  car le bucket conserve les fichiers supprimés. Le job de sauvegarde supprime également les archives de plus de `backup_retention_days`,
+  mais il conserve toujours les trois plus récentes.
+- Si une personne qui n'aurait pas dû lire une archive a pu le faire, modifiez les mots de passe et les jetons des comptes
+  enregistrés dans n8n. Ne modifiez pas `N8N_ENCRYPTION_KEY` elle-même : ce qui y est enregistré ne pourrait plus être lu.
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -528,6 +553,9 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
 | `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -554,6 +582,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier propriétaire. |
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
 | `service_cluster_ip` | ClusterIP intra-cluster. |
@@ -587,13 +616,13 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `N8N_ENCRYPTION_KEY` | _(auto-généré, ne jamais faire pivoter)_ | Critique | La rotation ou la suppression de cette clé détruit définitivement toutes les informations d'identification de flux de travail enregistrées. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données de flux de travail. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_nfs` | `true` | Critique | Sans stockage partagé, les fichiers binaires ne sont pas partagés entre les réplicas et le mode binaire `filesystem` échoue. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
-| `enable_redis` | `true` | Élevé | Sans mode file d'attente Redis, l'exécution de plus d'un réplica provoque des conflits d'exécution de flux de travail. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
+| `max_instance_count` | `1` | Élevé | Davantage de copies sans mode file d'attente peuvent exécuter le même déclencheur plus d'une fois ; le module l'empêche. |
 | `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison valide si Redis est activé mais NFS est désactivé et aucun hôte n'est défini. |
 | `session_affinity` | `ClientIP` | Élevé | Sans persistance, les sessions d'éditeur WebSocket sont interrompues lorsqu'elles sont acheminées vers un pod différent. |
-| `min_instance_count` | `1` | Élevé | `0` laisse les flux de travail en file d'attente sans worker pour les récupérer. |
+| `min_instance_count` | `1` | Élevé | `0` arrête les planifications et le polling lorsqu'aucun pod ne s'exécute. |
 | `memory_limit` | `4Gi` | Élevé | Trop peu de mémoire provoque des OOM lors de l'exécution de grands lots de flux de travail. |
 | `enable_iap` / `enable_cloud_armor` | activer pour la production | Moyen | L'éditeur n8n est autrement publiquement accessible et expose toutes les informations d'identification enregistrées. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |

@@ -3,7 +3,7 @@ title: "Rocket.Chat Common — Configuration applicative partagée"
 description: "Référence de configuration partagée pour le module Rocket.Chat — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/RocketChat_Common.md @ 3055034 sha256:43d1b178ba15 -->
+<!-- translated-from: docs/modules/RocketChat_Common.md @ cd6b5825 sha256:bca354e1677a -->
 
 # Rocket.Chat Common — Configuration applicative partagée {#rocketchat-common--shared-application-configuration}
 
@@ -111,8 +111,8 @@ démarre correctement dès le premier démarrage :
   l'URL de service Cloud Run / GKE calculée. Les opérateurs la remplacent par un domaine
   personnalisé.
 - **`PORT = 3000`** — Rocket.Chat écoute sur le port 3000.
-- **`OVERWRITE_SETTING_Show_Setup_Wizard = "pending"`** — garde l'assistant de
-  configuration initiale disponible lors d'un premier démarrage propre sans interface.
+- **`ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASS`** — le premier administrateur, créé lors du premier démarrage tant qu'aucun administrateur n'existe. Le mot de passe se trouve dans Secret Manager.
+- **`OVERWRITE_SETTING_Show_Setup_Wizard = "completed"`** — l'assistant de configuration reste fermé, de sorte qu'un visiteur ne peut pas s'attribuer le rôle d'administrateur.
 
 Aucun secret applicatif cryptographique n'est généré ici — contrairement aux applications
 adossées à une base de données, Rocket.Chat crée ses propres clés pendant la

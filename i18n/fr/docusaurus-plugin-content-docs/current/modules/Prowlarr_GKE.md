@@ -3,11 +3,11 @@ title: "Prowlarr sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Prowlarr sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Prowlarr_GKE.md @ d8297b62 sha256:2b8576ab51fa -->
+<!-- translated-from: docs/modules/Prowlarr_GKE.md @ cd6b5825 sha256:ce0c287be986 -->
 
 # Prowlarr sur GKE Autopilot {#prowlarr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Prowlarr_GKE.png" alt="Prowlarr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Prowlarr_GKE.png" alt="Prowlarr on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Prowlarr est le **gestionnaire d'indexeurs** central pour la suite d'automatisation
 des médias *arr — Sonarr, Radarr, Lidarr et Readarr pointent tous vers Prowlarr
@@ -87,12 +87,7 @@ crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour 
 utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont à nouveau
 pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, de sorte que le bucket de sauvegarde est très
-probablement supprimé dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -128,7 +123,7 @@ intégrée. Le déploiement relie un petit ensemble ciblé de services Google Cl
 | Base de données | aucune | Prowlarr gère la configuration de synchronisation indexeur/application dans une base de données SQLite intégrée (mode WAL) — aucune instance Cloud SQL n'est créée |
 | Stockage d'objets | un PVC de bloc (par défaut), ou Cloud Storage | `stateful_pvc_enabled = true` par défaut — un vrai PVC de bloc monté à `/config` ; un bucket GCS `storage` existe mais n'est pas utilisé comme montage si le PVC est désactivé |
 | Cache et file d'attente | aucun | Prowlarr n'a pas de dépendance Redis ou de file d'attente (`enable_redis` codé en dur `false`) |
-| Secrets | Secret Manager | **Aucun généré** — Prowlarr n'a pas de compte administrateur intégré ni de clé de chiffrement à protéger |
+| Secrets | Secret Manager | Le premier mot de passe administrateur — Prowlarr n'a pas de clé de chiffrement à protéger |
 | Ingress | Cloud Load Balancing | LoadBalancer externe une fois que `service_type = "LoadBalancer"` est défini ; domaine personnalisé facultatif + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -136,11 +131,31 @@ intégrée. Le déploiement relie un petit ensemble ciblé de services Google Cl
 - **Aucune base de données d'aucune sorte.** `Prowlarr_Common` corrige `database_type =
   "NONE"` — le seul état persistant de Prowlarr est son propre fichier SQLite intégré.
 - **Image officielle, non modifiée.** `container_image_source = "prebuilt"` déploie `lscr.io/linuxserver/prowlarr` directement — pas de Dockerfile, pas de build personnalisé, pas de traduction de point d'entrée.
-- **PVC de stockage par blocs par défaut, pas GCS FUSE.** `stateful_pvc_enabled =
-  true` exécute Prowlarr en tant que StatefulSet avec un PVC par pod monté à `/config`. C'est délibéré, pas fortuit — SQLite en mode WAL a besoin d'un véritable verrouillage de fichiers POSIX, que GCS FUSE ne fournit pas de manière fiable, et ce catalogue a un historique documenté de GCS FUSE corrompant d'autres applications SQLite en mode WAL (voir UptimeKuma). `stateful_pvc_storage_class` par défaut à `standard` (HDD `pd-standard`), **pas** SSD — l'état de configuration de Prowlarr est minuscule sans besoin d'IOPS élevés, il tire donc de la quota régional `DISKS_TOTAL_GB` beaucoup plus grande au lieu du quota serré `SSD_TOTAL_GB`.
+- **PVC de stockage bloc par défaut, et non GCS FUSE.** `stateful_pvc_enabled =
+  true` exécute Prowlarr sous forme de StatefulSet avec un PVC par pod monté à
+  l'emplacement `/config`. C'est un choix délibéré et non fortuit : le mode WAL de SQLite nécessite un véritable
+  verrouillage de fichiers POSIX, ce que GCS FUSE ne fournit pas de manière fiable, et cet
+  historique de catalogue documenté montre que GCS FUSE corrompt d'autres applications SQLite
+  en mode WAL (voir UptimeKuma). `stateful_pvc_storage_class` utilise par défaut
+  `rad-hdd-rwo` (HDD `pd-standard`), et **non** un SSD — l'état de configuration de Prowlarr est
+  extrêmement léger et ne nécessite pas de IOPS élevées, ce qui lui permet de puiser dans le
+  quota régional `DISKS_TOTAL_GB`, beaucoup plus large, plutôt que dans le quota restrictif `SSD_TOTAL_GB`.
+- **Pourquoi `rad-hdd-rwo` et non `standard`.** La classe propre à GKE `standard` n'est pas
+  utilisée : elle appartient à l'ancien pilote de disque natif (in-tree), et un disque créé avec cette classe
+  ne peut pas faire l'objet d'un instantané (snapshot), ce qui empêcherait la sauvegarde des fichiers de fonctionner. `rad-hdd-rwo` est une
+  classe créée par le module socle : il s'agit toujours d'un disque dur (`pd-standard`), un par
+  cluster, partagé par tous les sites, et il persiste lorsqu'un site est supprimé. Un site créé
+  avant ce changement conserve son disque `standard` : la classe d'un disque ne peut pas être
+  modifiée, et le module ignore la modification de ce paramètre sur un site existant.
+  Son job de sauvegarde échoue en une demi-minute environ avec un message indiquant
+  la cause et la solution, se terminant par "THIS SITE HAS NO BACKUP". La solution consiste à créer un nouveau site,
+  les données étant migrées via les fonctions d'exportation et d'importation de l'application elle-même. (Testé sur
+  Radicale ; non exécuté sur Prowlarr.)
 - **Instance unique, non négociable.** `min_instance_count = 1` et `max_instance_count = 1` — la base de données SQLite intégrée est un écrivain unique.
 - **`service_type` nécessite une surcharge explicite.** La valeur par défaut héritée de la variable est `"ClusterIP"` ; Prowlarr a une véritable interface utilisateur web que les opérateurs doivent atteindre, donc définissez `service_type = "LoadBalancer"` au moment du déploiement.
-- **Pas de connexion par défaut.** Il n'y a pas de secret généré et pas de compte administrateur intégré — configurez l'authentification (si souhaité) à partir de l'interface utilisateur web **Settings → General → Security** après le premier déploiement.
+- **Mot de passe administrateur généré.** Le conteneur définit le nom d'utilisateur et le mot de passe à son
+  démarrage, avant que le site ne soit public. La sortie `admin_password_secret` indique le secret
+  Secret Manager qui contient le mot de passe de `admin`.
 
 ---
 
@@ -172,7 +187,9 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
 
 ### C. Secret Manager {#c-secret-manager}
 
-Prowlarr ne crée pas ses propres secrets, mais l'empreinte Secret Manager de la charge de travail (secrets de plateforme partagés, liaisons Workload Identity) vaut toujours la peine d'être vérifiée si vous ajoutez des `secret_environment_variables` personnalisés :
+Prowlarr possède un secret qui lui est propre, le premier mot de passe administrateur (sortie
+`admin_password_secret`). Les secrets que vous ajoutez via `secret_environment_variables`
+apparaissent également ici :
 
 - **CLI :**
   ```bash
@@ -202,8 +219,15 @@ Prowlarr ne crée pas ses propres secrets, mais l'empreinte Secret Manager de la
 ## 3. Comportement de l'application Prowlarr {#3-prowlarr-application-behaviour}
 
 - **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` — Prowlarr crée et migre son propre schéma SQLite (`prowlarr.db`, mode WAL) à `/config` au premier démarrage.
-- **Pas de compte administrateur par défaut.** L'authentification est désactivée jusqu'à ce que vous l'activiez dans l'interface utilisateur web (**Settings → General → Security**) ; il n'y a pas de "admin/admin" ou d'identifiant de première connexion bien connu à modifier.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `GET /ping`, qui renvoie `200 {"status":"OK"}` non authentifié. C'est une véritable correction par rapport à la source de clonage originale de ce module, qui pointait les deux sondes vers `/api/health` (un chemin qui n'existe pas sur Prowlarr).
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Le conteneur active l'authentification par formulaire de Prowlarr dès son démarrage, avant que le site
+  ne soit public. Un site qui possède déjà une connexion n'est pas modifié. Un site qui n'en
+  avait aucune l'obtient lors de son prochain démarrage.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité vérifient toutes deux le port (TCP),
+  car `/ping` cesse de renvoyer le code 200 dès que "URL Base" ou "Allowed Hosts" est configuré. Il s'agit d'une correction réelle
+  par rapport à la source originale du clone de ce module, qui pointait les deux sondes vers
+  `/api/health` (un chemin qui n'existe pas sur Prowlarr).
 - **Inspecter l'exécution du job** (pertinent uniquement si vous fournissez des `initialization_jobs` personnalisés — aucun n'est exécuté par défaut) :
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -266,7 +290,7 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 |---|---|---|
 | `application_name` | `prowlarr` | Nom de base des ressources. |
 | `application_display_name` | `Prowlarr` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
-| `application_version` | `latest` | Transmis directement comme tag de l'image officielle — pas de build personnalisé, donc pas d'ARG de build de version épinglée. |
+| `application_version` | `latest` | Version de Prowlarr à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.2.1.5871-ls174`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez (apply). |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -290,14 +314,14 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | **Valeur par défaut délibérée** — donne à la base de données SQLite en mode WAL un véritable verrouillage de fichiers POSIX, que GCS FUSE ne fournit pas de manière fiable. |
 | `stateful_pvc_mount_path` | `/config` | Où Prowlarr conserve `prowlarr.db` et tout autre état de l'application. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard`, pas SSD — l'état de configuration/SQLite de Prowlarr est petit sans besoin d'IOPS élevés ; évite le quota serré `SSD_TOTAL_GB` en faveur du quota beaucoup plus grand `DISKS_TOTAL_GB`. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard`, et non SSD — l'état de configuration/SQLite de Prowlarr est de petite taille et ne nécessite pas de IOPS élevées ; cela évite le quota restrictif `SSD_TOTAL_GB` au profit du quota beaucoup plus large `DISKS_TOTAL_GB`. |
 | `stateful_fs_group` | `3000` | Rend le PVC accessible en écriture par le groupe ; Prowlarr s'exécute en tant que UID 1000 / GID 2000. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/ping` | Les sondes réellement appliquées au Pod (transmises via `Prowlarr_Common`). Confirmé en direct : `200 {"status":"OK"}`, non authentifié. |
+| `startup_probe` / `liveness_probe` | TCP | TCP sur le port. `/ping` n'est pas utilisé : lorsque "URL Base" ou "Allowed Hosts" est configuré dans Prowlarr, il ne renvoie plus le code 200. |
 | `startup_probe_config` / `health_check_config` | HTTP `/api/health` (obsolète) | **Inerte pour Prowlarr** — `App_GKE` préfère toujours les `startup_probe`/`liveness_probe` par application ci-dessus lorsqu'un module en fournit un, de sorte que ces variables de niveau supérieur n'atteignent jamais la spécification du Pod malgré leur valeur par défaut obsolète. |
 | `uptime_check_config` | `{ enabled = false, path = "/api/health" }` | **Pas inerte.** Désactivé par défaut, mais si vous activez le test de disponibilité Cloud Monitoring, surchargez `path = "/ping"` — cette variable est appliquée telle quelle, contrairement aux deux précédentes. |
 
@@ -328,6 +352,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 | Sortie | Description |
 |---|---|
 | `service_name` / `service_url` / `service_external_ip` | Identité et adresse du service Kubernetes. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 | `storage_buckets` | Le bucket `storage` (non utilisé comme montage tant que `stateful_pvc_enabled = true`). |
 | `statefulset_name` | Nom du StatefulSet (le type de charge de travail par défaut). |
 | `kubernetes_ready` | Si la charge de travail a atteint l'état Prêt. |
@@ -346,10 +371,10 @@ La validation au moment de la planification détecte le conflit de mise à l'éc
 | `service_type` | `LoadBalancer` | Élevé | La valeur par défaut héritée est `ClusterIP` — l'interface utilisateur web de Prowlarr est inaccessible depuis l'extérieur du cluster tant que cela n'est pas explicitement défini. |
 | Déploiement sur Cloud Run | Ne le faites pas — utilisez `Prowlarr_GKE` (la seule variante prise en charge) | Critique | Le processus d'initialisation s6-overlay de l'image ne peut pas s'exécuter dans le bac à sable gVisor de Cloud Run — confirmé via 3 déploiements de diagnostic, tous échouant de manière identique sans aucune sortie de conteneur. Il n'y a pas de correctif de configuration ; un module `Prowlarr_CloudRun` a été construit, testé et supprimé pour cette raison exacte. |
 | `stateful_pvc_enabled` | `true` (la valeur par défaut) | Élevé | Le désactiver revient à un montage GCS FUSE à `/config`, qui ne prend pas en charge de manière fiable le verrouillage de fichiers POSIX dont la base de données SQLite en mode WAL de Prowlarr a besoin — ce catalogue a un historique documenté de GCS FUSE corrompant d'autres applications SQLite en mode WAL. |
-| `stateful_pvc_storage_class` | Laisser à `standard` (HDD) | Faible–Moyen | Passer à `standard-rwo`/`premium-rwo` (SSD) puise dans le quota `SSD_TOTAL_GB` beaucoup plus serré sans réel avantage — le modèle d'E/S du fichier de configuration de Prowlarr n'a pas besoin d'IOPS SSD. |
+| `stateful_pvc_storage_class` | Laisser sur `rad-hdd-rwo` (HDD) ; ne pas définir `standard` | Faible à moyen | Passer à `standard-rwo`/`premium-rwo` (SSD) puise dans le quota `SSD_TOTAL_GB`, beaucoup plus strict, sans réel avantage — le modèle d'E/S des fichiers de configuration de Prowlarr ne nécessite pas les IOPS d'un SSD. |
 | `max_instance_count` | Laisser à `1` | Critique | La base de données SQLite intégrée est un écrivain unique ; augmenter cela risque de corrompre la base de données. |
 | `uptime_check_config.path` | Surcharger à `/ping` si vous activez les tests de disponibilité | Moyen | La valeur par défaut de la variable `path` est un `/api/health` obsolète provenant de la source de clonage de ce module — contrairement à `startup_probe`/`liveness_probe`, celui-ci n'est *pas* surchargé ailleurs, donc un test de disponibilité activé avec le chemin par défaut échouera contre un chemin qui n'existe pas. |
-| Authentification | Activez-la depuis l'interface utilisateur web (Settings → General → Security) après le premier déploiement | Élevé | Prowlarr est livré sans compte administrateur intégré et sans secret généré — une instance accessible sur Internet et non authentifiée est exposée par défaut jusqu'à ce que vous la configuriez. |
+| Premier mot de passe administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Le secret ne conserve que le premier mot de passe ; il ne suit pas un mot de passe que vous choisissez dans Prowlarr. |
 
 ---
 

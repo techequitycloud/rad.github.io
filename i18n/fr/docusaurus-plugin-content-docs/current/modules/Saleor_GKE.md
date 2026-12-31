@@ -3,11 +3,11 @@ title: "Saleor sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Saleor sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Saleor_GKE.md @ b1ed9c9 sha256:7d68eac9a6fa -->
+<!-- translated-from: docs/modules/Saleor_GKE.md @ cd6b5825 sha256:bdc3ca14d431 -->
 
 # Saleor sur GKE Autopilot {#saleor-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Saleor_GKE.png" alt="Saleor sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Saleor_GKE.png" alt="Saleor on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Saleor est une plateforme e-commerce headless open source, GraphQL-first, basée
 sur Python/Django (catalogue de produits, paiement, commandes et plugins de
@@ -92,14 +92,7 @@ sandbox qui convient à la plupart des utilisations d'étude/démo). Google
 affirme que la plupart des services sont de nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -128,7 +121,7 @@ ciblé de services Google Cloud :
 | Calcul | GKE Autopilot | Deux charges de travail Kubernetes : l'API Saleor principale (uvicorn, 2 workers + Celery worker/beat colocalisé) et un tableau de bord pré-construit séparé ; 2 vCPU / 3 Gio par défaut sur le pod principal |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — fixé par `Saleor_Common` quelle que soit la valeur de `database_type` |
 | Stockage d'objets | Cloud Storage | Un bucket `media` dédié provisionné automatiquement |
-| Cache et broker | Redis (facultatif) | Prend en charge `CACHE_URL`/`CELERY_BROKER_URL` pour le worker Celery colocalisé |
+| Cache & broker | Redis | Prend en charge `CACHE_URL`/`CELERY_BROKER_URL` pour le worker Celery co-localisé |
 | Secrets | Secret Manager | `SECRET_KEY`, `RSA_PRIVATE_KEY`, `DJANGO_SUPERUSER_PASSWORD` générés automatiquement ; mot de passe de la base de données |
 | Ingress | Cloud Load Balancing | Valeur par défaut du module `LoadBalancer` ; **le déploiement en direct de ce projet exécute actuellement `ClusterIP`** en raison d'un quota d'IP épuisé — voir Notes ci-dessous |
 
@@ -160,9 +153,8 @@ ciblé de services Google Cloud :
   `config/deploy.tfvars` car le quota d'IP externes de ce projet (`IN_USE_ADDRESSES`) était
   épuisé au moment du déploiement, et non une décision de conception du module.
   Revenez en arrière une fois que le quota d'IP est disponible.
-- **Redis est facultatif et désactivé par défaut** (`enable_redis = false`). Lorsqu'il est
-  activé avec `redis_host` laissé vide, il revient à l'IP de la VM du serveur
-  NFS.
+- **Redis est activé par défaut** (`enable_redis = true`) : le worker a besoin de sa file d'attente. Si `redis_host` est vide,
+  le Redis du serveur de fichiers du tenant est utilisé.
 - **Les sondes de santé ciblent `/health/`**, non authentifiées, confirmées 200
   localement et en direct.
 
@@ -211,7 +203,8 @@ migrations de schéma de Django.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
@@ -226,6 +219,16 @@ les actifs de produits/médias téléchargés par Saleor. Le compte de service d
 la charge de travail se voit accorder l'accès. Des buckets supplémentaires
 peuvent être déclarés via `storage_buckets`.
 
+Les visiteurs récupèrent les fichiers importés (images de produits, fichiers téléversés) directement depuis le site, à l'adresse `<site>/media/...`.
+Le bucket reste privé : sa propre adresse renvoie une erreur 403 et il ne peut pas être listé. Les fichiers sont transmis en tant que téléchargements
+au type fixe, de sorte qu'un fichier HTML ou SVG importé ne peut pas s'exécuter en tant que page du site. Les produits numériques
+ne sont pas servis de cette manière ; Saleor les distribue via des liens qui expirent.
+
+Le site est informé de sa propre adresse (`PUBLIC_URL`) au démarrage, et le mode débogage est désactivé (`DEBUG = False`). Lorsque
+le mode débogage est désactivé, Saleor n'accepte les liens dans les e-mails (réinitialisation de mot de passe, confirmation de compte)
+que vers les hôtes spécifiés dans `ALLOWED_CLIENT_HOSTS` ; par défaut, il s'agit du site et du tableau de bord. Une vitrine e-commerce sur son
+propre domaine doit y être ajoutée via `environment_variables`, ainsi que l'adresse publique du tableau de bord sur GKE.
+
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
   ```bash
@@ -237,15 +240,19 @@ Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse.
 
 ### D. Redis (cache et broker Celery) {#d-redis-cache--celery-broker}
 
-Redis est **désactivé par défaut**. Lorsque `enable_redis = true` est défini et que
-`redis_host` est laissé vide, l'IP de la VM du serveur NFS est utilisée comme
-point de terminaison Redis (nécessite `enable_nfs = true`). Le point d'entrée cloud
-compose `CACHE_URL` (base de données Redis `/0`) et `CELERY_BROKER_URL` (base de
-données Redis `/1`) à partir de `REDIS_HOST`/`REDIS_PORT`.
+Redis est **activé par défaut**. Le worker de Saleor récupère ses tâches (e-mails, webhooks, tâches planifiées) dans une file d'attente
+située dans Redis ; sans Redis, ces tâches ne s'exécutent jamais. Si `redis_host` est vide, le site utilise le Redis situé
+sur le serveur de fichiers du tenant et y obtient ses propres bases de données : le cache dans la première, la file d'attente dans la suivante.
+Si vous utilisez votre propre instance Redis (`redis_host` défini), il utilise les bases de données 0 et 1. `CACHE_URL` ou
+`CELERY_BROKER_URL` dans `environment_variables` priment sur les deux configurations.
+
+Un site installé avant l'application de cette valeur par défaut récupère sa file d'attente lors de la prochaine mise à jour ; le worker se met alors au travail.
+Le travail qui était en retard n'est pas rattrapé.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the composed URLs from the running pod's env:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'CACHE_URL|CELERY_BROKER_URL'
@@ -404,7 +411,7 @@ standards.
 | `service_type` | `LoadBalancer` | **Ce déploiement est actuellement remplacé par `ClusterIP` dans `deploy.tfvars`** en raison d'un quota d'IP épuisé — voir Vue d'ensemble. |
 | `workload_type` | `Deployment` (impliqué par `null`) | Saleor se déploie en tant que `Deployment` ; `StatefulSet` n'est pas utilisé. |
 | `session_affinity` | `ClientIP` | Routage persistant. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` est requis lorsque `enable_nfs = true`. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods ; `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `termination_grace_period_seconds` | `30` | Secondes à attendre après SIGTERM avant SIGKILL — donne au worker Celery le temps de terminer les tâches en cours. |
 
 ### Groupe 8 — Scripts SQL personnalisés {#group-8--custom-sql-scripts}
@@ -425,7 +432,7 @@ provisionnement. Voir [App_GKE](App_GKE.md).
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Déclaré mais non utilisé par le propre chemin de stockage de Saleor — les médias sont servis à partir du bucket GCS `media`. Également la source du repli Redis NFS-IP lorsque `enable_redis = true` et `redis_host = ""`. |
-| `enable_redis` | `false` | Active le cache/broker de Saleor sur Redis. |
+| `enable_redis` | `true` | Le cache de Saleor et la file d'attente du worker. Désactivé : le travail en arrière-plan (e-mails, webhooks) ne s'exécute jamais. |
 | `redis_host` | `""` | Revient à l'IP du serveur NFS lorsque `enable_nfs = true`. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
@@ -491,6 +498,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 L'URL de la charge de travail du tableau de bord est renvoyée dans l'environnement
 de l'API principale sous le nom `SALEOR_DASHBOARD_URL` plutôt que comme une sortie Terraform

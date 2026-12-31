@@ -3,11 +3,11 @@ title: "Logto sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Logto sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Logto_CloudRun.md @ d8297b62 sha256:8860522f3554 -->
+<!-- translated-from: docs/modules/Logto_CloudRun.md @ cd6b5825 sha256:5626ad983fa0 -->
 
 # Logto sur Google Cloud Run {#logto-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Logto_CloudRun.png" alt="Logto sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Logto_CloudRun.png" alt="Logto on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Logto est un fournisseur d'identité open source sous licence MPL-2.0 — une
 alternative à Auth0 qui prend en charge OIDC et OAuth 2.0 et qui est livré avec
@@ -39,6 +39,7 @@ fonctionne à la place. Si vous n'en avez besoin qu'occasionnellement, un projet
 géré par RAD peut être supprimé et restauré dans les 30 jours sans frais
 supplémentaires, de sorte que ce chiffre mensuel devient quelques dollars
 seulement — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -84,6 +85,7 @@ catalogue Google) :
   d'une machine Hetzner/DigitalOcean plus grande, et vous auriez toujours
   besoin d'exécuter et de patcher PostgreSQL et la couche NFS/cache dont il
   dépend vous-même.
+
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
@@ -136,15 +138,8 @@ intermittente — que de le faire fonctionner en continu.
   la plupart des utilisations d'évaluation conviennent). Google indique que la
   plupart des services sont de nouveau pleinement fonctionnels dans les 36
   heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes et autres fichiers générés sont écrits dans un bucket à
-  l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression
-  logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès
-  que vous supprimez le projet — même si le projet lui-même est récupérable
-  pendant 30 jours. Si vous avez personnalisé Logto et que vous souhaitez
-  conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket
-  en dehors du projet) avant de supprimer. Pour une installation par défaut
-  sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez personnalisé Logto et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -171,6 +166,7 @@ besoin.**
   copiez la dernière sauvegarde avant de la supprimer si vous voulez la
   conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour
@@ -189,6 +185,7 @@ besoin.**
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud
 Billing Catalog ; frais RAD et estimation des crédits quotidiens de
 [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et
@@ -196,6 +193,7 @@ restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-res
 pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud
 Storage sans suppression logicielle ; [Auth0](https://auth0.com/pricing). Les
 prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -215,13 +213,10 @@ relie un ensemble ciblé de services Google Cloud :
 - **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par
   la couche d'application partagée ; une garde au moment de la planification
   rejette tout non-PostgreSQL `database_type`.
-- **Le cœur de Logto est publié sur le port 3001 ; la console d'administration
-  (3002) ne l'est pas.** Cloud Run publie un seul port, de sorte que seul le
-  point de terminaison de l'API/OIDC principal (3001) est accessible. La
-  console d'administration — où le premier compte administrateur et les
-  applications sont enregistrés — s'exécute sur le port 3002 et n'est **pas**
-  exposée via l'URL `run.app`. Prévoyez un chemin séparé vers le port 3002 pour la
-  configuration initiale (voir §3).
+- **Le site est public, la console d'administration est privée.** Le site (port 3001) connecte
+  vos utilisateurs. La console, où la première personne qui l'ouvre devient l'administrateur,
+  est un second service Cloud Run, `<service-name>-console`, que seules les personnes disposant des droits
+  nécessaires dans le projet peuvent ouvrir, depuis leur propre ordinateur (voir §3).
 - **Il n'y a pas de secret d'application à protéger.** Logto génère ses clés de
   signature OIDC au premier démarrage et les stocke **dans la base de
   données**. Rien dans Secret Manager n'a besoin d'être protégé ou renouvelé,
@@ -232,10 +227,9 @@ relie un ensemble ciblé de services Google Cloud :
   éviter la latence de démarrage à froid sur les requêtes OIDC. Tout l'état est
   dans Postgres, donc `0` (mise à l'échelle à zéro) est sûr pour les données
   si vous préférez échanger les démarrages à froid contre le coût.
-- **`cpu_always_allocated = false` (facturation basée sur les requêtes).** Le cœur de Logto est un
-  fournisseur OIDC de requête/réponse sans travailleur de fond en cours qui
-  doit s'exécuter sans requête entrante, donc le CPU n'est facturé que pendant
-  le service.
+- **`cpu_always_allocated = false` (facturation basée sur les requêtes).** Le CPU est facturé uniquement
+  pendant le traitement des requêtes. La connexion n'est pas affectée. Les webhooks sont envoyés depuis une file d'attente (queue)
+  dans la base de données par un minuteur (timer) ; sur un site inactif, ils attendent donc la requête suivante.
 - **La connexion contourne le socket Cloud SQL.** `enable_cloudsql_volume = true` injecte toujours le
   sidecar Auth Proxy, mais le pilote `slonik` de Logto ne peut pas analyser la
   forme DSN du socket Unix — le point d'entrée se connecte via l'**IP privée**
@@ -293,7 +287,8 @@ un job d'initialisation crée la base de données et le rôle de l'application
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données (`logto`), l'utilisateur (`logto`) et le
@@ -389,14 +384,27 @@ d'émetteur.
 - **Aucun secret d'application à renouveler.** Il n'y a pas de clé de
   chiffrement ou de secret JWT dans Secret Manager — seulement le mot de passe
   de la base de données géré par la fondation.
-- **La console d'administration (3002) n'est pas publiée.** Cloud Run expose
-  uniquement le cœur (3001). La console d'administration — où vous créez le
-  premier administrateur et enregistrez les applications — s'exécute sur le
-  port 3002 et n'est pas accessible via l'URL `run.app`. Terminez la
-  configuration initiale en plaçant Logto derrière un proxy qui route vers le
-  port 3002, ou en exposant temporairement le port 3002 via un déploiement
-  dédié. `ADMIN_ENDPOINT` utilise par défaut le même hôte que `ENDPOINT` pour la cohérence des
-  URL.
+- **Ouverture de la console d'administration.** Exécutez la commande de la sortie `admin_console_command`
+  sur votre propre ordinateur et ouvrez `http://localhost:3002` :
+  ```bash
+  gcloud run services proxy <service-name>-console --project "$PROJECT" --region "$REGION" --port 3002
+  ```
+  Sur un nouveau site, faites-le immédiatement : la première personne qui ouvre la console crée le
+  compte administrateur. Enregistrez ensuite vos applications sur place.
+  - **Qui peut l'ouvrir.** Le module n'accorde ce droit à personne. Les propriétaires et éditeurs du projet
+  l'ont déjà ; accordez-le à quelqu'un d'autre avec le rôle *Invocateur Cloud Run*
+  (`roles/run.invoker`) sur le service `<service-name>-console`. Ne l'attribuez jamais à
+  `allUsers`. Quiconque y accède a toujours besoin d'un compte administrateur Logto.
+  - **Le port 3002 de votre ordinateur doit être libre.** La console répond uniquement sur
+    `http://localhost:3002`.
+  - **Coût et limites.** Le service de la console démarre lorsqu'il est ouvert et s'arrête à nouveau.
+    Pendant son exécution, il utilise 1 vCPU et 1 Gio du quota Cloud Run du projet.
+  - **L'adresse publique ne répond jamais pour la console**, quel que soit le nom porté par une requête. 
+    Les sites déployés avant cette modification servaient également la console sur l'adresse publique, 
+    où n'importe quel visiteur pouvait créer l'administrateur. Après la mise à jour, ouvrez la console 
+    et vérifiez la liste des administrateurs.
+  - Ne touchez pas à `ADMIN_ENDPOINT`. Il s'agit de `http://localhost:3002` ; toute autre valeur éloigne la
+    console du tunnel.
 - **`ENDPOINT` doit correspondre à l'hôte visible par le navigateur.** Logto
   construit son émetteur OIDC et ses URL de redirection à partir de `ENDPOINT` ; le
   point d'entrée le définit à partir de `CLOUDRUN_SERVICE_URL`. Pour un domaine personnalisé,
@@ -410,6 +418,7 @@ d'émetteur.
   curl -s "$(gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)')/api/status"
   ```
+- **Après une restauration sur un nouveau site.** Logto utilise un compte de base de données par locataire, et les comptes ne se trouvent pas dans une sauvegarde. Le job `db-init` les recrée pour le nouveau site, avec leurs propres mots de passe, et ne touche pas aux comptes de l'ancien site. Son journal indique alors « The database accounts of the tenants were set up for this site. »
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -447,7 +456,7 @@ Logto sont listés ; toute autre entrée est héritée de
 | `application_name` | `logto` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Logto` | Nom lisible par l'homme affiché dans la console. |
 | `description` | `Logto - open-source Auth0-alternative identity provider (OIDC)` | Description du service. |
-| `application_version` | `latest` | Tag d'image Logto (`svhd/logto:<tag>`) ; épingler à une version spécifique (par exemple `1.33`) en production. |
+| `application_version` | `latest` | Version de Logto à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `1.47.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -457,10 +466,10 @@ Logto sont listés ; toute autre entrée est héritée de
 | `container_image_source` | `custom` | Logto est construit comme un wrapper léger `FROM svhd/logto` — conservez `custom`. |
 | `cpu_limit` | `2000m` | CPU par instance. |
 | `memory_limit` | `4Gi` | Mémoire par instance ; Logto a besoin d'au moins 2 Gio pour un fonctionnement fiable. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes (CPU facturé uniquement pendant le service). Logto n'a pas de travailleur en arrière-plan à maintenir en vie. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. La connexion n'est pas affectée. Logto délivre les webhooks depuis une file d'attente (queue) dans la base de données à l'aide d'un minuteur (timer) ; avec la valeur par défaut, ils attendent la requête suivante. Pour un travail en temps voulu, configurez `true` avec `min_instance_count = 1`. |
 | `min_instance_count` | `1` | Gardez 1 instance chaude pour que les requêtes OIDC/de connexion ne subissent jamais de démarrage à froid ; `0` est sûr pour les données (tout l'état est dans Postgres). |
 | `max_instance_count` | `5` | Plafond de coût ; doit être ≥ `min_instance_count`. |
-| `container_port` | `3001` | Le cœur de Logto écoute sur le port 3001 ; la console d'administration (3002) n'est pas publiée. |
+| `container_port` | `3001` | Le cœur de Logto écoute sur le port 3001. La console d'administration dispose de son propre service privé (voir §3). |
 | `execution_environment` | `gen2` | Gen2 recommandé. |
 | `timeout_seconds` | `300` | Durée maximale de la requête. |
 | `enable_cloudsql_volume` | `true` | Injecte le sidecar Auth Proxy ; Logto se connecte toujours via `DB_IP` (socket DSN non pris en charge par slonik). |
@@ -497,6 +506,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
 ### Groupe 9-11 — Équilibreur de charge / Stockage / SQL personnalisé {#group-911--load-balancer--storage--custom-sql}
 
 `enable_cloud_armor`, `application_domains`, `enable_cdn`, et les paramètres de rétention d'Artifact Registry
@@ -509,8 +520,8 @@ défaut — Logto n'a pas besoin de système de fichiers partagé.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `logto` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `logto` | Utilisateur de la base de données de l'application (accordé `CREATEROLE`). Immuable après le premier déploiement. |
+| `db_name` | `logto` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `db_user` | `logto` | Utilisateur de la base de données de l'application (auquel est accordé `CREATEROLE`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
@@ -593,14 +604,14 @@ d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
 |---|---|---|---|
 | Base de données Cloud SQL | Sauvegarder ; ne jamais effacer | Critique | Les clés de signature OIDC de Logto résident dans la base de données. L'effacer régénère de nouvelles clés et invalide chaque jeton émis et client enregistré. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit toutes les données d'identité. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_type` | `POSTGRES_15` | Critique | MySQL/autres moteurs sont rejetés au moment de la planification ; Logto ne fonctionne que sur PostgreSQL. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans fichier de sauvegarde valide fait échouer le job d'importation. |
 | `ENDPOINT` | Hôte réel visible par le navigateur | Élevé | Un émetteur non concordant interrompt la découverte OIDC, les URI de redirection et chaque rappel OAuth. |
-| `container_port` | `3001` | Élevé | Le cœur écoute sur le port 3001 ; un mauvais port fait échouer chaque sonde et requête. La console d'administration (3002) est intentionnellement non publiée. |
+| `container_port` | `3001` | Élevé | Le composant principal écoute sur le port 3001 ; un port erroné provoque l'échec de toutes les sondes et requêtes. La console d'administration dispose de son propre service privé. |
 | `enable_iap` | `false` pour un IdP public | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les flux OIDC/de connexion que Logto est censé servir. |
 | `memory_limit` | `4Gi` (≥ 2 Gio) | Élevé | En dessous de ~2 Gio, Logto est sujet aux OOM sous charge. |
-| Accès à la console d'administration (3002) | Planifier un itinéraire avant la mise en service | Élevé | L'interface utilisateur de premier administrateur/configuration est sur le port 3002, inaccessible via l'URL `run.app` — la configuration initiale est bloquée sans chemin séparé. |
+| Qui peut appeler `<service-name>-console` | Personnes nommées uniquement, jamais `allUsers` | Critique | La première personne qui ouvre la console d'un nouveau site en devient l'administrateur. |
 | `enable_cloudsql_volume` | `true` | Moyen | Le sidecar proxy est injecté pour la parité, mais Logto se connecte via `DB_IP` ; le désactiver supprime le sidecar sans nuire au chemin IP privé de l'application. |
 | `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro (`0`) ajoute une latence de démarrage à froid à la première connexion après l'inactivité (sûr pour les données sinon). |
 | `enable_redis` | `false` | Faible | Logto n'utilise pas Redis ; l'activer connecte une dépendance inutilisée. |

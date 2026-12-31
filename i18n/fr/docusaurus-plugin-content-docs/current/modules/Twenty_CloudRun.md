@@ -3,11 +3,11 @@ title: "Twenty CRM sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Twenty CRM sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Twenty_CloudRun.md @ d8297b62 sha256:a1ae926bc079 -->
+<!-- translated-from: docs/modules/Twenty_CloudRun.md @ cd6b5825 sha256:404919841e53 -->
 
 # Twenty CRM sur Google Cloud Run {#twenty-crm-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Twenty_CloudRun.png" alt="Twenty CRM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Twenty_CloudRun.png" alt="Twenty CRM on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Twenty est un CRM open source avec plus de 25 000 étoiles sur GitHub, conçu comme
 une alternative moderne et conviviale pour les développeurs à Salesforce et HubSpot.
@@ -52,6 +52,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **83,61 $ US** |
 
+
 ### Comment cela se compare {#how-it-compares}
 
 - Le cloud hébergé de Twenty facture **par utilisateur, par mois** : Pro est à 9 $/utilisateur/mois et Organization à 19 $/utilisateur/mois, tous deux facturés annuellement, avec Enterprise à partir de 50 000 $/an pour une isolation à locataire unique — vérifié sur la page de tarification de Twenty, le 8 octobre 2026. Une équipe de vente de cinq personnes sur le plan Pro coûte 45 $/mois et continue de croître avec les effectifs ; le coût d'exécution du projet propre à RAD est un forfait d'environ 84 $ US/mois, que l'équipe compte 5 ou 50 utilisateurs.
@@ -85,12 +86,7 @@ le palier sandbox qui convient à la plupart des utilisations d'étude/démo). G
 la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une
 restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est
-donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même
-est récupérable pendant 30 jours. Si vous avez personnalisé Twenty et que vous souhaitez conserver
-ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de
-supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression différée Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Twenty et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -98,7 +94,7 @@ Dans votre propre projet, ou une fois que 30 jours se sont écoulés sur un proj
 
 La suppression ne permet d'économiser de l'argent que si Twenty reste inutilisé assez longtemps pour que le coût de redéploiement soit inférieur à son propre coût d'exécution — environ 4 jours ou plus dans votre propre projet (environ 2,79 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (67 crédits par jour).
 
-Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+Données d'abord : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à extraire la dernière sauvegarde avant la suppression si vous souhaitez la conserver. Les fichiers importés se trouvent dans le bucket `gcs-<application_name><prefix>-storage`, qui est également supprimé avec le déploiement. Extrayez-les également si vous souhaitez les conserver.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -119,9 +115,9 @@ ensemble ciblé de services Google Cloud :
 |---|---|---|
 | Calcul | Cloud Run v2 | Service Node.js, 2 vCPU / 2 GiB par défaut, autoscaling basé sur les requêtes |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Twenty ne prend pas en charge MySQL |
-| Stockage d'objets | Cloud Storage | Optionnel ; un bucket dédié lorsque `enable_gcs_storage = true` |
+| Stockage objet | Cloud Storage | Un bucket dédié, toujours créé et monté par défaut pour les fichiers importés |
 | Jobs en arrière-plan | Redis (optionnel) | bull-mq lorsqu'activé ; pg-boss (basé sur PostgreSQL) par défaut sans infrastructure supplémentaire |
-| Secrets | Secret Manager | Secret d'application auto-généré (`APP_SECRET` / `ENCRYPTION_KEY`) et mot de passe de base de données |
+| Secrets | Secret Manager | Secret d'application généré automatiquement (`APP_SECRET` / `ENCRYPTION_KEY`), mot de passe du premier administrateur et mot de passe de la base de données |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app`, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -129,10 +125,11 @@ ensemble ciblé de services Google Cloud :
 - **PostgreSQL 15 est obligatoire.** La sélection de MySQL ou `NONE` empêche le démarrage.
 - **Redis est activé par défaut.** Twenty v0.4+ code en dur Redis pour le stockage de session et de cache — sans une connexion Redis valide, Twenty ne démarre pas. Lorsque `redis_host` est laissé vide, l'IP de la VM NFS de la plateforme est utilisée (nécessite `enable_nfs = true` ou un `redis_host` explicite).
 - **pg-boss est la file d'attente de jobs lorsque Redis est désactivé.** Il ne nécessite aucune infrastructure supplémentaire et utilise directement la base de données PostgreSQL.
-- **Les pièces jointes de fichiers sont par défaut stockées localement de manière éphémère.** Activez `enable_gcs_storage` pour un stockage d'objets persistant utilisant GCS.
-- **Trois jobs d'initialisation s'exécutent avant le démarrage du serveur.** `db-init` crée la base de données et l'utilisateur ; `twenty-migrate` exécute les migrations de schéma TypeORM ; `twenty-verify` est un job de garde qui fait échouer l'apply si le schéma `core` n'a pas de tables, détectant une migration en concurrence/échouée bruyamment au lieu de livrer un service sain contre une base de données vide. Les migrations de base de données sont désactivées dans le conteneur principal (`DISABLE_DB_MIGRATIONS=true`) pour maintenir des démarrages à froid rapides après le premier démarrage.
+- **Les fichiers importés sont conservés dans un bucket Cloud Storage.** Le bucket `gcs-<application_name><prefix>-storage` est monté sur `/app/packages/twenty-server/.local-storage` par défaut, de sorte que les photos de profil et les pièces jointes survivent à un redémarrage.
+- **Quatre jobs d'initialisation s'exécutent avant le démarrage du serveur.** `db-init` crée la base de données et l'utilisateur ; `twenty-migrate` exécute les migrations de schéma TypeORM ; `twenty-verify` est un job de garde qui fait échouer l'apply si le schéma `core` ne comporte aucune table, permettant de détecter de manière explicite une migration en concurrence ou en échec au lieu de livrer un service sain sur une base de données vide ; `create-admin` crée le premier administrateur. Les migrations de base de données sont désactivées dans le conteneur principal (`DISABLE_DB_MIGRATIONS=true`) afin de garantir des démarrages à froid rapides après le premier démarrage.
 - **`SERVER_URL` et `FRONT_BASE_URL` doivent être définis manuellement.** Sans eux, les liens d'API, CORS et les invitations par e-mail sont rompus.
 - Le **APP_SECRET / ENCRYPTION_KEY** est généré automatiquement et stocké dans Secret Manager ; vous ne le définissez jamais en texte clair.
+- **Mot de passe administrateur généré.** Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. La sortie `admin_password_secret` indique le secret Secret Manager qui contient le mot de passe de `admin@example.com`.
 
 ---
 
@@ -157,26 +154,42 @@ Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 
 ### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Twenty stocke toutes les données de l'application (contacts, pipelines, objets personnalisés) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **proxy d'authentification Cloud SQL** via un socket Unix (pas d'IP publique). Lors du premier déploiement, trois jobs d'initialisation s'exécutent en séquence : `db-init` crée la base de données et l'utilisateur, `twenty-migrate` exécute les migrations de schéma en utilisant le point d'entrée propre à Twenty, et `twenty-verify` protège contre un schéma vide en faisant échouer l'apply si les migrations n'ont pas réellement créé de tables.
+Twenty stocke toutes les données applicatives (contacts, pipelines, objets personnalisés) dans une instance gérée Cloud SQL for PostgreSQL 15. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur une socket Unix (pas d'IP publique). Lors du premier déploiement, quatre Jobs d'initialisation s'exécutent en séquence : `db-init` crée la base de données et l'utilisateur, `twenty-migrate` exécute les migrations de schéma en utilisant le point d'entrée propre à Twenty, `twenty-verify` protège contre un schéma vide en faisant échouer l'apply si les migrations n'ont créé aucune table en réalité, et `create-admin` crée le premier administrateur.
 
 - **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
 [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le
 modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage (stockage de fichiers optionnel) {#c-cloud-storage-optional-file-storage}
+### C. Cloud Storage (stockage de fichiers) {#c-cloud-storage-file-storage}
 
-Lorsque `enable_gcs_storage = true`, un bucket **Cloud Storage** dédié est provisionné
-et Twenty est configuré pour utiliser l'API compatible S3 de GCS (`STORAGE_TYPE=s3`). Sans
-cela, les pièces jointes sont stockées dans le système de fichiers éphémère du conteneur et sont perdues
-lors des déploiements de nouvelles révisions.
+Le bucket **Cloud Storage** `gcs-<application_name><prefix>-storage` est toujours créé. Par défaut, il est monté dans le conteneur sur `/app/packages/twenty-server/.local-storage` avec GCS Fuse. Twenty conserve `STORAGE_TYPE=local` et écrit les fichiers importés (photos de profil, pièces jointes) dans ce chemin, de sorte qu'ils sont stockés dans le bucket et survivent à un redémarrage. Testé sur un site réel le 25 décembre 2026 : avec l'ancien code, un fichier importé disparaissait après un redémarrage (HTTP 404) ; avec le montage, il était toujours présent, identique, après un redémarrage et après un nouvel apply.
+
+Vos propres `gcs_volumes` sont ajoutés au montage par défaut. Le montage par défaut est omis uniquement dans les cas suivants :
+
+- `enable_gcs_storage = true`. Twenty utilise alors l'API compatible S3 de GCS (`STORAGE_TYPE=s3`) sur le même bucket. Cela nécessite des clés HMAC (voir la remarque ci-dessous).
+- L'une de vos entrées `gcs_volumes` possède le même `mount_path`.
+- Le disque partagé : `enable_nfs = true` avec `nfs_mount_path` à cet emplacement.
+
+Dans les deux derniers cas, les fichiers importés résident sur ce montage à la place. Ces règles ont été vérifiées lors d'un plan, et non sur un site en cours d'exécution.
+
+Avec `create_cloud_storage = false`, le module ne crée aucun bucket mais monte tout de même
+`gcs-<application_name><prefix>-storage`. Créez d'abord un bucket portant ce nom, sinon
+le site ne démarre pas (d'après le code, non testé).
+Sur Cloud Run, le point de montage nécessite `execution_environment = "gen2"`, ce qui correspond à la valeur par défaut (d'après le
+code, non testé).
+
+**Mise à jour d'un déploiement existant :** les fichiers importés avant la mise à jour se trouvent dans le
+conteneur, et non dans le bucket. La mise à jour remplace le conteneur et ces fichiers sont perdus.
+Rien ne les copie. Téléchargez-les depuis Twenty avant d'appliquer la mise à jour.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -194,21 +207,23 @@ Paramètres → Interopérabilité.
 
 Redis prend en charge le stockage de session et de cache de Twenty dans la v0.4+ et, lorsqu'il est activé, bascule le traitement en arrière-plan vers **bull-mq**. Sans Redis, Twenty utilise **pg-boss** (une file d'attente de jobs basée sur PostgreSQL) sans infrastructure supplémentaire. Lorsque `redis_host` est vide et `enable_nfs = true`, l'IP de la VM NFS est utilisée comme hôte Redis.
 
-Lorsque `enable_redis = true`, un service Cloud Run worker dédié doit être déployé via
-`additional_services` pour consommer la file d'attente bull-mq.
+Le worker d'arrière-plan s'exécute aux côtés du serveur dans le même conteneur et consomme la file d'attente bull-mq ;
+aucun service supplémentaire n'est nécessaire.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
 
 ### E. Secret Manager {#e-secret-manager}
 
-Le secret de l'application Twenty (`APP_SECRET` / `ENCRYPTION_KEY`) et le mot de passe de la base de données sont
-stockés dans Secret Manager et injectés dans le service au moment de l'exécution ; le texte en clair
-n'apparaît jamais dans la configuration.
+Le secret de l'application Twenty (`APP_SECRET` / `ENCRYPTION_KEY`), le mot de passe du premier administrateur
+(utilisé uniquement par le job `create-admin`) et le mot de passe de la base de données
+sont stockés dans Secret Manager et injectés dans le service au moment de l'exécution ; le texte en clair n'apparaît
+jamais dans la configuration.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -246,19 +261,37 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
 
 ## 3. Comportement de l'application Twenty {#3-twenty-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Trois jobs d'initialisation s'exécutent séquentiellement avant le démarrage du service :
+- **Configuration de la base de données au premier déploiement.** Quatre jobs d'initialisation s'exécutent séquentiellement avant
+  que le service ne démarre :
   1. `db-init` — se connecte à Cloud SQL via le socket Unix du proxy d'authentification, crée la base de données et l'utilisateur PostgreSQL, accorde les privilèges et installe l'extension `uuid-ossp`. Il est idempotent et peut être réexécuté en toute sécurité.
-  2. `twenty-migrate` — exécute le point d'entrée propre à Twenty (`twenty-entrypoint.sh`) avec `DISABLE_DB_MIGRATIONS=false`, exécutant les migrations de schéma TypeORM et enregistrant les jobs cron en arrière-plan. `max_retries = 3` car l'instance Cloud SQL d'un nouveau locataire peut encore être en cours de stabilisation lorsque ce job arrive en concurrence.
-  3. `twenty-verify` — un job de garde (`depends_on_jobs = ["twenty-migrate"]`) qui vérifie que le schéma `core` a bien des tables et **fait échouer l'apply** si ce n'est pas le cas. Cela existe parce qu'un échec de job d'initialisation ne fait PAS échouer l'apply du module à lui seul — sans cette garde, une migration `twenty-migrate` en concurrence ou échouée pourrait livrer silencieusement un service d'apparence saine pointant vers une base de données VIDE (chaque requête backend meurt alors avec `relation "core.keyValuePair" does not exist"`, et l'interface utilisateur affiche "Impossible d'atteindre le backend").
+  2. `twenty-migrate` — exécute le point d'entrée de Twenty (`twenty-entrypoint.sh`) avec
+     `DISABLE_DB_MIGRATIONS=false`, en effectuant les migrations de schéma TypeORM. `max_retries = 3` car l'instance Cloud SQL d'un nouveau tenant
+     peut encore être en phase de stabilisation lorsque ce job s'exécute en concurrence.
+  3. `twenty-verify` — un job de garde (`depends_on_jobs = ["twenty-migrate"]`) qui vérifie
+     que le schéma `core` contient bien des tables et **provoque l'échec de l'apply** si ce n'est pas le cas. Cela
+     existe parce qu'un échec de job d'initialisation ne provoque PAS en soi l'échec de l'apply du module — sans
+     cette garde, un job `twenty-migrate` en concurrence ou en échec pourrait silencieusement déployer un
+     service apparemment sain pointant vers une base de données VIDE (chaque requête backend échoue alors avec
+     `relation "core.keyValuePair" does not exist"`, et l'interface affiche "Unable to Reach
+     Back-end").
+  4. `create-admin` — s'exécute après `twenty-verify`. Si Twenty n'a aucun utilisateur, il crée
+     `admin@example.com` et un espace de noms nommé "Twenty", que vous pouvez renommer.
+     L'espace de noms n'est finalisé que lorsque ce propriétaire se connecte pour la première fois et
+     confirme son nom. Jusqu'alors, chaque appel d'enregistrement de l'API répond par l'erreur 500
+     "No data sources found", connectez-vous donc une fois avant de connecter quoi que ce soit à l'API.
   Inspectez-les après le déploiement :
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. Un site qui contient déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour repérer les comptes que vous ne connaissez pas.
 - **Migrations désactivées au démarrage normal.** Le conteneur principal s'exécute avec
   `DISABLE_DB_MIGRATIONS=true` afin que les migrations ne s'exécutent que via le job `twenty-migrate`.
   Cela réduit le temps de démarrage à froid de plusieurs minutes à quelques secondes lors des démarrages ultérieurs.
-- **Jobs en arrière-plan.** Lorsque Redis est désactivé (mode pg-boss), les jobs en arrière-plan — envoi d'e-mails, livraison de webhooks, synchronisation de données — sont traités par le service principal. Lorsque Redis est activé (mode bull-mq), un service worker séparé doit être déployé via `additional_services` pointant vers la même image avec la commande worker.
+- **Jobs d'arrière-plan.** Lorsque Redis est désactivé (mode pg-boss), les jobs d'arrière-plan — envoi
+  d'e-mails, distribution de webhooks, synchronisation de données — sont traités par le service principal. Lorsque Redis
+  Le worker d'arrière-plan s'exécute aux côtés du serveur dans le même conteneur et est
+  redémarré s'il s'arrête.
   Inspecter les jobs :
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -310,9 +343,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` | `1000m` | CPU par instance. 2 vCPU recommandés pour la production. |
 | `memory_limit` | `2Gi` | Mémoire par instance. Augmentez à `4Gi` pour les grands ensembles de données. |
-| `min_instance_count` | `0` | Instances minimales. Gardez ≥ 1 pour éviter le démarrage à froid sur les charges de travail webhook/job. |
+| `min_instance_count` | `0` | Instances minimales. Avec `0`, les jobs d'arrière-plan attendent qu'un utilisateur visite le site. |
 | `max_instance_count` | `3` | Instances maximales. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes par défaut : ce service exécute uniquement le serveur de Twenty (`node dist/main`) — aucun processus worker n'est déployé et l'enregistrement cron est désactivé, il n'y a donc pas de travail en arrière-plan en cours de traitement à limiter. Définissez `true` uniquement si un worker Twenty ou un autre job en arrière-plan est déployé dans ce conteneur. |
+| `cpu_always_allocated` | `false` | Le worker d'arrière-plan s'exécute dans ce conteneur. Définissez `true` avec `min_instance_count = 1` pour maintenir les workflows, les webhooks et la synchronisation des e-mails actifs entre les visites. |
 | `container_port` | `3000` | Twenty écoute sur le port 3000. Ne pas modifier sauf si vous utilisez une image personnalisée. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions de socket Unix. |
 | `execution_environment` | `gen2` | Gen2 requis pour le réseau VPC. |
@@ -345,7 +378,10 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `ENCRYPTION_KEY` : les identifiants des comptes connectés à Twenty (e-mail et calendrier) et d'autres valeurs qu'il maintient chiffrées. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la lors du premier déploiement du site sur lequel vous restaurez : `restore_data_keys = { ENCRYPTION_KEY = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -353,6 +389,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -373,8 +411,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_gcs_storage` | `false` | Provisionner un bucket GCS pour le stockage de fichiers persistant à l'aide de l'API compatible S3. |
-| `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Buckets supplémentaires / montages GCS Fuse. |
+| `enable_gcs_storage` | `false` | Bascule Twenty vers l'API compatible S3 (`STORAGE_TYPE=s3`) sur le bucket de stockage. Nécessite des clés HMAC. Le point de montage des uploads par défaut n'est alors pas ajouté. |
+| `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Buckets supplémentaires / points de montage GCS Fuse. Vos propres `gcs_volumes` sont ajoutés au point de montage des uploads par défaut. |
 | `enable_nfs` | `false` | Volume NFS (Filestore). Non requis pour Twenty ; activer uniquement si l'IP NFS est utilisée comme hôte Redis. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
@@ -383,8 +421,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — ne pas modifier. Options : `POSTGRES_15`, `POSTGRES_14`, `POSTGRES_13`. |
-| `db_name` | `twenty` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `twenty` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `twenty` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `twenty` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement supplémentaires facultatifs sous lesquels les détails de connexion sont injectés. |
 
@@ -392,15 +430,15 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init`, `twenty-migrate` et `twenty-verify`. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init`, `twenty-migrate`, `twenty-verify` et `create-admin`. Les jobs que vous ajoutez s'exécutent en parallèle ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs Cloud Run récurrents supplémentaires déclenchés par Cloud Scheduler. |
-| `additional_services` | `[]` | Services Cloud Run supplémentaires. Requis pour un worker bull-mq dédié lorsque `enable_redis = true`. |
+| `additional_services` | `[]` | Services Cloud Run supplémentaires. Non nécessaire pour les jobs d'arrière-plan. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` / `startup_probe_config` | HTTP `/healthz`, délai 120s, 40 échecs | Sonde `/healthz` ; permet jusqu'à ~10 minutes pour les migrations au premier démarrage. |
+| `startup_probe` / `startup_probe_config` | HTTP `/healthz`, délai de 120 s, 40 échecs | Sondes `/healthz` ; autorise jusqu'à 12 minutes au total, dont les 120 premières secondes constituent une attente fixe à chaque démarrage. Les migrations s'exécutent avant le démarrage dans le job `twenty-migrate`. |
 | `liveness_probe` / `health_check_config` | HTTP `/healthz`, délai 30s | Sonde de vivacité. |
 | `uptime_check_config` | désactivé, chemin `/healthz` | Vérification de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique. |
@@ -439,6 +477,7 @@ ressources en cours d'exécution.
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
@@ -464,21 +503,20 @@ ressources en cours d'exécution.
 |---|---|---|---|
 | `SERVER_URL` / `FRONT_BASE_URL` (dans `environment_variables`) | URL publique du déploiement | Critique | Les liens d'API sont rompus, les erreurs CORS bloquent toutes les requêtes, les invitations par e-mail échouent. Définir avant la première utilisation. |
 | `database_type` | `POSTGRES_15` | Critique | Twenty nécessite PostgreSQL ; MySQL ou `NONE` interrompt les migrations de schéma et le démarrage. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_cloudsql_volume` | `true` | Critique | Twenty se connecte via le socket Unix du proxy d'authentification ; la désactivation supprime le socket et interrompt toutes les connexions à la base de données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation ; la réactivation sur un déploiement en direct écrase les données. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans `backup_file` valide fait échouer le job d'importation. Ne restaure que dans une base de données vide. Sur un site en cours d'exécution, l'importation s'arrête, rien n'est modifié et la mise à jour échoue. |
 | `APP_SECRET` / `ENCRYPTION_KEY` (auto-généré) | ne pas faire pivoter manuellement | Critique | La rotation du secret invalide toutes les sessions JWT actives, déconnectant immédiatement chaque utilisateur. |
 | `enable_redis` | `true` (requis dans v0.4+) | Élevé | Sans Redis, Twenty v0.4+ ne démarre pas ; le stockage de session et de cache est codé en dur pour Redis. |
 | `redis_host` | hôte explicite ou `enable_nfs = true` | Élevé | Lorsque `enable_redis = true` et `redis_host` est vide sans VM NFS, l'URL Redis est vide et Twenty ne parvient pas à se connecter. |
-| `additional_services` (worker) | configuré lors de l'utilisation de Redis | Élevé | Lorsque `enable_redis = true`, bull-mq est actif mais aucun worker ne traite la file d'attente ; les jobs en arrière-plan (e-mail, webhooks) ne s'exécutent jamais. |
-| `enable_gcs_storage` | `true` pour la production | Élevé | Sans stockage GCS, les pièces jointes sont stockées dans le stockage éphémère du conteneur et perdues lors du déploiement de nouvelles révisions. |
+| `create_cloud_storage` | `true` | Critique | Avec `false`, le module ne crée aucun bucket mais monte tout de même `gcs-<application_name><prefix>-storage` pour les fichiers importés. Sans bucket portant ce nom, le site ne démarre pas (d'après le code, non testé). |
 | `STORAGE_S3_ACCESS_KEY_ID` / `SECRET_ACCESS_KEY` | via `secret_environment_variables` | Élevé | Lorsque le stockage GCS est activé, les clés HMAC ne sont pas auto-générées ; toutes les opérations de fichiers échouent sans elles. |
 | `memory_limit` | `2Gi` | Élevé | En dessous de 1 GiB, le processus Node.js est tué par manque de mémoire sous charge. |
 | `application_version` | version épinglée (par exemple, `0.50.0`) | Élevé | `latest` se résout en une image différente à chaque exécution de Cloud Build, rendant les retours arrière imprévisibles. |
 | `container_port` | `3000` | Élevé | Le serveur de Twenty écoute sur le port 3000 ; toute autre valeur entraîne l'échec permanent des vérifications de santé. |
-| `startup_probe` | HTTP `/healthz`, délai généreux | Élevé | Une fenêtre trop courte entraîne l'arrêt du service pendant les migrations au premier démarrage (qui prennent 8 à 10 minutes sur un schéma vierge). |
-| `min_instance_count` | `1` | Moyen | `0` ajoute une latence de démarrage à froid et risque de manquer les webhooks entrants pendant que l'instance monte en charge. |
-| `cpu_always_allocated` | `false` sauf si un worker est déployé | Moyen | La définition de `true` sans worker/cron en cours d'exécution dans ce conteneur paie pour un CPU inactif sans rien à limiter ; nécessaire uniquement si un travail en arrière-plan est ajouté à ce service. |
+| `startup_probe` | HTTP `/healthz`, délai généreux | Critique | Une fenêtre trop courte arrête le serveur avant qu'il ne soit prêt. Les migrations s'exécutent dans le job `twenty-migrate` au préalable. |
+| `min_instance_count` | `1` | Critique | `0` arrête les jobs d'arrière-plan tant que personne n'utilise le site, et génère des démarrages à froid (cold starts). |
+| `cpu_always_allocated` | `true` si vous dépendez de workflows ou de la synchronisation des e-mails | Élevé | Avec la valeur par défaut `false`, les workflows, les webhooks et la synchronisation des e-mails s'arrêtent entre les visites de pages. |
 | `enable_iap` / `enable_cloud_armor` | activer pour les déploiements non publics | Moyen | L'interface CRM est autrement accessible publiquement. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Moyen | Lorsque Memorystore Redis est utilisé, son IP privée peut nécessiter `ALL_TRAFFIC` pour le routage. |
 | `organization_id` | défini explicitement pour VPC-SC | Moyen | Le périmètre VPC-SC n'est pas activé sans cela — `enable_vpc_sc = true` n'a aucun effet. |

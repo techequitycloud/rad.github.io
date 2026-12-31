@@ -3,7 +3,7 @@ title: "Miniflux Common — Configuration applicative partagée"
 description: "Référence de la configuration partagée du module Miniflux — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Miniflux_Common.md @ 3055034 sha256:25f02d304f3e -->
+<!-- translated-from: docs/modules/Miniflux_Common.md @ cd6b5825 sha256:c23dcb5a4a4f -->
 
 # Miniflux Common — Configuration applicative partagée {#miniflux-common--shared-application-configuration}
 
@@ -105,7 +105,8 @@ Le job s'exécute à l'apply (`execute_on_apply = true`, `max_retries = 3`) et p
 relancé sans risque. Inspectez directement la base de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=miniflux --database=miniflux --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les
@@ -144,10 +145,7 @@ connexion à l'exécution avant de lancer le binaire :
 - **Définit `CREATE_ADMIN=1`** et passe la main à la commande amont
   `/usr/bin/miniflux` avec `exec "$@"` en tant que PID 1.
 
-Le tag de l'image de base provient d'un ARG de build **propre à l'application**
-(`MINIFLUX_VERSION`), et non de l'`APP_VERSION` générique — le socle injecte
-`APP_VERSION`, qui écraserait sinon un tag de base épinglé. `:latest` est un tag
-Miniflux valide et maintenu.
+Le tag de l'image de base provient d'un ARG de build **spécifique à l'application** (`MINIFLUX_VERSION`) et non du générique `APP_VERSION` — le module socle injecte `APP_VERSION` et écraserait sinon un tag de base épinglé. `latest` est mappé sur la release exacte `2.3.7`.
 
 ---
 

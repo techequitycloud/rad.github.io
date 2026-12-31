@@ -3,11 +3,11 @@ title: "Outline sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'Outline sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Outline_GKE.md @ d8297b62 sha256:46da783c5942 -->
+<!-- translated-from: docs/modules/Outline_GKE.md @ cd6b5825 sha256:01fc29aac9c7 -->
 
 # Outline sur GKE Autopilot {#outline-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_GKE.png" alt="Outline sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Outline_GKE.png" alt="Outline on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Outline est une base de connaissances et un wiki d'équipe open source de style
 Notion : documents Markdown collaboratifs en temps réel, recherche en texte
@@ -160,16 +160,8 @@ l'exécution continue d'Outline.
   utilisations d'étude et de démonstration). Google indique que la plupart
   des services fonctionnent à nouveau pleinement dans les 36 heures suivant
   une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les
-  sauvegardes d'Outline sont écrites dans un bucket à l'intérieur du projet,
-  et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage. Il est donc très probable qu'il disparaisse dès que vous supprimez
-  le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez apporté des modifications à Outline que vous souhaitez
-  conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors
-  du projet) avant de supprimer, comme pour le workflow de redéploiement
-  ci-dessous. Pour une installation par défaut sans rien d'irremplaçable,
-  cela n'a pas d'importance.
+- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'Outline sont écrites dans un
+  bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté des modifications à Outline que vous souhaitez conserver, extrayez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de procéder à la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -274,10 +266,8 @@ déploiement relie un ensemble ciblé de services Google Cloud :
   construit son `redirect_uri` OIDC à partir de `URL`, donc
   sans fournisseur configuré, il enregistre **zéro** méthodes
   d'authentification. Voir [Section 3](#3-outline-application-behaviour).
-- **Le LoadBalancer par défaut est HTTP simple**, ce qui bloque
-  complètement les connexions OAuth tant qu'un domaine et TLS ne sont pas
-  ajoutés — voir
-  [Section 6](#6-configuration-pitfalls--sensible-defaults).
+- **Utilisez l'adresse HTTPS.** Par défaut, le site répond en HTTPS sur un
+  nom `<ip>.nip.io` ou sur votre propre domaine. Les connexions OAuth nécessitent le HTTPS ; en HTTP standard, elles échouent — voir la [section 6](#6-configuration-pitfalls--sensible-defaults).
 
 ---
 
@@ -302,9 +292,9 @@ l'ensemble de remplacement.
   Kubernetes Engine → Services et Ingress affiche l'IP externe.
 - **CLI :**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector app~outline
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
@@ -327,7 +317,8 @@ chaque démarrage de conteneur (idempotent).
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret
@@ -367,7 +358,7 @@ local/NFS plutôt que pour le stockage d'objets compatible S3.
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   gcloud storage buckets list --project "$PROJECT" --filter="name~outline"
   ```
@@ -399,18 +390,17 @@ Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de SecretSync/CSI.
 
 ### F. Réseau et Ingress {#f-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe Cloud Load
-Balancing (`service_type = LoadBalancer`, `reserve_static_ip = true`, HTTP simple — pas de
-terminateur TLS). Un domaine personnalisé avec un certificat géré par Google
-peut être activé via `enable_custom_domain` + `application_domains`, ce qui est
-nécessaire pour que les connexions OAuth d'Outline fonctionnent (voir
-[Section 6](#6-configuration-pitfalls--sensible-defaults)).
+Par défaut (`enable_custom_domain = true`, `reserve_static_ip = true`), une Gateway
+ dessert le site en HTTPS avec un certificat géré par Google, sur le nom
+`<ip>.nip.io` ou sur les domaines indiqués dans `application_domains`. L'obtention d'un nouveau certificat peut prendre
+jusqu'à une heure. Les connexions OAuth d'Outline nécessitent le HTTPS (voir
+la [section 6](#6-configuration-pitfalls--sensible-defaults)).
 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC →
   Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -533,7 +523,7 @@ défaut.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | IP externe pour l'interface utilisateur d'Outline ; HTTP simple par défaut. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du service Kubernetes. L'adresse HTTPS provient de la Gateway (`enable_custom_domain`). |
 | `workload_type` | `null` → `Deployment` | Déploiement, stratégie `Recreate` (basé sur NFS). |
 | `session_affinity` | `ClientIP` | Routage persistant pour qu'un client atteigne le même pod. |
 
@@ -577,6 +567,8 @@ défaut.
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
+
+**Clés après une restauration.** Une partie des données gérées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `SECRET_KEY` : les champs chiffrés de la base de données d'Outline (jetons d'intégrations et de fournisseurs de connexion). Cette clé ne fait pas partie des sauvegardes. Chaque sauvegarde en consigne l'empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant d'effectuer la moindre modification en indiquant la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site de restauration lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "..." }`. Une clé n'est générée qu'à la création du secret du site ; sur un site existant, le paramètre n'a aucun effet. Détails : guide App_GKE, section « Clés après une restauration ».
 
 ---
 
@@ -637,7 +629,7 @@ d'exécution.
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline tous les documents. |
 | `SECRET_KEY` (auto-généré) | Ne jamais changer | Critique | Sa rotation invalide tous les cookies de session existants et toutes les données chiffrées au repos avec l'ancienne clé. |
 | `URL` / `GKE_SERVICE_URL` auto-injecté | Laissé non défini (auto) ou explicitement l'URL publique réelle | Critique | S'il résout le mauvais hôte, l'OIDC `redirect_uri` d'Outline ne correspondra pas à ce qui est enregistré auprès de l'IdP, et/ou zéro fournisseur s'enregistrera — page de connexion inutilisable. |
-| HTTPS devant le service | Configurer `enable_custom_domain` + `application_domains` + TLS avant d'activer l'authentification | Critique | Passport définit le cookie OAuth `state` `secure: true` ; sur le LoadBalancer L4 HTTP simple par défaut, `/auth/<provider>` renvoie `500 — Cannot send secure cookie over unencrypted connection`. La page d'accueil se charge bien, masquant la vraie cause. |
+| HTTPS en amont du service | Conserver `enable_custom_domain = true` et ouvrir le site à son adresse HTTPS | Critique | Passport définit le cookie OAuth `state` `secure: true` ; en HTTP standard, `/auth/<provider>` renvoie `500 — Cannot send secure cookie over unencrypted connection`. La page d'accueil se charge normalement, masquant ainsi la cause réelle. |
 | `enable_redis` | `true` | Critique | Outline nécessite Redis même avec un seul réplica ; le désactiver rompt la coordination en temps réel/de session et l'application ne fonctionnera pas correctement. |
 | `enable_nfs` | `true` | Élevé | Le désactiver rend les fichiers téléchargés éphémères — perdus lors de la recréation du pod — et rompt le partage entre les réplicas. |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` déplacé de simple à secret | Définir uniquement dans `secret_environment_variables` ; supprimer de `environment_variables` dans la même application | Élevé | Ceux-ci sont livrés comme des **variables d'environnement de chaîne vide simples**. Contrairement à l'impératif `gcloud run services update` de Cloud Run (qui nécessite une étape `--remove-env-vars` d'abord, avec l'erreur "déjà défini avec un type différent"), le commutateur de GKE est déclaratif — `tofu apply` rend la liste `env` souhaitée en une seule passe. Mais laisser la clé dans **les deux** cartes à la fois place **deux entrées `env` du même nom** dans la spécification du Pod (une `value`, une `valueFrom.secretKeyRef`) ; Kubernetes l'accepte, mais la valeur que le processus observe n'est pas vérifiée ici — supprimez la clé en texte brut lors de l'ajout de la clé sauvegardée par secret. {/* TODO: verify observed env precedence for a duplicate plain+secret env name on this cluster's container runtime */} |

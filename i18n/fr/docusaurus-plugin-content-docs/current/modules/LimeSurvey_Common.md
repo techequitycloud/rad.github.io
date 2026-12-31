@@ -3,7 +3,7 @@ title: "LimeSurvey Common — Configuration d'application partagée"
 description: "Référence de configuration partagée pour le module LimeSurvey — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/LimeSurvey_Common.md @ 15fd4c7 sha256:53a5cd2dfe94 -->
+<!-- translated-from: docs/modules/LimeSurvey_Common.md @ cd6b5825 sha256:9e76c7ec8050 -->
 
 # LimeSurvey Common — Configuration d'application partagée {#limesurvey-common--shared-application-configuration}
 
@@ -29,7 +29,7 @@ Pour l'infrastructure qui provisionne et exécute réellement LimeSurvey, consul
 | Identifiant administrateur | Génère le mot de passe super-administrateur (20 caractères) et le stocke dans **Secret Manager** ; l'injecte comme variable d'environnement secrète `ADMIN_PASSWORD` | Récupérer via Secret Manager (voir ci-dessous) |
 | Image de conteneur | Encapsule l'image amont `martialblog/limesurvey` (Apache) avec un point d'entrée cloud léger ; construit via Cloud Build et met en miroir la base dans Artifact Registry | Sortie `container_image` du déploiement de la plateforme |
 | Moteur de base de données | Fixe **Cloud SQL pour MySQL 8.0** comme moteur et force le moteur de stockage **InnoDB** | §Base de données dans les guides de plateforme |
-| Amorçage de la base de données | Définit le job de premier déploiement (`db-init`) qui crée la base de données, l'utilisateur et les autorisations | Sortie `initialization_jobs` |
+| Bootstrap de la base de données | Définit les jobs `db-init` (base de données, utilisateur, privilèges) et `limesurvey-setup` (clé de chiffrement, tables) | Sortie `initialization_jobs` |
 | Stockage d'objets | Déclare le bucket **Cloud Storage** `limesurvey-uploads` | Sortie `storage_buckets` |
 | Paramètres de base | Définit l'environnement LimeSurvey de base : `DB_TYPE`, `DB_PORT`, moteur de stockage, `URL_FORMAT`, identité administrateur, `PUBLIC_URL` | Comportement de l'application dans les guides de plateforme |
 | Sondes de santé | Fournit la sonde de démarrage TCP par défaut et la sonde de vivacité HTTP ciblant le point d'entrée racine `/` | §Observabilité dans les guides de plateforme |
@@ -45,11 +45,11 @@ une fois et le stocke dans Secret Manager afin qu'il soit stable lors des redém
 en clair dans la configuration :
 
 - **`ADMIN_PASSWORD`** — le mot de passe super-administrateur pour le compte `admin`.
-  Stocké comme `secret-<resource_prefix>-<application_name>-admin-password`. Il est
-  exposé au conteneur en cours d'exécution comme variable d'environnement secrète `ADMIN_PASSWORD` via la
-  sortie `secret_ids`. L'identité du compte elle-même est fixée par des variables d'environnement statiques dans cette
+  Stocké sous la forme `secret-<resource_prefix>-<application_name>-admin-password`. Il est
+  fourni au conteneur en cours d'exécution sous forme de variable d'environnement secrète `ADMIN_PASSWORD` via la
+  sortie `secret_ids`. L'identité du compte elle-même est définie par des variables d'environnement statiques dans cette
   couche : `ADMIN_USER = admin`, `ADMIN_NAME = Administrator`,
-  `ADMIN_EMAIL = admin@techequity.cloud`.
+  `ADMIN_EMAIL = admin@example.com`.
 
 Le mot de passe de la base de données est généré et géré séparément par le socle ; son
 nom de secret est indiqué dans les sorties de déploiement de la plateforme (`database_password_secret`).
@@ -64,14 +64,77 @@ gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-Une fois que vous vous êtes connecté et que vous avez (éventuellement) créé des comptes supplémentaires, vous pouvez faire pivoter
-la valeur dans Secret Manager et redéployer — le point d'entrée réapplique tout ce que
-`ADMIN_PASSWORD` est présent. Voir [App_Common](App_Common.md) pour le secret partagé
+Le mot de passe n'est utilisé que lors de l'installation du site. Modifiez-le ultérieurement dans LimeSurvey même ; une nouvelle
+valeur dans Secret Manager ne le modifie pas. Voir [App_Common](App_Common.md) pour le secret partagé
 et le modèle Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Clé de chiffrement {#3-encryption-key}
+
+LimeSurvey chiffre certaines des données qu'il stocke :
+
+- le prénom, le nom et l'adresse e-mail dans la liste centrale des participants (par défaut) ;
+- les questions, les champs de participants aux questionnaires et les attributs de participants configurés comme chiffrés ;
+- les mots de passe pour le courrier sortant et pour la boîte aux lettres de retours (bounce) ;
+- les secrets pour l'authentification à deux facteurs.
+
+Il conserve la clé dans `application/config/security.php`, un fichier situé à l'intérieur du conteneur. Ce module
+stocke une clé dans Secret Manager en tant que `secret-<resource_prefix>-<application_name>-encryption-key`
+et écrit ce fichier à chaque démarrage, de sorte que chaque conteneur utilise la même clé. **Quiconque perd cette
+clé perd les données chiffrées.** Une sauvegarde de base de données sans la clé ne permet pas de les récupérer.
+
+Le job `limesurvey-setup` teste la clé sur chaque valeur chiffrée avant qu'une nouvelle version ne remplace
+celle en cours d'exécution. Si la clé ne permet pas de toutes les ouvrir, la mise à jour s'arrête, le site en
+cours d'exécution reste en place, et le journal du job répertorie le nombre de valeurs de chaque type qui peuvent être lues. Le journal
+ne contient jamais de clés ni de valeurs stockées.
+
+**Considérez une copie de la base de données comme lisible, même sans la clé.** LimeSurvey chiffre toutes les valeurs
+de la même manière, de sorte que quiconque connaît une valeur stockée peut lire le début des autres.
+
+### Avant de mettre à jour un site créé avec une version antérieure de ce module {#before-you-update-a-site-made-with-an-earlier-version-of-this-module}
+
+Les versions antérieures généraient une nouvelle clé dans chaque conteneur, donc **le conteneur en cours d'exécution détient peut-être la seule clé de vos données chiffrées les plus récentes. Ne le redémarrez pas.** Cloud Run arrête également un conteneur inactif, alors laissez le site ouvert dans un navigateur pendant ces étapes.
+
+1. **Exportez d'abord.** Sur la page Web, exportez les réponses aux questionnaires comportant des questions chiffrées, la liste centrale des participants ainsi que les participants aux questionnaires avec des champs chiffrés. Si un export échoue avec l'erreur "Wrong decryption key!", la clé a changé entre-temps ; exportez une plage d'identifiants de réponse plus restreinte, en commençant par les plus récents.
+2. **Copiez la clé.** Sur GKE :
+   ```bash
+   (umask 077; kubectl exec -n "$NAMESPACE" deploy/<service-name> -c <application-name> -- \
+     cat /var/www/html/application/config/security.php > security.php)
+   ```
+   Sur Cloud Run, activez l'accès SSH. Cela ne démarre pas de nouveau conteneur :
+   ```bash
+   gcloud beta run services update <service-name> --region "$REGION" --project "$PROJECT" --ssh
+   gcloud beta run services ssh <service-name> --region "$REGION" --project "$PROJECT"
+   # in that shell:
+   cat /var/www/html/application/config/security.php
+   ```
+   Enregistrez la sortie dans un fichier local `security.php`.
+3. **Mettez à jour.** Si le site contient des données chiffrées, la mise à jour s'arrête. Le secret existe désormais. Sur GKE, l'erreur indique simplement que le job `…-limesurvey-setup` "is in failed state" ; ses logs donnent la raison et le nom du secret (guide App_GKE, "Quand une mise à jour ne parvient pas à démarrer le site").
+4. **Ajoutez votre clé en tant que version la plus récente, puis relancez la mise à jour :**
+   ```bash
+   gcloud secrets versions add <encryption-key-secret> --data-file=security.php --project "$PROJECT"
+   ```
+   Supprimez ensuite le fichier local.
+5. **Si vous ne possédez pas la clé, ou si elle ne déchiffre qu'une partie des données,** configurez `accept_unreadable_encrypted_data = true` et relancez la mise à jour. Aucune donnée n'est supprimée. Remettez cette valeur à `false` par la suite. Si vous retrouvez l'ancienne clé plus tard, ajoutez-la comme version la plus récente et répétez l'opération.
+
+### Vivre avec des données illisibles {#living-with-data-that-cannot-be-read}
+
+Le site et ses questionnaires continuent de fonctionner. Cependant, LimeSurvey renvoie une erreur 500 partout où il rencontre une valeur illisible, et il ne dispose d'aucun paramètre pour en ignorer une :
+
+- **Réponses :** la liste des réponses et l'export complet échouent. Les logs du job affichent la liste des identifiants encore lisibles ; exportez ceux-ci à l'aide de **Plage de / à**.
+- **Liste des participants :** la page génère une erreur dès qu'une entrée est illisible. Les logs du job listent les entrées concernées. Déplacez-les vers une autre table dans Cloud SQL Studio, puis importez votre export :
+  ```sql
+  CREATE TABLE lime_participants_unreadable AS
+    SELECT * FROM lime_participants WHERE participant_id IN ('<id>', '<id>');
+  DELETE FROM lime_participants WHERE participant_id IN ('<id>', '<id>');
+  ```
+- **Mot de passe de messagerie : saisissez-le à nouveau dans les paramètres globaux immédiatement après la mise à jour.** Jusque-là, l'envoi de e-mails échouera, et les visiteurs qui soumettront un questionnaire pourront voir une erreur 500, bien que leur réponse soit enregistrée.
+- **Connexion en deux étapes :** configurez-la à nouveau pour chaque utilisateur.
+
+---
+
+## 4. Moteur de base de données et bootstrap {#4-database-engine-and-bootstrap}
 
 LimeSurvey nécessite **MySQL 8.0** ; le moteur est fixé à `MYSQL_8_0` et d'autres
 moteurs ne sont pas pris en charge par ce module. Lors du premier déploiement, un job unique
@@ -95,10 +158,7 @@ Le job peut être réexécuté en toute sécurité. Notez que MySQL 8.0 utilise 
 défaut ; sur TCP simple, le script ajoute `--get-server-public-key` pour l'échange de clés RSA
 lorsque le client le prend en charge.
 
-**Aucun job de migration séparé n'existe.** Le schéma LimeSurvey réel (les
-tables `settings_global`, `surveys`, `users`, …) est créé au démarrage du conteneur par le
-point d'entrée amont `martialblog/limesurvey`, qui exécute l'installateur de console LimeSurvey /
-`updatedb` une fois que `db-init` a provisionné une base de données et un utilisateur vides.
+**Un second job, `limesurvey-setup`, crée ou met à jour les tables.** Il vérifie la [clé de chiffrement](#3-encryption-key), puis exécute le programme d'installation ou de mise à jour de la base de données de LimeSurvey. Il s'installe uniquement dans une base de données vide. Si la base de données est injoignable, si une requête échoue ou si des tables sont manquantes, il s'arrête et ne modifie rien.
 
 **Pourquoi InnoDB est forcé.** Cloud SQL MySQL 8.0 désactive le moteur de stockage MyISAM
 (`disabled_storage_engines=MyISAM`). Le point d'entrée `martialblog/limesurvey` définit
@@ -110,23 +170,17 @@ MyISAM is disabled`). Cette couche définit donc à la fois `DB_MYSQL_ENGINE = I
 Inspectez la base de données directement avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 Les noms d'instance, de base de données et d'utilisateur se trouvent dans les sorties de déploiement de la plateforme.
 
 ---
 
-## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
+## 5. Image de conteneur et point d'entrée {#5-container-image-and-entrypoint}
 
-L'image personnalisée est un wrapper léger `FROM martialblog/limesurvey:<tag>` (Apache,
-s'exécutant sur le port 8080 en tant que `www-data` avec `WORKDIR /var/www/html`). Le tag de base est
-indexé sur un argument de build spécifique à l'application `LIMESURVEY_VERSION` — **pas** le générique
-`APP_VERSION`, que le socle injecte dans `build_args` et qui écraserait en
-`latest`. `LimeSurvey_Common` mappe `application_version == "latest"` sur un tag épinglé connu et bon
-(`6-apache`) et le passe comme `LIMESURVEY_VERSION`. L'image est construite via
-Cloud Build ; `enable_image_mirroring = true` met en miroir la base publique de Docker Hub dans
-Artifact Registry.
+L'image personnalisée est un wrapper léger `FROM martialblog/limesurvey:<tag>` (Apache, s'exécutant sur le port 8080 en tant que `www-data` avec `WORKDIR /var/www/html`). Le tag de base dépend d'un argument de build spécifique à l'application `LIMESURVEY_VERSION` — et **non** du tag générique `APP_VERSION`, que le module socle injecte dans `build_args` et écraserait en `latest`. `LimeSurvey_Common` associe `application_version == "latest"` à une version exacte connue et valide (`6.17.18-261222-apache`) et la transmet en tant que `LIMESURVEY_VERSION`. L'image est construite via Cloud Build ; `enable_image_mirroring = true` met en miroir l'image publique de Docker Hub dans Artifact Registry.
 
 Le wrapper insère un `cloud-entrypoint.sh` qui s'exécute avant le point d'entrée amont
 et maintient son travail minimal :
@@ -139,6 +193,7 @@ et maintient son travail minimal :
 - **Définit `PUBLIC_URL`** — à partir de l'URL de service exportée par le socle
   (`CLOUDRUN_SERVICE_URL` / `GKE_SERVICE_URL`) lorsqu'elle n'est pas définie, afin que les liens générés et
   les actifs se résolvent sur l'hôte réel.
+- **Écrit la clé de chiffrement** — depuis Secret Manager vers `application/config/security.php`, après avoir vérifié qu'elle correspond à ce site.
 - **Passe la main au `/usr/local/bin/entrypoint.sh` amont**, qui génère
   `application/config/config.php` à partir de l'environnement, provisionne/met à jour le
   schéma, et exécute enfin `apache2-foreground`.
@@ -151,7 +206,7 @@ et maintient son travail minimal :
 
 ---
 
-## 5. Paramètres d'application de base {#5-core-application-settings}
+## 6. Paramètres principaux de l'application {#6-core-application-settings}
 
 `LimeSurvey_Common` établit l'environnement LimeSurvey de base afin que l'application
 démarre correctement au premier démarrage :
@@ -161,8 +216,7 @@ démarre correctement au premier démarrage :
   injectés par le socle (renommés en noms natifs de LimeSurvey via
   `db_*_env_var_name`).
 - **Format d'URL** — `URL_FORMAT = path` pour des URL d'enquête propres et basées sur le chemin.
-- **Identité administrateur** — `ADMIN_USER = admin`, `ADMIN_NAME = Administrator`,
-  `ADMIN_EMAIL = admin@techequity.cloud` ; `ADMIN_PASSWORD` de Secret Manager.
+- **Identité administrateur** — `ADMIN_USER = admin`, `ADMIN_NAME = Administrator`, `ADMIN_EMAIL = admin@example.com` ; `ADMIN_PASSWORD` depuis Secret Manager.
 - **URL publique** — `PUBLIC_URL` à partir de l'URL de service prédite/réelle afin que les liens et
   les actifs se résolvent sur l'hôte réel.
 - **Port** — le conteneur écoute sur `8080` (Apache).
@@ -175,7 +229,7 @@ Ajustement spécifique à la plateforme géré ici :
 
 ---
 
-## 6. Comportement de la sonde de santé {#6-health-probe-behaviour}
+## 7. Comportement des sondes de santé {#7-health-probe-behaviour}
 
 LimeSurvey sert un HTTP 200 non authentifié au point d'entrée racine (`/`), donc
 les sondes ciblent `/` :
@@ -188,7 +242,7 @@ les sondes ciblent `/` :
 
 ---
 
-## 7. Stockage d'objets et persistance des fichiers {#7-object-storage-and-file-persistence}
+## 8. Stockage d'objets et persistance des fichiers {#8-object-storage-and-file-persistence}
 
 Un bucket **Cloud Storage** dédié (`limesurvey-uploads`) est déclaré ici et
 provisionné par le socle, qui accorde également l'accès au compte de service de la charge de travail :

@@ -3,7 +3,7 @@ title: "Maybe Finance sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Maybe Finance sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/MaybeFinance_CloudRun.md @ d8297b62 sha256:80fcf55e32ec -->
+<!-- translated-from: docs/labs/MaybeFinance_CloudRun.md @ cd6b5825 sha256:7ce060e76fe2 -->
 
 # Maybe Finance sur Cloud Run — Guide de lab {#maybe-finance-on-cloud-run--lab-guide}
 
@@ -45,11 +45,11 @@ le temps.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Cloud SQL, NFS/Redis Filestore, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin
-  de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il
-  existe déjà dans le projet cible et, sinon, le provisionne avant ce module
-  (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, Cloud SQL, le stockage NFS/Redis partagé, Artifact
+  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas
+  besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement
+  si la ressource existe déjà dans le projet cible et la provisionne avant ce module
+  dans le cas contraire (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
@@ -74,15 +74,17 @@ export REGION="us-central1"          # the region you deploy into
    documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page
    d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme construit une fine image d'enveloppe personnalisée `FROM
-   ghcr.io/maybe-finance/maybe:stable`, provisionne le service Cloud Run, une
-   base de données Cloud SQL (PostgreSQL 15), monte le volume NFS Filestore partagé
-   sur `/opt/maybefinance/storage` (également la source par défaut de l'hôte
-   Redis), crée le secret `SECRET_KEY_BASE` dans Secret Manager, provisionne
-   un bucket de données `storage`, et exécute deux jobs ponctuels enchaînés — `db-init`
-   (crée la base de données, l'utilisateur et les droits, et précrée `pgcrypto`) suivi de
-   `maybefinance-migrate` (`rails db:prepare`). Les premiers déploiements prennent environ
-   **20 à 35 minutes** (la création de Cloud SQL en représente l'essentiel).
+2. La plateforme construit une image wrapper personnalisée et légère `FROM
+   ghcr.io/maybe-finance/maybe:0.6.0`, provisionne le service Cloud Run,
+   une base de données Cloud SQL (PostgreSQL 15), monte le volume NFS partagé
+   sur `/opt/maybefinance/storage` (qui sert également de source par défaut pour l'hôte
+   Redis), crée les secrets `SECRET_KEY_BASE` et du mot de passe administrateur dans
+   Secret Manager, provisionne un bucket de données `storage`, et exécute trois jobs
+   ponctuels enchaînés — `db-init` (crée la base de données, l'utilisateur, les droits et pré-crée
+   `pgcrypto`), `maybefinance-migrate` (`rails db:prepare`) et
+   `maybefinance-prepare` (crée l'administrateur et configure les inscriptions
+   uniquement sur invitation). Les premiers déploiements prennent environ
+   **20 à 35 minutes** (la création de Cloud SQL représente la majeure partie du temps).
 
 3. Une fois terminé, repérez les ressources à l'aide de filtres indépendants des noms (afin que les
    commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
@@ -108,11 +110,16 @@ export REGION="us-central1"          # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/up"   # expect 200
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. Maybe s'exécute avec `SELF_HOSTED = "true"` ;
-   le **premier visiteur** qui atteint le déploiement enregistre donc le compte
-   administrateur initial via l'interface web — il n'existe aucun identifiant administrateur
-   préenregistré dans Secret Manager. Enregistrez rapidement le compte administrateur ; toute personne
-   disposant de l'URL qui arrive la première s'attribue ce rôle.
+2. Ouvrez `$SERVICE_URL` dans un navigateur. Connectez-vous en tant que `admin_email` (par défaut
+   `admin@example.com`) avec le mot de passe issu du secret
+   `secret-<tenant><hash>-maybefinance-admin-password`. Le job
+   `maybefinance-prepare` a créé cet administrateur avant que le site ne soit public, et les comptes suivants nécessitent un code d'invitation :
+
+   ```bash
+   SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~maybefinance AND name~admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"; echo
+   ```
 
 3. Confirmez que le worker d'arrière-plan est actif — Sidekiq s'exécute dans le même processus, au sein
    du même conteneur que Rails/Puma, et n'est démarré que si Redis était joignable au
@@ -155,7 +162,7 @@ export REGION="us-central1"          # the region you deploy into
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~maybefinance"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, maybefinance-migrate, scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, maybefinance-migrate, maybefinance-prepare, scheduled backup jobs
    ```
 
    Ne faites jamais tourner le secret `SECRET_KEY_BASE` après le premier démarrage — cela invalide
@@ -165,11 +172,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. maybefinancedemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^maybefinance" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -213,13 +227,15 @@ diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de
   `sslmode=require`** (`enable_cloudsql_volume=false`, car le pilote
   `pg` de Rails ne sait pas analyser le DSN de socket Cloud SQL) — vérifiez que
   `PGSSLMODE=require` a été correctement résolu et que le job `db-init` s'est terminé.
-- **Échec du job d'initialisation/de migration :** listez les exécutions et lisez les journaux de celle
-  qui a échoué, en vérifiant `db-init` avant `maybefinance-migrate` (la seconde
-  dépend de la première) :
+- **Le job d'initialisation/migration a échoué :** listez les exécutions et lisez les logs de celle qui a échoué dans cet ordre : `db-init`, `maybefinance-migrate`,
+  `maybefinance-prepare` (chacune dépend de la précédente). Le site ne
+  démarre pas tant qu'il n'a pas d'administrateur :
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   gcloud run jobs executions list --job="${SERVICE}-maybefinance-migrate" \
+    --project="$PROJECT" --region="$REGION"
+  gcloud run jobs executions list --job="${SERVICE}-maybefinance-prepare" \
     --project="$PROJECT" --region="$REGION"
   ```
 - **Les jobs d'arrière-plan (synchronisation des comptes, imports, notifications) ne se déclenchent pas :**
@@ -239,17 +255,8 @@ sauf PostgreSQL et un hôte Redis fonctionnel).
 
 ## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash**
-(**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement
-du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la
-plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles
-en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — elle retire le
-déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD
-oublie simplement le déploiement). Cela supprime tout ce que le module a créé —
-le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager et les
-buckets GCS `storage`/`data`. Les ressources appartenant à **Services_GCP** (le VPC,
-la VM NFS/Redis Filestore partagée, l'hôte Cloud SQL partagé, Artifact Registry)
-sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille)
+(**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (Supprimer)) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager et les buckets GCS `storage`/`data`. Les ressources appartenant à **Services_GCP** (le VPC, la VM NFS/Redis partagée, l'hôte Cloud SQL partagé, Artifact Registry) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
@@ -257,8 +264,8 @@ sont gérées séparément et ne sont pas supprimées ici.
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module construit une image d'enveloppe personnalisée, provisionne Cloud Run, Cloud SQL (PostgreSQL 15), le câblage NFS/Redis, les secrets, les buckets de stockage, et exécute `db-init` + `maybefinance-migrate` |
-| 2 — Accéder et vérifier | Manuel | La vérification de santé `/up` réussit ; enregistrer le compte administrateur initial dans l'interface ; confirmer que Sidekiq a démarré |
+| 1 — Deploy (Déployer) | Automatisé | Le module génère une image wrapper personnalisée, provisionne Cloud Run, Cloud SQL (PostgreSQL 15), le câblage NFS/Redis, les secrets, les buckets de stockage, et exécute `db-init`, `maybefinance-migrate` et `maybefinance-prepare` |
+| 2 — Access & verify (Accéder et vérifier) | Manuel | Le test de santé `/up` réussit ; connectez-vous avec le mot de passe administrateur généré ; confirmez que Sidekiq a démarré |
 | 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle (en tenant compte du compromis Sidekiq/mise à l'échelle à zéro), mettre à jour la version, gérer secrets/sauvegardes, accéder à la base de données |
 | 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité (facultatif) |
 | 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de base de données (mode SSL), de job d'initialisation/de migration, de jobs d'arrière-plan, de build et d'IAM |

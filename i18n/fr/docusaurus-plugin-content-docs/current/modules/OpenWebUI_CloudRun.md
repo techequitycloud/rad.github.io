@@ -3,11 +3,11 @@ title: "Open WebUI sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Open WebUI sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/OpenWebUI_CloudRun.md @ d8297b62 sha256:8e2588e99155 -->
+<!-- translated-from: docs/modules/OpenWebUI_CloudRun.md @ cd6b5825 sha256:ceb19dbe1c2c -->
 
 # Open WebUI sur Google Cloud Run {#open-webui-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenWebUI_CloudRun.png" alt="Open WebUI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OpenWebUI_CloudRun.png" alt="Open WebUI on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Open WebUI est une interface d'IA auto-hébergée offrant une interface utilisateur
 raffinée de style ChatGPT pour Ollama, les API compatibles OpenAI et des dizaines
@@ -76,7 +76,7 @@ Si OpenWebUI s'exécute dans **un projet géré par RAD pour vous**, vous avez u
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez OpenWebUI, utilisez-le pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et le temps pendant lequel OpenWebUI a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et pour lequel RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenWebUI sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenWebUI que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes d'OpenWebUI sont écrites dans un bucket au sein du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez apporté des modifications à OpenWebUI que vous souhaitez conserver, effectuez une copie de sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -109,7 +109,7 @@ relie un ensemble ciblé de services Google Cloud :
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — les sessions, les conversations et les données RAG y résident toutes |
 | Fichiers partagés | Filestore (NFS) | Optionnel — nécessaire uniquement lorsque plusieurs instances partagent des fichiers téléchargés |
 | Stockage d'objets | Cloud Storage | Un bucket de données dédié provisionné automatiquement |
-| Secrets | Secret Manager | `WEBUI_SECRET_KEY` et mot de passe de base de données auto-générés |
+| Secrets | Secret Manager | `WEBUI_SECRET_KEY` généré automatiquement, premier mot de passe administrateur et mot de passe de la base de données |
 | Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -117,7 +117,8 @@ relie un ensemble ciblé de services Google Cloud :
 - **PostgreSQL 15 est requis.** Open WebUI ne prend pas en charge MySQL ou tout autre moteur ; le type de base de données est fixé en interne.
 - **Pas de Redis.** Open WebUI persiste les sessions et tout l'état de l'application dans PostgreSQL. La variable `enable_redis` est par défaut `false` et aucune variable d'environnement Redis n'est injectée.
 - **`WEBUI_SECRET_KEY` est auto-généré** et stocké dans Secret Manager. Il signe toutes les sessions utilisateur ; sa rotation invalide simultanément toutes les sessions actives. Traitez-le comme immuable après la première utilisation.
-- **Les nouveaux utilisateurs nécessitent une approbation administrative par défaut.** `default_user_role = "pending"` signifie que les comptes auto-enregistrés ne peuvent pas accéder à l'interface utilisateur tant qu'un administrateur ne les a pas promus.
+- **Mot de passe administrateur généré.** Open WebUI crée le compte à son démarrage, avant que le site ne soit public, et ferme les inscriptions publiques. La sortie `admin_password_secret` indique le secret Secret Manager qui contient le mot de passe de `admin@example.com`.
+- **L'inscription publique est fermée sur un nouveau site.** Le propriétaire peut l'ouvrir dans le panneau d'administration. `default_user_role = "pending"` signifie alors que les comptes auto-enregistrés ne peuvent pas accéder à l'interface utilisateur tant qu'un administrateur ne les a pas promus.
 - **La mise à l'échelle à zéro est activée.** `min_instance_count` est par défaut `0` ; définissez-le sur `1` pour une instance chaude dans les déploiements d'équipe interactifs.
 - **Les sondes de santé ciblent `/health`.** Open WebUI expose ce chemin nativement ; les sondes de démarrage et de vivacité utilisent HTTP contre lui.
 - **`DATABASE_URL` est assemblé automatiquement.** Le point d'entrée personnalisé le construit à partir des variables d'environnement `DB_*` injectées par la plateforme — ne le définissez pas manuellement.
@@ -153,7 +154,8 @@ Open WebUI stocke toutes les données de l'application — comptes utilisateur, 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> \
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
     --project "$PROJECT"
   ```
 
@@ -179,7 +181,7 @@ NFS est activé par défaut. Il fournit un stockage persistant partagé entre to
 - **Console :** Filestore → Instances.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
 Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS et les exigences Gen2.
@@ -231,7 +233,10 @@ Les journaux de conteneurs sont acheminés vers Cloud Logging ; les métriques C
 - **Assemblage de `DATABASE_URL`.** Le point d'entrée personnalisé (`entrypoint.sh`) assemble le `DATABASE_URL` à partir des variables d'environnement `DB_HOST`, `DB_USER`, `DB_PASSWORD` et `DB_NAME` injectées par la plateforme. Le mot de passe est encodé en URL pour gérer les caractères spéciaux. Ne remplacez pas `DATABASE_URL` directement.
 - **`WEBUI_SECRET_KEY` est immuable.** La clé signe toutes les sessions utilisateur. Sa rotation déconnecte immédiatement tous les utilisateurs actifs et invalide tous les jetons "se souvenir de moi". Traitez-la comme permanente après la première connexion.
 - **Connexion au backend AI.** Open WebUI se connecte à une instance Ollama ou à une API compatible OpenAI au démarrage. Si ni `ollama_base_url` ni `openai_api_base_url` n'est configuré, l'interface utilisateur démarre mais n'a pas de backend AI — toutes les requêtes d'inférence de modèle échouent. Fournissez les clés API (par exemple `OPENAI_API_KEY`) via `secret_environment_variables`, et non `environment_variables`.
-- **Flux d'enregistrement des utilisateurs.** Avec `default_user_role = "pending"` (la valeur par défaut), tous les comptes auto-enregistrés doivent être promus par un administrateur avant de pouvoir utiliser l'interface utilisateur. Le premier compte administrateur doit être créé directement via la page d'inscription au premier démarrage.
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu via `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Open WebUI crée le compte à son démarrage, avant que le site ne soit public, et ferme les inscriptions publiques. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
+- **Processus d'inscription des utilisateurs.** Le propriétaire peut ouvrir l'inscription publique dans le panneau d'administration.
+  Avec `default_user_role = "pending"` (valeur par défaut), tous les comptes auto-enregistrés doivent ensuite être promus par un administrateur avant de pouvoir utiliser l'interface utilisateur.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité utilisent HTTP contre `/health`, qui renvoie 200 une fois que l'application et la connexion à la base de données sont prêtes. La sonde de démarrage permet jusqu'à 300 secondes (30 échecs × période de 10 secondes) pour que la migration au premier démarrage se termine.
 
 ---
@@ -262,7 +267,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `application_name` | `openwebui` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Open WebUI` | Nom convivial affiché dans la console. |
 | `description` | `Open WebUI — self-hosted AI interface for Ollama and OpenAI-compatible APIs` | Description du service. |
-| `application_version` | `latest` | Tag de version de l'image Open WebUI. Épinglez à une version spécifique en production. |
+| `application_version` | `latest` | Version d'Open WebUI à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v0.11.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -287,7 +292,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `ollama_base_url` | `""` | URL de base pour le backend Ollama (par exemple `http://ollama:11434`). Laissez vide si vous n'utilisez pas Ollama directement. |
 | `openai_api_base_url` | `""` | URL de base pour une API compatible OpenAI (par exemple `https://api.openai.com/v1`). Doit inclure le suffixe `/v1`. |
 | `default_user_role` | `pending` | Rôle attribué aux nouveaux comptes auto-enregistrés. `pending` nécessite l'approbation de l'administrateur ; `user` accorde un accès immédiat. |
-| `enable_signup` | `true` | Autoriser la page d'inscription. Définissez `false` après la création des comptes administrateur en production. |
+| `enable_signup` | `true` | Autoriser la page d'inscription. Sur un nouveau site, Open WebUI ferme les inscriptions lorsqu'il crée le premier administrateur ; activez-les dans le panneau d'administration. |
 | `webui_auth` | `true` | Activer le formulaire de connexion. Définissez `false` uniquement pour les déploiements mono-utilisateur ou entièrement isolés. |
 | `ingress_settings` | `all` | Quelles sources de trafic peuvent atteindre le service (`all`, `internal`, `internal-and-cloud-load-balancing`). |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Comment le trafic sortant est acheminé via le connecteur VPC. |
@@ -309,7 +314,10 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé générée par ce module et stockée dans un secret du site (la sortie `data_key_secrets` indique son nom) — `WEBUI_SECRET_KEY` : les sessions de connexion des utilisateurs avec d'autres services (Open WebUI supprime celles qu'il ne peut pas lire), les données OAuth des serveurs d'outils et, dans les versions récentes, l'authentification à deux facteurs. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde enregistre une empreinte de celle-ci, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { WEBUI_SECRET_KEY = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, ce paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Clés après une restauration » (Keys after a restore).
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -317,6 +325,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -350,8 +360,8 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Open WebUI nécessite PostgreSQL 15. |
-| `db_name` | `openwebui_db` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `openwebui_user` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `openwebui_db` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `db_user` | `openwebui_user` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption. |
 
@@ -402,6 +412,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
@@ -425,19 +436,19 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation rompt toutes les connexions à la base de données lors de l'utilisation de Cloud SQL. Ne désactiver que lors de la connexion à un PostgreSQL externe via TCP. |
-| `WEBUI_SECRET_KEY` (auto-généré) | immuable après la première utilisation | Critique | La rotation de la clé déconnecte immédiatement tous les utilisateurs actifs et invalide tous les jetons "se souvenir de moi". |
+| `WEBUI_SECRET_KEY` (généré automatiquement) | immuable après la première utilisation | Critique | La rotation de la clé déconnecte immédiatement tous les utilisateurs actifs et invalide tous les tokens « se souvenir de moi ». Les données OAuth enregistrées pour les serveurs d'outils et les connexions utilisateurs ne peuvent plus être lues. |
 | `webui_auth` | `true` | Critique | La désactivation supprime le formulaire de connexion — toute personne pouvant atteindre l'URL a un accès administrateur complet sans identifiants. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; la modification recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `database_type` (fixe) | `POSTGRES_15` | Critique | Open WebUI nécessite PostgreSQL ; tout autre moteur rompt les migrations et le démarrage. |
 | `ollama_base_url` / `openai_api_base_url` | au moins un défini | Élevé | Sans URL de backend, Open WebUI démarre mais toutes les requêtes d'inférence de modèle échouent immédiatement. |
 | `default_user_role` | `pending` | Élevé | `user` approuve automatiquement toutes les auto-inscriptions ; sur un service exposé publiquement, cela permet une inscription illimitée. |
-| `enable_signup` | `true` (définir `false` en production après l'intégration) | Élevé | Combiné avec `default_user_role = "user"`, tout visiteur peut s'auto-enregistrer et accéder à tous les modèles. |
+| `enable_signup` | `true` | Élevé | Un nouveau site démarre avec les inscriptions fermées. Une fois que vous les activez dans le panneau d'administration, `default_user_role = "user"` permet à n'importe quel visiteur de s'inscrire de manière autonome et d'accéder à tous les modèles. |
 | `memory_limit` | `4Gi` | Élevé | Les pipelines RAG peuvent consommer 3 à 6 GiB sous charge ; une mémoire insuffisante provoque des arrêts OOM en cours d'ingestion. |
 | `backup_schedule` | `0 2 * * *` | Élevé | Sans sauvegardes automatisées, la base de données PostgreSQL (utilisateurs, conversations, données RAG) n'est pas protégée. |
 | `ingress_settings` | restreindre en production | Élevé | `all` expose l'interface utilisateur à l'internet public — combiner avec `webui_auth = true` et `default_user_role = "pending"`. |
 | `execution_environment` | `gen2` | Élevé | Les montages NFS et la sortie VPC directe ne sont pas pris en charge en gen1. |
-| `application_version` | version épinglée en production | Moyen | `latest` risque une mise à niveau involontaire avec un changement de schéma qui fait planter le démarrage. |
+| `application_version` | `latest` (`v0.11.4`) ou un tag exact | Moyen | Version d'Open WebUI à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v0.11.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 | `min_instance_count` | `1` pour une utilisation interactive | Moyen | `0` ajoute une latence de démarrage à froid de 20 à 40 s lorsque la première requête arrive. |
 | `enable_nfs` | `true` lorsque `max_instance_count > 1` | Moyen | Sans stockage partagé, les fichiers téléchargés sont locaux à l'instance et invisibles pour les autres réplicas. |
 | `timeout_seconds` | `300` (augmenter pour RAG/LLM) | Moyen | L'ingestion de documents et les réponses de grands modèles sont coupées au timeout de Cloud Run. |

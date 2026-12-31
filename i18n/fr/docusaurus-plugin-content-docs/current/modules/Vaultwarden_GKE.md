@@ -3,11 +3,11 @@ title: "Vaultwarden sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Vaultwarden sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Vaultwarden_GKE.md @ d8297b62 sha256:12d0271d70db -->
+<!-- translated-from: docs/modules/Vaultwarden_GKE.md @ cd6b5825 sha256:8b9eaa66c61c -->
 
 # Vaultwarden sur GKE Autopilot {#vaultwarden-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vaultwarden_GKE.png" alt="Vaultwarden sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Vaultwarden_GKE.png" alt="Vaultwarden on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Vaultwarden est un gestionnaire de mots de passe léger, auto-hébergé et compatible
 Bitwarden, écrit en Rust. Ce module déploie Vaultwarden sur **GKE Autopilot**
@@ -74,6 +74,7 @@ mensuel.
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **75,06 $ US** |
 
+
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont
 partagés entre toutes les applications GKE du projet — 0 $ si c'est la seule,
 sinon environ 73 $ US/mois répartis entre le nombre d'applications que vous
@@ -137,14 +138,7 @@ sandbox que la plupart des utilisations d'étude/démo conviennent). Google
 affirme que la plupart des services sont à nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé Vaultwarden et que vous souhaitez conserver
-ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Vaultwarden et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -197,7 +191,7 @@ déploiement relie un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods binaires Rust, 500 m CPU / 512 Mi par défaut, mise à l'échelle horizontale automatique |
+| Calcul (Compute) | GKE Autopilot | Pods binaires Rust, 500m CPU / 512 Mi par défaut, un pod par défaut (`max_instance_count = 1`) |
 | Base de données | Cloud SQL pour PostgreSQL 15 (par défaut) ou MySQL 8.0 | Moteur configurable ; le job d'initialisation s'adapte automatiquement |
 | Stockage par pod | Kubernetes PersistentVolumeClaim | 10 Gi à `/data` pour les données du coffre, les clés RSA et les pièces jointes |
 | Stockage d'objets | Cloud Storage | Un bucket `vaultwarden-attachments` dédié |
@@ -216,9 +210,7 @@ déploiement relie un ensemble ciblé de services Google Cloud :
 - **Aucun jeton d'administration n'est généré automatiquement.** Le panneau
   `/admin` est désactivé sauf si vous fournissez `ADMIN_TOKEN` dans `environment_variables`. C'est la
   valeur par défaut sécurisée.
-- **`domain` doit être défini pour WebAuthn et TOTP.** Sans l'URL publique
-  complète, les codes QR 2FA renvoient à `localhost` et les e-mails d'invitation
-  d'organisation contiennent des liens brisés.
+- **L'adresse propre du site est utilisée sauf si vous définissez `domain`.** Les passkeys, les codes QR TOTP et les liens figurant dans les invitations en dépendent. Définissez `domain` lorsque les utilisateurs accèdent au site sous un autre nom.
 - **Les sondes de santé ciblent `/alive`**, le point de terminaison de santé
   léger dédié de Vaultwarden. Vaultwarden démarre rapidement en tant que
   binaire Rust ; la sonde de démarrage utilise un délai initial de 30 s.
@@ -236,12 +228,7 @@ identifiants sont signalés dans les [Sorties](#5-outputs) du déploiement.
 
 ### A. GKE Autopilot — la charge de travail Vaultwarden {#a-gke-autopilot--the-vaultwarden-workload}
 
-Les pods Vaultwarden sont planifiés sur Autopilot, qui facture le CPU/la
-mémoire que les pods demandent réellement. Un StatefulSet avec un
-PersistentVolumeClaim sauvegarde le répertoire `/data` afin que les données du
-coffre survivent aux redémarrages et aux mises à niveau des pods. L'autoscaling
-horizontal des pods dimensionne la charge de travail entre le nombre minimal et
-maximal de réplicas.
+Les pods Vaultwarden sont planifiés sur Autopilot, qui facture le CPU et la mémoire réellement demandés par les pods. Un StatefulSet avec un PersistentVolumeClaim prend en charge le répertoire `/data` afin que les données du coffre-fort survivaient aux redémarrages et aux mises à niveau des pods. Le dimensionnement automatique des pods (Horizontal Pod Autoscaling) ajuste la charge de travail entre les nombres de réplicas minimum et maximum. Les deux ont pour valeur par défaut 1, ce qui fait tourner un seul pod : chaque conteneur exécute le planificateur de jobs de Vaultwarden, et s'il y en a plus d'un, les jobs planifiés tels que les e-mails de rappel s'exécutent une fois par conteneur. N'augmentez `max_instance_count` que si vous l'acceptez.
 
 - **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
   de travail Vaultwarden pour voir les pods, les révisions et les événements.
@@ -272,8 +259,8 @@ de données et l'utilisateur de l'application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
@@ -333,7 +320,7 @@ force brute.
   IP.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -377,11 +364,11 @@ activé.
   est fourni via `environment_variables`. Générez un jeton sécurisé et transmettez-le en tant que
   variable d'environnement non secrète (ou référencez-le depuis Secret Manager
   via `secret_environment_variables`).
-- **SMTP pour les notifications.** Vaultwarden utilise SMTP pour la
-  vérification de compte, les codes de récupération 2FA et les e-mails d'accès
-  d'urgence. Configurez `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME` et `SMTP_PASSWORD` (via `secret_environment_variables`)
-  comme un ensemble complet — une configuration SMTP partielle entraîne des
-  échecs de livraison silencieux.
+- **SMTP pour les notifications.** Vaultwarden utilise le SMTP pour la vérification des comptes, les codes de récupération 2FA et les e-mails d'accès d'urgence. Configurez `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_FROM`, `SMTP_USERNAME` et `SMTP_PASSWORD` (via `secret_environment_variables`)
+  en tant qu'ensemble complet — une configuration SMTP partielle entraîne des échecs de livraison silencieux.
+  Sans `SMTP_HOST`, Vaultwarden s'exécute sans messagerie, et `SMTP_FROM` est ignoré.
+- **Inviter des personnes sans serveur de messagerie.** Les inscriptions peuvent rester fermées. Invitez l'adresse de la personne dans votre organisation (**Admin Console → Members**) et informez-la vous-même : elle ouvre le site, choisit **Create account** avec cette adresse, et vous la confirmez ensuite dans la liste des membres.
 
 ---
 
@@ -414,8 +401,8 @@ Vaultwarden sont listés ; toutes les autres entrées sont héritées de
 | `application_name` | `vaultwarden` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Vaultwarden Password Manager` | Nom convivial affiché dans la console. |
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
-| `application_version` | `1.32.7` | Tag de version de l'image Vaultwarden ; incrémenter pour déployer une nouvelle version. |
-| `domain` | `""` | **URL publique complète** (par exemple `https://vault.example.com`). Requise pour WebAuthn, les codes QR TOTP, les invitations d'organisation et les liens de pièces jointes. |
+| `application_version` | `1.38.0` | Tag de version de l'image Vaultwarden ; à incrémenter pour déployer une nouvelle version. |
+| `domain` | `""` | **URL publique complète** (par ex. `https://vault.example.com`). Utilisée pour WebAuthn, les codes QR TOTP, les invitations et les liens de pièces jointes. Vide : l'adresse propre du site. |
 | `signups_allowed` | `false` | Autoriser l'auto-inscription de nouveaux utilisateurs. N'activer que pendant la configuration initiale ; désactiver immédiatement après la création des comptes administrateur. |
 | `web_vault_enabled` | `true` | Servir l'interface utilisateur web de Vaultwarden. Désactiver pour un accès API uniquement via des clients natifs. |
 
@@ -428,7 +415,7 @@ Vaultwarden sont listés ; toutes les autres entrées sont héritées de
 | `cpu_limit` | `500m` | CPU par pod. Vaultwarden est un binaire Rust léger. |
 | `memory_limit` | `512Mi` | Mémoire par pod. |
 | `min_instance_count` | `1` | Réplicas minimum. Garder ≥ 1 pour éviter l'indisponibilité du coffre au démarrage à froid. |
-| `max_instance_count` | `3` | Réplicas maximum (plafond de l'autoscaler). |
+| `max_instance_count` | `1` | Réplicas maximum (plafond de l'autoscaler). Par défaut à 1 : chaque conteneur exécute le planificateur de jobs de Vaultwarden ; avec plus d'un, les jobs planifiés comme les e-mails de rappel s'exécutent une fois par conteneur. |
 | `container_port` | `80` | Port HTTP Rocket de Vaultwarden. Doit correspondre à `ROCKET_PORT`. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions de socket Unix. Requis. |
 | `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les demandes de ressources. |
@@ -449,7 +436,7 @@ Vaultwarden sont listés ; toutes les autres entrées sont héritées de
 | `service_type` | `LoadBalancer` | Comment le service est exposé. |
 | `workload_type` | `StatefulSet` | Utiliser StatefulSet pour le stockage persistant `/data` (par défaut et recommandé). |
 | `session_affinity` | `ClientIP` | Acheminer un client donné de manière cohérente vers le même pod. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod pour les règles de pare-feu. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 | `gke_cluster_name` | `""` | Nom du cluster GKE ; laisser vide pour la découverte automatique. |
 | `namespace_name` | `""` | Espace de noms Kubernetes ; laisser vide pour générer automatiquement. |
 
@@ -477,7 +464,7 @@ Vaultwarden sont listés ; toutes les autres entrées sont héritées de
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Protéger la disponibilité lors des mises à niveau de nœuds. |
+| `enable_pod_disruption_budget` | `true` | Protéger la disponibilité lors des mises à niveau de nœuds. Créé uniquement lorsque `max_instance_count` est supérieur à 1, donc pas avec les valeurs par défaut. |
 | `pdb_min_available` | `1` | Augmenter `min_instance_count` au-dessus de 1 si vous avez besoin d'une marge d'éviction. |
 | `enable_topology_spread` | `false` | Répartir les pods sur plusieurs zones. |
 
@@ -502,6 +489,8 @@ Vaultwarden sont listés ; toutes les autres entrées sont héritées de
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -533,9 +522,26 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
+| `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) du CronJob de sauvegarde `<service>-files-export` : la base de données, puis le disque `/data`. |
 | `backup_retention_days` | `30` | Rétention ; la valeur par défaut de 30 jours reflète l'importance de la récupération du coffre. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaurer une sauvegarde (base de données et disque) dans un nouveau site. |
+
+**La sauvegarde contient la base de données et le disque `/data`.** Un CronJob,
+`<service>-files-export`, s'exécute sur `backup_schedule`. Il sauvegarde d'abord la base de données, puis
+effectue un instantané (snapshot) du disque et l'archive. Chaque exécution laisse une paire d'archives portant le
+même nom : `backups/backup-TIME.tar.gz` (la base de données) et
+`disk-backups/backup-TIME.tar.gz` (le disque : pièces jointes et `rsa_key.pem`). Le CronJob
+`<service>-db-export` reste suspendu ; un job créé manuellement à partir de celui-ci ne sauvegarde que la base de
+données. Pour sauvegarder maintenant : `kubectl create job NAME --from=cronjob/<service>-files-export -n
+NAMESPACE`. Les anciennes archives sont supprimées par paire : le job supprime ses propres archives de plus de
+`backup_retention_days` une fois qu'une nouvelle est terminée et conserve les trois plus récentes, et une
+archive de disque est supprimée lorsque son archive de base de données l'a été. Une restauration s'effectue dans un nouveau site et
+nécessite les deux archives dans son compartiment de sauvegardes (backups bucket) : la première étape du pod
+`files-import` restaure le disque à partir de l'archive du même nom. Si cette archive est manquante, le pod ne
+démarre pas et l'étape le signale ; un objet vide `disk-backups/backup-TIME.none` permet de poursuivre
+volontairement sans le disque. Voir [App_GKE](App_GKE.md), Groupe 17. *Éprouvé en production sur
+Vaultwarden : une exécution a pris environ 2,5 minutes (base de données 35 s, instantané 40 s, archive 75 s),
+le pod de l'application n'a pas été redémarré, et seul le claim de l'application a subsisté ensuite.*
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -558,7 +564,10 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_iap` | `false` | Exiger la connexion Google. Remarque : IAP devant Vaultwarden peut empêcher les clients natifs Bitwarden de se connecter. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -622,18 +631,18 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 | `signups_allowed` | `false` | Critique | Tout utilisateur d'Internet peut s'auto-enregistrer sur le coffre tant que `true`. Désactiver immédiatement après la création des comptes administrateur. |
 | `enable_cloudsql_volume` | `true` | Critique | Vaultwarden se connecte à Cloud SQL via un socket Unix ; la désactivation provoque un CrashLoopBackOff immédiat. |
 | `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et Vaultwarden voit un coffre vide. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans un `backup_file` valide fait échouer le job d'importation ; sans l'archive de disque du même nom, le pod ne démarre pas. Restaurez dans un nouveau site. |
 | `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets et bloquent toute planification. |
 | `workload_type` + `stateful_pvc_enabled` | StatefulSet / true | Critique | La définition de `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` échoue au moment de la planification. |
-| `domain` | URL complète `https://` | Élevé | Sans cela, les codes QR TOTP renvoient à `localhost`, les e-mails d'invitation d'organisation contiennent des liens brisés et les URL des pièces jointes sont invalides. |
+| `domain` | votre propre adresse, ou vide | Élevé | Vide signifie l'adresse propre du site. Un nom qui ne mène pas au site compromet les passkeys, les liens d'invitation et les liens de pièces jointes. |
 | `database_type` | défini une fois | Élevé | La modification après le premier déploiement entraîne la connexion de Vaultwarden à une base de données vide ; toutes les informations d'identification semblent perdues. |
 | `container_port` | `80` | Élevé | Doit correspondre à `ROCKET_PORT` ; une non-concordance signifie que la sonde de disponibilité échoue et que le pod ne devient jamais prêt. |
 | `min_instance_count` | `1` | Élevé | `0` se met à l'échelle à zéro ; un gestionnaire de mots de passe devient indisponible pendant plusieurs secondes au démarrage à froid — les clients Bitwarden affichent des erreurs de connexion. |
 | `stateful_pvc_size` | `10Gi` | Élevé | Trop petit, il se remplit lorsque les utilisateurs stockent des pièces jointes, ce qui provoque des erreurs d'écriture. Augmenter avant de remplir. |
 | `session_affinity` | `ClientIP` | Moyen | Sans persistance, les opérations de synchronisation de coffre en cours peuvent être acheminées vers différents pods et rencontrer un état obsolète. |
 | `enable_cloud_armor` | activer pour la production | Moyen | Sans Cloud Armor, le point de terminaison de connexion de Vaultwarden est ouvert aux attaques par force brute depuis Internet. |
-| `backup_retention_days` | `30` (par défaut, augmenter pour la production) | Moyen | Un gestionnaire de mots de passe sans rétention de sauvegarde adéquate signifie une perte d'informations d'identification en cas de défaillance de la base de données. |
-| `pdb_min_available` vs `min_instance_count` | laisser une marge | Moyen | `1`/`1` peut bloquer les mises à niveau de nœuds (un seul pod ne peut pas être évincé). |
+| `backup_retention_days` | `30` (par défaut, à augmenter pour la prod) | Moyen | Un gestionnaire de mots de passe sans rétention de sauvegarde adéquate entraîne une perte de identifiants en cas de défaillance de la base de données ou du disque. |
+| `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peut bloquer les mises à niveau des nœuds (un pod unique ne peut pas être évincé). S'applique dès que `max_instance_count` est supérieur à 1 ; avec la valeur par défaut de 1, aucun PDB n'est créé. |
 | `enable_iap` avec des clients natifs | utiliser avec prudence | Moyen | IAP nécessite un OAuth basé sur un navigateur ; les clients natifs Bitwarden ne peuvent pas terminer le flux IAP. |
 | `smtp_*` variables d'environnement | configurer comme un ensemble complet | Élevé | Une configuration SMTP partielle entraîne des échecs de livraison d'e-mails silencieux — les codes de récupération 2FA et les e-mails d'invitation ne sont jamais envoyés. |
 

@@ -3,11 +3,11 @@ title: "Uptime Kuma sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'Uptime Kuma sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/UptimeKuma_GKE.md @ d8297b62 sha256:8220458705c4 -->
+<!-- translated-from: docs/modules/UptimeKuma_GKE.md @ cd6b5825 sha256:60557e8b6758 -->
 
 # Uptime Kuma sur GKE Autopilot {#uptime-kuma-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UptimeKuma_GKE.png" alt="Uptime Kuma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/UptimeKuma_GKE.png" alt="Uptime Kuma on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Uptime Kuma est un outil d'auto-hébergement pour la surveillance de la
 disponibilité des sites web, des API, des ports TCP, des enregistrements DNS,
@@ -16,10 +16,9 @@ et plus de 90 canaux de notification. Ce module déploie Uptime Kuma sur **GKE
 Autopilot** en s'appuyant sur la fondation [App_GKE](App_GKE.md), qui
 provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
-Uptime Kuma v1 est inhabituel parmi les applications de ce dépôt : il stocke
-**tout l'état dans une base de données SQLite embarquée** sous `/app/data` — il n'y
-a pas de base de données externe, pas de cache Redis, et pas de secret
-d'application à gérer.
+Uptime Kuma v1 se distingue des applications de ce dépôt : il stocke
+**l'intégralité de son état dans une base de données SQLite intégrée** sous `/app/data` — il n'y a pas
+de base de données externe, pas de cache Redis et un seul secret, le mot de passe du premier administrateur.
 
 Ce guide se concentre sur les services cloud qu'Uptime Kuma utilise et sur la
 façon de les explorer et de les opérer depuis la console Google Cloud et la
@@ -59,6 +58,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 US$ |
 | **Total** | **53,72 US$** |
 
+
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont partagés entre toutes les applications GKE du projet — 0 $ si c'est la seule, sinon environ 73 $/mois répartis entre le nombre d'applications que vous exécutez.*
 
 ### Comment cela se compare {#how-it-compares}
@@ -89,11 +89,11 @@ le restaurer vous-même dans les 30 jours — après cela, Google le supprime d�
 admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le
 seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Uptime Kuma et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve
+les objets supprimés que pendant 7 jours (suppression réversible de Cloud Storage, telle que configurée par le module). Ne comptez donc pas
+dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé Uptime Kuma et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un
+bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable,
 cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
@@ -133,7 +133,7 @@ ensemble délibérément restreint de services Google Cloud :
 | Base de données | Aucune (SQLite embarquée) | `database_type = "NONE"` — aucune instance Cloud SQL n'est provisionnée |
 | Persistance de fichiers | Cloud Filestore (NFS) | La base de données SQLite et les téléchargements persistent sous `/app/data`, partagés entre les pods |
 | Stockage d'objets | Cloud Storage | Aucun provisionné par défaut — `storage_buckets = []` |
-| Secrets | Secret Manager | Aucun — Uptime Kuma n'a pas de secret d'application ; les identifiants d'administration résident dans sa propre base de données SQLite |
+| Secrets | Secret Manager | Le mot de passe du premier administrateur ; tous les autres identifiants résident dans sa propre base de données SQLite |
 | Ingress | Cloud Load Balancing | LoadBalancer externe avec une IP statique réservée ; domaine personnalisé optionnel + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -149,8 +149,8 @@ ensemble délibérément restreint de services Google Cloud :
   chemin `/app/data` sur un PVC de bloc par pod, le support plus solide pour
   SQLite ; le montage NFS est alors abandonné, car un chemin ne peut pas
   avoir deux montages de volume.
-- **Pas de Redis, pas de secrets d'application.** `UptimeKuma_Common` produit
-  `secret_ids = {}` ; il n'y a rien à injecter depuis Secret Manager.
+- **Pas de Redis.** `UptimeKuma_Common` génère un seul secret, `ADMIN_PASSWORD`, le premier
+  mot de passe administrateur.
 - **La build personnalisée corrige SQLite pour la sécurité NFS.** `container_image_source =
   "custom"`
   construit une image légère `FROM louislam/uptime-kuma:<application_version>` (tag par défaut `1`, la
@@ -172,9 +172,7 @@ ensemble délibérément restreint de services Google Cloud :
 - **`tenant_id` obtient un suffixe `-gke`** lorsque la variante appelle
   `UptimeKuma_Common`, de sorte qu'une variante CloudRun et GKE sur le même
   `tenant_id` ne se heurtent pas sur la dénomination commune.
-- **La configuration initiale est entièrement intégrée à l'application.** Il
-  n'y a pas de compte administrateur par défaut — Uptime Kuma vous invite à en
-  créer un lors du premier accès.
+- **Mot de passe administrateur généré.** Le conteneur crée le compte à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` indique le secret Secret Manager qui détient le mot de passe de `admin`.
 
 ---
 
@@ -199,7 +197,7 @@ en tant que `Deployment` (`workload_type` par défaut à `Deployment` ; un
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
@@ -216,7 +214,7 @@ protéger pour ce module : le perdre, c'est tout perdre.
 - **Console :** Filestore → Instances.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- ls -la /app/data
   ```
@@ -239,10 +237,11 @@ pour les sauvegardes exportées ou l'automatisation.
 
 ### D. Secret Manager {#d-secret-manager}
 
-Uptime Kuma ne nécessite **aucun secret d'application** — `secret_ids = {}`. Le
-mot de passe de la base de données affiché par la Fondation est inutilisé (il
-n'y a pas d'instance Cloud SQL). Seuls les secrets de niveau Fondation que
-vous ajoutez explicitement via `secret_environment_variables` apparaîtront ici.
+Uptime Kuma possède un secret applicatif, le **mot de passe du premier administrateur**
+(`ADMIN_PASSWORD`, nommé par la sortie `admin_password_secret`). La
+sortie du mot de passe de base de données fournie par le module socle (Foundation) n'est pas utilisée (il n'y a pas
+d'instance Cloud SQL). Les secrets que vous ajoutez via `secret_environment_variables`
+apparaissent également ici.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -260,7 +259,7 @@ activé via `enable_custom_domain`/`application_domains`.
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -293,11 +292,7 @@ que vous configurez dans Uptime Kuma.
   Uptime Kuma crée son schéma SQLite lui-même au premier démarrage sur le
   volume `/app/data` vide. Les jobs fournis par l'utilisateur sont toujours
   honorés s'ils sont fournis.
-- **La configuration initiale est manuelle et intégrée à l'application.** Lors
-  du premier accès à l'URL du service, Uptime Kuma affiche son assistant de
-  configuration pour créer le compte administrateur initial — il n'y a pas
-  d'identifiants par défaut ou auto-générés à récupérer depuis Secret
-  Manager.
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour identifier les comptes que vous ne connaissez pas.
 - **Chemin de santé.** Les sondes de démarrage et de vivacité par défaut sont
   toutes deux **HTTP** `GET /api/entry-page` sur le port `3001` — `/`
   est toujours un 302, que la vérification de santé de la passerelle traite
@@ -331,7 +326,7 @@ standards.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `uptimekuma` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `1` | Tag d'image `louislam/uptime-kuma` ; `"1"` est la ligne stable v1 (SQLite embarquée). |
+| `application_version` | `1.23.17` | Version d'Uptime Kuma à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `1.23.17`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `1` suit chaque nouvelle version sans test et est déconseillé. |
 
 ### Groupe 3 — Exécution et mise à l'échelle {#group-3--runtime--scaling}
 
@@ -404,6 +399,7 @@ d'exécution.
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 
 ---
 
@@ -433,8 +429,8 @@ d'exécution.
 | `container_port` | `3001` | Élevé | Uptime Kuma écoute sur le port 3001 ; pointer le service/les sondes vers un autre port rend la charge de travail inaccessible et les sondes échouent. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
 | `reserve_static_ip` | `true` | Moyen | Sans cela, l'IP externe peut changer lors des redéploiements, ce qui rompt le DNS, les signets et tout intégration de page de statut externe. |
-| Configuration admin initiale | Terminer immédiatement après le déploiement | Moyen | L'assistant de configuration est accessible à quiconque trouve l'URL avant la création d'un compte admin — ne laissez pas une instance fraîchement déployée avec une IP publique non configurée trop longtemps. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | S'applique aux sauvegardes gérées par la Fondation ; puisque l'état réel d'Uptime Kuma est le fichier SQLite hébergé sur NFS, vérifiez séparément la couverture de sauvegarde NFS/Filestore plutôt que de vous fier uniquement à ce paramètre. |
+| Mot de passe du premier administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Le secret ne conserve que le premier mot de passe ; il ne suit pas un mot de passe que vous choisissez dans Uptime Kuma. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Nombre de jours pendant lesquels le job de sauvegarde du socle conserve ses archives du dossier d'Uptime Kuma sur le disque partagé (chacune contenant une copie vérifiée du fichier SQLite) ; les plus anciennes sont supprimées une fois qu'une nouvelle est terminée, et les trois plus récentes sont conservées. |
 | `container_image_source` | `custom` (par défaut) | Critique | Définir `"prebuilt"` ignore l'étape Cloud Build et déploie l'image amont non corrigée — Uptime Kuma écrit alors SQLite en mode WAL sur NFS, ce qui a produit une corruption de base de données `SQLITE_CORRUPT` observée. |
 
 ---

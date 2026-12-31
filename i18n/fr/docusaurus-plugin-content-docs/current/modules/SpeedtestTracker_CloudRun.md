@@ -3,11 +3,11 @@ title: "Speedtest Tracker sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Speedtest Tracker sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/SpeedtestTracker_CloudRun.md @ d8297b62 sha256:9750aafb57b8 -->
+<!-- translated-from: docs/modules/SpeedtestTracker_CloudRun.md @ cd6b5825 sha256:d47729d0051a -->
 
 # Speedtest Tracker sur Google Cloud Run {#speedtest-tracker-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SpeedtestTracker_CloudRun.png" alt="Speedtest Tracker on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Speedtest Tracker est un outil de surveillance de la vitesse d'Internet gratuit,
 open source et auto-hébergé, basé sur Laravel (PHP). Il exécute des tests de
@@ -108,14 +108,7 @@ pour le palier sandbox qui convient à la plupart des utilisations d'étude/dém
 Google indique que la plupart des services sont de nouveau pleinement
 opérationnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans
-rien d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -256,7 +249,8 @@ d'initialisation crée la base de données et l'utilisateur de l'application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=speedtesttracker --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -274,6 +268,7 @@ est défini, la couche partagée injecte `REDIS_HOST` et `REDIS_PORT`.
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the DB/schedule wiring in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -363,9 +358,10 @@ et des règles d'alerte facultatifs.
   démarrage est une vérification TCP sur le port 80. Prévoyez une fenêtre de
   premier démarrage généreuse : la sonde de vivacité a un délai initial de 300
   secondes pour tenir compte des migrations automatiques.
-- **Configuration initiale.** L'interface web de Speedtest Tracker guide la
-  création de compte lors de la première visite — il n'y a pas de compte
-  administrateur par défaut pré-rempli à modifier.
+- **Premier administrateur.** Speedtest Tracker crée un administrateur, `admin@example.com`. Le
+  déploiement remplace son mot de passe public connu `password` par un mot de passe généré, conservé dans le
+  secret nommé par la sortie `admin_password_secret`. Un mot de passe choisi par vos soins n'est
+  jamais modifié.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -402,7 +398,7 @@ Speedtest Tracker sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `application_name` | `speedtesttracker` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Speedtest Tracker` | Nom lisible par l'homme affiché dans la console. |
-| `description` | `Speedtest Tracker — automated internet speed test monitoring and history` | Description du service. |
+| `description` | `Speedtest Tracker — automated internet speed test monitoring and history`. Non affiché dans le formulaire : ce paramètre n'a aucun effet et n'est affiché nulle part. | Description du service. |
 | `application_version` | `latest` | Tag d'image `linuxserver/speedtest-tracker` ; épingler (par exemple `version-v1.6.3`) en production. |
 | `speedtest_schedule` | `0 * * * *` | Expression cron pour le calendrier des tests de vitesse automatisés. |
 | `prune_results_older_than` | `0` | Jours après lesquels les anciens résultats sont élagués ; `0` désactive l'élagage. |
@@ -451,7 +447,7 @@ Speedtest Tracker sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -459,6 +455,10 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
+Cette application possède un nom long, et un nom d'utilisateur MySQL comporte au maximum 32 caractères. L'étape `staging` est par conséquent refusée lors du plan : attribuez des noms plus courts à `cloud_deploy_stages`, tels que `dev`, `test` et `prod`, ou utilisez moins de lettres si le nom de votre client (tenant) en comporte plus de quatre.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -492,8 +492,8 @@ provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Fixe — Speedtest Tracker nécessite MySQL 8.0 dans ce module. |
-| `db_name` | `speedtesttracker` | Nom de la base de données MySQL (préfixé par le locataire). Immuable après le premier déploiement. |
-| `db_user` | `speedtesttracker` | Utilisateur de la base de données de l'application (préfixé par le locataire). Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `speedtesttracker` | Nom de la base de données MySQL (préfixé par le client). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `speedtesttracker` | Utilisateur de la base de données de l'application (préfixé par le client). Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | Rotation du mot de passe de la base de données. |
 
@@ -559,6 +559,7 @@ et d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de admin@example.com. |
 
 ---
 
@@ -573,8 +574,8 @@ et d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `APP_KEY` (auto-généré) | Ne jamais faire tourner après le premier démarrage | Critique | La faire tourner rend toutes les valeurs de base de données chiffrées définitivement indéchiffrables. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
 | `database_type` | `MYSQL_8_0` | Critique | Speedtest Tracker nécessite MySQL dans ce module ; tout autre moteur interrompt le démarrage. |
 | `cpu_always_allocated` / `min_instance_count` | `true` / `1` | Critique | Inverser l'un ou l'autre arrête silencieusement `SPEEDTEST_SCHEDULE` de se déclencher — il semblera déployé et sain mais n'exécutera jamais réellement un test de vitesse planifié. |
 | `max_instance_count` | `1` | Élevé | La mise à l'échelle au-delà de 1 avec un `speedtest_schedule` actif risque de déclencher des tests de vitesse en double sur le même tick du planificateur (pas de verrouillage inter-instances). |

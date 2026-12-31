@@ -3,11 +3,11 @@ title: "PocketBase sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de PocketBase sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PocketBase_CloudRun.md @ d8297b62 sha256:8bc122262bcd -->
+<!-- translated-from: docs/modules/PocketBase_CloudRun.md @ cd6b5825 sha256:9a370101b0b9 -->
 
 # PocketBase sur Google Cloud Run {#pocketbase-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PocketBase_CloudRun.png" alt="PocketBase sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PocketBase_CloudRun.png" alt="PocketBase on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PocketBase est un backend open source en un seul fichier — une base de données SQLite
 embarquée avec une API REST en temps réel, une authentification intégrée, un stockage de
@@ -81,14 +81,7 @@ le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupa
 utilisations d'étude et de démonstration). Google indique que la plupart des services
 sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, de sorte que le bucket de sauvegarde est très probablement
-supprimé dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur le compartiment de sauvegarde une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -143,7 +136,7 @@ connecte un ensemble délibérément minimal de services Google Cloud :
 | Base de données | **SQLite embarquée** | Pas de Cloud SQL — la base de données réside dans `/pb_data`, persistée dans Cloud Storage |
 | Stockage persistant | Cloud Storage (GCS FUSE) | Un bucket de données dédié monté à `/pb_data` (gen2 requis) |
 | Cache et file d'attente | **Aucun** | PocketBase n'utilise pas Redis ; `enable_redis = false` |
-| Secrets | Secret Manager | Aucun auto-généré — l'authentification réside dans SQLite ; secrets facultatifs pour votre propre usage |
+| Secrets | Secret Manager | Le mot de passe du premier administrateur ; toute autre authentification réside à l'intérieur de SQLite |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app` (`ingress = all`) ; LB HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -160,19 +153,14 @@ connecte un ensemble délibérément minimal de services Google Cloud :
   la latence de démarrage à froid et maintient l'écrivain SQLite unique actif. Les
   démarrages à froid de Cloud Run ajouteraient autrement une latence de première requête
   après l'inactivité.
-- **Le compte administrateur est créé de manière interactive lors de la première exécution
-  à `/_/`.** Aucun mot de passe administrateur n'est injecté. Quiconque atteint `/_/` en
-  premier crée le super-utilisateur — ouvrez l'URL d'administration et créez-le
-  **immédiatement** après le déploiement.
-- **Aucun secret n'est auto-généré.** PocketBase émet et stocke toute l'authentification
-  elle-même ; Secret Manager n'est utilisé que si vous ajoutez vos propres secrets (SMTP,
-  clés de sauvegarde externes, etc.).
+- **Mot de passe administrateur généré.** Le conteneur crée l'administrateur `admin@example.com` à son démarrage, avant que le site ne soit public. La sortie `admin_password_secret` nomme le secret Secret Manager qui détient le mot de passe. PocketBase émet et stocke lui-même toutes les autres authentifications.
 - **Ingress public par défaut.** `ingress_settings = "all"` — PocketBase est une application web orientée
   utilisateur (interface d'administration à `/_/` plus une API REST publique).
   L'activation d'IAP bloquera le trafic public de l'API et de l'application.
 - **NFS et Redis sont désactivés.** PocketBase n'a besoin ni de l'un ni de l'autre ; tout
   l'état est le volume unique `/pb_data`.
 - **L'environnement d'exécution gen2** est requis pour le montage GCS FUSE `/pb_data`.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` plus élevée. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ une fois sur trois ; consultez le guide App_CloudRun.
 
 ---
 
@@ -235,9 +223,7 @@ applique la prévention de l'accès public.
 
 ### D. Secret Manager {#d-secret-manager}
 
-**Aucun secret n'est auto-généré** pour PocketBase — son authentification est stockée dans
-SQLite. Secret Manager n'est utilisé que si vous injectez vos propres secrets (par
-exemple, les identifiants SMTP ou les clés de sauvegarde externes) via `secret_environment_variables`.
+Secret Manager détient le **mot de passe du premier administrateur** (sortie `admin_password_secret`) ; toute autre authentification PocketBase est stockée au sein de SQLite. Vous pouvez injecter vos propres secrets (par exemple, des identifiants SMTP ou des clés de sauvegarde externes) via `secret_environment_variables`.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -278,6 +264,8 @@ facultatifs.
 
 ## 3. Comportement de l'application PocketBase {#3-pocketbase-application-behaviour}
 
+> **La dernière minute peut manquer après un plantage.** La base de données en direct, avec tous les enregistrements et utilisateurs, réside dans un bucket Cloud Storage, et le bucket reçoit les modifications un peu plus tard que le moment où l'application les écrit. Mesuré sur PocketBase : une copie du bucket avait 53 secondes de retard, et 7 enregistrements sur 115 manquaient après une restauration à partir de celui-ci. Il en va de même pour chaque sauvegarde nocturne, qui copie le bucket. Pour des travaux que vous ne pouvez pas répéter, utilisez [PocketBase_GKE](PocketBase_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+
 - **Pas de job de base de données au premier déploiement.** PocketBase crée sa propre
   base de données SQLite, ses collections système et son schéma au premier démarrage sous
   `/pb_data`. Il n'y a pas de job `db-init` à exécuter ou à surveiller.
@@ -285,10 +273,18 @@ facultatifs.
   toutes les migrations de schéma en attente à chaque démarrage, de sorte que la mise à
   niveau de `application_version` applique les modifications de schéma sans étape de migration séparée.
   Sauvegardez toujours `/pb_data` avant une augmentation de version.
-- **Le super-utilisateur administrateur est créé au premier démarrage.** Ouvrez `https://<service-url>/_/`
-  juste après le déploiement et créez le compte administrateur. Tant qu'il n'existe pas,
-  quiconque atteint `/_/` peut le revendiquer — traitez cela comme une étape de première
-  exécution sensible au temps.
+- **De 0.22 à 0.43 : lisez ceci avant de mettre à jour.** `latest` était 0.22.21 auparavant et passe à 0.43.3 maintenant, la prochaine mise à jour d'un site existant l'effectue donc.
+  - **Ce qui est transféré automatiquement :** les enregistrements, fichiers, utilisateurs et administrateurs avec leurs mots de passe. Avant le premier démarrage de la nouvelle version, le conteneur copie l'ancienne base de données dans un dossier `before-0.23-<time>` situé dans `/pb_data`.
+  - **Ce qui ne l'est pas :** les applications et scripts écrits pour la version 0.22. Les administrateurs correspondent désormais à des enregistrements de la collection `_superusers` : `/api/admins/...` n'existe plus, la connexion s'effectue via `/api/collections/_superusers/auth-with-password`. La bibliothèque JavaScript doit être en version 0.22 ou ultérieure, et vos propres hooks et migrations doivent être adaptés ([la liste des créateurs](https://pocketbase.io/v023upgrade/jsvm/)).
+  - **Pour rester en version 0.22 pendant un certain temps,** définissez `application_version` sur `0.22.32` avant d'effectuer la mise à jour. Il s'agit de la version 0.22 la plus récente proposée par cette image. Elle ne bénéficie pas des correctifs de sécurité ultérieurs : les comptes compromis via une connexion avec un autre fournisseur (corrigé en 0.22.42) et un plantage pouvant être provoqué par un visiteur (0.22.48). Planifiez donc cette migration.
+  - **La marche arrière :** la version 0.22 ne peut pas utiliser une base de données modifiée par la version 0.43, et le conteneur ne démarre alors pas. Tout ce qui a été écrit depuis la mise à jour est perdu.
+    1. `gcloud run services update SERVICE --region "$REGION" --scaling=0`. Cela démarre un conteneur supplémentaire pendant un moment : attendez que la commande soit terminée et que le site renvoie 503.
+    2. Dans le bucket de données, prenez le dossier `before-0.23-*` le plus récent qui contient `complete.txt`, supprimez `data.db*` et `auxiliary.db*` à la racine du bucket, et copiez `data.db*` depuis le dossier pour les remplacer.
+    3. Mettez à jour avec `application_version = "0.22.32"`. **Le site reste éteint** après cette opération.
+    4. `gcloud run services update SERVICE --region "$REGION" --scaling=auto`. Cela a pris environ 4 minutes lors de notre test.
+  - La copie peut être supprimée une fois que vous êtes satisfait. Elle contient l'ensemble de vos enregistrements.
+  - **Provenance du programme :** en octobre 2026, le projet a quitté GitHub pour [son propre site](https://ganigeorgiev.com/pocketbase/pocketbase). L'image récupère le programme depuis cet emplacement. Pour la version 0.43.3, le build le compare à une somme de contrôle (checksum) écrite dans ce module et s'arrête en cas de différence.
+- **Premier administrateur.** Connectez-vous en tant que `admin@example.com` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le conteneur crée le compte à son démarrage, avant que le site ne soit public. Un site qui possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas. Le tableau de bord se trouve à l'adresse `https://<service-url>/_/`.
 - **Le volume `/pb_data` est le seul état durable.** La base de données SQLite, les fichiers
   téléchargés et les paramètres y résident tous. Protégez le bucket de données en
   conséquence ; sauvegardez-le régulièrement.
@@ -305,6 +301,8 @@ facultatifs.
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
   ```
+
+**Liens dans les e-mails.** PocketBase insère l'URL de son application dans ses e-mails. Le conteneur y stocke l'adresse du site à chaque démarrage, tant qu'aucun utilisateur n'en a saisi une autre dans **Settings → Application** (Paramètres → Application). Si vous disposez de votre propre nom de domaine, saisissez-le à cet endroit ; il sera alors conservé. Le serveur de messagerie se configure dans **Settings → Mail settings** (Paramètres → Paramètres de messagerie).
 
 ---
 
@@ -335,7 +333,7 @@ comportement standard.
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `pocketbase` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image ; `latest` se résout en ARG de build `0.22.21` épinglé. Épinglez une version explicite en production. |
+| `application_version` | `latest` | Tag d'image ; `latest` se résout en l'argument de build (build ARG) épinglé `0.43.3`. Épinglez une version (release) explicite en production. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -405,6 +403,7 @@ les ressources en cours d'exécution.
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `/pb_data`). |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de `admin@example.com`. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
@@ -437,7 +436,7 @@ les ressources en cours d'exécution.
 | `max_instance_count` | `1` (ne jamais augmenter) | Critique | SQLite + GCS FUSE sont à écrivain unique ; plus d'une instance corrompt la base de données. |
 | Le bucket de données `/pb_data` | Ne jamais supprimer ; sauvegarder | Critique | Le bucket **est** la base de données et le stockage de fichiers — le supprimer ou l'effacer détruit toutes les données. |
 | `database_type` | `NONE` (fixe) | Critique | PocketBase n'a pas de base de données externe ; la sélection d'un moteur provisionne un Cloud SQL inutilisé et ne change pas l'emplacement des données. |
-| Compte administrateur à `/_/` | Créer immédiatement après le déploiement | Critique | Tant que le super-utilisateur n'existe pas, quiconque atteint `/_/` peut le revendiquer et posséder l'instance. |
+| Mot de passe du premier administrateur (`admin@example.com`) | Généré (`admin_password_secret`) | Moyen | Le secret conserve uniquement le premier mot de passe ; il ne prend pas en compte un mot de passe que vous choisissez dans PocketBase. |
 | Augmentation de `application_version` | Sauvegarder `/pb_data` d'abord | Élevé | PocketBase migre automatiquement le schéma au démarrage ; une mise à niveau interrompue peut laisser la base de données SQLite en cours de migration. |
 | `execution_environment` | `gen2` | Élevé | gen1 ne peut pas monter le volume GCS FUSE `/pb_data` ; le service démarre sans données persistantes. |
 | `ingress_settings` | `all` | Élevé | `internal` bloque l'interface utilisateur publique de l'application et l'API REST depuis Internet. |

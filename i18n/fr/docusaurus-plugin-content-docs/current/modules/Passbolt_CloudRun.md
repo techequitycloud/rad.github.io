@@ -3,11 +3,11 @@ title: "Passbolt sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Passbolt sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Passbolt_CloudRun.md @ d8297b62 sha256:721ece1b4a8b -->
+<!-- translated-from: docs/modules/Passbolt_CloudRun.md @ cd6b5825 sha256:3354a49604e0 -->
 
 # Passbolt sur Google Cloud Run {#passbolt-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_CloudRun.png" alt="Passbolt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_CloudRun.png" alt="Passbolt on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Passbolt (Community Edition) est un gestionnaire de mots de passe gratuit,
 open source et orienté équipe, avec chiffrement basé sur GPG et partage de
@@ -28,6 +28,14 @@ concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
 Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
 [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
 répéter ici.
+
+> **Des e-mails sont également envoyés alors que personne n'utilise le site, avec un retard maximal d'environ 5 minutes.** Cloud Run arrête le conteneur lorsque personne ne visite le site, et le planificateur propre à Passbolt s'arrête en même temps. Un petit job Cloud Run démarré par Cloud Scheduler, `<service>-passbolt-mail`, envoie par conséquent les e-mails en attente (invitations, récupération de compte, mots de passe partagés) toutes les 5 minutes. Le site continue de passer à l'échelle zéro. Le job coûte environ 10 $US par mois à cet intervalle (tarif public, calculé, non tiré d'une facture) ; `scheduler_schedule` modifie l'intervalle ou désactive le job.
+>
+> **Un site existant se voit attribuer ce job planifié lors de sa prochaine mise à jour, sans intervention de votre part.** Il coûte environ 10 $US par mois (tarif public, calculé). Il existe deux manières de le désactiver, avant la mise à jour ou ultérieurement : définir `scheduler_schedule` sur vide, ce qui supprime le job, ou sur `0 0 29 2 *`, ce qui le fait s'exécuter uniquement le 29 février.
+>
+> **Avant de mettre à jour un ancien site :** tous les e-mails en attente sont envoyés, quel que soit leur âge (lu dans son code, 5.19.0), de sorte que les destinataires peuvent recevoir des invitations ou des notifications anciennes. Pour les retenir, définissez `scheduler_schedule = ""` pour la mise à jour. Si le formulaire n'accepte pas de valeur vide (non testé), utilisez `0 0 29 2 *` : sa prochaine exécution aura lieu le 29 février 2028.
+>
+> **Limite : la notice quotidienne concernant les mots de passe expirés.** Passbolt la crée à 08:00 UTC, et uniquement si le site est en cours d'exécution à ce moment-là. Le job ne la crée pas, car exécuter cette étape deux fois enverrait la notice deux fois. Si vous avez besoin de cette notice, définissez `min_instance_count = 1`, `cpu_always_allocated = true` et `scheduler_schedule = ""`. Une instance est alors facturée en permanence.
 
 ---
 
@@ -61,8 +69,10 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **environ 84 $ US** |
 
+Le tableau n'inclut pas le job d'e-mails planifiés (`<service>-passbolt-mail`). À l'intervalle par défaut de 5 minutes, il ajoute environ 10 $US par mois (tarif public, calculé, non tiré d'une facture), car chaque exécution est facturée pour au moins une minute. Toutes les 15 minutes, cela coûte un tiers de ce montant. `scheduler_schedule` définit l'intervalle ; une valeur vide désactive le job.
+
 - Cloud SQL et Cloud Run coûtent la même chose en africa-south1 (Johannesburg) ; la VM coûte environ 10 % de plus.
-- **Le scale-to-zero est la valeur par défaut.** La ligne Cloud Run ci-dessus reflète déjà ce coût ; le réglage `min_instance_count = 1` maintient une instance chaude et augmente cette ligne, en échange de l'absence de démarrages à froid.
+- **Le passage à l'échelle zéro est activé par défaut.** La ligne Cloud Run ci-dessus reflète déjà ce coût, sans le job d'e-mails planifiés ; définir `min_instance_count = 1` maintient une instance active et fait grimper cette ligne, en échange de l'absence de démarrages à froid (cold starts).
 - **Évitez Filestore pour un petit déploiement.** Le module utilise par défaut une petite VM NFS/cache. La plus petite instance de Filestore est de 1 Tio, ce qui coûte environ 164 $ US par mois à elle seule.
 
 ### Comment cela se compare {#how-it-compares}
@@ -82,7 +92,7 @@ Si Passbolt s'exécute dans **un projet géré par RAD pour vous**, vous avez un
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Passbolt, utilisez-le un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et le temps pendant lequel Passbolt a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes de Passbolt sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez apporté des modifications à Passbolt que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le workflow de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes de Passbolt sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez apporté des modifications à Passbolt que vous souhaitez conserver, copiez une sauvegarde à l'extérieur (vers Google Drive ou un bucket hors du projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -112,6 +122,7 @@ déploiement relie un ensemble ciblé de services Google Cloud :
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
 | Calcul | Cloud Run v2 | Conteneur Apache/PHP, port `80`, 1 vCPU / 2 Gio par défaut, `min_instance_count = 0` (scale-to-zero) |
+| Job d'e-mails planifiés | Job Cloud Run + Cloud Scheduler | `<service>-passbolt-mail` envoie les e-mails en attente toutes les 5 minutes, y compris lorsque le site est passé à l'échelle zéro ; défini par `scheduler_schedule` |
 | Base de données | Cloud SQL pour MySQL (`MYSQL_8_0`) | Requis — Passbolt est une application CakePHP MySQL-only ; variables d'environnement `DATASOURCES_DEFAULT_*` discrètes, pas un seul DSN |
 | État cryptographique | Deux buckets GCS dédiés (`storage`, `jwt`) | Contiennent la paire de clés de serveur GPG et la paire de clés JWT auto-générées par le fournisseur — **pas** des secrets générés par Terraform |
 | Secrets | Secret Manager | Seul le mot de passe de la base de données est généré par la fondation — Passbolt lui-même ne contribue à aucun secret (la sortie `Passbolt_Common` de `secret_ids` est toujours vide) |
@@ -163,7 +174,8 @@ valeurs standard `DB_*` de la Fondation par le module d'application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les
@@ -172,12 +184,9 @@ sauvegardes et la rotation des mots de passe.
 ### C. Cloud Storage — les volumes de paires de clés GPG et JWT {#c-cloud-storage--the-gpg-and-jwt-keypair-volumes}
 
 Deux buckets GCS sont provisionnés par `Passbolt_Common` et montés via GCS Fuse :
-`storage` à `/etc/passbolt/gpg`, `jwt` à `/etc/passbolt/jwt`. Ce ne sont pas des
-buckets génériques d'upload/média — ils contiennent la paire de clés GPG du
-serveur et la paire de clés JWT auto-générées par le fournisseur, toutes deux
-générées une fois au premier démarrage et réutilisées à chaque démarrage
-ultérieur. La perte de l'un ou l'autre bucket invalide chaque credential que
-Passbolt a chiffré côté serveur et chaque session JWT émise.
+`storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt`. Il ne s'agit pas
+de buckets de stockage génériques pour les uploads ou les médias — ils hébergent la paire de clés GPG du serveur et la paire de clés JWT générées par le fournisseur lui-même, toutes deux générées une seule fois au premier démarrage et réutilisées lors de chaque démarrage ultérieur. Conservez une copie de la clé GPG : consultez la section
+« Sauvegarder la clé du serveur » ci-dessous.
 
 - **Console :** Cloud Storage → trouvez les deux buckets (les noms incluent les suffixes `storage` et `jwt`).
 - **CLI :**
@@ -185,6 +194,36 @@ Passbolt a chiffré côté serveur et chaque session JWT émise.
   gsutil ls -p "$PROJECT" | grep passbolt
   gsutil ls gs://<storage-bucket-name>/    # expect serverkey.asc, serverkey_private.asc
   ```
+
+#### Sauvegarder la clé du serveur {#back-up-the-server-key}
+
+Les extensions de navigateur des utilisateurs mémorisent ce serveur grâce à sa clé GPG. Si la clé change, ils refusent de se connecter et ce que Passbolt a chiffré pour l'ancienne clé ne peut plus être lu. La sauvegarde de la base de données ne contient pas cette clé. Enregistrez-la une seule fois après la première installation, dans un endroit sûr : il s'agit d'un secret.
+
+```bash
+gcloud storage cp "gs://<storage-bucket-name>/serverkey*.asc" .
+```
+
+Une seconde copie se trouve dans le trousseau de clés sur le disque partagé (`/var/lib/passbolt/.gnupg`), sauf si `enable_nfs` est `false`. À chaque démarrage, Passbolt vérifie les deux fichiers de clés :
+
+| Ce qui manque | Ce qui se passe |
+|---|---|
+| Les fichiers, mais le trousseau de clés contient toujours la clé | Les fichiers sont écrits à nouveau |
+| Uniquement le fichier public | Il est réécrit à partir de la clé privée |
+| Les deux copies, et le site n'a pas d'utilisateurs | Une nouvelle clé est créée, comme sur un nouveau site |
+| Les deux copies, et le site a des utilisateurs | Passbolt ne démarre pas ; le journal indique `[server-key] ERROR` |
+| Les deux copies, et la base de données ne répond pas | Passbolt attend 5 minutes, puis s'arrête |
+
+**Pour remettre la clé**, copiez les deux fichiers sauvegardés dans le bucket et redémarrez l'application :
+
+```bash
+gcloud storage cp serverkey.asc serverkey_private.asc gs://<storage-bucket-name>/
+```
+
+Aucune copie enregistrée ? Le bucket conserve les versions antérieures des fichiers supprimés, à partir de la première mise à jour incluant cette vérification : `gcloud storage ls --all-versions gs://<storage-bucket-name>/`.
+
+**Si une version plus ancienne de ce module a déjà remplacé votre clé**, la nouvelle clé peut également se trouver dans le trousseau de clés, et c'est la première clé du trousseau qui est utilisée. Renommez le dossier `.gnupg` sur le disque partagé avant de remettres les anciens fichiers en place.
+
+La clé de connexion pour les applications mobiles (bucket `jwt`) est différente : si elle est perdue, une nouvelle est créée. Les utilisateurs peuvent alors devoir se reconnecter ou lier à nouveau leur téléphone (non testé).
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -246,6 +285,20 @@ disponibilité et des politiques d'alerte optionnels.
 
 - **Point de terminaison de santé.** `GET /healthcheck/status.json` renvoie un `200` non authentifié avec `{"header":{"status":"success",...},"body":"OK"}` une fois prêt — confirmé par des tests de conteneur locaux et un déploiement en direct. Les sondes de démarrage et de vivacité ciblent ce chemin par défaut.
 
+- **Travaillez sur un site inactif.** Cloud Run arrête le conteneur lorsque personne ne visite le site, et le planificateur propre à Passbolt
+  s'arrête en même temps. Un job Cloud Run démarré par Cloud Scheduler, `<service-name>-passbolt-mail`, envoie les e-mails en attente
+  toutes les 5 minutes (`scheduler_schedule`). Il ne démarre pas le site, de sorte que le site continue de passer à l'échelle zéro.
+  Le job démarre au milieu d'une minute, car le planificateur propre au site démarre au début de la minute. Cela
+  réduit la probabilité que les deux traitent le même élément, mais ne l'exclut pas. Une exécution peut prendre jusqu'à 4 minutes,
+  veuillez donc ne pas choisir un intervalle inférieur à 5 minutes.
+  Le job ne crée pas la notice quotidienne concernant les mots de passe expirés. Passbolt crée cette notice à 08:00 UTC,
+  uniquement si le site est en cours d'exécution à ce moment-là.
+  Inspectez le job :
+  ```bash
+  gcloud scheduler jobs list --location "$REGION" --project "$PROJECT"
+  gcloud run jobs executions list --job <service-name>-passbolt-mail --project "$PROJECT" --region "$REGION"
+  ```
+
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -282,7 +335,7 @@ Passbolt sont listés ; toute autre entrée est héritée de
 |---|---|---|
 | `application_name` | `passbolt` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `Passbolt` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image `passbolt/passbolt`. |
+| `application_version` | `latest` | Version de Passbolt à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `5.19.0-1-ce`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. |
 | `admin_email` | `admin@example.com` | E-mail du compte administrateur enregistré par `admin-bootstrap`. |
 | `admin_first_name` / `admin_last_name` | `Admin` / `User` | Champs de nom pour le compte administrateur initial. |
 | `enable_gcs_storage_volume` | `true` | Monte les volumes GCS `storage` (GPG) et `jwt`. Garder activé. |
@@ -295,7 +348,8 @@ Passbolt sont listés ; toute autre entrée est héritée de
 | `container_image_source` | `prebuilt` | Déploie directement l'image officielle ; Passbolt ne prend en charge que l'image pré-construite. |
 | `cpu_limit` | `1000m` | 1 vCPU. |
 | `memory_limit` | `2Gi` | Limite de mémoire — PHP 8.x + Apache. |
-| `min_instance_count` | `0` | Mise à l'échelle à zéro par défaut. |
+| `min_instance_count` | `0` | Passage à l'échelle zéro par défaut. Les e-mails en attente ne nécessitent pas d'instance en cours d'exécution (voir `scheduler_schedule`). |
+| `cpu_always_allocated` | `false` | Conserver le CPU entre les requêtes (facturation basée sur l'instance). Nécessaire pour les tâches que l'application effectue sans requête : planificateurs, workers de file d'attente, jobs temporisés. Valeur par défaut `false` : CPU uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
 | `max_instance_count` | `1` | Instance unique par défaut. |
 | `container_port` | `80` | Passbolt (Apache) écoute ici. |
 | `execution_environment` | `gen2` | Environnement d'exécution requis. |
@@ -324,15 +378,15 @@ Passbolt sont listés ; toute autre entrée est héritée de
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `gcs_volumes` | `[]` | Buckets GCS supplémentaires à monter, en plus des deux que Passbolt provisionne automatiquement (`storage`, `jwt`). |
-| `enable_nfs` | `true` | Provisionne un volume Filestore. **Non utilisé par le propre modèle de persistance de Passbolt** — les paires de clés GPG/JWT résident sur des volumes GCS dédiés et tout le reste est dans MySQL. Valeur par défaut générique inoffensive. |
+| `enable_nfs` | `true` | Provisionne un volume Filestore. Contient le trousseau de clés du serveur, ainsi que la seconde copie de sa clé GPG. Conservez l'option activée. |
 
 ### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Moteur Cloud SQL. Passbolt nécessite MySQL. |
-| `db_name` | `passbolt` | Nom de la base de données MySQL. |
-| `db_user` | `passbolt` | Utilisateur de l'application MySQL. |
+| `db_name` | `passbolt` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `passbolt` | Utilisateur applicatif MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_password_env_var_name` | `DATASOURCES_DEFAULT_HOST` / `_USERNAME` / `_DATABASE` / `_PASSWORD` | Définis par `passbolt.tf`, non visibles par l'utilisateur — Passbolt lit des noms de variables d'environnement CakePHP/PDO discrets, pas les noms standard `DB_*` de la Fondation. |
 
@@ -340,8 +394,9 @@ Passbolt sont listés ; toute autre entrée est héritée de
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laissez vide pour la chaîne de 2 jobs par défaut de `Passbolt_Common` (`db-init` → `admin-bootstrap`). Une liste non vide la remplace entièrement. |
-| `cron_jobs` | `[]` | Passbolt n'a pas de tâches récurrentes planifiées par la plateforme par défaut. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne par défaut à 2 jobs de `Passbolt_Common` (`db-init` → `admin-bootstrap`). Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
+| `scheduler_schedule` | `*/5 * * * *` | Fréquence à laquelle le job `<service>-passbolt-mail` envoie les e-mails en attente, sous forme d'expression cron. Un e-mail part avec un retard maximal d'environ 5 minutes. Environ 10 $US par mois à cet intervalle (chaque exécution est facturée pour au moins une minute) ; toutes les 15 minutes, cela coûte un tiers. Une valeur vide désactive le job, par exemple lorsqu'un conteneur tourne en permanence. La notice quotidienne relative aux mots de passe expirés ne fait pas partie du job : Passbolt la crée à 08:00 UTC, uniquement si le site est en cours d'exécution à ce moment-là. |
+| `cron_jobs` | `[]` | Vos propres jobs planifiés (jobs Cloud Run démarrés par Cloud Scheduler). Ils sont ajoutés après le job de messagerie intégré. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -401,10 +456,12 @@ et d'explorer les ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | **Ne restaure que dans une base de données vide.** Effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | `database_type` | `MYSQL_8_0` | Critique | Le schéma CakePHP de Passbolt est MySQL-only — tout autre moteur bloque complètement le démarrage. |
 | `enable_gcs_storage_volume` | `true` | Critique | La désactivation entraîne la perte des volumes persistants pour la paire de clés de serveur GPG et la paire de clés JWT auto-générées — chaque credential que Passbolt a chiffré côté serveur, et chaque session JWT émise, devient irrécupérable au prochain redémarrage du conteneur. |
 | Ordre `initialization_jobs` (`db-init` → `admin-bootstrap`) | Laissez `[]` à moins de comprendre parfaitement la dépendance | Critique | La réplication par le job `admin-bootstrap` de la séquence de génération de clés GPG/installation de schéma du fournisseur est essentielle — un job de remplacement naïf qui exécute simplement `cake passbolt register_user` directement échoue avec une erreur interne car la paire de clés de serveur GPG et le schéma n'existent pas encore. |
 | `enable_cloudsql_volume` | `true` (note : par défaut `false` sur cette variante) | Moyen | Le `DATASOURCES_DEFAULT_HOST` de Passbolt fonctionne directement sur le socket Unix du proxy d'authentification Cloud SQL ; le laisser à sa valeur par défaut côté Cloud Run de `false` utilise le TCP direct à la place, ce qui fonctionne toujours mais renonce à la terminaison TLS du socket et ne correspond ni à la valeur par défaut de `Passbolt_Common` ni à la variante GKE. |
+| `scheduler_schedule` | `*/5 * * * *` ; vide uniquement avec `min_instance_count = 1` et `cpu_always_allocated = true` | Élevé | S'il est vide alors que le site passe à l'échelle zéro, les invitations et les e-mails de récupération de compte ne partent que lorsque quelqu'un utilise le site. |
 | `admin_email` / `admin_first_name` / `admin_last_name` | Définir intentionnellement avant le premier déploiement | Moyen | Ceux-ci amorcent le seul et unique compte administrateur que le job `admin-bootstrap` crée ; il n'y a aucun moyen intégré à l'application de les modifier après coup, sauf via l'interface utilisateur d'administration de Passbolt une fois connecté. |
 | Pas de mot de passe administrateur à perdre | — | — | Contrairement à la plupart des applications de ce catalogue, il n'y a pas de credential administrateur détenu par Secret Manager à récupérer. Si l'URL de configuration unique est manquée et expire, la solution consiste à supprimer et à réexécuter le job `admin-bootstrap` (il est idempotent pour les étapes GPG/JWT/schéma, mais `register_user` lui-même peut nécessiter une nouvelle invocation pour une nouvelle URL — vérifiez la documentation CLI de Passbolt pour réémettre un lien de configuration). |
 

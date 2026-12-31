@@ -3,11 +3,11 @@ title: "LiteLLM sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de LiteLLM sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/LiteLLM_CloudRun.md @ d8297b62 sha256:1d1fae5d2071 -->
+<!-- translated-from: docs/modules/LiteLLM_CloudRun.md @ cd6b5825 sha256:691c3917ddd3 -->
 
 # LiteLLM sur Google Cloud Run {#litellm-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LiteLLM_CloudRun.png" alt="LiteLLM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/LiteLLM_CloudRun.png" alt="LiteLLM on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 LiteLLM est un proxy LLM open source et une passerelle IA qui fournit une API
 unifiée compatible OpenAI pour plus de 100 fournisseurs, y compris OpenAI,
@@ -31,6 +31,7 @@ de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 ## Ce que coûte LiteLLM sur RAD, et comment cela se compare {#what-litellm-costs-on-rad-and-how-that-compares}
 
 **Le module Cloud Run de LiteLLM sur RAD coûte environ 77 US$ par mois dans votre propre projet, sans facturation par requête.** RAD facture 75 crédits une fois par déploiement dans votre propre projet (67,5 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. LiteLLM se déploie également sur GKE Autopilot pour environ 129 US$ par mois — consultez le [guide GKE](LiteLLM_GKE.md) si vous en avez besoin pour qu'il y fonctionne à la place. Si vous n'en avez besoin qu'occasionnellement, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ce chiffre mensuel ne représente que quelques dollars — voir **Mettez-le en pause gratuitement**, ci-dessous.
+
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -72,6 +73,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
   de sécurité et la disponibilité de la passerelle vous-même ; Cloud SQL géré
   par RAD, Secret Manager et la surveillance couvrent cela.
 
+
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si LiteLLM s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option
@@ -111,14 +113,8 @@ une charge de travail saisonnière ou intermittente — que de le faire fonction
   le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations
   d'évaluation conviennent). Google indique que la plupart des services fonctionnent
   pleinement à nouveau dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes
-  et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce
-  bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est
-  donc très probablement parti dès que vous supprimez le projet — même si le projet
-  lui-même est récupérable pendant 30 jours. Si vous avez personnalisé LiteLLM et que
-  vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un
-  bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans
-  rien d'irremplaçable, cela n'a pas d'importance.
+- **Une véritable lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce de Cloud Storage, telle que configurée par le module) ; ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé LiteLLM et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou un bucket hors du projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -140,6 +136,7 @@ déploiement et de le redéployer lorsque vous en avez besoin.**
   à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière
   sauvegarde avant de supprimer si vous voulez la conserver.
 
+
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une
@@ -157,7 +154,9 @@ déploiement et de le redéployer lorsque vous en avez besoin.**
 
 Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
 
+
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle ; [Portkey](https://portkey.ai/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+
 
 ## 1. Vue d'ensemble {#1-overview}
 
@@ -196,6 +195,9 @@ déploiement connecte un ensemble ciblé de services Google Cloud :
 
 ---
 
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en attente. Lors de la première mise à jour suivant cette date, le site bascule vers ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent avoir à se reconnecter, et un job qui était en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un serveur Redis qui vous est propre), rien ne change.
+
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de
@@ -224,7 +226,8 @@ LiteLLM stocke toutes les clés virtuelles, les journaux d'utilisation, les enre
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=litellm_db --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -251,6 +254,7 @@ Redis prend en charge la mise en cache des réponses facultative de LiteLLM et l
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -381,7 +385,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` | `1000m` | CPU par instance. |
 | `memory_limit` | `2Gi` | Mémoire par instance ; ne pas réduire en dessous de 2 Gio — LiteLLM plante en OOM au démarrage en dessous de cette valeur. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes par défaut — LiteLLM est un proxy sans état sans travail de fond en cours de processus. |
+| `cpu_always_allocated` | `false` | Facturation par requête par défaut. Les jobs planifiés de LiteLLM (enregistrements de dépenses, réinitialisations de budget, recharges) se mettent en pause entre les requêtes, de sorte que les chiffres peuvent être en retard jusqu'au prochain appel ; définissez `true` si les budgets doivent être réinitialisés à l'heure. |
 | `min_instance_count` | `1` | Doit rester ≥ 1. Les jobs planifiés de LiteLLM (y compris la réinitialisation du budget) ne s'exécutent que tant qu'une instance est active ; à 0, ils s'arrêtent lorsque Cloud Run met le service à l'échelle. |
 | `max_instance_count` | `3` | Nombre maximal d'instances. |
 | `container_port` | `4000` | Port natif de LiteLLM. |
@@ -413,7 +417,10 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `LITELLM_SALT_KEY` : les identifiants des modèles et des fournisseurs que LiteLLM conserve dans sa base de données. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte digitale (fingerprint), et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { LITELLM_SALT_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -421,6 +428,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -454,8 +463,8 @@ provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — ne pas modifier ; LiteLLM nécessite PostgreSQL 15. |
-| `db_name` | `litellm_db` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `litellm_user` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `db_name` | `litellm_db` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `litellm_user` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | _(défini)_ | Noms de variables d'environnement supplémentaires sous lesquels les détails de connexion sont injectés. |
@@ -521,6 +530,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant la clé maîtresse générée ; c'est également le mot de passe de la page d'administration /ui (nom d'utilisateur : admin). |
 
 ---
 
@@ -534,8 +544,8 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `database_type` | `POSTGRES_15` | Critique | LiteLLM nécessite PostgreSQL ; changer le moteur casse l'ORM Prisma et empêche le démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | Le sidecar Auth Proxy est requis pour la connectivité de la base de données ; le désactiver entraîne l'échec de Prisma au démarrage. |
 | `LITELLM_SALT_KEY` | auto-généré, jamais renouvelé | Critique | La rotation de la clé de salage invalide toutes les clés virtuelles précédemment émises ; tous les consommateurs d'API perdent l'accès immédiatement. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les clés virtuelles et les données de dépenses. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `ingress_settings` | restreindre pour la production | Critique | `"all"` expose publiquement le point de terminaison de la clé principale ; utiliser `"internal"` pour les déploiements de passerelle API uniquement VPC. |
 | `LITELLM_MASTER_KEY` | auto-généré | Élevé | Traiter comme une information d'identification ; le renouveler casse toutes les intégrations existantes détenant la clé jusqu'à ce qu'elles soient mises à jour. |
 | `enable_redis` | `true` pour multi-instance | Élevé | Sans Redis, les compteurs de limite de débit sont par instance et non partagés ; les quotas ne sont pas appliqués sur les réplicas. |

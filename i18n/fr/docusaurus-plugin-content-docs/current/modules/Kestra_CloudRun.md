@@ -3,11 +3,11 @@ title: "Kestra sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Kestra sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Kestra_CloudRun.md @ d8297b62 sha256:e7e37bf372fd -->
+<!-- translated-from: docs/modules/Kestra_CloudRun.md @ cd6b5825 sha256:d8147d991c26 -->
 
 # Kestra sur Google Cloud Run {#kestra-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kestra_CloudRun.png" alt="Kestra sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kestra_CloudRun.png" alt="Kestra on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kestra est une plateforme d'orchestration de données open source (Apache 2.0) pour la
 construction, la planification et la surveillance de pipelines ETL/ELT, de jobs batch et
@@ -102,12 +102,8 @@ crédits pour le palier sandbox que la plupart utilisent conviennent). Google in
 plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une
 restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du
-projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée,
-il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le
-projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de Kestra couvre sa
-base de données (définitions de flux, historique d'exécution) ; copiez-la d'abord si vous
-voulez un instantané restaurable au-delà des 30 jours du projet.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous
+supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'export nocturne propre à Kestra couvre sa base de données (définitions de flux, historique d'exécutions) ; extrayez-le au préalable si vous souhaitez un instantané restaurable au-delà des 30 jours propres au projet.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -227,7 +223,8 @@ requis.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se
@@ -301,12 +298,11 @@ surveillance de production).
 
 ## 3. Comportement de l'application Kestra {#3-kestra-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job d'initialisation
-  (`db-init`) utilise `postgres:15-alpine` pour se connecter via le proxy d'authentification Cloud SQL
-  et crée de manière idempotente la base de données et l'utilisateur Kestra, accorde les
-  privilèges et réinitialise le schéma public afin que Flyway puisse appliquer toutes les
-  migrations proprement sur une nouvelle instance Cloud SQL. Le job signale au proxy de
-  s'arrêter proprement une fois terminé.
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilise `postgres:15-alpine`
+  pour se connecter via le proxy d'authentification Cloud SQL, crée de manière idempotente la base de données et
+  l'utilisateur Kestra, accorde les privilèges et, uniquement tant que la base de données ne contient aucune table, recrée le schéma public afin que Kestra puisse appliquer toutes les migrations
+  proprement sur une instance Cloud SQL fraîche. Le job indique au proxy de s'arrêter proprement
+  une fois terminé.
 - **Migrations Flyway au démarrage.** Kestra exécute des migrations de schéma basées sur
   Flyway à chaque démarrage. Le paramètre `FLYWAY_DATASOURCES_POSTGRES_BASELINE_ON_MIGRATE=true` empêche les échecs sur Cloud SQL, qui
   pré-remplit le schéma public avec des objets d'extension. La mise à niveau du `application_version`
@@ -323,12 +319,22 @@ surveillance de production).
   minutes pour le démarrage de la JVM. La sonde de démarrage au niveau de l'infrastructure
   est TCP (pas de chemin), donnant à la couche de routage de Cloud Run un simple signal de
   vivacité avant que la sonde d'application ne prenne le relais.
-- **Connexion administrateur.** Le nom d'utilisateur administrateur initial est `admin`. Le
-  mot de passe est récupéré de Secret Manager (voir §2.D).
+- **Connexion administrateur.** Le nom de connexion est l'adresse indiquée dans `admin_email` (par défaut `admin@techequity.cloud`) ; Kestra n'y envoie aucun e-mail.
+  Définissez votre propre adresse lors de la création du site. Kestra récupère le nom et le mot de passe dans les paramètres à chaque démarrage : un
+  paramètre `admin_email` modifié devient le nouveau nom de connexion après la mise à jour suivante, l'ancien nom cesse de fonctionner et le mot de passe reste
+  inchangé. Pour la même raison, un mot de passe modifié au sein de Kestra n'est pas persistant. Le mot de passe se trouve dans Secret Manager (voir §2.D).
 - **Déclencheurs planifiés.** L'ordonnanceur interne de Kestra traite les déclencheurs
   définis par le flux (cron, intervalle, webhook). `min_instance_count = 1` garantit qu'une instance chaude
   est toujours disponible. La mise à l'échelle à zéro (`0`) entraîne des fenêtres de
   déclenchement manquées pendant les démarrages à froid.
+
+**Kestra : une mise à jour ou une restauration risquait de tout supprimer (corrigé en décembre 2026).** Dans les versions antérieures à la release 13.2, le job
+de configuration `db-init` effaçait la base de données à chaque réexécution : lors d'une mise à jour modifiant le job (ce que fait la release 13) et juste après une
+restauration. Tous les flux et toutes les exécutions avaient disparu, le site répondait avec une erreur 500 et la sauvegarde suivante était presque vide.
+
+- **Mettez à jour directement vers la release 13.2 ou une version ultérieure**, jamais vers la 13 ou la 13.1. Effectuez une sauvegarde au préalable.
+- **C'est déjà arrivé : agissez rapidement.** Les sauvegardes sont supprimées après `backup_retention_days` (7 par défaut), et les plus récentes sont presque
+  vides. Trouvez la dernière sauvegarde volumineuse (`gcloud storage ls -l`), copiez-la vers un autre emplacement, puis restaurez-la avec la release 13.2 ou une version ultérieure.
 
 ---
 
@@ -361,6 +367,7 @@ standard.
 | `application_name` | `kestra` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag de version de l'image Kestra ; incrémenter pour déployer une nouvelle version (par ex. `0.17.0`). |
 | `display_name` | `Kestra Data Orchestration` | Nom convivial affiché dans la console et l'interface utilisateur de la plateforme. |
+| `admin_email` | `admin@techequity.cloud` | Le nom avec lequel l'administrateur se connecte, sous la forme d'une adresse e-mail. Définissez le vôtre sur un nouveau site. Une modification prend effet lors de la mise à jour suivante ; le mot de passe reste inchangé. |
 | `description` | `Kestra Data Orchestration - ETL/ELT pipeline and workflow orchestration on Cloud Run` | Description du service Cloud Run. |
 | `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
 
@@ -400,7 +407,7 @@ standard.
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -408,6 +415,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — NFS et SQL personnalisé {#group-9--nfs--custom-sql}
 
@@ -439,8 +448,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `kestra` | Nom de la base de données PostgreSQL. **Immuable après le premier déploiement.** |
-| `db_user` | `kestra` | Utilisateur de l'application. **Immuable après le premier déploiement.** |
+| `db_name` | `kestra` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `kestra` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_type` | `POSTGRES_15` | Moteur Cloud SQL. Kestra nécessite PostgreSQL. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_cloudsql_volume` | `true` | Requis pour le pont JDBC de socket Unix. |
@@ -449,7 +458,7 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. Fournir une liste non vide pour le remplacer entièrement. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs Cloud Run récurrents déclenchés par Cloud Scheduler. |
 | `additional_services` | `[]` | Services Cloud Run supplémentaires déployés aux côtés du service Kestra principal. |
 
@@ -469,6 +478,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 |---|---|---|
 | `enable_iap` | `false` | Exiger la connexion Google via Identity-Aware Proxy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
+
+> Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de bloquer temporairement l'accès aux autres. Plus d'informations dans [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### Groupe 22 — VPC Service Controls et Audit Logging {#group-22--vpc-service-controls--audit-logging}
 
@@ -508,6 +519,7 @@ ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec l'adresse indiquée dans admin_email). |
 
 ---
 
@@ -518,10 +530,10 @@ ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| `db_name` | `kestra` — défini une fois | Critique | Immuable après le premier déploiement ; le modifier connecte Kestra à une base de données vide, perdant tous les flux, l'historique d'exécution, les déclencheurs et les espaces de noms. |
+| `db_name` | `kestra` — défini une seule fois | Critique | ; le modifier connecte Kestra à une base de données vide, ce qui entraîne la perte de tous les flux, de l'historique d'exécution, des déclencheurs et des espaces de noms. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `application_name` | `kestra` — défini une fois | Critique | Immuable après le premier déploiement ; le modifier renomme toutes les ressources GCP, entraînant une recréation complète avec perte de données. |
-| `KESTRA_BASICAUTH_ENABLED` (injecté `true`) | laisser tel quel | Critique | Le fait de le remplacer par `false` expose l'interface utilisateur complète de Kestra et l'API REST sans authentification. Ne désactiver que derrière un proxy d'authentification fiable (IAP, Cloud Armor). |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
+| `admin_email` | une adresse qui vous est propre, définie sur un nouveau site | Moyen | Avec la valeur par défaut, le nom de connexion est la même adresse connue que sur les autres sites. Le modifier ultérieurement change le nom de connexion pour tous les utilisateurs, y compris les scripts qui appellent l'API. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `max_instance_count` | `1` | Élevé | Plusieurs instances provoquent des conflits de verrouillage de file d'attente PostgreSQL et une double affectation de tâches dans l'édition communautaire. |
 | `min_instance_count` | `1` | Élevé | Le fait de le définir à `0` entraîne des déclencheurs planifiés manqués pendant les périodes de démarrage à froid. |
 | `memory_limit` | `4Gi` | Élevé | Des valeurs inférieures à 2 GiB provoquent des erreurs OutOfMemory JVM sous une charge d'exécution concurrente. |

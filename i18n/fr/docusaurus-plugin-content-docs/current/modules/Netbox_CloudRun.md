@@ -3,11 +3,11 @@ title: "NetBox sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de NetBox sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Netbox_CloudRun.md @ d8297b62 sha256:43d0e6c24085 -->
+<!-- translated-from: docs/modules/Netbox_CloudRun.md @ cd6b5825 sha256:bb7844d47651 -->
 
 # NetBox sur Google Cloud Run {#netbox-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netbox_CloudRun.png" alt="NetBox sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Netbox_CloudRun.png" alt="NetBox on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 NetBox est la « source de vérité » open source standard de l'industrie pour les
 équipes d'ingénierie réseau — gestion des adresses IP (IPAM), inventaire des
@@ -25,6 +25,15 @@ et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
 Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
 [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
 répéter ici.
+
+> **Avec les paramètres par défaut, NetBox n'exécute ses background jobs que lorsqu'un utilisateur navigue sur le site.** Cloud Run
+> alloue le processeur au conteneur uniquement lorsqu'il répond à une requête et l'arrête en l'absence de visiteurs. Le worker RQ
+> de NetBox (scripts, rapports, webhooks, tâches de maintenance) s'exécute à l'intérieur du conteneur web et reste inactif entre
+> deux. Pour qu'ils continuent à tourner, configurez `min_instance_count = 1` et `cpu_always_allocated = true`. Ainsi,
+> une instance s'exécute et est facturée en permanence : environ 105 $ par mois pour 2 vCPU et 2 Gio (tarif public, calculé,
+> non tiré d'une facture). Cela découle du mode de facturation de Cloud Run et de l'emplacement d'exécution du worker dans ce module ;
+> cela a été mesuré sur Zammad le 25 décembre 2026 (un job prévu toutes les 30 secondes n'avait pas tourné depuis 11 minutes), et non
+> sur cette application.
 
 ---
 
@@ -74,7 +83,12 @@ Si Netbox fonctionne dans **un projet que RAD gère pour vous**, vous avez une d
 - **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 - **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Netbox, utilisez-le un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et le temps pendant lequel Netbox a été réellement actif.
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Netbox et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Une réelle lacune : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
+  projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logique Cloud Storage, telle que
+  configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé — même si le projet
+  lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Netbox et souhaitez conserver ce travail, exportez une
+  sauvegarde (vers Google Drive ou un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien
+  d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -105,7 +119,7 @@ ensemble ciblé de services Google Cloud :
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — NetBox ne prend pas en charge MySQL ou SQLite en production |
 | Stockage d'objets | Cloud Storage (GCS Fuse) | Un bucket `media` monté à `/etc/netbox/media`, le véritable `MEDIA_ROOT` de NetBox |
 | Cache et file d'attente | Redis (obligatoire) | File d'attente de tâches (`REDIS_DATABASE=0`) et cache (`REDIS_CACHE_DATABASE=1`) sur des bases de données logiques distinctes ; par défaut, l'IP du serveur NFS |
-| Secrets | Secret Manager | `SECRET_KEY` et `SUPERUSER_PASSWORD` auto-générés ; mot de passe de la base de données |
+| Secrets | Secret Manager | `SECRET_KEY`, `SUPERUSER_PASSWORD` et `API_TOKEN_PEPPER_1` générés automatiquement ; mot de passe de la base de données |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -140,6 +154,8 @@ ensemble ciblé de services Google Cloud :
   officielle `netboxcommunity/netbox` ne définit pas de `USER`. C'est
   intentionnel et correspond à l'amont ; le montage GCS Fuse est épinglé à
   `uid=0`/`gid=0` en conséquence.
+- **Les tokens d'API fonctionnent dès le départ.** NetBox a besoin d'une clé qui lui est propre pour cela
+  (`API_TOKEN_PEPPER_1`, générée automatiquement). Tout token d'API cesse de fonctionner en cas de modification.
 - **`SECRET_KEY` et `SUPERUSER_PASSWORD` sont générés
   automatiquement** et stockés dans Secret Manager. `SECRET_KEY` doit
   comporter au moins 50 caractères (NetBox l'impose) ; il est généré à 64.
@@ -151,6 +167,15 @@ ensemble ciblé de services Google Cloud :
   `environment_variables` avant d'exposer une instance de production à Internet.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix
+bases de données ; la plateforme fournit la première en tant qu'`RAD_REDIS_DATABASE`. Jusqu'au 26/12/2026, il utilisait
+les bases de données 0 et 1, partagées par tous les autres sites de cette application sur le même tenant. Ainsi, un site pouvait
+lire le cache d'un autre et s'emparer de ses jobs en file d'attente. Lors de la première mise à jour suivant cette date, le site
+bascule sur ses propres bases de données et le contenu des anciennes est abandonné une seule fois : les utilisateurs peuvent devoir
+se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini
+(un Redis qui vous est propre), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -179,7 +204,8 @@ NetBox stocke toutes les données d'inventaire et d'IPAM (appareils, racks, adre
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
@@ -204,6 +230,7 @@ Redis est **obligatoire** (`enable_redis = true` par défaut). Lorsque `redis_ho
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> -n 0 llen rq:queue:default   # inspect the RQ default queue depth
   # Confirm the resolved Redis host in the running revision:
@@ -374,7 +401,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Ne pas définir `SECRET_KEY`, `SUPERUSER_PASSWORD` ou `DB_*` ici — ils sont injectés automatiquement. |
+| `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Ne définissez pas `SECRET_KEY`, `SUPERUSER_PASSWORD`, `API_TOKEN_PEPPER_1` ou `DB_*` ici — ils sont injectés automatiquement. |
 | `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
@@ -385,7 +412,10 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que conserve cette application dépend d'une clé générée par ce module et stockée dans un secret du site (la sortie `data_key_secrets` la nomme) — `API_TOKEN_PEPPER_1` : une valeur de contrôle de chaque token d'API de version 2. Par conséquent, les tokens créés auparavant cessent de fonctionner avec une autre clé. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la mentionne dans son journal. Une restauration ne s'interrompt pas à cause d'elle : avec une autre clé, tout le reste est présent, seule cette clé manque. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site restauré lors de son premier déploiement : `restore_data_keys = { API_TOKEN_PEPPER_1 = "..." }`. Une clé n'est enregistrée qu'à la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : guide App_CloudRun, section « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
@@ -393,6 +423,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -418,7 +450,7 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires au-delà du bucket média auto-provisionné. |
 | `enable_nfs` | `true` | Provisionne NFS ; utilisé comme hôte Redis lorsque `redis_host` est vide. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `gcs_volumes` | `[]` | Montages de volume GCS Fuse. Lorsqu'il est vide, `Netbox_Common` monte automatiquement `netbox-media` à `/etc/netbox/media` (le véritable `MEDIA_ROOT` de NetBox). |
+| `gcs_volumes` | `[]` | Montages de volumes GCS Fuse. `Netbox_Common` monte automatiquement `netbox-media` sur `/etc/netbox/media` (le véritable `MEDIA_ROOT` de NetBox). Vos propres entrées y sont ajoutées. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
 ### Groupe 12 — Backend de base de données {#group-12--database-backend}
@@ -426,8 +458,8 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe ; NetBox nécessite PostgreSQL 14+. |
-| `db_name` | `netbox` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `netbox` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `netbox` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `db_user` | `netbox` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
 
@@ -502,6 +534,7 @@ Retournées après un déploiement réussi — le moyen le plus rapide de locali
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_user, par défaut admin). |
 
 ---
 
@@ -517,8 +550,8 @@ Retournées après un déploiement réussi — le moyen le plus rapide de locali
 | Chemin de montage `gcs_volumes` (défini automatiquement sur `/etc/netbox/media`) | Ne jamais remplacer par un chemin différent, sauf si vous avez confirmé le véritable `MEDIA_ROOT` de NetBox | Critique | Un chemin de montage erroné laisse les téléchargements sur le système de fichiers éphémère du conteneur — ils sont lus correctement immédiatement, mais sont perdus silencieusement à chaque redémarrage sans erreur. Ce bug exact a été trouvé et corrigé sur le montage `/opt/netbox/netbox/media` antérieur de ce module. |
 | `SECRET_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter invalide toutes les sessions actives et les cookies signés ; NetBox impose également une longueur minimale de 50 caractères. |
 | `SUPERUSER_PASSWORD` (auto-généré) | Faire pivoter via l'interface utilisateur de NetBox, et non en régénérant le secret | Moyen | La régénération de la valeur Secret Manager ne modifie pas rétroactivement le mot de passe du compte administrateur déjà créé. |
-| `db_name` / `db_user` | Définir une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | `enable_redis` | `true` (obligatoire) | Critique | Le système de tâches en arrière-plan de NetBox (webhooks, rapports, scripts, jobs planifiés) et sa couche de cache ne fonctionnent pas sans Redis — il n'y a pas de mode de secours. |
 | `redis_host` | `""` (NFS) ou explicite | Élevé | Lorsque Redis est activé mais NFS est désactivé et qu'aucun hôte n'est défini, la connexion Redis est vide et le traitement en arrière-plan ne s'exécute jamais silencieusement. |
 | `REDIS_DATABASE` / `REDIS_CACHE_DATABASE` | Garder séparés (`0` / `1`) | Élevé | Le partage d'une base de données Redis logique risque de perdre les tâches en arrière-plan mises en file d'attente lors d'un vidage du cache, selon la propre documentation de NetBox. |

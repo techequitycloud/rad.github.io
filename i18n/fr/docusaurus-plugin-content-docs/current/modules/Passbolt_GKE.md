@@ -3,11 +3,11 @@ title: "Passbolt sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Passbolt sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Passbolt_GKE.md @ d8297b62 sha256:15a890c41df8 -->
+<!-- translated-from: docs/modules/Passbolt_GKE.md @ cd6b5825 sha256:ad2edf9d20a4 -->
 
 # Passbolt sur GKE Autopilot {#passbolt-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_GKE.png" alt="Passbolt sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Passbolt_GKE.png" alt="Passbolt on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Passbolt (Community Edition) est un gestionnaire de mots de passe gratuit, open
 source et orienté équipe, avec chiffrement basé sur GPG et partage de
@@ -173,16 +173,7 @@ qu'à l'exécution continue de Passbolt.
   utilisations d'étude et de démonstration). Google indique que la plupart des
   services sont de nouveau pleinement fonctionnels dans les 36 heures suivant
   une restauration.
-- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les
-  sauvegardes de Passbolt sont écrites dans un bucket à l'intérieur du projet,
-  et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probable qu'il disparaisse dès que vous supprimez
-  le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez apporté des modifications à Passbolt que vous souhaitez conserver,
-  copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer, comme pour le flux de travail de redéploiement
-  ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela
-  n'a pas d'importance.
+- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes de Passbolt sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez apporté des modifications à Passbolt que vous souhaitez conserver, copiez une sauvegarde à l'extérieur (vers Google Drive ou un bucket hors du projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -348,7 +339,8 @@ d'Application.
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes
@@ -356,15 +348,7 @@ automatisées et la rotation des mots de passe.
 
 ### C. Cloud Storage — les volumes de paires de clés GPG et JWT {#c-cloud-storage--the-gpg-and-jwt-keypair-volumes}
 
-Deux buckets GCS sont provisionnés par `Passbolt_Common` et montés via le pilote
-CSI GCS Fuse : `storage` à `/etc/passbolt/gpg`, `jwt` à
-`/etc/passbolt/jwt`, tous deux avec des options de montage explicites
-`uid=33`/`gid=33` (voir Vue d'ensemble). Ceux-ci contiennent la
-paire de clés GPG du serveur et la paire de clés JWT auto-générées par le
-fournisseur, toutes deux générées une fois au premier démarrage et réutilisées
-à chaque démarrage ultérieur. La perte de l'un ou l'autre des buckets invalide
-toutes les informations d'identification que Passbolt a chiffrées côté serveur
-et chaque session JWT émise.
+Deux buckets GCS sont provisionnés par `Passbolt_Common` et montés via le pilote CSI GCS Fuse : `storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt`, tous deux avec des options de montage explicites `uid=33`/`gid=33` (voir Vue d'ensemble). Ceux-ci contiennent la paire de clés GPG et la paire de clés JWT du serveur, générées automatiquement par le fournisseur, toutes deux générées une seule fois lors du premier démarrage et réutilisées lors de chaque démarrage ultérieur. Conservez une copie de la clé GPG : consultez la section "Sauvegarder la clé du serveur" ci-dessous.
 
 - **Console :** Cloud Storage → trouvez les deux buckets (les noms incluent les
   suffixes `storage` et `jwt`).
@@ -373,6 +357,36 @@ et chaque session JWT émise.
   gsutil ls -p "$PROJECT" | grep passbolt
   gsutil ls gs://<storage-bucket-name>/    # expect serverkey.asc, serverkey_private.asc
   ```
+
+#### Sauvegarder la clé du serveur {#back-up-the-server-key}
+
+Les extensions de navigateur des utilisateurs mémorisent ce serveur grâce à sa clé GPG. Si la clé change, ils refusent de se connecter et ce que Passbolt a chiffré pour l'ancienne clé ne peut plus être lu. La sauvegarde de la base de données ne contient pas cette clé. Enregistrez-la une seule fois après la première installation, dans un endroit sûr : il s'agit d'un secret.
+
+```bash
+gcloud storage cp "gs://<storage-bucket-name>/serverkey*.asc" .
+```
+
+Une seconde copie se trouve dans le trousseau de clés sur le disque partagé (`/var/lib/passbolt/.gnupg`), sauf si `enable_nfs` est `false`. À chaque démarrage, Passbolt vérifie les deux fichiers de clés :
+
+| Ce qui manque | Ce qui se passe |
+|---|---|
+| Les fichiers, mais le trousseau de clés contient toujours la clé | Les fichiers sont écrits à nouveau |
+| Uniquement le fichier public | Il est réécrit à partir de la clé privée |
+| Les deux copies, et le site n'a pas d'utilisateurs | Une nouvelle clé est créée, comme sur un nouveau site |
+| Les deux copies, et le site a des utilisateurs | Passbolt ne démarre pas ; le journal indique `[server-key] ERROR` |
+| Les deux copies, et la base de données ne répond pas | Passbolt attend 5 minutes, puis s'arrête |
+
+**Pour remettre la clé**, copiez les deux fichiers sauvegardés dans le bucket et redémarrez l'application :
+
+```bash
+gcloud storage cp serverkey.asc serverkey_private.asc gs://<storage-bucket-name>/
+```
+
+Aucune copie enregistrée ? Le bucket conserve les versions antérieures des fichiers supprimés, à partir de la première mise à jour incluant cette vérification : `gcloud storage ls --all-versions gs://<storage-bucket-name>/`.
+
+**Si une version plus ancienne de ce module a déjà remplacé votre clé**, la nouvelle clé peut également se trouver dans le trousseau de clés, et c'est la première clé du trousseau qui est utilisée. Renommez le dossier `.gnupg` sur le disque partagé avant de remettres les anciens fichiers en place.
+
+La clé de connexion pour les applications mobiles (bucket `jwt`) est différente : si elle est perdue, une nouvelle est créée. Les utilisateurs peuvent alors devoir se reconnecter ou lier à nouveau leur téléphone (non testé).
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -514,7 +528,7 @@ standards.
 |---|---|---|
 | `application_name` | `passbolt` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Passbolt` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image `passbolt/passbolt`. |
+| `application_version` | `latest` | Version de Passbolt à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `5.19.0-1-ce`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. |
 | `admin_email` | `admin@example.com` | E-mail du compte administrateur enregistré par `admin-bootstrap`. |
 | `admin_first_name` / `admin_last_name` | `Admin` / `User` | Champs de nom pour le compte administrateur initial. |
 | `enable_gcs_storage_volume` | `true` | Monte les volumes GCS-Fuse `storage` (GPG) et `jwt`. Garder activé. |
@@ -545,7 +559,7 @@ standards.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `true` | Provisionne un volume Filestore. **Non utilisé par le propre modèle de persistance de Passbolt** — les paires de clés GPG/JWT résident sur des volumes GCS-Fuse dédiés et tout le reste est dans MySQL. Valeur par défaut générique inoffensive. |
+| `enable_nfs` | `true` | Provisionne un volume Filestore. Contient le trousseau de clés du serveur, ainsi que la seconde copie de sa clé GPG. Conservez l'option activée. |
 
 ### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
@@ -566,7 +580,7 @@ standards.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour la chaîne de 2 jobs par défaut de `Passbolt_Common` (`db-init` → `admin-bootstrap`). Une liste non vide la remplace entièrement. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne par défaut à 2 jobs de `Passbolt_Common` (`db-init` → `admin-bootstrap`). Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Passbolt n'a pas de tâches récurrentes planifiées par la plateforme par défaut. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
@@ -636,6 +650,7 @@ et d'explorer les ressources en cours d'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | **Ne restaure que dans une base de données vide.** Effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer intentionnellement les données. |
 | `database_type` | se résout en `MYSQL_8_0` | Critique | Le schéma CakePHP de Passbolt est uniquement MySQL — tout autre moteur interrompt complètement le démarrage. |
 | `enable_gcs_storage_volume` | `true` | Critique | La désactivation entraîne la perte des volumes persistants pour la paire de clés de serveur GPG auto-générée et la paire de clés JWT — chaque identifiant que Passbolt a chiffré côté serveur, et chaque session JWT émise, devient irrécupérable au prochain redémarrage du pod. |
 | Options de montage GCS Fuse `uid=33`/`gid=33` | Déjà définies dans `Passbolt_Common` — ne pas les supprimer si vous personnalisez `gcs_volumes` | Critique | Sans elles, `www-data` (l'uid sous lequel l'étape de génération de clés du point d'entrée du fournisseur s'exécute réellement) obtient `EACCES: permission denied` lors de l'écriture des fichiers de clés GPG/JWT au premier démarrage, et le pod ne devient jamais réellement utilisable même s'il signale qu'il est Prêt. |

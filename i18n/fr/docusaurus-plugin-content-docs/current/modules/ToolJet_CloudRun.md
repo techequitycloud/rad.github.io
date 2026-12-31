@@ -3,11 +3,11 @@ title: "ToolJet sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de ToolJet sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ToolJet_CloudRun.md @ b1ed9c9 sha256:cf005c603873 -->
+<!-- translated-from: docs/modules/ToolJet_CloudRun.md @ cd6b5825 sha256:12f4cf6e0678 -->
 
 # ToolJet sur Google Cloud Run {#tooljet-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ToolJet_CloudRun.png" alt="ToolJet sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ToolJet_CloudRun.png" alt="ToolJet on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ToolJet est une plateforme open source low-code pour la création et le
 déploiement d'outils internes — tableaux de bord, panneaux d'administration,
@@ -63,6 +63,7 @@ mensuel.
 | Cloud NAT et réseau | 5 $ US |
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
 | **Total** | **180,87 $ US** |
+
 
 ### Comment cela se compare {#how-it-compares}
 
@@ -125,14 +126,11 @@ niveau sandbox qui convient à la plupart des utilisations d'étude/démo). Goog
 affirme que la plupart des services sont à nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-jours. Si vous avez personnalisé ToolJet et que vous souhaitez conserver ce
-travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve
+les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que le module la configure), ne comptez donc pas
+sur lui une fois que vous supprimez le projet — même si le projet lui-même peut être récupéré pendant 30 jours. Si
+vous avez personnalisé ToolJet et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket en dehors du projet) avant de la supprimer. Pour une installation par défaut sans élément irremplaçable,
+cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -216,14 +214,19 @@ Google Cloud :
   provisionne cette VM).
 - **Toujours actif, min=1.** ToolJet exécute un worker en arrière-plan intégré,
   donc `cpu_always_allocated = true` et `min_instance_count = 1` maintiennent une instance chaude.
-- **L'inscription est désactivée par défaut.** `DISABLE_SIGNUPS = "true"` est activé ; la première
-  exécution est un **assistant de configuration** qui crée l'utilisateur
-  administrateur initial et l'espace de travail.
+- **L'administrateur est créé pour vous ; les inscriptions sont fermées.** Sur un nouveau site, le job `tooljet-prepare`
+  crée l'administrateur à partir de `admin_email` avec un mot de passe généré, ainsi qu'un premier espace de travail,
+  avant que le site ne soit public. Lisez le mot de passe dans le secret nommé dans la sortie
+  `admin_password_secret` (`gcloud secrets versions access latest --secret="<admin_password_secret>"`), connectez-vous et
+  modifiez-le. `DISABLE_SIGNUPS = "true"` continue de fonctionner. Un site qui compte déjà des utilisateurs n'est pas modifié.
 - **Entrée publique par défaut.** `ingress_settings = "all"` pour que l'interface utilisateur du
   constructeur et tous les webhooks d'application soient accessibles ;
   l'activation d'IAP restreint l'accès aux identités Google.
 
 ---
+
+
+**Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et récupérer ses jobs en attente. Lors de la première mise à jour suivant cette date, le site bascule vers ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent avoir à se reconnecter, et un job qui était en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un serveur Redis qui vous est propre), rien ne change.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -268,8 +271,10 @@ bases de données, le rôle partagé `CREATEROLE`, l'extension `pgcrypto` et un 
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=tooljet --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<service_name>_tjdb --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -288,6 +293,7 @@ vers une instance Memorystore à la place.
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the injected host in the running revision:
@@ -382,11 +388,9 @@ disponibilité et des stratégies d'alerte facultatifs.
   définitivement toutes les informations d'identification de source de données
   stockées ; la modification de `SECRET_KEY_BASE` invalide toutes les sessions. Ne les
   touchez que pendant une fenêtre de maintenance planifiée.
-- **La première exécution est un assistant de configuration.** Avec `DISABLE_SIGNUPS = "true"`,
-  ouvrez l'URL du service et complétez l'assistant : il crée le premier
-  utilisateur administrateur et l'espace de travail, puis vous amène dans le
-  constructeur d'applications. Il n'y a pas d'identifiant administrateur
-  pré-rempli dans Secret Manager.
+- **Première connexion.** Ouvrez l'URL du service et connectez-vous avec `admin_email` et le mot de passe de la
+  sortie `admin_password_secret`. Il n'y a pas d'assistant de configuration à terminer ; invitez d'autres personnes depuis les
+  paramètres de l'espace de travail.
 - **La fonctionnalité de base de données ToolJet.** Les applications peuvent
   interroger une base de données sans code intégrée (`<service_name>_tjdb`) exposée via un
   conteneur sidecar **PostgREST** (`postgrest/postgrest`) dans la même instance Cloud Run.
@@ -401,6 +405,23 @@ disponibilité et des stratégies d'alerte facultatifs.
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
+
+**ToolJet Database répond avec l'erreur 409, « The schema must be one of the following: public ».** Constaté après une mise à jour vers des versions
+antérieures à la 13.3 qui n'ont pas redémarré ToolJet, dès qu'une personne créait une nouvelle table. Les tables et leurs lignes sont toujours présentes.
+Redémarrez ToolJet une fois : déployez une nouvelle révision, par exemple avec `gcloud run services update SERVICE --update-labels=restarted=1`. Les versions plus récentes conservent les paramètres.
+
+**ToolJet Database répond « Insufficient privilege » (Privilèges insuffisants) dans un site restauré.** Observé lorsque la sauvegarde a été restaurée dans un nouveau site à côté de l'ancien, sur le même serveur de base de données, avec des versions allant jusqu'à la 13.3. Toutes les tables et toutes les lignes sont présentes ; seuls les droits sur celles-ci sont manquants.
+Mettez à jour le nouveau site vers une version plus récente : ToolJet les rétablit au démarrage. L'ancien site n'est pas modifié.
+
+**Un site et sa copie restaurée sur un même serveur de base de données partagent un rôle de base de données.** ToolJet dérive le nom du rôle à partir de l'espace de travail (workspace), de sorte que chacun des deux sites peut lire et modifier les tables de l'autre dans ToolJet Database. Ne conservez les deux que tant qu'ils appartiennent aux mêmes personnes.
+La suppression de l'ancien site ne supprime pas l'accès du nouveau.
+Le job d'installation attribue à un site le rôle de l'espace de travail d'un autre site uniquement tant que `enable_backup_import` est `true`. Rétablissez-le à `false` après
+la restauration. Cela sépare les sites, et non les personnes : quiconque peut déployer sur le même serveur de base de données peut également y effectuer une restauration. Lorsque différents
+clients partagent un serveur, utilisez PostgreSQL 16 ou une version ultérieure (la valeur par défaut est la 17) : dans les versions antérieures, un utilisateur autorisé à créer des rôles peut également les rejoindre.
+
+**Avant un changement de version de ToolJet**, essayez-le sur une copie du site : ToolJet réécrit sa fonction `postgrest.pre_config` à chaque
+démarrage, et PostgreSQL refuse cette opération si la nouvelle version lui attribue un autre type de retour ou d'autres noms d'arguments. ToolJet ne démarre alors pas ;
+son journal (log) nomme la fonction.
 
 ---
 
@@ -432,9 +453,9 @@ ToolJet sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `application_name` | `tooljet` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `ToolJet` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image `tooljet/tooljet-ce` ; épingler à une version spécifique en production. |
-| `db_name` | `tooljet` | Nom de la base de données de métadonnées. Immuable après le premier déploiement. |
-| `db_user` | `tooljet` | Utilisateur de la base de données de l'application (partagé par les deux bases de données). |
+| `application_version` | `latest` | Build de ToolJet à exécuter. Le module a été conçu pour l'image que tooljet/tooljet-ce appelle `latest` (un build de février 2025) ; aucun tag numéroté ne désigne ce build. `latest` désigne ce build testé, figé par son condensé (digest), afin qu'un site ne change pas de lui-même. Pour passer à un autre build ou à une autre version, effectuez une sauvegarde, définissez son tag exact et faites un apply. |
+| `db_name` | `tooljet` | Nom de la base de données de métadonnées. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `tooljet` | Utilisateur de la base de données de l'application (partagé par les deux bases de données). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -480,6 +501,13 @@ ToolJet sont listés ; toutes les autres entrées sont héritées de
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+> **La sauvegarde et ToolJet Database.** La sauvegarde contient également ToolJet Database, les tables créées par les utilisateurs dans ToolJet
+> (une seconde base de données du site). Chaque espace de travail (workspace) ouvre ses tables avec son propre rôle de base de données, qu'aucune sauvegarde
+> ne peut contenir : un site restauré recrée les rôles manquants lors de son démarrage. Les sauvegardes effectuées avant cette modification ne contiennent pas ces tables.
+
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `LOCKBOX_MASTER_KEY` : les identifiants des sources de données enregistrées dans ToolJet. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte (fingerprint), et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { LOCKBOX_MASTER_KEY = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Keys after a restore ».
 
 ### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
 
@@ -487,6 +515,8 @@ Intégration standard Cloud Build / Cloud Deploy de App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Équilibreur de charge, CDN et rétention d'images {#group-9--load-balancer-cdn--image-retention}
 
@@ -585,6 +615,7 @@ d'explorer les ressources en cours d'exécution.
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager avec le mot de passe généré du premier administrateur (admin_email) |
 
 ---
 
@@ -610,7 +641,7 @@ d'explorer les ressources en cours d'exécution.
 | `LOCKBOX_MASTER_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter corrompt définitivement toutes les informations d'identification de source de données stockées — elles ne peuvent pas être déchiffrées et doivent toutes être ressaisies. |
 | `SECRET_KEY_BASE` (auto-généré) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Le faire pivoter invalide toutes les sessions actives, forçant une reconnexion immédiate pour tout le monde. |
 | `PGRST_JWT_SECRET` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter interrompt la couche de requête de la base de données ToolJet jusqu'à ce que chaque instance redémarre et que PostgREST soit reconfiguré. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_file` valide fait échouer le job d'importation. |
 | Rôle d'application `CREATEROLE` (défini par `db-init`) | Laisser tel quel | Élevé | Sans cela, la création d'espace de travail ToolJet échoue `permission denied to create role`. |
 | Migrations de schéma (point d'entrée) | Laisser tel quel | Élevé | Ignorer `db:migrate:prod` laisse la base de données de métadonnées vide — l'application démarre et répond à la sonde de santé `/` mais chaque action basée sur la base de données échoue. |

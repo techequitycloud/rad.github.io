@@ -3,11 +3,11 @@ title: "SearXNG sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de SearXNG sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/SearXNG_CloudRun.md @ d8297b62 sha256:acc2d55d6951 -->
+<!-- translated-from: docs/modules/SearXNG_CloudRun.md @ cd6b5825 sha256:fda19251bc2b -->
 
 # SearXNG sur Google Cloud Run {#searxng-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SearXNG_CloudRun.png" alt="SearXNG sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/SearXNG_CloudRun.png" alt="SearXNG on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 SearXNG est un métamoteur de recherche auto-hébergé respectueux de la vie privée qui agrège
 les résultats de plus de 70 services de recherche sans suivre les utilisateurs ni diffuser
@@ -80,13 +80,7 @@ solde de crédits achetés doit toujours dépasser le seuil du niveau (100 créd
 sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart
 des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet,
-et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc
-très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-récupérable pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet)
-avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
-d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -228,6 +222,7 @@ quiconque trouve l'URL peut consommer les quotas du moteur en amont dont il dép
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -339,7 +334,7 @@ autre entrée est héritée de [App_CloudRun](App_CloudRun.md) avec son comporte
 | `application_name` | `searxng` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `display_name` | `SearXNG Search` | Nom convivial affiché dans la console. |
 | `description` | `SearXNG — privacy-respecting metasearch engine on Cloud Run` | Description du service. |
-| `application_version` | `latest` | Tag de l'image SearXNG ; épingler à une version spécifique pour la production. |
+| `application_version` | `latest` | Release de SearXNG à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `2026.12.26-34c191342`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, effectuez une sauvegarde, définissez le tag exact de cette release et faites un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -389,6 +384,8 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -496,7 +493,7 @@ ressources en cours d'exécution.
 | `enable_redis` | `true` pour les déploiements publics | Élevé | Sans Redis, SearXNG n'a pas de limitation de débit ; les instances publiques sont vulnérables au scraping qui épuise les quotas des moteurs en amont. |
 | `redis_host` | IP Memorystore ou valeur explicite | Élevé | Lorsque `enable_redis = true` et `redis_host = ""`, le module utilise par défaut `127.0.0.1` — il n'y a pas de Redis sidecar dans Cloud Run, donc la limitation de débit est silencieusement désactivée. |
 | `timeout_seconds` | `60`–`300` | Moyen | SearXNG attend tous les moteurs de recherche activés ; les moteurs en amont lents peuvent nécessiter jusqu'à 30 secondes par requête. Une valeur trop faible provoque des erreurs 504 avant que les résultats ne soient agrégés. |
-| `application_version` | épinglé (pas `latest`) | Moyen | L'utilisation de `latest` rend les déploiements non reproductibles ; une nouvelle version de SearXNG peut modifier le schéma de configuration. |
+| `application_version` | `latest` (`2026.12.26-34c191342`) ou un tag exact | Moyen | Release de SearXNG à exécuter, sous forme de tag exact de son image. `latest` désigne la release testée `2026.12.26-34c191342`, afin qu'un site ne change pas de lui-même. Pour passer à une release plus récente, effectuez une sauvegarde, définissez le tag exact de cette release et faites un apply. |
 | `enable_cloud_armor` | `true` pour les déploiements publics | Moyen | Sans Cloud Armor, il n'y a pas de protection WAF/DDoS sur le point de terminaison public. |
 | `enable_iap` | `true` pour usage interne uniquement | Moyen | Pour les déploiements de recherche internes, IAP restreint l'accès aux comptes Google authentifiés. |
 | `ingress_settings` | `all` pour public ; `internal` pour privé | Moyen | `all` est intentionnel pour un métamoteur de recherche public ; combiner avec la limitation de débit Redis et Cloud Armor pour la production. |

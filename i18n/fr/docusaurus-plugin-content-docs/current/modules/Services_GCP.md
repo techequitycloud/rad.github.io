@@ -3,11 +3,11 @@ title: "Services GCP — Module Socle de Plateforme"
 description: "Référence de configuration pour le module RAD Services GCP sur Google Cloud — variables, architecture, réseau et opérations J+2."
 ---
 
-<!-- translated-from: docs/modules/Services_GCP.md @ 40c83c3f sha256:3164deb50728 -->
+<!-- translated-from: docs/modules/Services_GCP.md @ cd6b5825 sha256:dadf106ed6d7 -->
 
 # Services GCP — Module Socle de Plateforme {#services-gcp--platform-foundation-module}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Services_GCP.png" alt="Services GCP — Module Socle de Plateforme" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Services_GCP.png" alt="Services GCP — Platform Foundation Module" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 `Services GCP` est la couche socle de la plateforme, provisionnant l'infrastructure partagée dont dépend chaque application : le VPC et le réseau, les bases de données Cloud SQL et AlloyDB, Memorystore Redis, Cloud Filestore (ou une VM NFS/Redis autogérée), le cluster GKE Autopilot, le dépôt Artifact Registry partagé, les comptes de service de la plateforme et IAM, et les contrôles de sécurité optionnels (Binary Authorization, CMEK, VPC Service Controls et Security Command Center).
 
@@ -193,6 +193,14 @@ gcloud filestore instances describe INSTANCE_NAME \
 
 L'alternative moins coûteuse aux services gérés Filestore et Memorystore. Provisionne une seule VM Compute Engine exécutant à la fois un serveur NFS (port 2049) et Redis (port 6379), déployée en tant que groupe d'instances géré **régional** de taille 1 avec auto-réparation en cas d'échec de la vérification de santé TCP, un disque de données persistant SSD (un disque avec état par instance, préservé lors de la recréation) et des instantanés de disque quotidiens avec une rétention de 7 jours. Recommandé pour le développement et les déploiements sensibles aux coûts.
 
+**Redis sur cette machine virtuelle** est en version 7.0. Chaque déploiement d'application utilise son propre bloc de dix bases de données numérotées, de sorte que les sites ne partagent ni sessions, ni jobs en file d'attente, ni cache. Les blocs préviennent les accidents ; il ne s'agit pas d'un contrôle d'accès, car chaque site du locataire utilise le même mot de passe, et un locataire antérieur à décembre 2026 peut n'en avoir aucun (paragraphe suivant) : dans ce cas, Redis accepte n'importe quel client sur le réseau privé. Pour les données qui doivent être protégées contre d'autres charges de travail dans le VPC, utilisez Memorystore avec AUTH.
+
+**Un mot de passe pour ce Redis.** Un nouveau locataire en reçoit un par défaut. Un locataire existant conserve le sien : la mise à jour de `Services_GCP` n'active jamais le mot de passe d'elle-même, de sorte que les sites qui n'ont pas encore été mis à jour continuent de fonctionner. `Services_GCP` crée le secret `redis-on-nfs-auth-<tenant prefix>` avec un mot de passe aléatoire et donne aux comptes Cloud Run, GKE et serveur de fichiers du locataire le droit de le lire. Les sites installés ou mis à jour après cela trouvent le secret et envoient le nom d'utilisateur `default` avec le mot de passe ; un Redis sans mot de passe accepte également cette connexion. Pour l'activer sur un locataire existant, mettez d'abord à jour tous ses sites, puis définissez `redis_password_required = "true"`. Le plan s'arrête si un site n'a pas encore reçu le mot de passe ou n'a pas pu être vérifié ; `redis_password_ignore_sites = true` se poursuit malgré tout, et ces sites perdent l'accès à Redis jusqu'à ce qu'ils soient mis à jour. Le changement remplace cette machine virtuelle une seule fois, de sorte que les fichiers et Redis sont indisponibles pendant quelques minutes. N'installez pas de version d'application antérieure à décembre 2026 dans un locataire dont le Redis demande le mot de passe : elle n'envoie pas de mot de passe, et une application qui a besoin de Redis ne démarre alors pas. La valeur se trouve dans l'état de `Services_GCP`, tout comme les mots de passe racine de la base de données, et dans l'état d'aucun module. La sortie `redis_on_nfs_auth_secret` donne le nom du secret, jamais sa valeur.
+
+> **La mise à jour d'un déploiement existant remplace cette machine virtuelle une seule fois.** Les fichiers restent sur le disque de données. Le contenu de Redis est perdu pour cette unique occasion : les versions précédentes ne parvenaient jamais à le sauvegarder, les utilisateurs doivent donc se reconnecter et les jobs en attente dans une file d'attente sont perdus. Laissez les files d'attente se vider d'abord. Les applications qui utilisent le Redis partagé sont indisponibles pendant quelques minutes, prévoyez donc une fenêtre de maintenance. Mettez ensuite à jour chaque application afin qu'elle bascule sur ses propres bases de données. **Faites-le immédiatement pour les locataires comptant deux sites Chatwoot ou MaybeFinance ou plus :** leurs workers d'arrière-plan ne pouvaient pas démarrer sur Redis 6.0 et démarrent maintenant, de sorte que jusqu'à ce que chaque site soit mis à jour, ils récupèrent les jobs d'une file d'attente partagée et les exécutent sur le mauvais site. À partir de ce moment, les données Redis survivent à un redémarrage ou au remplacement de cette machine virtuelle, à l'exception des modifications apportées depuis la dernière sauvegarde (toutes les 1 à 15 minutes, ainsi qu'à l'arrêt normal). Ne revenez pas à une ancienne version de module par la suite : Redis 6.0 ne peut pas lire les données sauvegardées par la version 7.0.
+>
+> **Sites ayant fonctionné avant cette version :** à chaque démarrage, l'ancien serveur attribuait tous les fichiers partagés à `nobody` (mode 775). Les applications qui ne pouvaient pas écrire par la suite nécessitent une réparation.
+
 Le MIG est distribué sur **chaque zone de la région** avec `distribution_policy_target_shape = "ANY"`, de sorte que GCE place l'instance unique là où la capacité existe. Cela a remplacé un ancien épinglage à une seule zone qui restait bloqué indéfiniment sur `ZONE_RESOURCE_POOL_EXHAUSTED` — un échec de **capacité**, pas de quota, c'est pourquoi le quota CPU/instance peut sembler complètement libre alors que la VM ne démarre jamais.
 
 | Variable | Valeur par défaut | Description |
@@ -200,6 +208,15 @@ Le MIG est distribué sur **chaque zone de la région** avec `distribution_polic
 | `nfs_excluded_zones` | `[]` | Zones à exclure de la politique de distribution du MIG. Nécessaire pour le mode d'échec résiduel où même `target_shape = "ANY"` engage l'instance dans une zone en rupture de stock et y réessaie indéfiniment ; l'exclusion de cette zone reconstruit le MIG avec une politique qui ne peut pas la choisir. **La modification de cette liste force le remplacement du MIG** (`distribution_policy_zones` est immuable) — le disque de données survit via l'instantané quotidien, et un nouveau déploiement n'a rien à perdre. Ne vaut la peine d'être défini que lorsqu'un *sous-ensemble* de zones est en rupture de stock ; si toutes les zones sont épuisées, les exclusions ne peuvent pas aider et le MIG s'auto-réparera une fois la capacité revenue. |
 
 > La VM autogérée et les services gérés Filestore/Memorystore sont indépendants. L'exécution des deux crée une infrastructure redondante et risque un stockage de fichiers en split-brain — utilisez l'un ou l'autre.
+
+> **Les instantanés quotidiens du disque du serveur de fichiers lui survit.** Tant que le disque existe, chaque instantané est conservé pendant 7 jours.
+> Lorsque vous supprimez ce module, le disque disparaît mais ses derniers instantanés subsistent jusqu'à ce que vous les supprimiez manuellement (comportement documenté de Google pour ce paramètre). Cela vous permet de récupérer des fichiers après une suppression par erreur. Cela signifie également que vos fichiers se trouvent toujours dans le projet et que le stockage est facturé. Le journal de la suppression indique combien il en reste, leur taille cumulée et fournit la commande unique qui les supprime. Il nomme chaque instantané, et Google demande confirmation avant de supprimer :
+>
+> ```bash
+> gcloud compute snapshots delete --project=PROJECT_ID SNAPSHOT_NAME SNAPSHOT_NAME ...
+> ```
+>
+> Vous pouvez également les supprimer sous Compute Engine → Instantanés (Snapshots) ; leurs noms commencent par le nom du serveur de fichiers.
 
 **Console :** Compute Engine → Instances de VM (VM `Running`) ; Groupes d'instances (MIG `1/1` sain) ; Disques (capacité du disque de données) ; Instantanés (instantanés quotidiens).
 
@@ -307,18 +324,63 @@ Ces comptes sont limités au locataire et partagés. Un déploiement compatible 
 
 | Secret | Qui accorde `secretAccessor`, à qui |
 |---|---|
-| Mot de passe root Cloud SQL (`secret-<instance>-root-password`) | Ce module, à `cloudrun-sa` de son locataire et (avec GKE) à `gke-sa`. `App CloudRun` / `App GKE` garantissent en outre que l'octroi est uniquement de création, ne le révoquant jamais, pour un compte que ce module ne gère pas. |
+| Mot de passe racine de Cloud SQL (`secret-<instance>-root-password`) | Ce module, uniquement vers le `jobs-sa` de son locataire : le compte des jobs d'installation, de sauvegarde, de restauration et de nettoyage. Les comptes des sites (`cloudrun-sa`, `gke-sa`) ne peuvent pas le lire. `App CloudRun` / `App GKE` garantissent en outre l'octroi en mode création uniquement, sans jamais le révoquer. |
 | Mot de passe DB d'une application, ses propres secrets, `secret_environment_variables` | Le module d'application, par secret (`App_Common/modules/app_iam`). |
 | Secrets référencés uniquement par un job d'initialisation ou cron, un frère `additional_services`, un sidecar `additional_containers`, ou le mot de passe DB d'une étape Cloud Deploy | Le module d'application, par secret (`App CloudRun` / `App GKE` `iam.tf`). |
 | Le jeton GitHub (CI/CD) | Le module d'application, aux comptes Cloud Build et à l'agent de service Cloud Build, sur ce seul secret. |
 
 L'octroi du mot de passe root appartient ici, et non à une application, car chaque application sur l'instance partage une liaison : lorsqu'une application en était propriétaire, la destruction de cette application révoquait le mot de passe root des jobs de base de données de tous ses frères. L'identité de déploiement conserve `roles/secretmanager.admin` (défini par `Project GCP`), dont elle a besoin pour créer des secrets et définir leurs politiques IAM.
 
+### Mise à niveau : les jobs disposent de leur propre compte {#upgrading-jobs-have-an-account-of-their-own}
+
+Les jobs qui créent, sauvegardent, restaurent et nettoient une base de données ont besoin du mot de passe root du serveur de base de données ; ce n'est pas le cas d'un site. Les jobs d'un tenant s'exécutent par conséquent en tant que `jobs-sa-<tenant>`, sur Cloud Run et sur GKE, et seul ce compte est autorisé à lire le mot de passe root. Deux droits supplémentaires sont retirés aux comptes des sites, car chacun d'eux y ramène : `roles/run.admin` sur `cloudrun-sa` (un site pouvait lancer un job avec ses propres paramètres) et `roles/container.developer` sur `gke-sa` (un site pouvait lire l'ensemble des Secret du cluster).
+
+**Mettez à jour dans cet ordre :**
+
+1. **Chaque application du tenant.** Chacune crée `jobs-sa-<tenant>` si celui-ci est absent, y déplace ses jobs et continue de fonctionner avec l'ancien `Services GCP`.
+2. **`Services GCP`.** Il reprend le compte et retire les trois droits des comptes des sites. Le job d'une application qui n'a pas encore été mise à jour s'exécute toujours avec le compte du site : ses sauvegardes et autres jobs de base de données échouent à partir de maintenant, jusqu'à la mise à jour de l'application.
+
+Google a besoin de quelques minutes pour révoquer les anciens droits : 45 secondes après l'étape 2, un site pouvait encore lire le mot de passe root ; cinq minutes après, il ne le pouvait plus (constaté en direct le 29 décembre 2026). Attendez avant de vérifier.
+
+Les jobs de configuration d'une application existante s'exécutent une fois de plus lors de l'étape 1, sous le nouveau compte. Ils trouvent tout en place et ne modifient aucune donnée.
+
+Ne mettez pas à jour une application avec une version **plus ancienne** après l'étape 2 : sur Cloud Run, cela restituerait `roles/run.admin`, et sur GKE `roles/container.developer`.
+
+**Ce que personne ne supprime de lui-même.** Une application ne fait qu'ajouter des droits. `Services GCP` récupère ceux qu'il s'est lui-même octroyés, de sorte que certains anciens droits peuvent subsister :
+
+- Les deux rôles au niveau du projet, lorsque le tenant n'a pas `Services GCP` (une application a créé son propre réseau et sa propre base de données). `roles/container.developer` sur `gke-sa` subsiste également lorsque `create_google_kubernetes_engine` est désactivé et qu'une application a créé son propre cluster.
+- Le droit de lire le mot de passe root, sur un compte auquel `Services GCP` ne l'a jamais attribué : toujours sans `Services GCP`, et avec lui lorsque `create_google_kubernetes_engine` est désactivé et qu'une application a créé son propre cluster.
+
+Par conséquent, **vérifiez toujours** une fois que toutes les applications du tenant ont été mises à jour, et supprimez ce qui subsiste. `INSTANCE` est le nom du serveur de base de données ; répétez la seconde partie pour chacun d'eux :
+
+```bash
+for GRANT in "roles/run.admin cloudrun-sa" "roles/container.developer gke-sa"; do
+  gcloud projects remove-iam-policy-binding "$PROJECT_ID" --condition=None --role="${GRANT% *}" \
+    --member="serviceAccount:${GRANT#* }-${PREFIX}@${PROJECT_ID}.iam.gserviceaccount.com"
+done
+
+for ACCOUNT in cloudrun-sa gke-sa; do
+  gcloud secrets remove-iam-policy-binding "secret-${INSTANCE}-root-password" --project="$PROJECT_ID" \
+    --role="roles/secretmanager.secretAccessor" \
+    --member="serviceAccount:${ACCOUNT}-${PREFIX}@${PROJECT_ID}.iam.gserviceaccount.com"
+done
+gcloud secrets get-iam-policy "secret-${INSTANCE}-root-password" --project="$PROJECT_ID"
+```
+
+« Policy binding not found » (Liaison de stratégie introuvable) signifie que le droit avait déjà disparu. La dernière commande doit lister `jobs-sa-<tenant>` et ni `cloudrun-sa-<tenant>` ni `gke-sa-<tenant>` ; le compte d'une application unique (`dedicated_service_account_id`) peut y figurer, voir ci-dessous.
+
+Sans `Services GCP`, les anciens droits commencent déjà à disparaître dès l'étape 1 : lorsque l'application qui a créé le serveur de base de données est mise à jour, le compte de son site perd immédiatement le mot de passe root. Les jobs de base de données des autres applications du tenant sur ce compte échouent jusqu'à ce qu'elles soient également mises à jour, mettez-les donc toutes à jour en une seule fois.
+
+**Ce que cela ne sépare pas :**
+
+- Les sites d'un même tenant partagent toujours un compte unique pour chaque plateforme. Un site peut lire les secrets des autres sites du tenant ainsi que chaque bucket du projet, y compris leurs sauvegardes de base de données.
+- Une application dotée de son propre compte (`dedicated_service_account_id`) l'utilise pour son site et ses jobs, de sorte que son site peut toujours lire le mot de passe root.
+
 ### Mise à niveau : l'accès à Secret Manager est par secret {#upgrading-secret-manager-access-is-per-secret}
 
-Les projets déployés avant ce changement détiennent `roles/secretmanager.secretAccessor` au niveau du projet sur `cloudrun-sa-<tenant>`, `gke-sa-<tenant>`, `cloudbuild-sa-<tenant>` et `PROJECT_NUMBER@cloudbuild.gserviceaccount.com`, et `roles/secretmanager.secretVersionManager` sur `cloudrun-sa-<tenant>`. **L'application des nouvelles versions de modules ne les supprime pas** : `Services GCP` oublie ces liaisons plutôt que de les détruire (ainsi son apply ne peut pas retirer l'accès aux applications non encore mises à jour), et les octrois des modules d'application sont des appels `gcloud add-iam-policy-binding` de création uniquement qui ne révoquent jamais. Supprimez-les une fois, à la main, dans cet ordre :
+Les projets déployés avant cette modification détiennent les rôles au niveau du projet `roles/secretmanager.secretAccessor` sur `cloudrun-sa-<tenant>`, `gke-sa-<tenant>`, `cloudbuild-sa-<tenant>` et `PROJECT_NUMBER@cloudbuild.gserviceaccount.com`, ainsi que `roles/secretmanager.secretVersionManager` sur `cloudrun-sa-<tenant>`. **L'application des nouvelles versions de module ne les supprime pas** : `Services GCP` oublie ces liaisons plutôt que de les détruire (de sorte que son apply ne peut pas retirer l'accès à des applications pas encore mises à jour), et les attributions des modules d'application sont des appels `gcloud add-iam-policy-binding` de type create-only (création seule) qui ne révoquent jamais rien. Supprimez-les une seule fois, manuellement, dans l'ordre ci-dessous. Si les applications doivent également migrer vers `jobs-sa` (section ci-dessus), mettez-les d'abord à jour et effectuez `Services GCP` en second, tel que décrit, puis poursuivez avec l'étape 3 ici :
 
-1.  **Appliquez `Services GCP`.** Il ajoute les octrois de mot de passe root pour `cloudrun-sa` / `gke-sa` et oublie ceux au niveau du projet (le plan affiche `forget`, jamais `destroy`, pour ces liaisons).
+1. **Appliquez `Services GCP`.** Le module ajoute l'attribution du mot de passe root pour `jobs-sa` et oublie celles au niveau du projet (le plan indique `forget`, jamais `destroy`, pour ces liaisons).
 2.  **Appliquez chaque module d'application dans le locataire** (wrappers `App CloudRun` / `App GKE`). Chacun ajoute ses octrois par secret : secrets de job, de sidecar, de service frère et d'étape qui étaient auparavant accessibles uniquement via le rôle au niveau du projet.
 3.  **Vérifiez** que chaque secret référencé par chaque charge de travail est accordé par secret (ci-dessous), et que les applications et une nouvelle exécution de leurs jobs sont saines.
 4.  **Révoquez** les octrois au niveau du projet (ci-dessous). Répétez les étapes 1 à 4 par locataire lorsqu'un projet en héberge plusieurs ; révoquez du compte Cloud Build par défaut seulement après que le **dernier** locataire du projet a été mis à jour, car il est partagé par tous.
@@ -422,7 +484,7 @@ gcloud iam workload-identity-pools providers describe PROVIDER_NAME \
 
 ## Binary Authorization {#binary-authorization}
 
-Applique éventuellement la provenance des images au moment du déploiement afin que seules les images de conteneurs portant une attestation cryptographique valide d'un attestateur de confiance puissent être déployées sur Cloud Run ou GKE dans le projet. L'attestateur et la clé de signature Cloud KMS sont provisionnés par le module ; les pipelines CI/CD signent les images au moment de la build. La politique s'applique à l'ensemble du projet sans option de désactivation par service. Modes d'évaluation : `ALWAYS_ALLOW` (tout autoriser — pour la configuration initiale), `REQUIRE_ATTESTATION` (le mode de production prévu) et `ALWAYS_DENY` (verrouillage d'urgence).
+Optionnel. Le module crée un attestateur et une clé de signature Cloud KMS, et permet aux clusters GKE de vérifier les images par rapport à la politique du projet. **Avec le mode par défaut, `ALWAYS_ALLOW`, cela ne bloque rien : toutes les images s'exécutent.** Les images ne sont refusées qu'avec `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"`. La politique s'applique à l'ensemble du projet : les clusters GKE qui vérifient les images et les services Cloud Run déployés avec `enable_binary_authorization = true`.
 
 **Console :** Sécurité → Binary Authorization → Politique (mode d'évaluation) et Attestateurs (attestateurs de confiance et clés de signature).
 
@@ -446,7 +508,23 @@ gcloud container binauthz attestations list \
 
 ## Chiffrement CMEK {#cmek-encryption}
 
-Remplace éventuellement le chiffrement géré par Google par des clés gérées par le client via Cloud KMS. Un trousseau de clés et une clé de chiffrement symétrique sont provisionnés dans la région principale, et les ressources prises en charge (Cloud SQL, Cloud Storage, Artifact Registry, GKE) sont configurées pour les utiliser pour le chiffrement au repos. La clé tourne automatiquement selon un calendrier configurable, les versions plus anciennes étant conservées pour le déchiffrement. Planifiez le CMEK lors du déploiement initial — l'activation après le provisionnement des ressources avec des clés gérées par Google nécessite une migration des données, et les comptes de service doivent détenir le rôle de chiffreur/déchiffreur KMS ou la création de ressources échouera.
+Remplace éventuellement le chiffrement géré par Google par des clés gérées par le client via Cloud KMS. Un trousseau de clés (key ring) et une clé de chiffrement symétrique sont approvisionnés dans la région principale, et les bases de données Cloud SQL et AlloyDB ainsi que le dépôt d'images partagé les utilisent pour le chiffrement au repos. Éléments non couverts : le disque partagé, Redis et GKE, qui restent sur le chiffrement propre de Google ; les storage buckets d'une application disposent de leur propre paramètre, `manage_storage_kms_iam`. La clé pivote automatiquement selon un calendrier configurable, les anciennes versions étant conservées pour le déchiffrement. Planifiez le CMEK dès le déploiement initial — l'activer après l'approvisionnement de ressources avec des clés gérées par Google nécessite une migration de données, et les comptes de service doivent détenir le rôle d'chiffreur/déchiffreur KMS (KMS crypto key encrypter/decrypter), faute de quoi la création de ressources échouera.
+
+**Si `enable_cmek` a été désactivé lors d'une version antérieure à la 13.20 :** les bases de données s'arrêtent environ dix minutes plus tard (`SUSPENDED`, motif `KMS_KEY_ISSUE`) et les applications répondent par une erreur. Les données peuvent être sauvées pendant 30 jours, jusqu'à ce que Google supprime définitivement les versions de clés. Restaurez les versions et restituez son droit à Cloud SQL :
+
+```bash
+RING=cmek-<tenant prefix>      # gcloud kms keyrings list --location=$REGION --project=$PROJECT
+KEY=cloudsql-<tenant prefix>-key
+gcloud kms keys versions list --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+# for each version with the state DESTROY_SCHEDULED:
+gcloud kms keys versions restore <version> --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+gcloud kms keys versions enable <version> --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+gcloud kms keys add-iam-policy-binding $KEY --keyring=$RING --location=$REGION --project=$PROJECT \
+  --member=serviceAccount:service-<project number>@gcp-sa-cloud-sql.iam.gserviceaccount.com \
+  --role=roles/cloudkms.cryptoKeyEncrypterDecrypter
+```
+
+Google relance les bases de données de lui-même ; lors de nos tests, cela a pris neuf minutes. Ne mettez ensuite à jour les services partagés qu'avec `enable_cmek = true`, en version 13.20 ou ultérieure : les versions antérieures ne peuvent pas reprendre les clés existantes. Le magasin d'images a été vidé par la mise à jour qui a désactivé la clé, de sorte que les jobs de chaque application (installation, sauvegarde, restauration) échouent désormais avec `Image ... not found`. Mettez à jour chaque application une fois : à partir de la version 13.21, une mise à jour détecte quelles sont ses propres images qui ont disparu et les reconstruit ou les copie à nouveau.
 
 **Console :** Sécurité → Gestion des clés → confirmez le trousseau de clés et la clé dans la région principale ; vérifiez la période de rotation et l'état de la version de la clé primaire. Sur la vue d'ensemble d'une instance Cloud SQL, confirmez que le chiffrement affiche `Customer-managed`.
 
@@ -559,8 +637,8 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 | `project_id` | *(obligatoire)* | ID du projet GCP dans lequel toutes les ressources du module sont déployées. Le modifier après le déploiement initial recrée toutes les ressources dans le nouveau projet. |
 | `tenant_id` | `"demo"` | Identifiant court (**lettres minuscules et chiffres uniquement, pas de tirets** — appliqué au moment de la planification) utilisé comme préfixe de chaque nom de ressource. Ne jamais modifier après le déploiement initial — cela renommerait, et donc recréerait, chaque ressource. |
 | `availability_regions` | `["us-central1"]` | Régions pour les ressources régionales (sous-réseaux, Cloud SQL, Redis). La première région est la principale ; une deuxième région active les réplicas en lecture inter-régions. 1 à 2 régions sont prises en charge, et vous devez fournir au moins un `subnet_cidr_range` par région (appliqué au moment de la planification). |
-| `create_postgres` | `false` | Provisionne une instance Cloud SQL PostgreSQL dans la région principale. Le choix généraliste pour les charges de travail relationnelles — mais **désactivé par défaut**, donc un déploiement qui a besoin de Postgres doit le demander. Les modules d'application qui le nécessitent déclarent `create_postgres = true` dans leur propre carte `requires_services`, que la plateforme lit lors du provisionnement automatique de ce module. |
-| `create_mysql` | `false` | Provisionne une instance Cloud SQL MySQL. Activez pour les applications natives MySQL (WordPress, Moodle, OpenEMR) ; désactivez sinon pour éviter une instance inutilisée. |
+| `create_postgres` | `false` | Provisionne une instance Cloud SQL PostgreSQL dans la région principale. Le choix polyvalent pour les charges de travail relationnelles — mais **désactivé par défaut**, de sorte qu'un déploiement nécessitant Postgres doit en faire la demande. Les modules d'application qui le requièrent déclarent `create_postgres = true` dans leur propre table `requires_services`, que la plateforme lit lors du provisionnement automatique de ce module. Une fois le réseau de ce module créé, une application nécessitant PostgreSQL n'en construit jamais un elle-même : en l'absence de ce dernier, son plan échoue avec le message « This application needs a PostgreSQL database, but none exists in this project. Update Services_GCP with create_postgres = true, then deploy again. » |
+| `create_mysql` | `false` | Provisionne une instance Cloud SQL MySQL. À activer pour les applications natives MySQL (WordPress, Moodle, OpenEMR) ; à laisser désactivé sinon pour éviter une instance inutilisée. Une application nécessitant MySQL alors qu'aucune n'est présente ici voit son plan échouer avec le message « This application needs a MySQL database, but none exists in this project. Update Services_GCP with create_mysql = true, then deploy again. » |
 | `enable_alloydb` | `false` | **Non pris en charge — désactiver.** `alloydb.googleapis.com` a été retiré de l'ensemble des API activées du module suite à une décision de coût explicite (PR #2673), donc `enable_alloydb = true` échoue à l'apply avec une erreur de service non activé à moins qu'un opérateur ne fournisse l'API via `additional_apis` (et les dossiers gérés par RAD le refusent dans la liste blanche des dossiers). Utilisez `create_postgres` à la place. |
 | `create_firestore` | `false` | Crée une base de données Firestore Native en édition Enterprise. Un magasin de documents sans serveur — paiement à l'utilisation, mise à l'échelle à zéro, donc faible risque à activer de manière spéculative. |
 | `create_google_kubernetes_engine` | `false` | Provisionne des clusters GKE. Doit être `true` avant de déployer tout module d'application GKE ; inutile (et un coût de plan de contrôle superflu) pour les déploiements uniquement Cloud Run. |
@@ -576,7 +654,7 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `subnet_cidr_range` | `["10.0.0.0/24"]` | Plages CIDR pour les sous-réseaux VPC, une par région de disponibilité. Doivent être des plages RFC 1918 valides et ne doivent pas se chevaucher entre elles ou avec les CIDR de pods/services GKE. Entre 1 et 2 plages prises en charge. |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` | Plages CIDR pour les sous-réseaux du VPC, une par région de disponibilité. Cloud Run réserve 16 adresses par révision et les libère lentement, généralement 20 à 30 minutes après la suppression et parfois plus d'une heure, de sorte qu'un `/24` ne peut contenir qu'environ 14 révisions et un `/22` environ 60. Un réseau créé avec l'ancienne valeur par défaut `/24` la conserve tant que ce paramètre reste sur sa valeur par défaut. **L'agrandissement d'une plage s'effectue sur place et est irréversible ; la réduire ou la déplacer remplace le sous-réseau**, ce qui remplace également l'adresse du serveur de fichiers. Doit correspondre à des plages RFC 1918 valides et ne doit pas se chevaucher ni entre elles ni avec les CIDR de pods/services GKE. Entre 1 et 2 plages prises en charge. |
 
 ### Groupe 4 — Services de base de données et de stockage {#group-4--database--storage-services}
 
@@ -588,10 +666,14 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 |---|---|---|
 | `postgres_database_version` | `"POSTGRES_17"` | Version du moteur PostgreSQL (`POSTGRES_17` / `POSTGRES_16` / `POSTGRES_15` / `POSTGRES_14`). La rétrogradation n'est pas prise en charge. |
 | `postgres_database_availability_type` | `"ZONAL"` | `ZONAL` (zone unique, dev/test) ou `REGIONAL` (HA avec basculement automatique, recommandé pour la production). |
-| `postgres_tier` | `"db-custom-1-3840"` | Type de machine (vCPU / mémoire) pour l'instance PostgreSQL. **Limité à 2 vCPU dans un projet géré par RAD** (`gcp-rad-*`) : un `lifecycle.precondition` dans `pgsql.tf` n'admet que `db-f1-micro`, `db-g1-small`, `db-custom-1-*` et `db-custom-2-*`, et fait échouer le plan sinon. Un projet apporté par vous-même n'est pas touché — vous choisissez la taille et la payez. |
+| `postgres_tier` | `"db-g1-small"` (cœur partagé, 1,7 Go ; augmenter la taille pour les applications plus lourdes) | Type de machine (vCPU / mémoire) pour l'instance PostgreSQL. **Plafonné à 2 vCPU dans un projet géré par RAD** (`gcp-rad-*`) : un `lifecycle.precondition` dans `pgsql.tf` n'admet que `db-f1-micro`, `db-g1-small`, `db-custom-1-*` et `db-custom-2-*`, et fait échouer le plan dans le cas contraire. Un projet apporté par vos soins n'est pas modifié — vous choisissez la taille et la payez. |
 | `postgres_database_flags` | `[{ name = "max_connections", value = "200" }]` | Paramètres du serveur PostgreSQL. Certains changements de drapeaux nécessitent un redémarrage de l'instance. |
 | `create_postgres_read_replica` | `false` | Provisionne des réplicas en lecture pour l'instance PostgreSQL. |
 | `postgres_read_replica_count` | `1` | Nombre de réplicas en lecture PostgreSQL (inter-régions lorsqu'une deuxième région est configurée). Nombre entier de 0 à 10 ; dans un projet géré par RAD, au maximum 1 (bac à sable, lab) ou 2 (développement, production). |
+| `postgres_deletion_protection` | `true` | Protège l'instance PostgreSQL et ses bases de données contre la suppression : le paramètre `deletion_protection` de Terraform (la destruction de ce module, et tout plan qui remplacerait l'instance, est refusé) **ainsi que** le paramètre `settings.deletion_protection_enabled` propre à Cloud SQL (une suppression depuis la console ou gcloud est également refusée). Activé par défaut. **Pour supprimer un tenant : définissez-le sur `false`, faites un apply, puis détruisez.** Faites cela en premier : une destruction avec la protection activée conserve le serveur, mais supprime le cluster, le secret du mot de passe root et les clés de chiffrement avant d'être refusée. Si une destruction a déjà été refusée, exécutez un apply ordinaire avant de continuer à utiliser le tenant : à ce stade, la destruction a supprimé l'utilisateur `root` du serveur et son secret de mot de passe, et l'apply les recrée. Un déploiement existant bénéficie de la protection lors de sa prochaine mise à jour ; l'instance est mise à jour sur place et n'est pas redémarrée, et d'éventuels réplicas de lecture sont remplacés (comme pour toute modification du primaire). |
+| `mysql_deletion_protection` | `true` | Protège l'instance MySQL et ses bases de données contre la suppression : le paramètre `deletion_protection` de Terraform (la destruction de ce module, et tout plan qui remplacerait l'instance, est refusé) **ainsi que** le paramètre `settings.deletion_protection_enabled` propre à Cloud SQL (une suppression depuis la console ou gcloud est également refusée). Activé par défaut. **Pour supprimer un tenant : définissez-le sur `false`, faites un apply, puis détruisez.** Faites cela en premier : une destruction avec la protection activée conserve le serveur, mais supprime le cluster, le secret du mot de passe root et les clés de chiffrement avant d'être refusée. Si une destruction a déjà été refusée, exécutez un apply ordinaire avant de continuer à utiliser le tenant : à ce stade, la destruction a supprimé l'utilisateur `root` du serveur et son secret de mot de passe, et l'apply les recrée. Un déploiement existant bénéficie de la protection lors de sa prochaine mise à jour ; l'instance est mise à jour sur place et n'est pas redémarrée, et d'éventuels réplicas de lecture sont remplacés (comme pour toute modification du primaire). |
+| `postgres_disk_autoresize_limit` | `0` | Plafond en Go pour la croissance automatique du disque PostgreSQL. `0` conserve la limite de la plateforme (la limite de palier d'un projet géré par RAD ; aucune dans un projet apporté par vos soins). Une valeur de 10 ou plus fixe un plafond ; dans un projet géré par RAD, la plus petite des deux valeurs entre le plafond et la limite du palier s'applique, de sorte que cela n'assouplit jamais la règle de sécurité. Appliqué à la création, comme la règle de sécurité (`ignore_changes`) ; mettez à jour une instance existante avec `gcloud sql instances patch <name> --storage-auto-increase-limit=N`. |
+| `postgres_backup_start_time` | `"04:00"` | Heure de début de la fenêtre de sauvegarde automatisée quotidienne, `HH:MM` UTC (7 sauvegardes conservées, 7 jours de récupération à un instant T). La valeur par défaut est l'heure qui était codée en dur auparavant. |
 | `enable_cloudsql_iam_auth` | `false` | Active l'authentification de base de données IAM Cloud SQL sur toutes les instances, éliminant la rotation des mots de passe. |
 
 **Cloud SQL — MySQL**
@@ -636,7 +718,7 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_network_filesystem` | `true` | Provisionne une VM Compute Engine en tant que serveur NFS et cache Redis combinés. L'alternative moins coûteuse à Filestore et Memorystore gérés ; pas de SLA et un seul point de défaillance — convient pour le dev/test, pas pour la production. |
+| `create_network_filesystem` | `true` | Provisionne une VM Compute Engine servant à la fois de serveur NFS et de cache Redis. C'est l'alternative moins coûteuse à Filestore et Memorystore managés ; sans SLA et avec un point de défaillance unique — convient pour le dev/test, pas pour la production. **Les applications en dépendent :** une fois que le réseau de ce module existe, une application ne déploie jamais son propre NFS. Une application qui a besoin d'un système de fichiers réseau (`enable_nfs`) et ne trouve ni cette VM ni un Filestore (`create_filestore_nfs`) voit son plan échouer avec le message "This application needs a network file system, but none exists in this project. Update Services_GCP with create_network_filesystem = true, then deploy again." ; une application qui a besoin de Redis avec un `redis_host` vide a spécifiquement besoin de cette VM (un Filestore n'exécute pas Redis et les applications ne découvrent pas Memorystore). Désactiver cette option alors que des applications sont déployées fait échouer leur mise à jour suivante de la même manière. |
 | `network_filesystem_machine` | `"e2-small"` | Type de machine Compute Engine pour la VM NFS/Redis. Sous-dimensionné pour un NFS à haut débit ou de grands ensembles de données Redis — passez à `e2-medium`/`n2-standard-2` pour une utilisation plus intensive. |
 | `network_filesystem_capacity` | `10` | Taille en Go du disque persistant pour les données NFS. Peut être augmentée mais **pas** diminuée — provisionnez généreusement, car un disque plein provoque des échecs d'écriture `ENOSPC` de l'application. |
 
@@ -646,7 +728,7 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_redis` | `false` | Provisionne une instance Cloud Memorystore Redis. Activez uniquement lorsque `create_network_filesystem = false` pour éviter une infrastructure redondante. |
+| `create_redis` | `false` | Provisionne une instance Cloud Memorystore Redis. À n'activer que lorsque `create_network_filesystem = false` pour éviter les infrastructures redondantes. Les applications ne la découvrent **pas** : pointez chacune d'elles vers elle avec `redis_host`, sinon leur plan échoue lorsque la VM NFS de ce module est également absente. |
 | `redis_tier` | `"BASIC"` | `BASIC` (nœud unique, pas de réplication — cache uniquement) ou `STANDARD_HA` (basculement inter-zone, ~2× coût — requis pour un état durable). |
 | `redis_memory_size_gb` | `1` | Capacité mémoire en Go (1–300). Dimensionnez en fonction de l'ensemble de travail + marge ; une instance sous-dimensionnée expulse les clés chaudes. |
 | `redis_version` | `"REDIS_7_2"` | Version du moteur Redis (`REDIS_7_2` / `REDIS_7_0` / `REDIS_6_X`). |
@@ -660,7 +742,7 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_filestore_nfs` | `false` | Provisionne une instance Cloud Filestore NFS. Activez uniquement lorsque `create_network_filesystem = false`. |
+| `create_filestore_nfs` | `false` | Provisionne une instance Cloud Filestore NFS. À n'activer que lorsque `create_network_filesystem = false`. Les applications la découvrent et la comptent comme leur système de fichiers réseau (elle est privilégiée par rapport à la VM NFS lorsque les deux existent). Elle n'exécute aucun Redis. |
 | `filestore_tier` | `"BASIC_HDD"` | `BASIC_HDD` (min 1024 Go), `BASIC_SSD` (min 2560 Go), ou `ENTERPRISE` (min 1024 Go, HA régionale). **Ne peut pas être modifié après le provisionnement.** |
 | `filestore_capacity_gb` | `1024` | Capacité en Go. Minimum par niveau appliqué au moment de la planification. Peut être augmentée mais **pas** diminuée après le provisionnement. |
 
@@ -726,20 +808,20 @@ Les variables sont organisées en groupes qui correspondent aux sections affich�
 
 ### Groupe 12 — Autorisation binaire {#group-12--binary-authorization}
 
-> **Choisir la configuration de l'autorisation binaire.** L'état final souhaité est `REQUIRE_ATTESTATION` — seules les images signées par votre attestateur CI/CD peuvent être déployées sur Cloud Run ou GKE à l'échelle du projet. Mais l'*ordre des opérations* est important : passer à `REQUIRE_ATTESTATION` avant que le pipeline de signature ne produise des attestations valides bloque **chaque** déploiement dans le projet — et cela ne peut pas être annulé depuis ce module. La mise à jour de la politique est additive et **uniquement d'escalade** (plusieurs locataires partagent une politique de projet), donc la remise de `binauthz_evaluation_mode` à `ALWAYS_ALLOW` est ignorée : l'apply réussit, enregistre un AVERTISSEMENT, et la politique en direct reste appliquée. La récupération se fait hors bande avec `gcloud container binauthz policy import <file>`. Activez d'abord avec `ALWAYS_ALLOW`, mettez en place le pipeline d'attestation, confirmez que les images sont signées, puis resserrez à `REQUIRE_ATTESTATION`. `ALWAYS_DENY` est un interrupteur de verrouillage d'urgence, pas un paramètre normal.
+> **Choisir la configuration de Binary Authorization.** Seul `REQUIRE_ATTESTATION` assure une protection : une image ne s'exécute alors que si **chaque** attestateur de la politique l'a signée. L'attestateur de ce module est `binauthz-<prefix>-pipeline-attestor`. Les modules d'application signent avec un autre, `pipeline-attestor`, de sorte que **leurs images sont refusées** tant que vous ne les avez pas signées également avec l'attestateur de ce module ; un second tenant dans le projet ajoute son propre attestateur à la liste. Changer d'avis avant que les images ne soient signées bloque les nouveaux déploiements dans le projet, et cela ne peut pas être annulé depuis ce module. La mise à jour de la politique est additive et **uniquement ascendante** (plusieurs tenants partagent une politique de projet unique), de sorte que redéfinir `binauthz_evaluation_mode` sur `ALWAYS_ALLOW` est ignoré : le apply réussit, journalise un WARNING, et la politique active reste appliquée. La récupération s'effectue hors bande avec `gcloud container binauthz policy import <file>`. Activez d'abord avec `ALWAYS_ALLOW`, signez les images, confirmez les attestations, puis passez à `REQUIRE_ATTESTATION`. `ALWAYS_DENY` est accepté ici mais n'est pas appliqué : le module laisse la politique telle quelle. Pour un verrouillage total, importez une politique avec `gcloud container binauthz policy import <file>`.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_binary_authorization` | `false` | Active la vérification d'image au moment du déploiement de l'autorisation binaire pour le projet. S'applique à l'échelle du projet, sans option de désactivation par service. |
-| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | `ALWAYS_ALLOW` (configuration initiale — tout autoriser), `REQUIRE_ATTESTATION` (production — appliquer les signatures), ou `ALWAYS_DENY` (verrouillage d'urgence — tout bloquer). |
+| `enable_binary_authorization` | `false` | Prépare Binary Authorization pour le projet : une clé de signature, un attestateur et la vérification des images sur les clusters GKE. Cela ne bloque rien en soi : la politique par défaut (`ALWAYS_ALLOW`) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque `binauthz_evaluation_mode` exige des attestations. |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | `ALWAYS_ALLOW` (par défaut) laisse s'exécuter chaque image. `REQUIRE_ATTESTATION` ne laisse s'exécuter que les images que chaque attestateur de la politique a signées, dans tout le projet ; ce module ne peut plus l'abaisser. Les modules d'application signent avec un autre attestateur (`pipeline-attestor`), de sorte que leurs images sont refusées tant que l'attestateur de ce module ne les a pas signées également. `ALWAYS_DENY` est accepté mais non appliqué : ce module laisse la politique telle quelle. |
 
 ### Groupe 14 — Clés de chiffrement gérées par le client (CMEK) {#group-14--customer-managed-encryption-keys-cmek}
 
-> **Choisir la configuration CMEK — décider au jour zéro.** CMEK vous donne le contrôle sur le cycle de vie des clés de chiffrement au repos pour Cloud SQL, Cloud Storage, Artifact Registry et GKE. Le point critique est le timing : l'activer sur un *nouveau* déploiement est transparent, mais l'activer *après* que des ressources existent déjà avec des clés gérées par Google nécessite une migration de données. C'est une fonctionnalité de conformité/gouvernance — activez-la uniquement si la garde des clés est une exigence réelle, et si c'est le cas, activez-la dès le premier déploiement. `cmek_key_rotation_period` échange l'hygiène cryptographique contre l'agitation opérationnelle ; la valeur par défaut de 90 jours est un équilibre judicieux.
+> **Choisir la configuration CMEK — à décider dès le premier jour.** CMEK vous donne le contrôle sur le cycle de vie de la clé de chiffrement au repos pour les bases de données Cloud SQL et AlloyDB ainsi que pour le dépôt d'images partagé. Le point critique est le timing : l'activer sur un déploiement *vierge* se fait en toute transparence, mais l'activer *après* que des ressources existent déjà avec des clés gérées par Google nécessite une migration de données. C'est une fonctionnalité de conformité et de gouvernance — ne l'activez que si la conservation des clés est un impératif réel et, le cas échéant, activez-la dès le premier déploiement. `cmek_key_rotation_period` arbitre entre hygiène cryptographique et charge de travail opérationnelle ; la valeur par défaut de 90 jours constitue un équilibre judicieux.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_cmek` | `false` | Provisionne des clés Cloud KMS pour le chiffrement géré par le client de Cloud SQL, Cloud Storage, Artifact Registry et GKE. Décider lors du déploiement initial — la rétro-ingénierie nécessite une migration de données. |
+| `enable_cmek` | `false` | Chiffre les bases de données Cloud SQL et AlloyDB ainsi que le dépôt d'images partagé avec vos propres clés Cloud KMS. Non couverts : le disque partagé, Redis et GKE, qui restent sur le chiffrement propre de Google ; les buckets de stockage d'une application disposent de leur propre paramètre, `manage_storage_kms_iam`. Décidez-en dès le premier déploiement. Une mise à jour qui modifie ce paramètre est refusée : désactivé, les bases de données ne pourraient plus être lues ; activé ultérieurement, elles seraient remplacées par des bases vides. |
 | `cmek_key_rotation_period` | `"7776000s"` | Période de rotation automatique des clés KMS sous forme de durée en secondes avec un suffixe `s` (par défaut 90 jours). |
 
 ### Groupe 16 — Fédération d'identité de charge de travail {#group-16--workload-identity-federation}
@@ -832,7 +914,7 @@ Après un déploiement réussi, les valeurs suivantes sont disponibles dans l'in
 | `artifact_registry_repository_name` | Nom du dépôt Artifact Registry partagé. |
 | `artifact_registry_repository_location` | Région du dépôt Artifact Registry. |
 | `artifact_registry_repository_project` | ID du projet du dépôt Artifact Registry. |
-| `storage_kms_key_name` | Nom de la ressource de clé Cloud KMS utilisée pour le chiffrement Cloud Storage (lorsque `enable_cmek = true`). |
+| `storage_kms_key_name` | Clé Cloud KMS créée pour Cloud Storage (lorsque `enable_cmek = true`). Aucun bucket ne l'utilise de manière autonome. |
 | `binauthz_attestor_name` | Nom de l'attestateur d'autorisation binaire (lorsque `enable_binary_authorization = true`). |
 | `binauthz_kms_key_id` | ID de la clé KMS utilisée pour la signature d'attestation (lorsque `enable_binary_authorization = true`). |
 | `binauthz_note_id` | ID de la note Container Analysis pour l'autorisation binaire (lorsque `enable_binary_authorization = true`). |
@@ -862,24 +944,72 @@ Après un déploiement réussi, les valeurs suivantes sont disponibles dans l'in
 | `enable_vpc_sc` | `false` ; toujours activer avec `vpc_sc_dry_run = true` d'abord | **Critique** | L'activation avec `vpc_sc_dry_run = false` lors de la première activation bloque immédiatement l'accès API à Cloud Build, Cloud Run, GKE et Secret Manager pour toute identité, IP ou réseau manquant du niveau d'accès. Exécuter en mode simulation pendant 24 à 72 heures, puis appliquer. |
 | `vpc_sc_dry_run` | `true` — ne jamais ignorer le mode simulation lors de la première activation | **Critique** | `false` sans audit préalable en mode simulation provoque un blocage API immédiat et à large rayon d'action sans retour arrière automatique — le niveau d'accès doit être corrigé manuellement. |
 | `admin_ip_ranges` | CIDR du bureau/VPN + IP des runners CI/CD | **Critique** (partiellement 🛡 plan-time) | Vide lors de l'*application* (`enable_vpc_sc = true`, `vpc_sc_dry_run = false`) est rejeté au moment de la planification. En mode simulation, c'est autorisé, mais une liste d'autorisation incomplète apparaît toujours comme `POLICY_VIOLATION` dans les journaux d'audit — la raison d'être du mode simulation. |
-| `enable_binary_authorization` | `false` ; activer seulement après la mise en place du pipeline d'attestation | **Critique** | `REQUIRE_ATTESTATION` sans pipeline d'attestation fonctionnel bloque chaque déploiement d'image dans le projet. **Revenir à `binauthz_evaluation_mode` ne l'annule pas** — la mise à jour de la politique est additive et ne fait qu'escalader, donc une rétrogradation est ignorée (l'apply réussit toujours, enregistrant un AVERTISSEMENT). La récupération est hors bande : `gcloud container binauthz policy import <file>`. |
-| `subnet_cidr_range` | `["10.0.0.0/24"]` — ne doit pas chevaucher les CIDR de pods/services GKE | **Élevé** | Le chevauchement avec `gke_pod_base_cidr` ou `gke_service_base_cidr` échoue à la création du cluster GKE avec un conflit CIDR, bloquant tous les modules d'application GKE. |
+| `enable_binary_authorization` | `false` ; le mode par défaut (`ALWAYS_ALLOW`) ne bloque rien | **Critique** | `REQUIRE_ATTESTATION` sans pipeline d'attestation fonctionnel bloque tout déploiement d'image à l'échelle du projet. **Rétablir `binauthz_evaluation_mode` ne l'annule pas** — la mise à jour de la politique est additive et uniquement ascendante, de sorte qu'une rétrogradation est ignorée (le apply réussit tout de même, en journalisant un WARNING). La récupération s'effectue hors bande : `gcloud container binauthz policy import <file>`. |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` — ne doit pas chevaucher les CIDR des pods/services GKE | **Élevé** | Un chevauchement avec `gke_pod_base_cidr` ou `gke_service_base_cidr` fait échouer la création du cluster GKE en raison d'un conflit de CIDR, bloquant tous les modules d'application GKE. |
 | `gke_pod_base_cidr` | `"10.64.0.0/10"` — suffisamment grand pour la densité des pods | **Élevé** | Trop petit pour le nombre de pods attendu : GKE ne peut pas planifier de nouveaux pods une fois le CIDR des pods épuisé (`no available IP addresses`). |
-| `postgres_database_availability_type` | `"ZONAL"` ; utiliser `"REGIONAL"` pour la production | **Élevé** | `"ZONAL"` en production n'a pas de veille à chaud — une panne de zone entraîne une indisponibilité complète de la base de données pour tous les modules d'application dépendants. |
-| `postgres_tier` / `mysql_tier` | `"db-custom-1-3840"` | **Élevé** (partiellement 🛡 plan-time) | Sous-provisionné : la limitation du CPU entraîne des requêtes lentes, une accumulation de la file d'attente de connexion et des délais d'attente d'application. Mettre à niveau lorsque le CPU soutenu dépasse 70 % — mais dans un projet géré par RAD (`gcp-rad-*`), la mise à niveau est limitée à **2 vCPU** par une précondition au moment de la planification, donc toute valeur plus grande échoue au plan avec une erreur nommée plutôt que de provisionner. Cela a remplacé la politique d'organisation `custom.radSqlTierCeiling` le 19/08/2026, que le sondage a montré ne rien refuser. Le dimensionnement au-delà de cette limite signifie un déploiement dans votre propre projet. |
+| `postgres_database_availability_type` | `"ZONAL"` ; utilisez `"REGIONAL"` pour la production | **Élevé** | `"ZONAL"` en production ne dispose pas de secours à chaud — une panne de zone entraîne une indisponibilité complète de la base de données pour tous les modules d'application dépendants. Modifier ce paramètre sur un serveur en cours d'exécution interrompt chaque application qui l'utilise pendant plusieurs minutes : effectuez cette opération lorsque personne ne les utilise. |
+| `postgres_tier` / `mysql_tier` | `"db-g1-small"` / `"db-custom-1-3840"` | **Élevé** (en partie 🛡 au moment du plan) | Sous-dimensionné : la limitation du processeur (CPU throttling) entraîne des requêtes lentes, une accumulation de la file d'attente des connexions et des expirations de délai (timeouts) applicatif. Mettez à niveau lorsque le processeur soutenu dépasse 70 %, mais dans un projet géré par RAD (`gcp-rad-*`), la mise à niveau est limitée à **2 vCPU** par une précondition au moment du plan ; ainsi, toute valeur supérieure provoque l'échec du plan avec une erreur nommée au lieu d'un provisioning. Cela a remplacé la stratégie d'organisation `custom.radSqlTierCeiling` le 19-08-2026, dont les sondages ont montré qu'elle ne bloquait rien. Un dimensionnement au-delà de ce plafond implique un déploiement dans votre propre projet. |
 | `postgres_database_flags` | `max_connections = "200"` | **Élevé** | Trop faible pour le nombre de réplicas : épuisement du pool de connexions (`FATAL: sorry, too many clients already`) sur tous les modules. |
-| `mysql_database_availability_type` | `"ZONAL"` ; utiliser `"REGIONAL"` pour la production | **Élevé** | Même risque de défaillance sur une seule zone que PostgreSQL pour les applications basées sur MySQL (WordPress, Moodle, OpenEMR). |
+| `mysql_database_availability_type` | `"ZONAL"` ; utilisez `"REGIONAL"` pour la production | **Élevé** | Même risque de panne sur une seule zone que PostgreSQL pour les applications basées sur MySQL (WordPress, Moodle, OpenEMR). Même interruption lors de sa modification. |
 | `network_filesystem_capacity` | `10` Go | **Élevé** | Trop petit : le disque NFS se remplit et les applications ne parviennent pas à écrire (`ENOSPC`). La capacité ne peut qu'être augmentée — provisionner généreusement. |
 | `filestore_capacity_gb` | `1024` Go (minimum BASIC_HDD) | **Élevé** 🛡 plan-time | En dessous du minimum du niveau, le provisionnement de Filestore échouerait à l'API ; le minimum par niveau (1024 Go BASIC_HDD/ENTERPRISE, 2560 Go BASIC_SSD) est maintenant appliqué au moment de la planification. |
 | `redis_tier` | `"BASIC"` | **Élevé** | `"BASIC"` pour le stockage de session en production : une défaillance de nœud ou un événement de maintenance entraîne la perte de toutes les données Redis et la déconnexion de tous les utilisateurs. Utiliser `"STANDARD_HA"`. |
 | `redis_persistence_mode` | `"DISABLED"` ; utiliser `"RDB"`/`"AOF"` pour la production `STANDARD_HA` | **Élevé** (partiellement 🛡 plan-time) | `"DISABLED"` avec `STANDARD_HA` en production vide toutes les données Redis lors du basculement (appliqué pour `environment = production`). La définition de `RDB`/`AOF` sur `BASIC` est rejetée au moment de la planification, car le niveau ignore la persistance. |
-| `enable_cmek` | `false` | **Élevé** | L'activation après le provisionnement des ressources avec des clés gérées par Google nécessite une migration des données ; les comptes de service doivent détenir le rôle d'encryptage/décryptage KMS ou la création de ressources échoue. |
+| `enable_cmek` | `false` | **Élevé** | Décidez-le lors du premier déploiement : une mise à jour qui le modifie est refusée, dans les deux sens ; les comptes de service doivent détenir le rôle chiffreur/déchiffreur KMS ou la création de ressource échoue. |
 | `create_google_kubernetes_engine` | `true` avant tout module d'application GKE | **Élevé** | `false` lorsqu'un module d'application GKE est déployé : le cluster n'existe pas et tous les déploiements GKE échouent. |
 | `create_network_filesystem` + `create_filestore_nfs` | Utiliser l'un ou l'autre | **Moyen** | Les deux `true` créent deux infrastructures NFS indépendantes, ce qui conduit à un stockage de fichiers en split-brain où les écritures sur un partage sont invisibles pour les clients de l'autre. |
 | `network_filesystem_machine` | `"e2-small"` | **Moyen** | Sous-provisionné pour un NFS à haut débit ou de grands ensembles de données Redis. Mettre à niveau vers `e2-medium` ou `n2-standard-2` pour la production. |
 | `enable_gke_backup` | `false` — nécessite `create_google_kubernetes_engine = true` | **Moyen** 🛡 plan-time | L'activation sans cluster GKE (ainsi que les autres add-ons GKE : Service Mesh, Config Sync, Policy Controller) est maintenant rejetée au moment de la planification. Activer GKE d'abord. |
 | `enable_audit_logging` | `false` | **Moyen** | `true` augmente considérablement le volume et le coût d'ingestion de Cloud Logging. Activer délibérément pour les environnements de conformité. |
 | `configure_email_notification` | `false` | **Faible** | `true` avec une liste `notification_alert_emails` vide crée un canal de notification sans destinataires — les alertes sont silencieusement ignorées. |
+
+### Après qu'un des deux tenants du même projet a été supprimé {#after-one-of-two-tenants-in-the-same-project-was-removed}
+
+**Qui est concerné.** Un projet contenait deux tenants de ce module, ou un tenant et une application disposant de son propre réseau, et l'un d'eux a été supprimé **sans avoir été mis à jour depuis décembre 2026**. Tous deux utilisent les mêmes comptes de Google lui-même, et cette suppression a retiré les rôles de ces comptes à celui qui reste. Ses sites continuent de fonctionner, mais le tenant ne peut plus être mis à jour ni supprimé. Après une mise à jour, les rôles restent dans le projet lorsque le tenant ou l'application est supprimé.
+
+**Comment le reconnaître.** Le déploiement s'arrête avec :
+
+```text
+Error 403: Required 'compute.networks.get' permission for 'projects/PROJECT_NUMBER/global/networks/vpc-network-...'
+  with google_service_networking_connection.psconnect
+```
+
+**Que faire.** Restaurez l'un des rôles, attendez une minute, puis mettez à jour le tenant restant. Cette mise à jour remet les autres rôles en place :
+
+```bash
+export PROJECT_ID="your-project-id"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:service-${PROJECT_NUMBER}@service-networking.iam.gserviceaccount.com" \
+  --role="roles/servicenetworking.serviceAgent" --condition=None
+```
+
+**Si vous vous apprêtez à supprimer l'un des deux tenants,** mettez d'abord ce tenant à jour, puis supprimez-le. Sans cette mise à jour, sa suppression retire tout de même les rôles, car la liste du déploiement les mentionne toujours.
+
+### Un build d'image échoue en raison d'une permission manquante {#an-image-build-fails-because-a-permission-is-missing}
+
+**Comment le reconnaître.** La mise à jour d'une application s'arrête pendant qu'elle construit une image, et le journal du build mentionne `checking push permission` ou `Permission denied`. Un rôle des comptes partagés du tenant a été retiré, manuellement ou par la suppression d'une autre application.
+
+**Que faire.** Mettez à jour l'application une fois de plus : chaque mise à jour vérifie si les comptes partagés sont présents et possèdent leurs rôles, restitue ce qui manque et attend deux minutes avant de construire l'image. Une application installée avec une version antérieure à la 13.22 ne fait pas cela. Le cas échéant, mettez d'abord ce module à jour : il redonne leurs rôles à ses comptes. Mettez ensuite l'application à jour.
+
+### Des comptes qui subsistent après la suppression de la dernière application {#accounts-that-stay-after-the-last-application-was-removed}
+
+Une application installée sans ce module crée elle-même les comptes partagés de son tenant, et sa suppression les laisse dans le projet, car elle ne peut pas savoir si une autre application les utilise encore. Ils ne coûtent rien, mais ils conservent leurs rôles dans le projet, et ceux de `cloudbuild-sa` sont étendus. Pour les supprimer, assurez-vous d'abord qu'il ne reste rien du tenant. La première commande liste les comptes, la seconde affiche les services Cloud Run qui utilisent encore l'un d'eux :
+
+```bash
+export PROJECT_ID="your-project-id"
+export TENANT="your-tenant-prefix"   # the last part of the account names, for example demo1a2b3c4d
+gcloud iam service-accounts list --project="$PROJECT_ID" \
+  --filter="email~'^(cloudrun|cloudbuild|jobs|gke|nfs)-sa-${TENANT}@'" --format="value(email)"
+gcloud run services list --project="$PROJECT_ID" \
+  --format="table(metadata.name,spec.template.spec.serviceAccountName)"
+```
+
+Si le tenant possède un cluster GKE, ou si ce module lui est toujours installé, conservez les comptes. Sinon, supprimez chaque compte de la liste :
+
+```bash
+gcloud iam service-accounts delete "ACCOUNT_EMAIL" --project="$PROJECT_ID"
+```
 
 <!-- related-guides -->
 

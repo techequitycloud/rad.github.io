@@ -3,11 +3,11 @@ title: "Kavita sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Kavita sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Kavita_GKE.md @ d8297b62 sha256:32033a1b6c3d -->
+<!-- translated-from: docs/modules/Kavita_GKE.md @ cd6b5825 sha256:3a6c35341c98 -->
 
 # Kavita sur GKE Autopilot {#kavita-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kavita_GKE.png" alt="Kavita sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kavita_GKE.png" alt="Kavita on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Kavita est un serveur de bibliothèque numérique et de lecture auto-hébergé, rapide et riche en fonctionnalités, pour les bandes dessinées, les mangas et les livres électroniques — une interface utilisateur web de lecture épurée, des flux OPDS, des collections, des listes de lecture et une recherche en texte intégral dans votre bibliothèque, construit sur .NET avec une base de données SQLite interne. Ce module déploie Kavita sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
 
@@ -62,7 +62,7 @@ La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
 
 Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart utilisent conviennent). Google affirme que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de Kavita couvre sa base de données SQLite (progression de lecture, collections, listes de lecture) ; pour une installation par défaut, c'est la seule copie qui vaille la peine d'être conservée, car les fichiers source de votre bibliothèque proviennent généralement d'ailleurs.
+Une lacune importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Par conséquent, ne comptez pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne propre à Kavita couvre sa base de données SQLite (progression de lecture, collections, listes de lecture) ; pour une installation par défaut, c'est la seule copie qui vaille la peine d'être conservée, puisque les fichiers source de votre bibliothèque proviennent généralement d'ailleurs.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -92,7 +92,7 @@ Kavita s'exécute comme une seule charge de travail web .NET **sans base de donn
 | Base de données | **Aucune** — SQLite interne | `database_type` est fixé à `NONE` par `Kavita_Common` ; aucune instance Cloud SQL n'est créée |
 | Persistance de l'état | PVC de bloc par pod (StatefulSet) | `/kavita/config` contient la base de données SQLite (`kavita.db`) et les paramètres de l'application ; **activé par défaut** (`stateful_pvc_enabled = true`) |
 | Stockage d'objets | Cloud Storage | Un bucket `storage` est provisionné par `Kavita_Common`, mais n'est monté à `/kavita/config` que lorsque le PVC de bloc est désactivé |
-| Secrets | Secret Manager | **Aucun généré** — l'assistant de configuration de première exécution crée le compte administrateur ; `secret_ids`/`secret_values` sont vides |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` |
 | Ingress | API Kubernetes Gateway | Service `ClusterIP` par défaut, exposé via la Gateway avec une IP statique réservée ; domaine personnalisé pris en charge |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
@@ -103,8 +103,10 @@ Kavita s'exécute comme une seule charge de travail web .NET **sans base de donn
   1`, `max_instance_count = 1`. Kavita sert une bibliothèque SQLite partagée à partir d'un seul volume — il n'y a pas de coordination de clustering ou de stockage partagé, donc exécuter plus d'un réplica sur le même PVC est dangereux.
 - **NFS est désactivé par défaut** (`enable_nfs = false`) — la persistance est entièrement gérée par le PVC du StatefulSet, pas par Filestore.
 - **Pas de job de configuration de base de données au premier démarrage.** Kavita n'a pas de job `db-init`/de migration ; `initialization_jobs` est par défaut une liste vide et seuls les jobs personnalisés que vous fournissez sont exécutés.
-- **Pas de secrets auto-générés.** Contrairement à la plupart des modules d'application, Kavita n'a pas de mot de passe administrateur ou de clé API créé dans Secret Manager — le compte administrateur est créé via l'assistant de configuration de première exécution de l'interface web la première fois que vous ouvrez le service.
-- **`session_affinity` est `None` et `service_type` est `ClusterIP`** — l'accès externe passe par l'API Gateway (`enable_custom_domain = true` par défaut) plutôt que par un service LoadBalancer directement exposé.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec l'administrateur `admin` et un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site existant conserve ses comptes et ses mots de passe ; pour lui, ce secret n'est pas utilisé.
+- **`session_affinity` est `None` et le Service est `ClusterIP`** — l'accès externe
+  passe par la Gateway API (`enable_custom_domain = true` par défaut) plutôt que
+  par un Service LoadBalancer directement exposé.
 - **Redis est forcé désactivé.** La valeur par défaut du socle de `App_GKE` pour `enable_redis` est `true`, mais `Kavita_GKE` de `main.tf` code en dur `enable_redis = false` — Kavita n'a aucune utilité pour Redis et cela ne peut pas être outrepassé par les variables du module.
 
 ---
@@ -124,10 +126,9 @@ Kavita s'exécute par défaut en tant que `StatefulSet` (sélectionné automatiq
 - **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Kavita pour les pods, les révisions et les événements.
 - **CLI :**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector app.kubernetes.io/name~kavita 2>/dev/null || \
-    kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
@@ -149,7 +150,10 @@ montage GCS FUSE — car gcsfuse corrompt les fichiers SQLite et les fichiers d'
   gcloud compute disks list --project "$PROJECT" --filter="name~kavita"
   ```
 
-`standard-rwo` est basé sur SSD (Balanced PD) et utilise le quota `SSD_TOTAL_GB` du projet — voir [App_GKE](App_GKE.md) et les directives de classe de stockage du dépôt pour savoir comment passer au HDD (`stateful_pvc_storage_class = "standard"`) si le quota SSD est limité. La perte de ce PVC entraîne la perte de l'intégralité de l'index de la bibliothèque Kavita, des paramètres et de la progression de la lecture.
+`standard-rwo` utilise un SSD (Balanced PD) et consomme le quota `SSD_TOTAL_GB`
+du projet — consultez [App_GKE](App_GKE.md) et les recommandations de classes de stockage du dépôt pour
+savoir comment passer au HDD (`stateful_pvc_storage_class = "rad-hdd-rwo"`) si le quota
+SSD est restreint. La perte de ce PVC entraîne la perte de l'intégralité de l'index de la bibliothèque Kavita, des paramètres et de la progression de lecture.
 
 ### C. Cloud Storage (le bucket `storage` non monté) {#c-cloud-storage-the-unmounted-storage-bucket}
 
@@ -165,7 +169,10 @@ Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages du pilote CSI G
 
 ### D. Secret Manager {#d-secret-manager}
 
-Kavita n'a **aucun secret généré** — aucun mot de passe administrateur, clé API ou clé de signature n'est créé par ce module. Tous les secrets personnalisés que vous configurez via `secret_environment_variables` transitent toujours par Secret Manager et le pilote CSI Secret Store comme tout autre module d'application GKE.
+Le mot de passe généré du premier administrateur (`admin`) est stocké dans Secret Manager ; la
+sortie `admin_password_secret` nomme le secret. Il n'est lu que tant que le site n'a pas
+d'administrateur : un mot de passe modifié dans Kavita n'est pas réécrit, et modifier le secret ne
+modifie pas Kavita. Tous les secrets personnalisés que vous configurez via `secret_environment_variables` transitent également par Secret Manager et le pilote Secret Store CSI comme n'importe quel autre module d'application GKE.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -177,8 +184,8 @@ Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CS
 
 ### E. Réseau et ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail utilise un service `ClusterIP` (`service_type = "ClusterIP"`) exposé en externe via l'API Kubernetes Gateway (`enable_custom_domain =
-true`) avec une IP statique réservée (`reserve_static_ip = true`).
+Par défaut, la charge de travail utilise un Service `ClusterIP`, exposé en externe par le biais de la Gateway API Kubernetes (`enable_custom_domain =
+true`) avec une adresse IP statique réservée (`reserve_static_ip = true`).
 
 - **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
 - **CLI :**
@@ -205,12 +212,20 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 ## 3. Comportement de l'application Kavita {#3-kavita-application-behaviour}
 
 - **Pas de job de bootstrap de base de données.** Kavita gère son propre stockage SQLite entièrement à l'exécution ; `Kavita_Common` n'injecte aucun job `db-init`/de migration, et `initialization_jobs` est par défaut `[]`.
-- **Assistant de configuration au premier démarrage.** Il n'y a pas de compte administrateur pré-rempli ni de identifiant généré. Ouvrez l'URL du service — l'assistant de configuration de première exécution vous guidera pour créer le compte administrateur initial et ajouter votre première bibliothèque.
+- **Première connexion.** Ouvrez l'URL du service et connectez-vous en tant que `admin` avec le mot de passe provenant du secret nommé par la sortie `admin_password_secret`, changez le mot de passe dans Kavita et ajoutez votre première bibliothèque. Si le conteneur ne peut pas déterminer s'il existe un administrateur, il s'arrête et redémarre au lieu d'ouvrir le site.
 - **La disposition du stockage est contrôlée par `stateful_pvc_enabled`.** Avec la valeur par défaut `true`, Kavita s'exécute en tant que `StatefulSet` et `/kavita/config` (config + SQLite `kavita.db`) est un PVC de bloc (`stateful_pvc_size = "20Gi"`, classe de stockage `standard-rwo`, `stateful_fs_group = 3000` pour que le volume soit accessible en écriture par le groupe). Si vous le désactivez, `Kavita_Common` monte à la place le bucket GCS `storage` au même chemin via GCS FUSE (`enable_gcs_storage_volume = true` dans ce cas). `stateful_pod_management_policy` est par défaut `null` (valeur par défaut `OrderedReady` d'App_GKE), ce qui est le paramètre sûr pour les redémarrages à écrivain unique de Kavita.
 - **Écrivain unique, réplica unique.** `min_instance_count = 1` et `max_instance_count = 1` par défaut — Kavita n'a pas de mode distribué/clustering, donc n'augmentez pas `max_instance_count` tant qu'un seul PVC/base de données SQLite ne supporte pas la charge de travail.
-- **Chemins des sondes de santé.** La sonde de démarrage (`startup_probe` / `startup_probe_config`) et la sonde de vivacité (`liveness_probe` / `health_check_config`) sont toutes deux **HTTP `GET /api/health`**, non authentifiées. La sonde de démarrage utilise un budget d'échec plus long (`initial_delay_seconds = 15`, `period_seconds = 10`, `failure_threshold = 10`) pour tolérer un indexage de bibliothèque plus lent au premier démarrage avant que la sonde de vivacité (`initial_delay_seconds = 30`, `period_seconds = 30`, `failure_threshold = 3`) ne prenne le relais.
+- **Chemins des sondes de santé.** La sonde de démarrage (startup probe) (`startup_probe` /
+  `startup_probe_config`) et la sonde de vivacité (liveness probe) (`liveness_probe` /
+  `health_check_config`) sont toutes deux de type **HTTP `GET /api/health`**, sans authentification. La sonde de
+  démarrage utilise un budget d'échec plus long (`initial_delay_seconds = 15`,
+  `period_seconds = 10`, `failure_threshold = 55`) afin de tolérer un indexation de bibliothèque plus lente lors du tout premier démarrage avant que la sonde de disponibilité (readiness) (`initial_delay_seconds = 30`,
+  `period_seconds = 30`, `failure_threshold = 3`) ne prenne le relais.
 - **Redis est désactivé de force.** `Kavita_GKE` de `main.tf` définit `enable_redis = false` inconditionnellement lors de l'appel de `App_GKE`, outrepassant la valeur par défaut `enable_redis = true` du socle — aucun `REDIS_HOST`/`REDIS_PORT` n'est jamais injecté.
-- **Build d'image personnalisé.** Le conteneur est construit à partir d'un Dockerfile wrapper léger (`FROM jvmilazz0/kavita:${KAVITA_VERSION}`) ; `application_version = "latest"` se résout à l'argument de build `KAVITA_VERSION = 0.8.7` épinglé (une mise à jour de version nécessite de modifier la valeur épinglée dans `Kavita_Common`, pas seulement de redéployer).
+- **Build d'image personnalisé.** Le conteneur est construit à partir d'un Dockerfile wrapper léger
+  (`FROM jvmilazz0/kavita:${KAVITA_VERSION}`) ; `application_version = "latest"`
+  résout l'argument de build épinglé `KAVITA_VERSION = 0.9.2` (une modification de version
+  nécessite de modifier la valeur épinglée dans `Kavita_Common`, et pas seulement de redéployer).
 - **Vérifiez la charge de travail et le PVC après le déploiement :**
   ```bash
   kubectl get statefulset,pvc,pods -n "$NAMESPACE"
@@ -231,7 +246,14 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 |---|---|---|
 | `application_name` | `kavita` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_display_name` | `Kavita` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
-| `application_version` | `latest` | Tag de l'image Kavita ; `latest` construit le `KAVITA_VERSION = 0.8.7` épinglé. |
+| `application_version` | `latest` | Tag d'image Kavita ; `latest` construit la version épinglée `KAVITA_VERSION = 0.9.2`. |
+
+> **Avant la mise à jour vers la version 0.9.2.** Avec `application_version = "latest"`, un site effectue cette étape lors de sa
+> prochaine mise à jour. Effectuez d'abord une sauvegarde : la nouvelle version modifie les données
+> du site, et la version 0.8.7 pourrait ne plus être en mesure de les lire ensuite. Pour faire un
+> retour arrière, installez un nouveau site avec `application_version = "0.8.7"` et restaurez cette sauvegarde dedans. Ce chemin
+> de retour arrière n'a pas été testé.
+> La mise à jour d'un ancien site a été testée sur Cloud Run, et non sur GKE.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -315,6 +337,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (nom d'utilisateur `admin`). |
 
 ---
 
@@ -330,13 +353,13 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `stateful_pvc_enabled` | `true` (par défaut) | Critique | Le désactiver déplace la base de données SQLite de Kavita sur un montage GCS FUSE, ce qui risque de corrompre le fichier SQLite/l'index de la bibliothèque lors d'écritures concurrentes. |
 | `stateful_pvc_mount_path` | `/kavita/config` | Critique | Doit correspondre au répertoire de données fixe de Kavita ; le modifier sépare l'application de sa configuration/état SQLite. |
 | `max_instance_count` | `1` | Critique | Kavita n'a pas de clustering ou de coordination d'écriture partagée ; plus d'un réplica sur le même PVC risque de corrompre SQLite. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Moyen | Le SSD utilise le quota `SSD_TOTAL_GB` limité ; sur un projet avec des contraintes de quota, passez au HDD (`standard`) car les besoins en E/S de Kavita ne nécessitent pas les IOPS du SSD. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Moyen | Le SSD consomme le quota strict `SSD_TOTAL_GB` ; sur un projet dont le quota est restreint, passez au HDD (`rad-hdd-rwo`) car les besoins en E/S de Kavita ne nécessitent pas de IOPS SSD. |
 | `enable_nfs` | `false` | Faible | NFS est inutile — la persistance se fait via le PVC de bloc ; l'activer ajoute des coûts sans avantage pour la disposition par défaut de ce module. |
 | `enable_redis` | forcé `false` dans `main.tf` | Faible | La définition de cette variable n'a aucun effet — Kavita n'utilise jamais Redis quelle que soit la valeur passée. |
 | `stateful_fs_group` | `3000` | Élevé | Kavita s'exécute en tant qu'UID 1000/GID 2000 ; un `fsGroup` incorrect ou non défini peut rendre le PVC non inscriptible par le conteneur au démarrage. |
 | `memory_limit` | `1Gi` | Moyen | Confortable pour les grandes bibliothèques ; trop faible risque d'OOM lors des analyses de bibliothèque ou de l'indexation en texte intégral. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
-| Compte administrateur au premier démarrage | Terminez l'assistant de configuration rapidement après le déploiement | Moyen | Tant que l'assistant n'est pas exécuté, le service est accessible mais n'a pas de compte administrateur et aucune bibliothèque configurée. |
+| Premier administrateur | Se connecter en tant que `admin` et modifier le mot de passe généré | Moyen | Le mot de passe reste lisible dans Secret Manager pour toute personne ayant accès aux secrets du projet tant qu'il n'est pas modifié dans Kavita. |
 | `reserve_static_ip` | `true` | Moyen | Sans cela, l'IP externe peut changer lors des redéploiements, ce qui rompt le DNS et les URL OPDS mises en signet. |
 | `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité ; Kavita n'a pas de chemin de sauvegarde de base de données séparé puisque son état est entièrement sur le PVC. |
 

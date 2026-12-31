@@ -3,11 +3,11 @@ title: "Memos sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Memos sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Memos_GKE.md @ d8297b62 sha256:c712adfb98b0 -->
+<!-- translated-from: docs/modules/Memos_GKE.md @ cd6b5825 sha256:1ee90b318f2a -->
 
 # Memos sur GKE Autopilot {#memos-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_GKE.png" alt="Memos sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Memos_GKE.png" alt="Memos on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Memos est un service de prise de notes auto-hébergé, open source et sous licence
 MIT, conçu pour la capture rapide de markdown — un binaire Go unique d'environ
@@ -91,14 +91,7 @@ sandbox que la plupart des utilisations d'étude/démo conviennent). Google
 affirme que la plupart des services sont de nouveau pleinement fonctionnels dans
 les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket
-à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé l'application et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+**Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un seau hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -141,14 +134,16 @@ file d'attente, pas de cache et pas de workers en arrière-plan :
 | Base de données | Cloud SQL pour PostgreSQL 15 | Requis — ce module standardise sur Postgres via une seule URL de connexion `MEMOS_DSN` |
 | Stockage d'objets | aucun | Non provisionné par ce module — voir la note sur les pièces jointes ci-dessous |
 | Cache et file d'attente | aucun | Memos n'a pas de dépendance de file d'attente ou de cache |
-| Secrets | Secret Manager | Uniquement le mot de passe de la base de données (géré par la Fondation) ; Memos lui-même n'a pas de secret au niveau de l'application |
+| Secrets | Secret Manager | Le mot de passe de la base de données (géré par le module socle) et le mot de passe du premier administrateur |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé optionnel + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **PostgreSQL est le moteur standardisé.** `Memos_Common` fixe
   `database_type = "POSTGRES_15"`.
-- **Aucun secret d'amorçage administrateur n'existe.** Le **premier compte créé via l'interface web devient l'hôte/administrateur** — il n'y a pas de variable d'environnement de type `DEFAULTUSER` et rien à récupérer de Secret Manager pour la première connexion.
+- **Mot de passe administrateur généré.** Le job de configuration `create-admin` crée
+  l'utilisateur `admin` avant que le site ne soit public. La sortie `admin_password_secret` nomme
+  le secret Secret Manager qui contient le mot de passe.
 - **`workload_type = "Deployment"`, pas `StatefulSet`.** Memos ne conserve aucun état local qui doit survivre à un redémarrage de pod au-delà de ce qui est déjà dans Cloud SQL — pas de PVC, pas de montage NFS requis.
 - **L'affinité de session n'est pas requise.** Memos n'a pas d'état WebSocket en cours de traitement lié à un pod spécifique (contrairement aux modèles de push en direct d'Activepieces ou de Gotify), donc le `session_affinity = "None"` par défaut est correct.
 - **`min_instance_count = 0` / `max_instance_count = 1`.** GKE Autopilot facture par pod en cours d'exécution ; le HPA peut réduire à zéro réplica lorsqu'il est inactif.
@@ -196,7 +191,8 @@ job d'initialisation crée la base de données et l'utilisateur de l'application
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
@@ -253,7 +249,10 @@ disponibilité et des stratégies d'alerte optionnels.
   sidecar cloud-sql-proxy et crée de manière idempotente le rôle et la base de
   données de l'application. Le job peut être réexécuté en toute sécurité.
 - **Migrations de schéma au démarrage.** Memos applique sa propre configuration de schéma GORM auto-migrate interne à chaque démarrage de pod — aucun job de migration séparé n'est nécessaire.
-- **Aucun identifiant d'amorçage administrateur à récupérer.** Le premier compte créé via le formulaire d'inscription de l'interface web devient l'hôte/administrateur.
+- **Premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par
+  `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`.
+  Le job de configuration `create-admin` crée le compte avant que le site ne soit créé ou mis à jour. Un site qui
+  possède déjà des utilisateurs n'est pas modifié : sur un site existant, vérifiez la liste des utilisateurs pour y repérer les comptes que vous ne connaissez pas.
 - **Le DSN de la base de données est calculé, non statique.** `memos-entrypoint.sh` construit
   `MEMOS_DSN` à partir de `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_NAME`/`DB_PASSWORD` au
   démarrage du conteneur — la branche de bouclage (`DB_HOST=127.0.0.1`, `sslmode=disable`)
@@ -360,7 +359,7 @@ Intégration Cloud Build App_GKE standard — voir [App_GKE](App_GKE.md).
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init` et `create-admin`. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -394,12 +393,13 @@ d'explorer les ressources en cours d'exécution.
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur `admin`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés — vides par défaut. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` | Noms des jobs de configuration (inclut `db-init`). |
+| `initialization_jobs` | Noms des jobs de configuration (inclut `db-init` et `create-admin`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `kubernetes_ready` | Indique si la charge de travail Kubernetes a atteint l'état Prêt. |
@@ -416,8 +416,8 @@ d'explorer les ressources en cours d'exécution.
 | Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| Premier compte créé via l'inscription | Le créer immédiatement après le déploiement | Critique | Le **premier** compte à s'inscrire devient hôte/administrateur — s'il est laissé ouvert, tout visiteur qui atteint l'IP externe en premier revendique ce rôle. |
-| Auto-inscription publique | Désactiver après le premier administrateur | Élevé | Memos est livré avec une inscription ouverte par défaut. |
+| Mot de passe du premier administrateur (`admin`) | Généré (`admin_password_secret`) | Moyen | Le secret conserve uniquement le premier mot de passe ; il ne suit pas un mot de passe que vous choisissez dans Memos. |
+| Auto-inscription publique | Désactiver dans l'interface de Memos | Élevé | Memos active les inscriptions libres par défaut : toute personne disposant de l'URL peut créer un compte ordinaire. |
 | `container_image_source` | `custom` (par défaut) | Élevé | `"prebuilt"` déploie directement l'image officielle, qui n'a aucune logique pour calculer `MEMOS_DSN` — elle doit être câblée manuellement ou le pod CrashLoopBackOffs en cas d'échec de connexion à la base de données. |
 | `stateful_pvc_enabled` | `false` (par défaut) | Faible | Memos n'a pas besoin de stockage de blocs ; l'activer ajoute une consommation de quota SSD inutile. |
 | `gcs_volumes` pour les pièces jointes | Ajouter explicitement si nécessaire | Moyen | Sans cela, les pièces jointes binaires téléchargées résident sur le système de fichiers éphémère du pod et ne survivent pas à un redémarrage du pod. |
