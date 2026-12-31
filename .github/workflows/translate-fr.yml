@@ -64,6 +64,9 @@ on:
       max_calls:
         description: 'Stop cleanly after this many model calls (0 = no limit)'
         default: '150'
+      max_usd:
+        description: 'Stop cleanly once the tokens used cost this many US dollars at list price (0 = no limit)'
+        default: '10'
 
 concurrency:
   group: translate-fr-${{ github.event_name == 'pull_request' && github.head_ref || 'sync' }}
@@ -194,20 +197,22 @@ jobs:
           INCLUDE_MISSING: ${{ steps.plan.outputs.include_missing }}
           PAGES: ${{ steps.plan.outputs.pages }}
           MAX_CALLS: ${{ inputs.max_calls || '150' }}
+          MAX_USD: ${{ inputs.max_usd || '10' }}
         run: |
           case "$MAX_CALLS" in ''|*[!0-9]*) echo "max_calls must be a whole number"; exit 1;; esac
+          case "$MAX_USD" in ''|*[!0-9]*) echo "max_usd must be a whole number"; exit 1;; esac
           flags="--from-stale"
           [ "$INCLUDE_MISSING" = "true" ] && flags="$flags --include-missing"
           # An explicit list is deliberate: --force retranslates even an up-to-date page.
           [ -n "$PAGES" ] && flags="--force $PAGES"
-          flags="$flags --max-calls $MAX_CALLS"
+          flags="$flags --max-calls $MAX_CALLS --max-usd $MAX_USD"
           # Failed pages are reported, not written; continue so the good ones still ship.
           node scripts/i18n/translate.mjs $flags > result.json || true
           cat result.json
           node -e "
             const r = require('./result.json');
-            const lines = ['', 'Translated: **' + r.translated + '** of ' + r.requested + ' (model ' + r.model + ', ' + r.calls + ' model calls, ' + r.incremental + ' page(s) sent only their changed sections)'];
-            if (r.stoppedBy) { lines.push('', 'Stopped at the ' + r.maxCalls + '-call limit; not translated this run (run again to continue):'); for (const p of r.notTranslated) lines.push('- ' + p); }
+            const lines = ['', 'Translated: **' + r.translated + '** of ' + r.requested + ' (model ' + r.model + ', ' + r.calls + ' model calls, about ' + r.costUSD + ' US dollars, ' + r.incremental + ' page(s) sent only their changed sections)'];
+            if (r.stoppedBy) { lines.push('', 'Stopped at --' + r.stoppedBy + '; not translated this run (run again to continue):'); for (const p of r.notTranslated) lines.push('- ' + p); }
             if (r.failed.length) { lines.push('', 'Failed validation twice, left unchanged:'); for (const f of r.failed) lines.push('- ' + f.page + ': ' + String(f.error).split('\n')[0]); }
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           "
