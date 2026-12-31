@@ -1,32 +1,17 @@
 ---
 title: "Agent Hermes sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de l'Agent Hermes sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer l'agent Hermes sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Hermes_CloudRun.md @ d8297b62 sha256:aa95ce2fb461 -->
+<!-- translated-from: docs/modules/Hermes_CloudRun.md @ 3ab7d334 sha256:0360c4b2a2ea -->
 
-# Agent Hermes sur Google Cloud Run {#hermes-agent-on-google-cloud-run}
+# Hermes Agent on Google Cloud Run {#hermes-agent-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hermes_CloudRun.png" alt="Agent Hermes sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-L'Agent Hermes est un agent d'IA personnel auto-hébergé et auto-améliorant,
-open-source (licence MIT), de Nous Research : il apprend des compétences par
-l'expérience, conserve la mémoire entre les sessions et se connecte aux
-plateformes de messagerie ainsi qu'à une API compatible OpenAI à partir d'un
-processus de passerelle unique
-([documentation](https://hermes-agent.nousresearch.com/docs/)). Ce module
-déploie l'image officielle `nousresearch/hermes-agent` sur **Cloud Run v2** sur la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure partagée de Google Cloud.
+L'agent Hermes est l'agent IA personnel open-source (sous licence MIT) et auto-hébergé de Nous Research : il acquiert des compétences par l'expérience, conserve sa mémoire d'une session à l'autre et se connecte à des plateformes de messagerie ainsi qu'à une API compatible OpenAI depuis un unique processus de passerelle ([documentation](https://hermes-agent.nousresearch.com/docs/)). Ce module déploie l'image officielle `nousresearch/hermes-agent` sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Hermes et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité du service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Hermes ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant (ingress) et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -61,38 +46,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce qu'un VPS nu ne vous offre pas ici est plus important que d'habitude pour un agent qui conserve la mémoire entre les sessions : sauvegardes Postgres automatiques, rotation des secrets pour ses clés API et surveillance si le processus se bloque — tout est couvert par la pile gérée de RAD.
 - Les coûts d'exécution de votre propre API LLM ne sont pas affectés dans les deux cas — cette comparaison ne concerne que l'infrastructure d'hébergement sur laquelle Hermes s'exécute, pas les appels de modèle qu'il effectue.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de
-supprimer purement et simplement le projet — la suppression logicielle récupérable de 30 jours de Google.
-Contrairement à la suppression d'un module, cela ne démantèle **pas** Cloud SQL, aucune VM,
-ni la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est
-facturé pendant qu'il attend, car la facturation est déjà déliée.
+C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien pendant qu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+directement le projet — il s'agit de la suppression logicielle (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou la ressource de calcul une par une : l'ensemble du projet s'arrête tout simplement, et rien n'est facturé pendant son attente, car la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de
-récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter
-« Mettre à jour » sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été
-détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une
-vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau.
-Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration
-ne coûte normalement aucun crédit.
+La restauration, dans un délai de 30 jours et effectuée uniquement par le propriétaire du projet, demande à Google de réactiver le projet et rattache son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture plus jamais les frais de module. Les Updates sont compris dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation),
-vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement —
-et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés
-doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des
-utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels
-dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans un délai de 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce
-bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable
-qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours.
-Si vous avez personnalisé Hermes et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive,
-ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logicielle de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez bien supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Hermes et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou vers un bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -117,58 +83,30 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Hermes s'exécute comme un conteneur de passerelle unique toujours actif sur Cloud
-Run v2. Le déploiement relie un ensemble délibérément restreint de services
-Google Cloud :
+Hermes s'exécute sous la forme d'un conteneur de passerelle unique toujours actif sur Cloud Run v2. Le déploiement relie un ensemble délibérément restreint de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur de passerelle, 1 vCPU / 2 GiB par défaut, `min=1` / `max=1`, CPU toujours alloué |
-| État de l'agent | NFS auto-géré (Services_GCP) | Monté à `/opt/data` — configuration SQLite, sessions, compétences, mémoires. **Pas de Cloud SQL** |
-| Secrets | Secret Manager | `ANTHROPIC_API_KEY`, `API_SERVER_KEY` auto-généré et mot de passe du tableau de bord, `OPENAI_API_KEY` / `TELEGRAM_BOT_TOKEN` optionnels |
-| Image de conteneur | Artifact Registry (miroir) | Image pré-construite officielle mise en miroir ; pas de build personnalisé, pas d'étape Cloud Build |
+| Calcul | Cloud Run v2 | Conteneur de passerelle, 1 vCPU / 2 Go par défaut, `min=1` / `max=1`, CPU toujours alloué |
+| État de l'agent | NFS autogéré (Services_GCP) | Monté sur `/opt/data` — configuration SQLite, sessions, compétences, mémoires. **Pas de Cloud SQL** |
+| Secrets | Secret Manager | `ANTHROPIC_API_KEY`, `API_SERVER_KEY` et mot de passe du tableau de bord générés automatiquement, `OPENAI_API_KEY` / `TELEGRAM_BOT_TOKEN` optionnels |
+| Image de conteneur | Artifact Registry (miroir) | Image préconstruite officielle mise en miroir ; aucun build personnalisé, aucune étape Cloud Build |
 | Réseau | VPC + URL `run.app` | Sortie VPC sans serveur pour le montage NFS ; URL publique pour le serveur API |
-| Base de données / cache | — | **Pas de Cloud SQL, pas de Redis** — Hermes est entièrement SQLite-sur-NFS |
+| Base de données / cache | — | **Pas de Cloud SQL, pas de Redis** — Hermes repose entièrement sur SQLite sur NFS |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Tout l'état de l'agent se trouve à `/opt/data`, et ce chemin est fixe à
-  l'intérieur de l'image.** Le NFS de la plateforme partagée est monté
-  directement par-dessus (`enable_nfs = true`, `nfs_mount_path = "/opt/data"`, tous deux par défaut et
-  **appliqués par une validation au moment de la planification**). Sans le
-  montage, chaque démarrage à froid ou redéploiement efface silencieusement
-  l'identité accumulée de l'agent.
-- **`max_instance_count` est validé à 1.** L'état d'Hermes est SQLite, qui a un
-  modèle à un seul rédacteur — une deuxième instance concurrente corrompt la
-  base de données.
-- **`cpu_always_allocated = true` et `min_instance_count = 1`.** Les connecteurs de messagerie
-  (Telegram/Discord/Slack) effectuent un long-polling **sortant** ; avec la
-  mise à l'échelle à zéro, l'agent est endormi et manque des messages, et la
-  limitation du CPU basée sur les requêtes bloque les boucles de polling et les
-  tours d'agent asynchrones. Attendez-vous à une instance toujours chaude.
-- **Le serveur API compatible OpenAI écoute sur le port 8642** et nécessite le
-  `API_SERVER_KEY` auto-généré comme jeton de porteur.
-- **La sonde de démarrage est par défaut une écoute de port TCP ; la sonde de
-  vivacité est désactivée.** Le serveur API nécessite une authentification, donc
-  une sonde HTTP contre lui renverrait 401 et bloquerait le déploiement — et
-  Cloud Run ne prend pas en charge les sondes de vivacité TCP (TCP est
-  uniquement pour le démarrage). La sonde de démarrage TCP plus la gestion
-  d'instance propre à Cloud Run couvrent la santé ; activez une sonde de
-  vivacité avec un chemin HTTP seulement après avoir vérifié que le point de
-  terminaison n'est pas authentifié.
-- **Le tableau de bord web (port 9119) n'est pas routé sur Cloud Run** — Cloud
-  Run expose un seul port d'entrée. Utilisez la variante GKE avec `kubectl port-forward` si
-  vous avez besoin de l'interface utilisateur du tableau de bord.
-- **Au moins une clé de fournisseur de modèle est requise lors du déploiement
-  initial** (`anthropic_api_key`, ou `enable_openai` + `openai_api_key`) ; une
-  vérification au moment de la planification avertit lorsqu'aucune n'est
-  fournie.
-- **Pas de jobs d'initialisation, pas de bootstrap de base de données** — le
-  premier démarrage initialise uniquement `/opt/data` sur le partage NFS.
-
----
+- **Tout l'état de l'agent réside à `/opt/data`, et ce chemin est fixe à l'intérieur de l'image.** Le NFS de la plateforme partagée est monté directement par-dessus (`enable_nfs = true`, `nfs_mount_path = "/opt/data"`, tous deux configurés par défaut et **imposés par une validation lors de la planification**). Sans ce montage, chaque démarrage à froid ou redéploiement efface silencieusement l'identité accumulée de l'agent.
+- **`max_instance_count` est validé à 1.** L'état d'Hermes est stocké dans SQLite, qui utilise un modèle à écriture unique — une deuxième instance simultanée corrompt la base de données.
+- **`cpu_always_allocated = true` et `min_instance_count = 1`.** Les connecteurs de messagerie (Telegram/Discord/Slack) utilisent le long-polling **sortant** ; avec la mise à l'échelle à zéro, l'agent est endormi et rate les messages, et la limitation du processeur basée sur les requêtes bloque les boucles de sondage et les tours d'agent asynchrones. Prévoyez une instance toujours chaude.
+- **Le serveur API compatible OpenAI écoute sur le port 8642** et requiert le jeton `API_SERVER_KEY` généré automatiquement comme jeton du porteur (bearer token).
+- **La sonde de démarrage écoute par défaut sur le port TCP ; la sonde de vivacité est désactivée.** Le serveur API nécessite une authentification, de sorte qu'une sonde HTTP à son encontre renverrait une erreur 401 et bloquerait le déploiement — et Cloud Run ne prend pas en charge les sondes de vivacité TCP (TCP est réservé au démarrage). La sonde de démarrage TCP combinée à la gestion des instances de Cloud Run assure la surveillance de l'état ; n'activez une sonde de vivacité avec un chemin HTTP qu'après avoir vérifié que le point de terminaison n'est pas authentifié.
+- **Le tableau de bord Web (port 9119) n'est pas routé sur Cloud Run** — Cloud Run n'expose qu'un seul port d'entrée. Utilisez la variante GKE avec `kubectl port-forward` si vous avez besoin de l'interface utilisateur du tableau de bord.
+- **Au moins une clé de fournisseur de modèle est requise lors du déploiement initial** (`anthropic_api_key`, ou `enable_openai` + `openai_api_key`) ; une vérification lors de la planification avertit lorsqu'aucune n'est fournie.
+- **Aucun job d'initialisation, aucun amorçage de base de données** — le premier démarrage initialise uniquement `/opt/data` sur le partage NFS.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser ensemble. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas joignable pendant un court instant (environ 20 à 45 secondes pour les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` supérieure. Si une mise à jour échoue, l'ancienne version continue de s'exécuter ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site n'étant pas joignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version sans le conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut mettre jusqu'à environ 4 secondes pour répondre après une sortie de veille, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 

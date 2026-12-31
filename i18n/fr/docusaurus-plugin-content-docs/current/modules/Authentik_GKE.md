@@ -1,28 +1,17 @@
 ---
 title: "Authentik sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement d'Authentik sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Authentik sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Authentik_GKE.md @ d8297b62 sha256:d056e15d03dc -->
+<!-- translated-from: docs/modules/Authentik_GKE.md @ 3ab7d334 sha256:7c10484362ac -->
 
 # Authentik sur GKE Autopilot {#authentik-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Authentik_GKE.png" alt="Authentik sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-authentik ([goauthentik.io](https://goauthentik.io/)) est un fournisseur d'identité
-open source (MIT, open-core) : authentification unique via OIDC et SAML, LDAP et
-SCIM, authentification multifacteur et authentification proxy — une alternative
-auto-hébergée à Okta, Auth0 et Keycloak. Ce module déploie authentik sur **GKE
-Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère
-l'infrastructure partagée Google Cloud et Kubernetes.
+authentik ([goauthentik.io](https://goauthentik.io/)) est un fournisseur d'identité open source (MIT, open-core) : authentification unique (SSO) via OIDC et SAML, LDAP et SCIM, authentification multifacteur et authentification par proxy — une alternative auto-hébergée à Okta, Auth0 et Keycloak. Ce module déploie authentik sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud qu'authentik utilise et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-— reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par authentik et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -63,16 +52,16 @@ Vous payez pour trois choses :
 - **RAD exécute le projet open source lui-même, et non une location hébergée par un fournisseur.** Vous obtenez le même logiciel, sur votre propre infrastructure (ou celle de RAD), au lieu d'un abonnement par siège ou par utilisation qui augmente indépendamment de ce que vous utilisez réellement.
 - **Par rapport à un serveur auto-géré nu :** Exécuter le même logiciel open source vous-même, un Hetzner CPX22 (2 vCPU/4 Go, environ 24 $/mois) ou un DigitalOcean 2 vCPU/4 Go Droplet (également 24 $/mois) est à peu près la même chose ; un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois. RAD n'est pas moins cher que cela en termes monétaires — la différence est la base de données gérée, Secret Manager et la surveillance qui viennent avec le module au lieu d'être votre propre travail.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Authentik s'exécute dans **un projet géré par RAD pour vous**, vous avez une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à une utilisation occasionnelle — étudier pour une certification, une démo, un besoin saisonnier — que de faire fonctionner Authentik en continu.
+Si Authentik s'exécute dans **un projet géré par RAD**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à un usage occasionnel — préparation à une certification, démonstration, besoin saisonnier — que de faire tourner Authentik en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. La restauration ne peut donc pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ni les ressources qu'il contient, seront exploitables après leur restauration ; il ne faut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne détruit pas la base de données, aucune VM ou la ressource de calcul une par une — l'ensemble du projet s'arrête simplement, et rien n'est facturé entre-temps.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce qu'il faut.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes ne survivent pas.** Tout ce qu'Authentik écrit dans un bucket de sauvegarde à l'intérieur du projet est très probablement perdu dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — la suppression logicielle de Cloud Storage est explicitement désactivée pour ce bucket. Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet dans un état récupérable pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est engendré pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas la base de données, ni aucune machine virtuelle ou ressource de calcul une par une — l'ensemble du projet s'arrête tout simplement et rien n'est facturé entre-temps.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous invite à lancer **Update** (mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné que rien n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits, ce qui convient au palier sandbox utilisé pour la plupart des études et démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'Authentik écrit dans un bucket de sauvegarde à l'intérieur du projet ne doit pas être considéré comme acquis une fois que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression progressive Cloud Storage, telle que configurée par le module). Toute personne ayant personnalisé le déploiement et souhaitant conserver ce travail doit copier une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -92,51 +81,32 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [Tarification Auth0](https://auth0.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-authentik s'exécute en tant que déploiement Python/Django sur GKE Autopilot, avec
-son worker d'arrière-plan (`ak worker`) colocalisé dans le même conteneur de pod. Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+authentik s'exécute en tant que Deployment Python/Django sur GKE Autopilot, avec son worker d'arrière-plan (`ak worker`) co-localisé dans le même conteneur de pod. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Déploiement, 2 vCPU / 4 Gio par défaut, 1 à 5 réplicas |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — authentik nécessite PostgreSQL ≥ 14 ; MySQL est bloqué |
-| Cache et file d'attente | **Aucun — pas de Redis** | authentik ≥ 2025.10 a déplacé le cache, les sessions, la file d'attente des tâches et la couche de canal WebSocket vers PostgreSQL |
-| Stockage de médias | Cloud Storage (GCS Fuse CSI) | Bucket monté à `/media` pour les icônes téléchargées et les arrière-plans de flux |
-| Secrets | Secret Manager | Stable `AUTHENTIK_SECRET_KEY`, mot de passe de démarrage `akadmin`, mot de passe de base de données |
+| Calcul | GKE Autopilot | Deployment, 2 vCPU / 4 GiB par défaut, 1 à 5 réplicas |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — authentik nécessite PostgreSQL ≥ 14 ; MySQL est bloqué |
+| Cache et file d'attente | **Aucun — pas de Redis** | authentik ≥ 2025.10 a déplacé le cache, les sessions, la file d'attente des tâches et la couche de canaux WebSocket dans PostgreSQL |
+| Stockage multimédia | Cloud Storage (GCS Fuse CSI) | Bucket monté sur `/media` pour les icônes téléchargées et les arrière-plans de flux |
+| Secrets | Secret Manager | Clé `AUTHENTIK_SECRET_KEY` stable, mot de passe de bootstrap `akadmin`, mot de passe de base de données |
 | Image | Artifact Registry + Cloud Build | Build personnalisé léger `FROM ghcr.io/goauthentik/server` (point d'entrée cloud + lanceur de worker) |
-| Ingress | Cloud Load Balancing | Service LoadBalancer externe ; domaine personnalisé facultatif + certificat géré |
+| Ingress | Cloud Load Balancing | Service LoadBalancer externe ; domaine personnalisé optionnel + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire et est le *seul* magasin de données.** Pas de
-  Redis, pas de backend de recherche — les sessions, le cache et la file d'attente
-  des tâches résident tous dans Cloud SQL.
-- **Le worker est colocalisé.** Le point d'entrée du conteneur démarre
-  `ak worker` en arrière-plan à côté du serveur (le même modèle que le worker Sidekiq
-  de Chatwoot) — pas de déploiement de worker séparé. Gardez `min_instance_count ≥ 1` pour que le
-  worker traite toujours.
-- **`max_instance_count = 5`.** authentik est sans état entre les pods — tout l'état est dans
-  PostgreSQL — donc plusieurs réplicas (chacun avec son propre worker) sont sûrs.
-- **`AUTHENTIK_SECRET_KEY` est généré automatiquement** et stocké dans Secret Manager. Il doit
-  rester stable — le faire pivoter invalide toutes les sessions et rend les
-  champs chiffrés illisibles. Les deux noms de secrets sont simples (sans
-  `__`), ils passent donc la validation `targetKey` de GKE SecretSync ; le
-  mappage `AUTHENTIK_POSTGRESQL__*` se produit à l'intérieur du point d'entrée à partir des
-  variables `DB_*` injectées.
-- **Le compte administrateur `akadmin` est amorcé au premier démarrage** avec
-  `bootstrap_email` (par défaut `admin@techequity.cloud`) et un mot de passe sauvegardé par Secret
-  Manager. Les variables de démarrage s'appliquent au **premier** démarrage
-  uniquement.
-- **`application_version = "latest"` est épinglé.** authentik ne publie pas de tag `latest` sur GHCR ; le
-  build épingle `latest` à une version connue et stable (`2026.5.4`) via l'ARG de
-  build `AUTHENTIK_VERSION` spécifique à l'application.
-- **Les migrations s'exécutent automatiquement au démarrage**, protégées par un
-  verrou consultatif PostgreSQL afin que les pods concurrents n'entrent pas en
-  collision — pas de job de migration séparé.
-- **Les points de terminaison de santé ne sont pas authentifiés** : démarrage
-  `GET /-/health/ready/`, vivacité `GET /-/health/live/`.
+- **PostgreSQL 15 est obligatoire et constitue l'*unique* datastore.** Pas de Redis, pas de backend de recherche — les sessions, le cache et la file d'attente des tâches résident tous dans Cloud SQL.
+- **Le worker est co-localisé.** Le point d'entrée du conteneur démarre `ak worker` en arrière-plan à côté du serveur (le même modèle que le worker Sidekiq de Chatwoot) — pas de Deployment de worker séparé. Conservez `min_instance_count ≥ 1` pour que le worker traite en permanence.
+- **`max_instance_count = 5`.** authentik est sans état d'un pod à l'autre — tout l'état se trouve dans PostgreSQL —, de sorte que plusieurs réplicas (chacun avec son propre worker) peuvent être utilisés en toute sécurité.
+- **`AUTHENTIK_SECRET_KEY` est généré automatiquement** et stocké dans Secret Manager. Il doit rester stable : sa rotation invalide toutes les sessions et rend les champs chiffrés illisibles. Les noms des deux secrets sont simples (sans `__`), ce qui leur permet de passer la validation GKE SecretSync `targetKey` ; le mappage `AUTHENTIK_POSTGRESQL__*` s'effectue à l'intérieur du point d'entrée à partir des variables `DB_*` injectées.
+- **Le compte administrateur `akadmin` est initialisé au premier démarrage** avec `bootstrap_email` (par défaut `admin@example.com`) et un mot de passe stocké dans Secret Manager. Les variables de bootstrap s'appliquent au **premier** démarrage uniquement.
+- **`application_version = "latest"` est épinglé.** authentik ne publie aucun tag `latest` sur GHCR ; le build épingle `latest` à une version stable connue (`2026.5.4`) via l'ARG de build `AUTHENTIK_VERSION` spécifique à l'application.
+- **Les migrations s'exécutent automatiquement au démarrage**, protégées par un verrou consultatif PostgreSQL afin que les pods concurrents n'entrent pas en collision — pas de job de migration séparé.
+- **Les points de terminaison de santé ne sont pas authentifiés** : sonde de démarrage `GET /-/health/ready/`, sonde de vivacité `GET /-/health/live/`.
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ---
 
@@ -167,33 +137,20 @@ le serveur, le worker d'arrière-plan et le sidecar Cloud SQL Auth Proxy.
 Voir [App_GKE](App_GKE.md) pour Autopilot, la mise à l'échelle et la gestion des
 types de charges de travail.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-authentik stocke *tout* ici — utilisateurs, groupes, flux, fournisseurs,
-sessions, cache et file d'attente des tâches d'arrière-plan. Les pods atteignent
-l'instance en privé via le sidecar **Cloud SQL Auth Proxy** ; le point d'entrée
-du conteneur mappe les variables `DB_*` injectées sur la convention
-`AUTHENTIK_POSTGRESQL__*` d'authentik et définit le mode SSL par type de connexion —
-`disable` pour le TCP de bouclage du sidecar proxy (`127.0.0.1` /
-`localhost` ; le proxy est terminé par TLS mais ne parle pas SSL lui-même, donc
-exiger SSL échoue avec "le serveur ne prend pas en charge SSL, mais SSL était
-requis"), `require` uniquement pour le TCP direct vers tout autre hôte. Lors du
-premier déploiement, un seul Job `db-init` crée la base de données et le rôle
-définis par le locataire.
+authentik y stocke *absolument tout* : utilisateurs, groupes, flux, fournisseurs, sessions, cache et file d'attente des tâches de fond. Les pods accèdent à l'instance en privé via le sidecar **Cloud SQL Auth Proxy** ; le point d'entrée du conteneur fait correspondre les variables injectées `DB_*` à la convention `AUTHENTIK_POSTGRESQL__*` d'authentik et définit le mode SSL selon le type de connexion — `disable` pour le TCP de boucle locale (loopback) du sidecar proxy (`127.0.0.1` / `localhost` ; le proxy gère la terminaison TLS mais ne prend pas en charge SSL lui-même, exiger SSL à cet endroit échoue donc avec l'erreur « server does not support SSL, but SSL was required »), `require` uniquement pour le TCP direct vers tout autre hôte. Lors du premier déploiement, un unique Job `db-init` crée la base de données et le rôle associés au tenant.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags), les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs) (les noms de base de données et
-d'utilisateur sont préfixés par le locataire). Voir [App_GKE](App_GKE.md) pour
-le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans la section [Sorties](#5-outputs) (les noms de la base de données et de l'utilisateur portent le préfixe du tenant). Consultez [App_GKE](App_GKE.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage — médias {#c-cloud-storage--media}
 
@@ -227,21 +184,14 @@ Deux secrets authentik sont générés automatiquement :
 Voir [Authentik_Common](Authentik_Common.md) pour le modèle de secret complet et
 [App_GKE](App_GKE.md) pour les détails de SecretSync.
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Networking & ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP de
-LoadBalancer externe ; un domaine personnalisé avec un certificat géré par Google
-peut être activé, et une adresse IP statique est réservée par défaut afin que
-l'adresse survive aux redéploiements. Pour un IdP, un nom d'hôte stable et
-protégé par TLS est important — les URI de redirection OIDC/SAML que vous
-enregistrez dans les applications clientes doivent correspondre à l'URL sur
-laquelle les utilisateurs atteignent authentik.
+Par défaut, la charge de travail est exposée via une IP de LoadBalancer externe ; un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements. Pour un IdP, un nom d'hôte stable sécurisé par TLS est essentiel : les URI de redirection OIDC/SAML que vous enregistrez dans les applications clientes doivent correspondre à l'URL par laquelle les utilisateurs accèdent à authentik.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses
-  IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
@@ -308,14 +258,14 @@ plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
 authentik sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Groupe 1 — Projet et identité {#group-1--project--identity}
+### Group 1 — Project & Identity {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(requis)_ | Projet Google Cloud cible. |
+| `project_id` | _(required)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
-| `bootstrap_email` | `admin@techequity.cloud` | E-mail du compte `akadmin` intégré, défini au premier démarrage. |
-| `bootstrap_password` | `""` (auto-généré) | Mot de passe initial `akadmin`. **Premier démarrage uniquement** ; stocké dans Secret Manager. |
+| `bootstrap_email` | `admin@example.com` | Adresse e-mail du compte `akadmin` intégré, définie au premier démarrage. |
+| `bootstrap_password` | `""` (généré automatiquement) | Mot de passe `akadmin` initial. **Premier démarrage uniquement** ; stocké dans Secret Manager. |
 
 ### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
@@ -391,11 +341,13 @@ authentik sont listés ; toutes les autres entrées sont héritées de
 | `cron_jobs` | `[]` | Non nécessaire — le worker colocalisé exécute les tâches planifiées d'authentik. |
 | `additional_services` | `[]` | Utiliser pour des outposts supplémentaires (par exemple, LDAP/RADIUS) si nécessaire. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
 `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : le contenu présent sur le site jusqu'alors reste où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -427,13 +379,13 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `application_database_user` | `authentik` | Nom de base de l'utilisateur de la base de données de l'application (préfixé par le locataire). |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -443,11 +395,13 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `application_domains` | `[]` | Nom(s) d'hôte(s) à servir. Enregistrez les URI de redirection OIDC par rapport au domaine que les utilisateurs atteignent réellement. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements — important pour les noms d'hôtes IdP épinglés au DNS. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | IAP devant un IdP double-porte chaque connexion et interrompt les rappels OAuth/SAML — laissez désactivé à moins que vous ne sachiez que vous en avez besoin. |
+| `enable_iap` | `false` | L'IAP placé devant un IdP double les filtrages de connexion et bloque les retours (callbacks) OAuth/SAML — à désactiver, sauf si vous savez que vous en avez besoin. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet : n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus d'informations dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -465,35 +419,35 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à l'étape. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Correspondance des ClusterIP pour les services spécifiques à une étape. |
 | `service_external_ip` | IP externe du LoadBalancer. |
-| `service_url` | URL pour atteindre authentik. |
+| `service_url` | URL pour accéder à authentik. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur (préfixé par le locataire). |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur (préfixé par le tenant). |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `/media`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et (optionnel) d'importation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` / `github_repository_*` | État et détails CI/CD. |
+| `cicd_enabled` / `cicd_configuration` / `github_repository_*` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'administrateur (nom d'utilisateur : akadmin) : généré ou votre bootstrap_password. |
 
 ---
 

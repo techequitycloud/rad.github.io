@@ -3,7 +3,7 @@ title: "InvenTree sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'InvenTree sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/InvenTree_CloudRun.md @ d8297b62 sha256:17ed36cfe0c6 -->
+<!-- translated-from: docs/modules/InvenTree_CloudRun.md @ 3ab7d334 sha256:18eb5046590c -->
 
 # InvenTree sur Google Cloud Run {#inventree-on-google-cloud-run}
 
@@ -84,58 +84,19 @@ catalogue Google) :
   système de nomenclature dont dépend une équipe de fabrication, où une base de
   données perdue est un catalogue de pièces perdu.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si InvenTree fonctionne dans un projet géré par RAD pour vous et que vous
-prévoyez d'y revenir — une pause entre les cours, un creux saisonnier, ou
-simplement ne pas savoir encore si vous en aurez besoin le mois prochain —
-c'est la meilleure option, et cela ne coûte presque rien.
+Si InvenTree s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain —, c'est la meilleure option, et cela ne coûte presque rien.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration, de sorte
-> que la restauration ne peut pas être invoquée comme un moyen de récupérer un
-> projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des
-> sauvegardes appropriées des données et de la configuration de l'application
-> et de les avoir stockées en dehors du projet. Si une restauration échoue, ou
-> si le projet restauré ne fonctionne pas, la solution de repli consiste à
-> redéployer l'application (voir la section suivante) et à restaurer sa
-> configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis
-demande à Google de supprimer purement et simplement le projet : la propre
-suppression logicielle récupérable de Google de 30 jours. Contrairement à la
-suppression d'InvenTree en tant que module unique, cela ne démantèle pas le
-service Cloud Run, la base de données Cloud SQL et le réseau un par un — tout
-le projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car
-la facturation est déjà déliée.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : c'est la suppression logique (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'InvenTree en tant que module unique, cela ne supprime pas le service Cloud Run, la base de données Cloud SQL et la mise en réseau un par un — l'ensemble du projet s'arrête simplement, et aucun frais n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google d'annuler la suppression du projet et de rattacher son compte
-de facturation, puis vous demande d'exécuter une mise à jour sur chaque
-déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà présentes
-— c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le
-prix (5 par mois pour chaque déploiement), donc une restauration ne coûte
-normalement aucun crédit.
+La restauration, dans un délai de 30 jours et effectuée uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les Update sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce que cela nécessite : vous devez posséder le projet (pas un projet dont RAD
-gère uniquement la facturation), vous devez le restaurer vous-même dans les 30
-jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits
-achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier
-sandbox que la plupart utilisent). Google indique que la plupart des services
-fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le plancher du palier (100 crédits pour le palier bac à sable [sandbox] le plus utilisé suffisent). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet, même si le projet lui-même est récupérable
-pendant 30 jours. L'exportation nocturne de la base de données d'InvenTree est
-conservée dans ce bucket ; pour une installation par défaut sans rien
-d'irremplaçable au-delà de ce qui se trouve dans la base de données, c'est la
-seule copie qui vaille la peine d'être conservée.
+Une limite importante : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne de la base de données effectuée par InvenTree est conservée dans ce bucket ; pour une installation par défaut sans rien d'irremplaçable au-delà de ce qui se trouve dans la base de données, c'est la seule copie qui vaille la peine d'être conservée.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -183,48 +144,44 @@ source avant de vous fier à un chiffre.
 
 ---
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-InvenTree fonctionne comme une application Python/Django servie par gunicorn
-sur Cloud Run v2. Chaque révision exécute **deux conteneurs construits à partir
-de la même image** : le conteneur web et un sidecar de worker en arrière-plan
-django-q `qcluster`. Le déploiement relie un ensemble ciblé de services Google Cloud :
+InvenTree s'exécute en tant qu'application Python/Django servie par gunicorn sur Cloud Run
+v2. Chaque révision exécute **deux conteneurs construits à partir de la même image** : le conteneur web et un sidecar de worker d'arrière-plan django-q `qcluster`. Le déploiement
+associe un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur web (1 vCPU / 2 GiB) plus un sidecar `qcluster` (1 vCPU / 1 GiB) ; CPU toujours alloué ; mise à l'échelle à zéro par défaut |
-| Base de données | Cloud SQL pour MySQL 8.0 | Schéma créé par les migrations Django dans un job d'initialisation `migrate` dédié |
+| Calcul | Cloud Run v2 | Conteneur web (1 vCPU / 2 GiB) plus un sidecar `qcluster` (1 vCPU / 1 GiB) ; processeur toujours alloué ; passage à zéro par défaut |
+| Base de données | Cloud SQL for MySQL 8.0 | Schéma créé par les migrations Django dans un job d'initialisation `migrate` dédié |
 | Système de fichiers partagé | NFS (serveur NFS Services_GCP) | Optionnel (`enable_nfs = false` par défaut) — nécessaire pour persister le répertoire de données d'InvenTree |
-| Stockage d'objets | Cloud Storage | Un bucket `data` (par défaut de la fondation) et un bucket `storage` (d'InvenTree_Common) sont créés ; aucun n'est monté dans le conteneur |
-| Secrets | Secret Manager | Mot de passe de la base de données uniquement — le module ne génère aucun secret d'application |
-| Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` du numéro de projet ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Stockage d'objets | Cloud Storage | Un bucket `data` (valeur par défaut de la fondation) et un bucket `storage` (provenant de InvenTree_Common) sont créés ; aucun n'est monté dans le conteneur |
+| Secrets | Secret Manager | Mot de passe de base de données uniquement — le module ne génère aucun secret d'application |
+| Trafic entrant (Ingress) | URL Cloud Run / Cloud Load Balancing | URL `run.app` basée sur le numéro de projet ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses à connaître dès le départ :**
 
-- **Utilisez l'URL du numéro de projet.** InvenTree vérifie l'hôte de chaque
-  requête par rapport à `INVENTREE_SITE_URL`, que la fondation injecte à partir de
-  l'URL `https://<service>-<project-number>.<region>.run.app` prédite. L'URL `*.a.run.app` sous forme de hachage
-  que Cloud Run annonce également renvoie **HTTP 500** (`INVE-E7`). La
-  sortie `service_url` est la forme du numéro de projet.
-- **Le répertoire de données est éphémère sauf si vous activez NFS.** InvenTree
-  conserve `config.yaml`, ses `secret_key.txt` générés, les médias
-  téléchargés, les fichiers statiques collectés et les plugins sous
-  `/home/inventree/data`. Avec la valeur par défaut `enable_nfs = false`, il s'agit du
-  propre système de fichiers du conteneur et il est perdu à chaque démarrage à
-  froid. Définissez `enable_nfs = true` et `nfs_mount_path = "/home/inventree/data"` pour tout
-  déploiement que vous avez l'intention de conserver.
+- **Utilisez l'URL avec le numéro de projet.** InvenTree vérifie l'hôte de chaque requête par rapport à
+  `INVENTREE_SITE_URL`, que la fondation injecte à partir de l'URL
+  `https://<service>-<project-number>.<region>.run.app` prédite. L'URL sous forme de hachage
+  `*.a.run.app` que Cloud Run annonce également renvoie **HTTP 500**
+  (`INVE-E7`). La sortie `service_url` correspond au format avec le numéro de projet.
+- **Le répertoire de données est éphémère sauf si vous activez NFS.** InvenTree conserve
+  `config.yaml`, ses éléments générés `secret_key.txt`, les médias importés, les fichiers
+  statiques collectés et les plugins sous `/home/inventree/data`. Avec la valeur par défaut
+  `enable_nfs = false`, il s'agit du propre système de fichiers du conteneur, qui est perdu à
+  chaque démarrage à froid. Définissez `enable_nfs = true` et
+  `nfs_mount_path = "/home/inventree/data"` pour tout déploiement que vous prévoyez
+  de conserver.
 - **Les migrations sont un job, pas une étape de démarrage.** `INVENTREE_AUTO_UPDATE` est
-  `"false"` ; le job d'initialisation `migrate` est propriétaire du
-  schéma.
-- **Le worker en arrière-plan a besoin de CPU en dehors des requêtes.**
-  `cpu_always_allocated = true` (facturation basée sur l'instance) afin que le sidecar
-  `qcluster` continue de sonder entre les requêtes.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`,
-  `max_instance_count = 1`). Tant qu'aucune instance n'existe, le worker ne
-  s'exécute pas non plus ; définissez `min_instance_count = 1` si le travail planifié
-  est important.
-- **Aucun compte administrateur n'est provisionné.** Le module ne crée aucun
-  utilisateur administrateur et aucun secret administrateur (voir §3).
+  `"false"` ; le job d'initialisation `migrate` gère le schéma.
+- **Le worker d'arrière-plan a besoin de CPU en dehors des requêtes.**
+  `qcluster` (facturation basée sur l'instance) de sorte que le sidecar `cpu_always_allocated = true`
+  continue d'interroger entre les requêtes.
+- **Le passage à zéro (scale-to-zero) est activé par défaut** (`min_instance_count = 0`,
+  `max_instance_count = 1`). Tant qu'aucune instance n'existe, le worker ne s'exécute pas non plus ; définissez `min_instance_count = 1` si le travail planifié a de l'importance.
+- **Le premier administrateur est créé pour vous.** Sur un site sans administrateur,
+  le job de configuration crée l'utilisateur `admin` ; son mot de passe se trouve dans Secret Manager (voir §3).
 
 ---
 
@@ -254,29 +211,20 @@ sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
-InvenTree stocke tous ses enregistrements — pièces, stock, commandes,
-utilisateurs — dans une instance Cloud SQL pour MySQL 8.0 gérée. Le service se
-connecte via l'**IP privée de l'instance via TCP** (`enable_cloudsql_volume = false`) : le
-point d'entrée du wrapper définit `INVENTREE_DB_HOST` à partir de
-`DB_IP` de la fondation. Lors du premier déploiement, le job
-`db-init` crée la base de données et l'utilisateur, puis le job
-`migrate` crée le schéma.
+InvenTree stocke l'ensemble de ses enregistrements — pièces, stock, commandes, utilisateurs — dans une instance Cloud SQL for MySQL 8.0 managée. Le service se connecte via l'**adresse IP privée de l'instance par TCP** (`enable_cloudsql_volume = false`) : le point d'entrée du wrapper définit `INVENTREE_DB_HOST` à partir de l'élément `DB_IP` du module socle. Lors du premier déploiement, le job `db-init` crée la base de données et l'utilisateur, puis le job `migrate` crée le schéma.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les drapeaux, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir
-[App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et
-la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans la section [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. NFS — le répertoire de données d'InvenTree {#c-nfs--inventrees-data-directory}
 
@@ -309,18 +257,18 @@ un endroit pratique pour stocker des fichiers pour `enable_custom_sql_scripts`.
 
 ### E. Secret Manager {#e-secret-manager}
 
-`InvenTree_Common` ne génère aucun secret d'application. Le seul secret est le
-mot de passe de la base de données, géré par la fondation. Toute clé nommée
-d'identifiant que vous placez dans `environment_variables` est automatiquement déplacée
-vers Secret Manager pendant `protect_sensitive_environment_variables = true`.
+Deux secrets sont créés : le mot de passe du premier administrateur (issu de
+`InvenTree_Common`) et le mot de passe de la base de données, géré par le socle. Toute clé dont le nom contient "credential" que vous placez
+dans `environment_variables` est automatiquement transférée vers Secret Manager pendant
+`protect_sensitive_environment_variables = true`.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
+Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
@@ -355,59 +303,30 @@ disponibilité est **désactivé** par défaut (`uptime_check_config.enabled = f
 
 ---
 
-## 3. Comportement de l'application InvenTree {#3-inventree-application-behaviour}
+## 3. InvenTree Application Behaviour {#3-inventree-application-behaviour}
 
-- **Chaîne d'initialisation en deux étapes.** `db-init` (`mysql:8.0-debian`, 3
-  tentatives, 600 s) crée l'utilisateur et la base de données MySQL et vérifie
-  que l'utilisateur peut se connecter. `migrate` (l'image de l'application,
-  2 vCPU / 2 GiB, 1800 s, dépend de `db-init`) exécute
-  `python3 manage.py migrate --noinput` puis compte les tables ; il échoue si moins de 10
-  existent, car `migrate` peut se terminer avec 0 sans avoir rien
-  appliqué.
-- **Pourquoi pas `INVENTREE_AUTO_UPDATE`.** La migration en cours de l'amont s'exécute
-  dans le maître gunicorn avant que le port ne se lie (donc la sonde de
-  démarrage tue la révision en pleine migration), sa branche de base de données
-  vide est inaccessible, et les conteneurs web et worker se feraient concurrence
-  sur le même schéma. Les deux conteneurs s'exécutent avec
-  `INVENTREE_AUTO_UPDATE = "false"`.
-- **Environnement requis.** Le point d'entrée du wrapper refuse de démarrer
-  sans `INVENTREE_SITE_URL` (ou `CLOUDRUN_SERVICE_URL` en tant que solution de
-  repli) et les `DB_IP`, `DB_NAME`, `DB_USER` et
-  `DB_PASSWORD` de la fondation. Le module définit également
-  `INVENTREE_USE_X_FORWARDED_PROTO = "true"` et `INVENTREE_SESSION_COOKIE_SECURE = "true"`, de sorte que les liens
-  absolus sont `https://` et les cookies sont sécurisés derrière la
-  terminaison TLS de Cloud Run.
-- **Fichiers statiques.** Le conteneur web exécute `collectstatic` à chaque
-  démarrage (le `init.sh` du fournisseur ne le fait pas). Un échec
-  est enregistré comme un avertissement et le conteneur démarre quand même —
-  l'interface utilisateur peut alors s'afficher sans style.
-- **Worker en arrière-plan.** Le sidecar `qcluster` exécute
-  `/cloud-entrypoint.sh
-  invoke worker` avec l'environnement d'infrastructure et les secrets de
-  l'application (`inherit_app_env = true`), et avec `INVENTREE_AUTO_UPDATE` et
-  `INVENTREE_COLLECTSTATIC` définis sur `false`. La désactivation de
-  `enable_background_worker` le supprime : l'interface utilisateur et l'API
-  fonctionnent toujours, mais aucune tâche planifiée, notification ou
-  génération d'étiquettes ne s'exécute.
-- **Tests de santé.** Les sondes de démarrage et de vivacité sont HTTP
-  `GET /` sur le port 8000. Le chemin racine répond par une
-  redirection vers l'interface utilisateur web.
+- **La sauvegarde native d'InvenTree** (Settings > Automatic Backup) est désactivée par défaut. Si elle est activée, elle enregistre la base de données et les fichiers importés dans `/home/inventree/data/backup` sur le disque partagé. Elle s'ajoute à la sauvegarde nocturne du module, et le disque est supprimé en même temps que le déploiement. Dans les versions du module antérieures à celle-ci, cette opération échouait systématiquement.
+- **Chaîne d'initialisation en deux étapes.** `db-init` (`mysql:8.0-debian`, 3 tentatives, 600 s) crée l'utilisateur et la base de données MySQL et vérifie que l'utilisateur peut se connecter. `migrate` (l'image de l'application, 2 vCPU / 2 GiB, 1800 s, dépend de `db-init`) exécute `python3 manage.py migrate --noinput` puis compte les tables ; le job échoue s'il y en a moins de 10, car `migrate` peut se terminer avec le code 0 sans avoir appliqué de modifications.
+- **Pourquoi pas `INVENTREE_AUTO_UPDATE`.** La migration interne d'origine s'exécute dans le processus maître de gunicorn avant que le port ne soit lié (si bien que la sonde de démarrage tue la révision au milieu de la migration), sa branche pour base de données vide est inaccessible, et les conteneurs web et worker entreraient en concurrence sur le même schéma. Les deux conteneurs s'exécutent avec `INVENTREE_AUTO_UPDATE = "false"`.
+- **Environnement requis.** Le point d'entrée du wrapper refuse de démarrer sans `INVENTREE_SITE_URL` (ou `CLOUDRUN_SERVICE_URL` en guise de solution de repli) ainsi que `DB_IP`, `DB_NAME`, `DB_USER` et `DB_PASSWORD` du module socle (Foundation). Le module définit également `INVENTREE_USE_X_FORWARDED_PROTO = "true"` et `INVENTREE_SESSION_COOKIE_SECURE = "true"`, de sorte que les liens absolus sont `https://` et que les cookies sont sécurisés derrière la terminaison TLS de Cloud Run.
+- **Première connexion sur un nouveau site.** La toute première connexion dans le navigateur peut renvoyer vers le formulaire de connexion alors que le mot de passe est correct. Reconnectez-vous une seconde fois. Constaté le 28 décembre 2026 sur deux sites, une seule fois sur chacun.
+- **Fichiers statiques.** Le conteneur web copie les scripts, styles et images de l'interface web sur le disque partagé, une fois pour chaque version d'InvenTree. Le premier démarrage d'une version prend donc plus de temps. Si la copie échoue, la raison se trouve dans les logs (`[startup] ERROR`), l'API continue de fonctionner et l'interface web reste vide ; le démarrage suivant réessaie.
+- **Worker d'arrière-plan.** Le conteneur secondaire (sidecar) `qcluster` exécute `/cloud-entrypoint.sh
+  invoke worker` avec les variables d'environnement d'infrastructure et les secrets de l'application (`inherit_app_env = true`), et avec `INVENTREE_AUTO_UPDATE` et `INVENTREE_COLLECTSTATIC` définis sur `false`. Désactiver `enable_background_worker` le supprime : l'interface utilisateur et l'API fonctionnent toujours, mais aucune tâche planifiée, notification ni génération d'étiquettes ne s'exécute.
+- **Contrôles de santé.** Les sondes de démarrage et de vivacité sont de type HTTP `GET /` sur le port 8000. Le chemin racine répond par une redirection vers l'interface web.
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 302
   ```
-- **Premier administrateur.** Le module ne crée aucun utilisateur InvenTree, et
-  l'entrée `admin_email` n'est pas utilisée. Créez vous-même le
-  premier superutilisateur — par exemple avec les propres paramètres
-  `INVENTREE_ADMIN_USER`, `INVENTREE_ADMIN_EMAIL` et `INVENTREE_ADMIN_PASSWORD`
-  d'InvenTree (voir la documentation InvenTree), fournis via
-  `environment_variables` / `secret_environment_variables`.
+- **Premier administrateur.** Si le site ne possède aucun administrateur, le job de configuration en crée un : nom d'utilisateur `admin`, avec l'adresse dans `admin_email` et un mot de passe généré dans Secret Manager. La sortie `admin_password_secret` nomme le secret :
+  ```bash
+  gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
+  ```
+  Un site qui possède déjà un administrateur n'est pas modifié.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
-
----
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -431,16 +350,16 @@ InvenTree sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `inventree` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `InvenTree` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `1.5.4` | Tag `inventree/inventree`, passé comme ARG de build `INVENTREE_VERSION`. Épinglez une version exacte — la valeur de cette variante est celle qui prend effet. |
-| `php_memory_limit` | `512M` | **Non utilisé** — InvenTree est une application Python. |
-| `admin_email` | `admin@example.com` | **Non utilisé** — aucun compte administrateur n'est créé. |
-| `enable_gcs_storage_volume` | `true` | **Non utilisé** — aucun bucket n'est monté par ce paramètre. |
+| `application_name` | `inventree` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `display_name` | `InvenTree` | Nom explicite affiché dans la console. |
+| `application_version` | `1.5.4` | Tag `inventree/inventree`, transmis en tant que build ARG `INVENTREE_VERSION`. Épinglez une version exacte — la valeur de cette variante est celle qui prend effet. |
+| `php_memory_limit` | `512M` | **Non utilisé** — InvenTree est une application Python. N'apparaît pas dans le formulaire : ce paramètre n'a aucun effet ; l'application n'est pas écrite en PHP. |
+| `admin_email` | `admin@example.com` | Adresse de l'administrateur `admin`, que le job d'installation crée si le site n'en a pas. |
+| `enable_gcs_storage_volume` | `true` | **Non utilisé** — aucun bucket n'est monté par ce paramètre. N'apparaît pas dans le formulaire : ce paramètre n'a aucun effet ; le module gère le stockage. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -480,20 +399,22 @@ InvenTree sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restore | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer sur un nouveau site. Sur un site contenant déjà des données, l'import s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration Cloud Build / Cloud Deploy standard d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés et nommage NFS {#group-9--custom-sql-scripts--nfs-naming}
 
@@ -535,21 +456,21 @@ utiliser le serveur Services_GCP. Voir [App_CloudRun](App_CloudRun.md).
 | `enable_auto_password_rotation` | `false` | Rotation automatisée du mot de passe. |
 | `db_host_env_var_name` | `DB_IP` | Nom supplémentaire pour l'IP privée de la base de données ; redondant, car `DB_IP` est toujours injecté. |
 
-### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
+### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser la chaîne `db-init` → `migrate` intégrée. Une liste non vide la remplace entièrement. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `migrate`. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré correspondant. |
 | `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut — la propre planification d'InvenTree s'exécute dans le sidecar `qcluster`. |
 
-### Groupe 14 — Observabilité et santé {#group-14--observability--health}
+### Group 14 — Observability & Health {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `GET /`, délai 30 s, période 15 s, 60 tentatives | Une longue fenêtre pour un premier démarrage à froid. |
-| `liveness_probe` | HTTP `GET /`, délai 60 s, période 30 s, 3 tentatives | Correspond au test de santé de l'image du fournisseur (la racine du document). |
+| `startup_probe` | HTTP `GET /`, 30 s de délai, 15 s de période, 38 essais | Alloue 600 s pour un premier démarrage. Un total supérieur à 600 s se traduit par une attente fixe à chaque démarrage. |
+| `liveness_probe` | HTTP `GET /`, 60 s de délai, 30 s de période, 3 essais | Correspond au test de santé de l'image du fournisseur (la racine du document). |
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Test de disponibilité Cloud Monitoring — désactivé par défaut. |
-| `alert_policies` | `[]` | Politiques d'alerte métrique. |
+| `alert_policies` | `[]` | Stratégies d'alerte sur les métriques. |
 
 ### Groupe 21 — Redis {#group-21--redis}
 
@@ -567,72 +488,59 @@ utiliser le serveur Services_GCP. Voir [App_CloudRun](App_CloudRun.md).
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `service_url` | URL `run.app` du numéro de projet du service — celle qu'InvenTree accepte. |
+| `service_url` | URL du service basée sur le numéro de projet `run.app` — celle acceptée par InvenTree. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'administrateur `admin`. |
 | `service_location` | Région dans laquelle le service s'exécute. |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | Adresse IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point d'extrémité de la base de données (sensible) / port. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (sensible) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `migrate`). |
+| `initialization_jobs` | Noms des jobs d'installation (`db-init`, `migrate`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `github_repository_url` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
 
 ---
 
 ## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration via le moteur de fondation [App_CloudRun](App_CloudRun.md),
-> qui valide les valeurs *et les combinaisons* au moment de la planification.
-> Une configuration invalide échoue la **planification** avec une erreur claire
-> et nommée avant la création de toute ressource, de sorte que la plupart des
-> erreurs ci-dessous sont détectées en amont plutôt qu'au moment de
-> l'application ou de l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan. Une configuration invalide provoque l'échec du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `enable_nfs` / `nfs_mount_path` | `true` / `/home/inventree/data` | **Critique** | Avec les valeurs par défaut (`false` / `/var/lib/inventree`), le répertoire de données est éphémère : les médias téléchargés, les plugins, `config.yaml` et la clé secrète générée sont perdus à chaque démarrage à froid, et une nouvelle clé secrète invalide toutes les sessions et les jetons de réinitialisation de mot de passe. L'activation de NFS au chemin par défaut monte un répertoire qu'InvenTree n'utilise jamais. |
-| URL du service utilisée par les personnes | l'URL du numéro de projet (sortie `service_url`) ou un domaine personnalisé | Élevé | L'URL `*.a.run.app` sous forme de hachage renvoie HTTP 500 (`INVE-E7`), car l'hôte ne correspond pas à `INVENTREE_SITE_URL`. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et entraîne la perte de toutes les données d'inventaire. |
-| `storage_buckets` | laisser par défaut sauf si vous avez l'intention de le remplacer | Élevé | La liste remplace la valeur par défaut — l'ajout d'un bucket détruit le bucket `data` et tout ce qu'il contient. |
-| `environment_variables` | ne pas définir `INVENTREE_AUTO_UPDATE=true` | Critique | Réactive les migrations en cours dans les deux conteneurs : une course sur un schéma et une interruption de sonde en pleine migration. Une base de données à moitié migrée ne peut pas être réparée en réexécutant `migrate` (elle échoue avec `Duplicate column name`) — elle doit être supprimée et recréée. |
-| `initialization_jobs` | `[]` | Élevé | Toute liste non vide remplace `db-init` → `migrate` ; sans eux, le schéma n'est jamais créé et l'application se termine au démarrage. |
-| `container_image_source` | `custom` | Critique | `prebuilt` déploie l'image de stock sans le point d'entrée du wrapper — pas de mappage `INVENTREE_DB_*`, donc InvenTree ne peut pas atteindre MySQL. |
-| `application_version` | un tag exact | Moyen | Épinglez-le sur cette variante ; une épingle définie uniquement dans `InvenTree_Common` est écrasée. |
-| `cpu_always_allocated` / `enable_background_worker` | `true` / `true` | Moyen | Avec le CPU basé sur les requêtes, le worker est gelé entre les requêtes ; sans le sidecar, aucune tâche d'arrière-plan ne s'exécute. Les deux échouent silencieusement. |
-| `min_instance_count` | `1` pour la production | Moyen | À `0`, il n'y a pas d'instance, et donc pas de worker d'arrière-plan, pendant l'inactivité ; la première requête après l'inactivité attend un démarrage à froid. |
-| `database_password_length` | Définir une fois | Élevé | Le modifier sur un déploiement en cours fait pivoter le mot de passe sans mettre à jour l'utilisateur de la base de données ; chaque connexion échoue alors jusqu'à ce que `db-init` soit réexécuté. |
-| `enable_cloud_armor` | activer pour la production | Moyen | Le service est publiquement accessible sans protection WAF par défaut. |
+| `enable_nfs` / `nfs_mount_path` | `true` / `/home/inventree/data` | **Critique** | Avec les valeurs par défaut (`false` / `/var/lib/inventree`), le répertoire de données est éphémère : les médias importés, les plugins, `config.yaml` et la clé secrète générée sont perdus à chaque démarrage à froid, et une nouvelle clé secrète invalide toutes les sessions ainsi que les jetons de réinitialisation de mot de passe. Activer NFS sur le chemin par défaut monte un répertoire qu'InvenTree n'utilise jamais. |
+| URL du service utilisée par les utilisateurs | l'URL basée sur le numéro de projet (sortie `service_url`) ou un domaine personnalisé | Élevé | L'URL au format de hachage `*.a.run.app` renvoie une erreur HTTP 500 (`INVE-E7`), car l'hôte ne correspond pas à `INVENTREE_SITE_URL`. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `storage_buckets` | conserver la valeur par défaut, sauf si vous avez l'intention de la remplacer | Élevé | La liste remplace la valeur par défaut — l'ajout d'un bucket détruit le bucket `data` et tout ce qu'il contient. |
+| `environment_variables` | ne pas définir `INVENTREE_AUTO_UPDATE=true` | Critique | Réactive les migrations intégrées au processus dans les deux conteneurs : un conflit (race) sur un schéma et l'arrêt d'une sonde en plein milieu d'une migration. Une base de données partiellement migrée ne peut pas être réparée en relançant `migrate` (l'opération échoue avec l'erreur `Duplicate column name`) — elle doit être supprimée et recréée. |
+| `initialization_jobs` | `[]` | Élevé | Un de vos jobs nommé `db-init` ou `migrate` remplace celui intégré ; sans lui, le schéma risque de ne jamais être créé et l'application s'arrête au démarrage. |
+| `container_image_source` | `custom` | Critique | `prebuilt` déploie l'image standard sans le point d'entrée d'encapsulation — aucun mappage `INVENTREE_DB_*`, ce qui empêche InvenTree d'atteindre MySQL. |
+| `application_version` | un tag exact | Moyen | Épinglez-le sur cette variante ; un épinglage défini uniquement dans `InvenTree_Common` est ignoré au profit de celui-ci. |
+| `cpu_always_allocated` / `enable_background_worker` | `true` / `true` | Moyen | Avec un processeur basé sur les requêtes, le worker est gelé entre les requêtes ; sans le sidecar, aucune tâche d'arrière-plan ne s'exécute. Les deux échouent silencieusement. |
+| `min_instance_count` | `1` pour la production | Moyen | À la valeur `0`, il n'y a aucune instance et donc aucun worker d'arrière-plan en période d'inactivité ; la première requête après une période d'inactivité subit l'attente d'un démarrage à froid. |
+| `database_password_length` | À définir une seule fois | Élevé | Le modifier sur un déploiement en cours d'exécution renouvelle le mot de passe sans mettre à jour l'utilisateur de la base de données ; toutes les connexions échouent alors jusqu'à ce que `db-init` soit réexécuté. |
+| `enable_cloud_armor` | activer pour la production | Moyen | Le service est joignable publiquement sans protection WAF par défaut. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de
-service, mise à l'échelle et concurrence, ingress et équilibrage de charge,
-CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en
-miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration
-d'application spécifique à InvenTree est décrite dans
-**[InvenTree_Common](InvenTree_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à InvenTree est décrite dans **[InvenTree_Common](InvenTree_Common.md)**.
 
 <!-- related-guides -->
 

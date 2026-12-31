@@ -1,32 +1,17 @@
 ---
-title: "Calibre-Web sur Google Cloud Run"
+title: "Calibre-Web on Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Calibre-Web sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/CalibreWeb_CloudRun.md @ d8297b62 sha256:c28b5f974925 -->
+<!-- translated-from: docs/modules/CalibreWeb_CloudRun.md @ 3ab7d334 sha256:c5385cc842b3 -->
 
-# Calibre-Web sur Google Cloud Run {#calibre-web-on-google-cloud-run}
+# Calibre-Web on Google Cloud Run {#calibre-web-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalibreWeb_CloudRun.png" alt="Calibre-Web sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Calibre-Web est une application web propre et auto-hébergée pour parcourir, lire et
-télécharger des livres électroniques à partir d'une bibliothèque Calibre existante — elle
-propose un lecteur intégré au navigateur, un flux OPDS, une gestion des utilisateurs et
-une synchronisation Kobo en plus de l'image LinuxServer.io `calibre-web`
-en amont. Ce module déploie Calibre-Web sur **Cloud Run v2** au-dessus de
-la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée ; `CalibreWeb_CloudRun` est un wrapper léger qui
-fournit la propre configuration de Calibre-Web (image, ports, sondes, câblage de
-stockage) et transmet tout le reste directement.
+Calibre-Web est une application web épurée et auto-hébergée permettant de parcourir, lire et télécharger des ebooks à partir d'une bibliothèque Calibre existante. Elle propose un lecteur intégré au navigateur, un flux OPDS, la gestion des utilisateurs et la synchronisation Kobo par-dessus l'image amont LinuxServer.io `calibre-web`. Ce module déploie Calibre-Web sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée ; `CalibreWeb_CloudRun` est une surcouche légère qui fournit la configuration spécifique de Calibre-Web (image, ports, sondes, câblage du stockage) et transmet tout le reste directement.
 
-Ce guide se concentre sur les services cloud utilisés par Calibre-Web et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Calibre-Web ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toute application Cloud Run (identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement), reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -70,32 +55,32 @@ Calibre-Web n'a pas d'offre hébergée officielle — il est conçu pour fonctio
 - Un Hetzner CPX22 ou un droplet DigitalOcean (2 vCPU/4 Go, environ 24 US$/mois) ou un GCP e2-standard-2 (2 vCPU/8 Go, environ 49 US$/mois) le ferait fonctionner confortablement — surdimensionné pour l'empreinte de 1 vCPU/1 GiB de Calibre-Web ici, donc une classe d'instance plus petite et moins chère ferait tout aussi bien l'affaire.
 - Sur un VPS nu, vous possédez le système d'exploitation, les correctifs de sécurité et votre propre discipline de sauvegarde. Le module de RAD vous offre la puissance de calcul, Secret Manager et Cloud Monitoring déjà câblés, pour les frais de module plus l'utilisation de Google Cloud ci-dessus.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Calibre-Web s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression
-de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer
-définitivement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation
-est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un
-module, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une :
-l'ensemble du projet s'arrête simplement.
+Si Calibre-Web s'exécute dans **un projet géré par RAD pour vous**, supprimer le projet entier — plutôt que de supprimer
+seulement ce module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google
+le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est prélevé pendant cette
+période d'attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, une VM ou la ressource de calcul
+une par une : le projet entier s'arrête tout simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme méthode de récupération d'un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de récupérer
-  le projet et de rattacher son compte de facturation, puis d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer
-  que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources
-  déjà présentes, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), le restaurer
-  vous-même dans les 30 jours — après quoi Google le supprime définitivement — et franchir à nouveau le seuil d'admission du niveau
-  (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont entièrement
-  opérationnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet,
-  et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le
-  projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers
-  Google Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque chose d'important à conserver ;
-  pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression
+  du projet et de rattaché son compte de facturation, puis d'exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer
+  que tout est bien revenu. Comme rien n'a été individuellement détruit, cette mise à jour constate que les mêmes ressources
+  sont déjà présentes, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet pour lequel RAD gère uniquement la facturation), le restaurer
+  vous-même dans un délai de 30 jours — passé ce délai, Google le supprime définitivement — et satisfaire de nouveau au plancher d'admission du palier
+  (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos conviennent). Google indique que la plupart des services sont à nouveau
+  totalement opérationnels dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
+  projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le
+  module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet
+  lui-même reste récupérable pendant 30 jours. Copiez une sauvegarde en dehors (sur Google Drive, ou dans un bucket situé en dehors du
+  projet) avant la suppression s'il y a quelque chose d'important à conserver ; pour une installation par défaut
+  ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
+Source : [Suppression et restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
 ### Payer uniquement pendant l'utilisation, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -127,57 +112,28 @@ virement bancaire ou argent mobile.
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Calibre-Web s'exécute comme une seule révision Cloud Run. Il n'a **pas de base de données externe** —
-tout son état (la base de données de l'application, la base de données des métadonnées de la bibliothèque Calibre,
-la configuration, le cache et les journaux) réside dans des fichiers SQLite internes sous `/config`. Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+Calibre-Web s'exécute en tant qu'unique révision Cloud Run. Il n'a **pas de base de données externe** — tout son état (la base de données de l'application, la base de données des métadonnées de la bibliothèque Calibre, la configuration, le cache et les journaux) réside dans des fichiers SQLite internes sous `/config`. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur Calibre-Web (image LinuxServer.io) sur le port 8083, 1 vCPU / 1 GiB par défaut ; `min_instance_count = max_instance_count = 1` |
-| Persistance de la configuration/bibliothèque | NFS partagé (Filestore / VM NFS) | `/config` est monté à partir du serveur NFS partagé par défaut (`enable_nfs = true`, `nfs_mount_path = "/config"`). Le bucket suffixé `storage` est toujours provisionné mais **non** monté — `enable_gcs_storage_volume` est exposé comme une variable de module sur `CalibreWeb_CloudRun` et par défaut à `false`, car GCS FUSE corrompt le SQLite de Calibre-Web `app.db`. |
-| Base de données | Aucune | `database_type = "NONE"` ; pas d'instance Cloud SQL, d'utilisateur ou de job `db-init` |
-| Cache et file d'attente | Aucun | `enable_redis` est déclaré pour la mise en miroir des variables de fondation mais **codé en dur à `false`** dans `main.tf` quelle que soit la valeur de la variable |
-| Secrets | Secret Manager | `CALIBRE_ADMIN_PASSWORD` auto-généré — provisionné mais **pas** le credential avec lequel Calibre-Web s'authentifie réellement lors de la première connexion (voir §3) |
-| Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut (`ingress_settings = all`) ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé via Cloud Armor |
+| Calcul | Cloud Run v2 | Conteneur Calibre-Web (image LinuxServer.io) sur le port 8083, 1 vCPU / 1 Gio par défaut ; `min_instance_count = max_instance_count = 1` |
+| Persistance de la configuration / de la bibliothèque | NFS partagé (Filestore / machine virtuelle NFS) | `/config` est monté depuis le serveur NFS partagé par défaut (`enable_nfs = true`, `nfs_mount_path = "/config"`). Le bucket suffixé `storage` est toujours provisionné mais **n'est pas** monté — `enable_gcs_storage_volume` est exposé en tant que variable de module sur `CalibreWeb_CloudRun` et vaut par défaut `false`, car GCS FUSE corrompt le fichier `app.db` SQLite de Calibre-Web. |
+| Base de données | Aucun | `database_type = "NONE"` ; pas d'instance Cloud SQL, d'utilisateur ou de job `db-init` |
+| Cache et file d'attente | Aucun | `enable_redis` est déclaré pour la mise en miroir des variables du socle mais **codé en dur à `false`** dans `main.tf`, indépendamment de la valeur de la variable |
+| Secrets | Secret Manager | `CALIBRE_ADMIN_PASSWORD` généré automatiquement : le premier mot de passe de `admin` (voir la section 3) |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut (`ingress_settings = all`) ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé via Cloud Armor |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Persistance GCS Fuse, pas un PVC de bloc — conçu pour le développement/usage léger.** Contrairement à
-  `CalibreWeb_GKE` (qui utilise un véritable volume persistant de bloc spécifiquement parce que
-  le modèle de cohérence relâché de gcsfuse peut corrompre SQLite), ce module Cloud Run n'a
-  aucune option de stockage de bloc du tout — `/config` est sauvegardé par un montage **NFS** partagé par défaut (`enable_nfs = true`, `nfs_mount_path = "/config"`), qui fournit la sémantique POSIX dont SQLite a besoin. Le montage GCS Fuse à ce chemin est désactivé par défaut (`enable_gcs_storage_volume = false`) car il corrompt `app.db`.
-  Le propre `module_description` du module indique explicitement que cette variante est "mieux
-  adaptée au développement/usage léger" et recommande `CalibreWeb_GKE` avec un PVC de bloc
-  pour la production.
-- **Révision unique par défaut.** `min_instance_count = 1` et
-  `max_instance_count = 1`. Contrairement à la variante GKE (où chaque réplica StatefulSet
-  obtient son propre PVC indépendant), chaque instance Cloud Run monte le **même**
-  bucket sauvegardé par GCS — donc augmenter `max_instance_count` ne bifurque pas la
-  bibliothèque comme sur GKE, mais cela permet à deux instances d'écrire simultanément dans les mêmes fichiers SQLite sauvegardés par gcsfuse, ce qui est dangereux. Gardez-le à 1.
-- **`min_instance_count` est par défaut à `1`, pas à `0`.** Ce n'est délibérément pas
-  une mise à l'échelle à zéro — l'intention est d'éviter un démarrage à froid pendant que Calibre-Web charge ses
-  index de collection/bibliothèque. Ce module n'expose pas `cpu_always_allocated`
-  du tout (il n'est pas mis en miroir dans `variables.tf`, ni transmis dans `main.tf`), il
-  hérite donc silencieusement de la valeur par défaut de la fondation App_CloudRun (`false`, facturation basée sur les requêtes) — le CPU de l'instance toujours chaude n'est toujours facturé que lorsqu'il
-  sert réellement une requête.
-- **Pas de base de données.** `database_type = "NONE"` ; il n'y a pas de job `db-init` et aucune
-  des variables liées à la base de données dans ce module n'est référencée.
-- **Pas de Redis.** `enable_redis` est par défaut à `true` dans le `variables.tf` de ce module
-  (mettant en miroir la valeur par défaut de la fondation App_CloudRun) mais est **inerte** — `main.tf`
-  transmet un `enable_redis = false` codé en dur à l'appel de la fondation, et
-  `redis_host`/`redis_port`/`redis_auth` sont déclarés mais jamais transmis.
-- **Le mot de passe administrateur généré n'est pas le login fonctionnel.** L'image LinuxServer en amont fournit un login par défaut intégré (`admin` / `admin123`) ; le
-  secret `CALIBRE_ADMIN_PASSWORD` de Secret Manager est provisionné pour un
-  credential plus fort mais n'est pas automatiquement câblé dans le conteneur. Changez le mot de passe
-  dans l'interface utilisateur de Calibre-Web lors de la première connexion.
-- **`enable_cloudsql_volume` est codé en dur sur off.** `main.tf` transmet
-  `enable_cloudsql_volume = false` à la fondation quelle que soit la valeur de la variable du module,
-  supprimant entièrement le sidecar Cloud SQL Auth Proxy — correct,
-  puisque Calibre-Web n'a pas de base de données.
-- **La version de l'image est épinglée via un ARG de build spécifique à l'application.** Le Dockerfile lit
-  `CALIBREWEB_VERSION` (pas le générique `APP_VERSION` que la fondation injecte) ; lorsque
-  `application_version = "latest"`, le build est épinglé à un `0.6.24` connu et fonctionnel.
+- **Persistance GCS Fuse, et non un PVC en mode bloc — conçu par construction pour le développement et les usages légers.** Contrairement à `CalibreWeb_GKE` (qui utilise un véritable volume persistant (PVC) en mode bloc précisément parce que le modèle de cohérence assoupli de gcsfuse peut corrompre SQLite), ce module Cloud Run ne propose aucune option de stockage par blocs — `/config` s'appuie par défaut sur un montage **NFS** partagé (`enable_nfs = true`, `nfs_mount_path = "/config"`), qui fournit la sémantique POSIX dont SQLite a besoin. Le montage GCS Fuse sur ce chemin est désactivé par défaut (`enable_gcs_storage_volume = false`) car il corrompt `app.db`. Le champ `module_description` propre au module indique explicitement que cette variante est « idéale pour le développement et les usages légers » et recommande `CalibreWeb_GKE` avec un PVC en mode bloc pour la production.
+- **Une seule révision par défaut.** `min_instance_count = 1` et `max_instance_count = 1`. Contrairement à la variante GKE (où chaque réplica de StatefulSet obtient son propre PVC indépendant), chaque instance Cloud Run monte le **même** bucket sauvegardé par GCS — augmenter `max_instance_count` ne duplique donc pas la bibliothèque comme sur GKE, mais permet à deux instances d'écrire simultanément dans les mêmes fichiers SQLite gérés par gcsfuse, ce qui n'est pas sûr. Conservez la valeur 1.
+- **`min_instance_count` a pour valeur par défaut `1`, et non `0`.** Il ne s'agit délibérément pas d'une mise à l'échelle à zéro (scale-to-zero) — l'intention est d'éviter un démarrage à froid (cold start) pendant que Calibre-Web charge ses index de collection/bibliothèque. Ce module n'expose pas du tout `cpu_always_allocated` (il n'est pas mis en miroir dans `variables.tf`, ni transmis dans `main.tf`), il hérite donc tacitement de la valeur par défaut du socle App_CloudRun (`false`, facturation basée sur les requêtes) — le vCPU de l'instance toujours active (always-warm) n'est facturé que lorsqu'elle traite effectivement une requête.
+- **Aucune base de données.** `database_type = "NONE"` ; il n'y a pas de job `db-init` et aucune des variables liées à la base de données dans ce module n'est référencée.
+- **Aucun Redis.** `enable_redis` a pour valeur par défaut `true` dans le fichier `variables.tf` de ce module (reflétant la valeur par défaut du socle App_CloudRun) mais est **inerte** — `main.tf` transmet une valeur codée en dur `enable_redis = false` à l'appel du socle, et `redis_host`/`redis_port`/`redis_auth` sont déclarés mais jamais transmis.
+- **Le premier administrateur est `admin`, avec un mot de passe généré.** L'image amont démarre avec le mot de passe publiquement connu `admin123`. Avant le démarrage du serveur web, ce module le remplace par `CALIBRE_ADMIN_PASSWORD` provenant de Secret Manager, sur un nouveau site ainsi que sur un site existant qui utilise toujours le mot de passe connu. Si cette étape échoue, Calibre-Web ne démarre pas. Un mot de passe que vous définissez vous-même n'est jamais modifié, de sorte que la modification ultérieure du secret ne change pas les identifiants de connexion.
+- **`enable_cloudsql_volume` est désactivé en dur.** `main.tf` transmet `enable_cloudsql_volume = false` au socle indépendamment de la valeur de la variable de module, supprimant complètement le conteneur secondaire (sidecar) Cloud SQL Auth Proxy — ce qui est correct, puisque Calibre-Web n'a pas de base de données.
+- **La version de l'image est épinglée via un ARG de build spécifique à l'application.** Le Dockerfile lit `CALIBREWEB_VERSION` (et non le paramètre générique `APP_VERSION` injecté par le socle) ; lorsque `application_version = "latest"`, le build est épinglé à une version `0.6.24` connue et stable.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec une valeur `max_instance_count` plus élevée. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ une fois sur trois ; consultez le guide App_CloudRun.
 
 ---
 
@@ -225,18 +181,17 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options de montage GCS Fuse et CME
 
 Un secret Calibre-Web est généré automatiquement et stocké dans Secret Manager :
 `CALIBRE_ADMIN_PASSWORD` (une valeur aléatoire de 24 caractères,
-`secret-<prefix>-<app>-admin-password`), injecté dans la révision Cloud Run comme une
-variable d'environnement secrète. Il n'est **pas** appliqué comme le login réel de Calibre-Web —
-voir §3.
+`secret-<prefix>-<app>-admin-password`), injectée dans la révision Cloud Run en tant que
+variable d'environnement secrète. Il s'agit du premier mot de passe de l'utilisateur `admin` ; voir §3.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
   gcloud secrets versions access latest --secret=<admin-password-secret-name> --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour l'injection et la rotation des secrets.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur l'injection et la rotation des secrets.
 
 ### D. Réseau et ingress {#d-networking--ingress}
 
@@ -267,40 +222,35 @@ Les tests de disponibilité sont désactivés par défaut (`uptime_check_config.
 
 ---
 
-## 3. Comportement de l'application Calibre-Web {#3-calibre-web-application-behaviour}
+## 3. Calibre-Web Application Behaviour {#3-calibre-web-application-behaviour}
 
-- **Pas de job d'initialisation par défaut.** `initialization_jobs` est par défaut à `[]` ;
-  Calibre-Web gère son propre stockage SQLite et n'a pas besoin de bootstrap de base de données (il
+- **Aucun job d'initialisation par défaut.** `initialization_jobs` est configuré par défaut sur `[]` ;
+  Calibre-Web gère son propre stockage SQLite et ne nécessite pas d'amorçage de base de données (il
   n'y a pas de job `db-init` car `database_type = "NONE"`). Seuls les jobs fournis par l'utilisateur
   s'exécutent.
-- **Pas d'étape de migration.** L'initialisation basée sur s6 de LinuxServer en amont s'exécute sans modification —
+- **Aucune étape de migration.** L'initialisation en amont basée sur s6 de LinuxServer s'exécute sans modification —
   le Dockerfile est `FROM lscr.io/linuxserver/calibre-web:${CALIBREWEB_VERSION}`
-  sans script de point d'entrée ajouté. `image_source = "custom"` est défini uniquement pour que la
-  fondation construise/mette en miroir l'image dans Artifact Registry.
-- **Disposition du stockage au premier démarrage.** L'image réduit les privilèges à `PUID=1000`/
-  `PGID=1000` (injectés comme variables d'environnement par `CalibreWeb_Common`) et conserve
-  tout l'état sous `/config` (le volume monté NFS) : `app.db`, le
-  `metadata.db` de Calibre, la configuration, le cache et les journaux. La bibliothèque de livres électroniques elle-même se trouve sous
-  `/books` (vide au premier démarrage — l'assistant de configuration intégré à l'application y pointe Calibre-Web).
-- **`CALIBRE_ADMIN_PASSWORD` est provisionné mais non appliqué.** Le secret Secret Manager
-  existe pour qu'un mot de passe fort soit disponible et pour qu'une future
-  image/point d'entrée puisse le consommer — il n'est pas câblé dans le flux de connexion réel du conteneur.
-  Les identifiants de première connexion intégrés à l'image en amont sont
-  `admin` / `admin123`. Changez le mot de passe administrateur dans l'interface utilisateur de Calibre-Web immédiatement
-  après la première connexion.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité émettent toutes deux un **HTTP GET `/`**
+  sans script de point d'entrée ajouté. `image_source = "custom"` est défini uniquement pour que
+  le module socle build/mette en miroir l'image dans Artifact Registry.
+- **Structure du stockage au premier démarrage.** L'image abandonne les privilèges au profit de `PUID=1000`/
+  `PGID=1000` (injectés sous forme de variables d'environnement par `CalibreWeb_Common`) et conserve
+  tout l'état sous `/config` (le volume monté via NFS) : `app.db`, le fichier
+  `metadata.db` de Calibre, la configuration, le cache et les logs. Les livres se trouvent dans `/config/books`, sur le même
+  disque ; `/books` y pointe par un lien. Un nouveau site démarre avec une bibliothèque vide à cet endroit, il n'y a donc aucun assistant à compléter.
+- **`CALIBRE_ADMIN_PASSWORD` est le premier mot de passe de `admin`.** Une étape de démarrage de l'image le définit
+  avant que le serveur web ne démarre ; les logs indiquent alors `Now with the password from Secret Manager`.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité effectuent toutes deux un **HTTP GET `/`**
   (la page de connexion de Calibre-Web), qui renvoie `200` sans authentification requise —
-  les sondes passent dès que le serveur est en service, indépendamment de tout état de connexion.
+  les sondes réussissent dès que le serveur répond, indépendamment de tout état de connexion.
   Valeurs par défaut : démarrage `initial_delay=15s`, `period=10s`, `failure_threshold=10` ;
-  vivacité `initial_delay=30s`, `period=30s`, `failure_threshold=3`. (Remarque : le
-  texte de description de la variable `liveness_probe` dans `variables.tf` fait référence à un
-  point de terminaison `/health` que Calibre-Web n'expose pas — la valeur par défaut configurée réelle
-  `path` est `/` ; ne la changez pas en `/health`, ce qui renverrait une erreur 404.)
-- **Contrainte d'écriture unique.** `min_instance_count = max_instance_count = 1` maintient
-  exactement une instance écrivant dans les fichiers SQLite montés par gcsfuse à la fois. Augmenter
-  `max_instance_count` ne donne **pas** à Calibre-Web une bibliothèque partagée en toute sécurité — cela
-  permet à deux instances Cloud Run d'écrire simultanément dans les mêmes fichiers SQLite sauvegardés par le bucket,
-  ce qui risque de corrompre le modèle de cohérence relâché de GCS Fuse.
+  vivacité `initial_delay=30s`, `period=30s`, `failure_threshold=3`. (Remarque : le texte de description de la variable
+  `liveness_probe` dans `variables.tf` fait référence à un
+  point de terminaison `/health` que Calibre-Web n'expose pas — la
+  valeur par défaut configurée réelle `path` est `/` ; ne la changez pas en `/health`, ce qui renverrait une erreur 404.)
+- **Contrainte d'écriture unique.** `min_instance_count = max_instance_count = 1` garantit
+  qu'une seule instance à la fois écrit dans les fichiers SQLite montés via gcsfuse. Augmenter
+  `max_instance_count` ne dote **pas** Calibre-Web d'une bibliothèque partagée en toute sécurité —
+  cela permet à deux instances Cloud Run d'écrire simultanément dans les mêmes fichiers SQLite adossés à un bucket, ce qui risque de corrompre les données en raison du modèle de cohérence assoupli de GCS Fuse.
 - **Inspecter l'exécution du job et la révision en cours :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -379,28 +329,30 @@ pour Calibre-Web sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer `/config` à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). En l'absence de base de données Cloud SQL, le job `SERVICE-files-export` archive le dossier `/config` sur le disque partagé (avec une copie vérifiée de chaque fichier SQLite) et copie le bucket. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaure `/config` à partir d'une archive de fichiers lors du déploiement, uniquement sur un nouveau site et depuis le bucket de sauvegardes — voir [App_CloudRun](App_CloudRun.md). |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-### Groupe 9 — Instance NFS et scripts SQL personnalisés {#group-9--nfs-instance--custom-sql-scripts}
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : le contenu actuel du site reste en l'état et n'est pas copié.
 
-| Variable | Valeur par défaut | Description |
+### Group 9 — NFS Instance & Custom SQL Scripts {#group-9--nfs-instance--custom-sql-scripts}
+
+| Variable | Default | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Non applicable — Calibre-Web n'a pas de base de données SQL. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | `""` / `""` / `false` | Non applicable. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Entrées de découverte/nommage NFS — sans objet puisque `enable_nfs = false` par défaut (Groupe 11) et Calibre-Web n'a pas de chemin de stockage basé sur NFS. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Entrées de découverte/nommage NFS — sans objet puisque `enable_nfs = false` par défaut (Groupe 11) et que Calibre-Web n'utilise pas de chemin de stockage basé sur NFS. Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'est pas affiché dans le formulaire. |
 
 ### Groupe 10 — Domaine, CDN, Cloud Armor et rétention d'images {#group-10--domain-cdn-cloud-armor--image-retention}
 
@@ -412,18 +364,18 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Groupe 11 — Stockage, système de fichiers et Redis {#group-11--storage-filesystem--redis}
+### Group 11 — Storage, Filesystem & Redis {#group-11--storage-filesystem--redis}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Provisionne toujours le bucket suffixé `storage`. Il n'est **pas** monté par défaut — voir `enable_gcs_storage_volume` (`false`) et §2.B. |
-| `storage_buckets` | `[]` | Buckets GCS supplémentaires au-delà de celui provisionné automatiquement. |
-| `enable_nfs` | `true` | NFS **est** la façon dont Calibre-Web persiste sur Cloud Run : `/config` contient un `app.db` SQLite en mode journal de restauration, que GCS FUSE ne peut pas maintenir (`BufferedWriteHandler.OutOfOrderError for object: app.db-journal`). NFS fournit la sémantique POSIX de renommage/fsync/verrouillage que FUSE ne fournit pas. Définissez `false` uniquement si vous acceptez le risque de corruption. |
-| `nfs_mount_path` | `/config` | Où le volume NFS est monté — Calibre-Web y conserve tout son état (`app.db`, `metadata.db`, configuration, cache, journaux). Doit rester en phase avec `enable_gcs_storage_volume` : monter à la fois NFS et le volume GCS FUSE à `/config` est un conflit de double montage. |
-| `gcs_volumes` | `[]` | Volumes GCS Fuse supplémentaires. Le volume automatique `storage`→`/config` n'est fusionné que lorsque `enable_gcs_storage_volume = true`, qui est par défaut à `false` sur Cloud Run. |
+| `create_cloud_storage` | `true` | Provisionne toujours le bucket portant le suffixe `storage`. Il n'est **pas** monté par défaut — voir `enable_gcs_storage_volume` (`false`) et §2.B. |
+| `storage_buckets` | `[]` | Buckets GCS supplémentaires en plus de celui provisionné automatiquement. |
+| `enable_nfs` | `true` | NFS **est** le moyen par lequel Calibre-Web conserve ses données de manière persistante sur Cloud Run : `/config` contient une base SQLite `app.db` en mode journal de restauration (rollback-journal), que GCS FUSE ne peut pas prendre en charge (`BufferedWriteHandler.OutOfOrderError for object: app.db-journal`). NFS fournit les sémantiques POSIX de renomage (rename), de synchronisation (fsync) et de verrouillage (locking) que FUSE ne propose pas. Ne définissez `false` que si vous acceptez le risque de corruption. |
+| `nfs_mount_path` | `/config` | Emplacement où le volume NFS est monté — Calibre-Web y conserve l'intégralité de son état (`app.db`, `metadata.db`, configuration, cache, journaux). Doit rester cohérent avec `enable_gcs_storage_volume` : monter à la fois NFS et le volume GCS FUSE sur `/config` constitue un conflit de double montage. |
+| `gcs_volumes` | `[]` | Volumes GCS Fuse supplémentaires. Le volume automatique `storage`→`/config` n'est fusionné que lorsque `enable_gcs_storage_volume = true`, qui est défini par défaut à `false` sur Cloud Run, ou lorsque `enable_nfs = false`. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
-| `enable_redis` | `true` (déclaré) | **Inerte** — `main.tf` code en dur `enable_redis = false` sur l'appel de la fondation quelle que soit cette variable. Calibre-Web n'a pas de dépendance Redis. |
-| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Déclaré pour la mise en miroir des variables de fondation mais **non transmis** à App_CloudRun du tout. |
+| `enable_redis` | `true` (declared) | **Inerte** — `main.tf` impose en dur `enable_redis = false` lors de l'appel au socle (Foundation), indépendamment de cette variable. Calibre-Web n'a aucune dépendance envers Redis. |
+| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Déclarés pour la mise en miroir des variables du socle, mais **pas transmis** du tout à App_CloudRun. |
 
 ### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
@@ -468,64 +420,56 @@ Toutes les autres entrées suivent le comportement standard de [App_CloudRun](Ap
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `calibreweb_url` | L'URL du service Cloud Run (`status.url`). Note : la description de cette sortie dans `outputs.tf` fait référence à une "API REST VPC interne... (port 6333)" — ce texte est un copier-coller obsolète d'un module sans rapport (Calibre-Web n'a pas une telle API/port) ; la valeur elle-même est simplement l'URL normale du service, accessible via `ingress_settings` (publique par défaut). |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `calibreweb_url` | L'URL du service Cloud Run (`status.url`). Remarque : la description de cette sortie dans `outputs.tf` fait référence à une « API REST VPC interne ... (port 6333) » — ce texte est un copier-coller obsolète provenant d'un module sans rapport (Calibre-Web ne possède pas une telle API ni un tel port) ; la valeur elle-même est simplement l'URL normale du service, accessible selon `ingress_settings` (publique par défaut). |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
-| `storage_buckets` | Buckets Cloud Storage créés, y compris le bucket `/config` monté `storage`. |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
+| `storage_buckets` | Buckets Cloud Storage créés, y compris le bucket `storage` monté par `/config`. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration fournis par l'utilisateur (aucun par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms de tous les jobs d'installation fournis par l'utilisateur (aucun par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
-Note : `outputs.tf` n'expose pas l'ID du secret Secret Manager pour
-`CALIBRE_ADMIN_PASSWORD` au niveau supérieur (contrairement à la sortie
-`CalibreWeb_GKE` `calibreweb_admin_password_secret_id`) — récupérez-le avec
-`gcloud secrets list --filter="name~admin-password"` à la place.
+Remarque : `outputs.tf` n'expose pas l'ID du secret Secret Manager pour `CALIBRE_ADMIN_PASSWORD` au niveau supérieur (contrairement à la sortie `calibreweb_admin_password_secret_id` de `CalibreWeb_GKE`) — récupérez-le plutôt avec `gcloud secrets list --filter="name~admin-password"`.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de base [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica en lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'apply ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica en lecture sans son primaire, IAP sans identités autorisées, un environnement d'exécution `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment d'un apply ou à l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Modèle de persistance `/config` | Utilisez `CalibreWeb_GKE` pour les bibliothèques de production | Critique | Ce module n'a pas d'option PVC de bloc ; `/config` est basé sur **NFS** par défaut (`enable_nfs = true`, `nfs_mount_path = "/config"`), ce qui évite la corruption de SQLite par gcsfuse. Ne définissez pas `enable_gcs_storage_volume = true` à ce chemin — le modèle de cohérence relâché de gcsfuse corrompt `app.db`/`metadata.db` en utilisation réelle, et cela monterait également deux fois `/config`. La description du module signale cette variante comme étant uniquement pour le développement/usage léger. |
-| `max_instance_count` | `1` | Critique | Au-dessus de 1, plusieurs instances Cloud Run écrivent concurremment dans les **mêmes** fichiers SQLite montés par gcsfuse — un risque réel de corruption de base de données, distinct (et à certains égards plus risqué) du forking PVC par réplica de la variante GKE. |
-| `CALIBRE_ADMIN_PASSWORD` (auto-généré) | Changez le login dans l'interface utilisateur lors de la première connexion | Élevé | Le secret généré n'est pas appliqué automatiquement ; l'identifiant de première connexion fonctionnel est le défaut amont `admin`/`admin123` jusqu'à ce qu'il soit modifié manuellement. |
-| `enable_redis` | Ignorer — inerte | Faible | `main.tf` code en dur `enable_redis = false` quelle que soit cette variable ; Calibre-Web n'a pas de dépendance Redis. |
-| `enable_cloudsql_volume` | Ignorer — inerte | Faible | `main.tf` code en dur `enable_cloudsql_volume = false` ; Calibre-Web n'a pas de dépendance Cloud SQL. |
-| `min_instance_count` | `1` (par défaut) | Moyen | Garde une instance toujours chaude pour éviter un démarrage à froid pendant que Calibre-Web charge son index de bibliothèque ; ce module n'expose pas `cpu_always_allocated`, donc le CPU est toujours facturé en fonction des requêtes (par défaut de Foundation) plutôt qu'en permanence. |
-| `startup_probe_config` / `health_check_config` | Ignorer — inerte une fois que `application_config` est défini | Faible | Ces entrées brutes sont remplacées par `CalibreWeb_Common` `startup_probe`/`liveness_probe`, qui est ce qui est réellement appliqué. |
-| `container_port` | `8083` (garder) | Moyen | Contrairement à `CalibreWeb_GKE` (où cette variable est inerte), sur Cloud Run, elle remplace réellement le port du conteneur via un `merge()` dans `calibreweb.tf` — le modifier sans modifier également le port d'écoute de l'image amont interrompt le routage. |
-| `enable_cloud_armor` | activer pour la production | Moyen | L'interface utilisateur de Calibre-Web et les points de terminaison OPDS/Kobo-sync sont accessibles publiquement sans protection WAF par défaut. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité de la sauvegarde `/config`. |
+| Modèle de persistance `/config` | Utiliser `CalibreWeb_GKE` pour les bibliothèques de production | Critique | Ce module n'a pas d'option de PVC par bloc ; `/config` s'appuie par défaut sur **NFS** (`enable_nfs = true`, `nfs_mount_path = "/config"`), ce qui évite la corruption SQLite liée à gcsfuse. Ne définissez pas `enable_gcs_storage_volume = true` sur ce chemin — le modèle de cohérence assoupli de gcsfuse corrompt `app.db`/`metadata.db` en utilisation réelle, et cela dupliquerait également le montage `/config`. La description du module elle-même indique que cette variante est réservée au développement et aux usages légers. |
+| `max_instance_count` | `1` | Critique | Au-delà de 1, plusieurs instances Cloud Run écrivent simultanément dans les **mêmes** fichiers SQLite montés par gcsfuse — un risque réel de corruption de base de données, distinct (et à certains égards plus risqué) du fork de PVC par réplica de la variante GKE. |
+| `CALIBRE_ADMIN_PASSWORD` (généré automatiquement) | Le lire depuis Secret Manager pour la première connexion | Élevé | C'est le mot de passe de `admin` jusqu'à ce que vous le modifiez dans l'interface utilisateur. Modifier le secret ultérieurement ne modifie pas la connexion. |
+| `enable_redis` | Ignorer — inerte | Faible | `main.tf` code en dur `enable_redis = false` indépendamment de cette variable ; Calibre-Web n'a aucune dépendance envers Redis. |
+| `enable_cloudsql_volume` | Ignorer — inerte | Faible | `main.tf` code en dur `enable_cloudsql_volume = false` ; Calibre-Web n'a aucune dépendance envers Cloud SQL. |
+| `min_instance_count` | `1` (par défaut) | Moyen | Maintient une instance toujours chaude pour éviter un démarrage à froid pendant que Calibre-Web charge son index de bibliothèque ; ce module n'expose pas `cpu_always_allocated`, de sorte que le CPU est toujours facturé à la requête (valeur par défaut du socle) plutôt qu'en mode toujours actif (always-on). |
+| `startup_probe_config` / `health_check_config` | Ignorer — inerte une fois que `application_config` est défini | Faible | Ces entrées brutes sont remplacées par `startup_probe`/`liveness_probe` de `CalibreWeb_Common`, qui correspond à ce qui est réellement appliqué. |
+| `container_port` | `8083` (conserver) | Moyen | Contrairement à `CalibreWeb_GKE` (où cette variable est inerte), sur Cloud Run, elle remplace véritablement le port du conteneur via un `merge()` dans `calibreweb.tf` — le modifier sans modifier également le port d'écoute de l'image en amont rompt le routage. |
+| `enable_cloud_armor` | Activer pour la production | Moyen | L'interface utilisateur de Calibre-Web et les points de terminaison OPDS / synchronisation Kobo sont publiquement accessibles sans protection WAF par défaut. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation de conformité de la sauvegarde `/config`. |
 
 ---
 
-Pour le comportement de base référencé tout au long — identité de service, mise à l'échelle et
-concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Calibre-Web
-partagée avec la variante GKE est décrite dans
-**[CalibreWeb_Common](CalibreWeb_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Calibre-Web partagée avec la variante GKE est décrite dans **[CalibreWeb_Common](CalibreWeb_Common.md)**.
 
 <!-- related-guides -->
 

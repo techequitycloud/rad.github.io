@@ -1,29 +1,17 @@
 ---
-title: "Healthchecks sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Healthchecks sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Healthchecks on GKE Autopilot"
+description: "Configuration reference for deploying Healthchecks on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Healthchecks_GKE.md @ d8297b62 sha256:a5fbdcc9dbad -->
+<!-- translated-from: docs/modules/Healthchecks_GKE.md @ 3ab7d334 sha256:b9d7689cc903 -->
 
 # Healthchecks sur GKE Autopilot {#healthchecks-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Healthchecks_GKE.png" alt="Healthchecks sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Healthchecks est un service open source auto-hébergé de surveillance de tâches
-cron et de battements de cœur : les tâches planifiées le « pingent » en cas de
-succès, et il vous alerte par e-mail, Slack, SMS ou l'une des plus de 100
-autres intégrations lorsqu'un ping est en retard ou manquant. Ce module
-déploie Healthchecks sur **GKE Autopilot** en s'appuyant sur la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de
-Google Cloud et Kubernetes.
+Healthchecks est un service open source auto-hébergé de cron jobs et de surveillance de type heartbeat (battement de cœur) : des tâches planifiées lui envoient un signal (« ping ») en cas de succès, et il vous alerte par e-mail, Slack, SMS ou via l'une de plus de 100 autres intégrations lorsqu'un ping est en retard ou manquant. Ce module déploie Healthchecks sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Healthchecks et sur
-la manière de les explorer et de les exploiter depuis la console Google Cloud
-et la ligne de commande. Pour les mécanismes communs à toutes les applications
-GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — veuillez vous référer au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Healthchecks et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -61,38 +49,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le coût d'exécution de RAD dans votre propre projet inclut ici une instance Cloud SQL Postgres dédiée et un petit serveur de fichiers NFS, que les niveaux hébergés de Healthchecks.io intègrent dans leur propre infrastructure au lieu de vous les facturer séparément.
 - Une alternative VPS autogérée : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — moins cher que la pile gérée de RAD et que le niveau Business de Healthchecks.io, mais sans aucune des sauvegardes gérées, des correctifs ou de la surveillance que les deux autres options incluent.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de
-supprimer purement et simplement le projet — la suppression logicielle récupérable de 30 jours de Google.
-Contrairement à la suppression d'un module, cela ne démantèle **pas** Cloud SQL, aucune VM,
-ni la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est
-facturé pendant qu'il attend, car la facturation est déjà déliée.
+C'est l'avantage principal d'un projet géré par RAD : il ne coûte absolument rien lorsqu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+purement et simplement le projet (via la suppression logique — *soft delete* — récupérable de 30 jours propre à Google). Contrairement à la suppression d'un seul module, cela ne supprime **pas** un à un Cloud SQL, une machine virtuelle ou une ressource de calcul : l'ensemble du projet s'arrête simplement et aucun frais n'est engendré pendant cette période, la facturation ayant déjà été dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. La restauration ne peut donc pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront fonctionnels après leur restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant toute suppression, veillez à effectuer des backups appropriés des données et de la configuration de l'application, et à les stocker en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de
-récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter
-une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été
-détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une
-vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau.
-Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une
-restauration ne coûte normalement aucun crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis vous invite à exécuter Update sur chaque déploiement pour confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cette opération Update détecte que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les opérations Update sont comprises dans le tarif (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation),
-vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement —
-et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés
-doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des
-utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement
-opérationnels dans les 36 heures suivant une restauration.
+Conditions requises : vous devez être propriétaire du projet (et non d'un projet pour lequel RAD gère uniquement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours (passé ce délai, Google supprime définitivement le projet) et la restauration est traitée comme la création d'un nouveau projet. Par conséquent, votre solde de crédits achetés doit toujours atteindre le minimum requis par le palier (100 crédits pour le palier *sandbox* utilisé dans la plupart des sessions d'étude ou de démonstration conviennent). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet,
-et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc
-très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-récupérable pendant 30 jours. Si vous avez personnalisé Healthchecks et que vous souhaitez conserver
-ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer.
-Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une limite importante à noter : les backups nocturnes sont écrits dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (conformément à la configuration du module pour la suppression logique de Cloud Storage). Ne comptez donc pas sur ces backups une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Healthchecks et que vous souhaitez conserver ce travail, copiez un backup hors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression. Pour une installation par défaut qui ne contient rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -189,27 +158,20 @@ qui facture le CPU/la mémoire que le pod demande réellement.
 Voir [App_GKE](App_GKE.md) pour la planification Autopilot et le type de charge
 de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Healthchecks stocke toutes les données de l'application (vérifications, pings,
-intégrations, utilisateurs, historique des alertes) dans une instance Cloud SQL
-gérée pour PostgreSQL 15. Les pods l'atteignent en privé via le sidecar
-**Cloud SQL Auth Proxy** sur `127.0.0.1`. Lors du premier déploiement, les
-jobs d'initialisation créent la base de données/rôle de l'application et
-amorcent le compte administrateur initial.
+Healthchecks stocke toutes les données de l'application (vérifications, pings, intégrations, utilisateurs, historique des alertes) dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1`. Lors du premier apply, des jobs d'initialisation créent la base de données et le rôle de l'application, et enregistrent le compte administrateur initial.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes
-automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour en savoir plus sur le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -257,36 +219,16 @@ les métriques GKE et Cloud SQL sont acheminées vers Cloud Monitoring.
 
 ---
 
-## 3. Comportement de l'application Healthchecks {#3-healthchecks-application-behaviour}
+## 3. Healthchecks Application Behaviour {#3-healthchecks-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Le job
-  d'initialisation `db-init` s'exécute en utilisant `postgres:15-alpine`,
-  se connectant via le Cloud SQL Auth Proxy pour créer de manière idempotente
-  le rôle et la base de données de l'application.
-- **Amorçage du compte administrateur.** Le job `admin-bootstrap` (utilisant
-  l'image Healthchecks elle-même) exécute `manage.py migrate --noinput`, puis
-  `manage.py
-  createsuperuser --noinput --username admin --email <admin_email>` (mot de passe provenant d'un secret Secret Manager généré).
-  Le paramètre `execute_on_apply` de GKE ne contrôle que si Terraform *attend* le
-  job, pas si Kubernetes le planifie immédiatement — le job réplique donc
-  l'étape de migration lui-même plutôt que de supposer que le déploiement
-  principal a déjà démarré et migré.
-- **Les migrations de base de données s'exécutent également à chaque démarrage
-  normal du conteneur** du déploiement principal (le `uwsgi.ini` de l'image
-  intègre `hook-pre-app = exec:./manage.py
-  migrate`), de sorte que la mise à niveau de `application_version`
-  applique automatiquement les modifications de schéma.
-- **La boucle d'arrière-plan `sendalerts`/`sendreports` est co-localisée dans
-  le même conteneur**, démarrée automatiquement par le `uwsgi.ini` de
-  l'image en même temps que le serveur web — il n'existe pas de déploiement de
-  worker séparé. Étant donné que les déploiements GKE ne se mettent pas à
-  l'échelle à zéro d'eux-mêmes, cette boucle s'exécute en continu tant que le
-  déploiement a au moins un réplica (la valeur par défaut).
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent
-  `/` — Healthchecks n'a pas de point de terminaison de santé
-  dédié ; la page de connexion racine répond toujours sans authentification et
-  renverrait une erreur 500 (ne s'afficherait pas) si la connexion à la base de
-  données était interrompue.
+- **Configuration de la base de données au premier déploiement.** Le job d'initialisation `db-init` s'exécute en utilisant `postgres:15-alpine`, en se connectant via le Cloud SQL Auth Proxy pour créer de manière idempotente le rôle et la base de données de l'application.
+- **Bootstrap du compte administrateur.** Le job `admin-bootstrap` (utilisant l'image Healthchecks elle-même) exécute `manage.py migrate --noinput`, puis `manage.py
+  createsuperuser --noinput --username admin --email <admin_email>` (mot de passe provenant d'un secret Secret Manager généré). Le paramètre GKE `execute_on_apply` indique uniquement si Terraform *attend* la fin du job, et non si Kubernetes le planifie immédiatement. Le job reproduit donc lui-même l'étape de migration au lieu de supposer que le Deployment principal a déjà démarré et migré.
+- **Les migrations de base de données s'exécutent également à chaque démarrage normal de conteneur** du Deployment principal (le script `uwsgi.ini` de l'image intègre `hook-pre-app = exec:./manage.py
+  migrate`), de sorte que la mise à niveau de `application_version` applique automatiquement les modifications de schéma.
+- **La boucle d'arrière-plan `sendalerts`/`sendreports` est colocalisée dans le même conteneur**, démarrée automatiquement par le point d'entrée `uwsgi.ini` de l'image en même temps que le serveur web — il n'existe pas de Deployment de worker séparé. Étant donné que les Deployments GKE ne se mettent pas à l'échelle à zéro de manière autonome, cette boucle tourne en continu tant que le Deployment possède au moins un réplica (valeur par défaut).
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` — Healthchecks ne dispose pas d'un point de terminaison de santé dédié ; la page de connexion racine répond toujours sans authentification et renverrait une erreur 500 (affichage impossible) si la connexion à la base de données était rompue.
+- **Connexion, pas d'inscription.** Le module définit `REGISTRATION_OPEN=False` par défaut (`registration_open = false`), de sorte que la page de connexion ne propose pas d'inscription ; le seul compte est celui initialisé par `admin-bootstrap`. Définissez `registration_open = true` pour permettre à toute personne accédant au site de créer un compte.
 - **Inspecter l'exécution du job :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -303,13 +245,16 @@ Healthchecks sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut
 standards.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `healthchecks` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `admin_email` | `admin@techequity.cloud` | E-mail/nom d'utilisateur du super-utilisateur initial, amorcé une fois. |
-| `default_from_email` | `healthchecks@example.org` | Adresse d'expéditeur de remplacement jusqu'à ce qu'un vrai SMTP soit configuré. |
+| `application_name` | `healthchecks` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `admin_email` | `admin@example.com` | Adresse e-mail ou nom d'utilisateur du superutilisateur initial, créé une seule fois. |
+| `registration_open` | `false` | Indique si toute personne accédant au site peut créer un compte sur la page de connexion (REGISTRATION_OPEN). Désactivé par défaut : seul l'administrateur créé par le module peut se connecter, et d'autres personnes sont invitées à un projet depuis l'application. Définissez cette valeur sur true pour un service public où des inconnus peuvent s'inscrire ; l'inscription envoie un e-mail, ce qui nécessite également les paramètres de messagerie (EMAIL_HOST et associés). |
+| `default_from_email` | `healthchecks@example.org` | Adresse d'expéditeur fictive en attendant la configuration d'un véritable serveur SMTP. |
+
+> Un site installé initialement avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez indiqué une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -355,23 +300,32 @@ standards.
 
 ---
 
-## 5. Sorties {#5-outputs}
+### Group 17 — Backup & Restore {#group-17--backup--restore}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez des données : les clés du site qui a généré la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et stocke dans un secret du site (la sortie `data_key_secrets` la nomme) — `SECRET_KEY` : une valeur de contrôle des clés d'API des projets, afin que les clés créées auparavant cessent de fonctionner sous une autre clé ; les adresses de ping ne sont pas affectées. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde l'indique dans ses journaux. Une restauration ne s'interrompt pas à cause de cela : avec une autre clé, tout le reste est présent, seule cette clé ne l'est pas. Conservez cette valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "..." }`. Une clé n'est prise en compte qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
+
+## 5. Outputs {#5-outputs}
 
 | Sortie | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
+| `service_name` | Nom du Service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_external_ip` | IP du LoadBalancer externe. |
-| `service_url` | URL pour atteindre Healthchecks. |
+| `service_external_ip` | IP externe du LoadBalancer. |
+| `service_url` | URL pour accéder à Healthchecks. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin_email, par défaut admin@example.com). |
 
 ---
 

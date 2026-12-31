@@ -1,26 +1,26 @@
 ---
 title: "Django sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Django sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Django sur GKE Autopilot avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Django_GKE.md @ d8297b62 sha256:cda19edd021e -->
+<!-- translated-from: docs/modules/Django_GKE.md @ 3ab7d334 sha256:038676586b30 -->
 
 # Django sur GKE Autopilot {#django-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Django_GKE.png" alt="Django sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Django est un framework web Python éprouvé qui encourage le développement rapide et
-une conception propre et pragmatique, alimentant certaines des applications web les plus exigeantes au monde.
-Ce module déploie Django sur **GKE Autopilot** sur la base de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud
-et Kubernetes.
+Django est un framework web Python éprouvé qui favorise un développement rapide ainsi
+qu'une conception propre et pragmatique, et qui alimente certaines des applications web
+les plus exigeantes au monde. Ce module déploie Django sur **GKE Autopilot** au-dessus
+du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure Google Cloud
+et Kubernetes partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Django et sur la manière de les explorer et de les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes
-communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD,
-Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
-cycle de vie du déploiement — veuillez vous référer au [guide de la fondation App_GKE](App_GKE.md)
-plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Django et sur la manière de les
+explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande.
+Pour les mécanismes communs à toutes les applications GKE — Workload Identity,
+ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization,
+VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au
+[guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -64,38 +64,15 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Django s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien
-au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à Django dont vous n'avez besoin qu'occasionnellement — pour étudier, une démo, une activité
-saisonnière — que de le faire fonctionner en continu.
+Si Django s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à une utilisation occasionnelle de Django (études, démonstration, activité saisonnière) qu'un fonctionnement en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou de dysfonctionnement du projet restauré, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD commence par dissocier sa facturation, puis demande à Google
-  de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà dissociée, rien n'est facturé pendant cette attente. Contrairement à
-  la suppression d'un module, cela ne supprime pas Cloud SQL, la VM NFS ou le pod GKE un par un — l'ensemble du projet,
-  et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet
-  peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation,
-  puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme
-  rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est
-  une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 381 $ US par mois pour le maintenir en fonctionnement.** Déployez Django, utilisez-le
-  pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et
-  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et
-  les heures pendant lesquelles Django était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère
-  que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés
-  doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur
-  du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc
-  très probablement supprimé dès que vous supprimez le projet — même si le projet lui-même est
-  récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, copiez une sauvegarde
-  (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le
-  flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela
-  n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas immédiatement le projet : il le conserve dans un état récupérable pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette période. Contrairement à la suppression d'un seul module, cette opération ne détruit pas un par un Cloud SQL, la machine virtuelle NFS ou le pod GKE : l'ensemble du projet et tout ce qu'il contient s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous invite à exécuter **Update** (mettre à jour) sur chaque déploiement pour confirmer que tout est revenu en place. Comme rien n'a été individuellement détruit, cette mise à jour retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, au lieu des 381 $ par mois nécessaires pour le maintenir en marche.** Déployez Django, utilisez-le pendant un certain temps, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures pendant lesquelles Django a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel dont RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier bac à sable utilisé par la plupart des études et démonstrations). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, copiez une sauvegarde hors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression, de la même manière que pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
@@ -192,11 +169,11 @@ nombre minimum et maximum de répliques.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
 (Deployment vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Django stocke toutes les données de l'application dans une instance Cloud SQL pour PostgreSQL 15 gérée.
-Les pods l'atteignent en privé via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix,
-donc aucune IP publique n'est exposée. Un job `db-init` s'exécute à chaque apply (idempotent)
+Les pods s'y connectent de manière privée via le sidecar **Cloud SQL Auth Proxy** par le biais d'un
+socket Unix, sans qu'aucune adresse IP publique ne soit exposée. Un job `db-init` s'exécute à chaque apply (de manière idempotente)
 et crée la base de données et l'utilisateur de l'application, installe les extensions requises et
 accorde les privilèges. Le job `db-migrate` exécute ensuite `manage.py migrate` et
 `manage.py collectstatic`.
@@ -207,20 +184,20 @@ accorde les privilèges. Le job `db-migrate` exécute ensuite `manage.py migrate
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # Confirm DB env vars are injected into the running pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E "^(DB_|SECRET_KEY)"
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
-mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+mot de passe apparaissent tous dans les [Sorties](#5-outputs). Pour le modèle de connexion,
+les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Les médias téléchargés sont écrits sur un partage **Filestore (NFS)** monté dans chaque pod afin que
-toutes les répliques voient les mêmes fichiers. Un bucket média **Cloud Storage** dédié est également
+tous les réplicas voient les mêmes fichiers. Un bucket média **Cloud Storage** dédié est également
 provisionné automatiquement par `Django_Common` ; le compte de service de la charge de travail se voit accorder
 l'accès.
 
@@ -228,26 +205,27 @@ l'accès.
   le bucket média.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/          # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
 
-Voir [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
+Consultez [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
 
 ### D. Cache Redis {#d-redis-cache}
 
 Redis est **désactivé par défaut**. Lorsque `enable_redis = true`, Django reçoit
-`REDIS_HOST` et `REDIS_PORT` comme variables d'environnement. Configurez `settings.py` pour
-les utiliser pour `CACHES` et `SESSION_ENGINE`. Le module ne provisionne pas d'instance Redis —
-utilisez une instance Cloud Memorystore et définissez `redis_host` sur son IP privée.
+`REDIS_HOST` et `REDIS_PORT` en tant que variables d'environnement. Configurez `settings.py` pour
+les utiliser pour `CACHES` et `SESSION_ENGINE`. Le module ne provisionne pas d'instance
+Redis — utilisez une instance Cloud Memorystore et définissez `redis_host` sur son IP privée.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm REDIS_HOST and REDIS_PORT are injected:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep REDIS
@@ -270,22 +248,18 @@ Le mot de passe du superutilisateur (si vous en créez un via `DJANGO_SUPERUSER_
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Voir
 [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe de Cloud Load Balancing. Un
-domaine personnalisé avec un certificat géré par Google peut être activé via
-`enable_custom_domain`, et une IP statique peut être réservée afin que l'adresse survive
-aux redéploiements.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé via `enable_custom_domain`, et une IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et
-les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -301,42 +275,40 @@ Monitoring. Des vérifications de disponibilité et des stratégies d'alerte opt
 
 ---
 
-## 3. Comportement de l'application Django {#3-django-application-behaviour}
+## 3. Django Application Behaviour {#3-django-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` crée la base de données PostgreSQL
   et l'utilisateur, accorde les privilèges et installe les quatre extensions requises (`pg_trgm`,
-  `unaccent`, `hstore`, `citext`) en utilisant le secret superutilisateur `ROOT_PASSWORD`. Le job
-  est idempotent et peut être réexécuté en toute sécurité.
+  `unaccent`, `hstore`, `citext`) à l'aide du secret superutilisateur `ROOT_PASSWORD`. Le job
+  est idempotent et peut être relancé sans risque.
 - **Migrations au premier déploiement.** Un job `db-migrate` exécute `manage.py migrate` et
-  `manage.py collectstatic --noinput --clear` après que `db-init` soit terminé. Ces jobs
-  s'exécutent avec `execute_on_apply = true` par défaut. Remplacez `initialization_jobs` par
-  une liste non vide pour les remplacer par des jobs personnalisés.
+  `manage.py collectstatic --noinput --clear` une fois que `db-init` est terminé. Ces jobs
+  s'exécutent avec `execute_on_apply = true` par défaut. Les jobs que vous ajoutez s'exécutent
+  en parallèle ; un job portant le même nom remplace le job intégré.
 - **Gestion de `SECRET_KEY`.** Une clé aléatoire de 50 caractères est générée par
   `Django_Common` et stockée dans Secret Manager. Elle est injectée en tant que `SECRET_KEY`.
   Ne définissez pas `SECRET_KEY` dans `environment_variables`.
-- **Création du superutilisateur.** Si `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`,
-  et `DJANGO_SUPERUSER_PASSWORD` sont présents en tant que variables d'environnement lorsque le
-  conteneur démarre, `entrypoint.sh` crée un superutilisateur Django au premier démarrage. Utilisez
+- **Création du superutilisateur.** Si `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`
+  et `DJANGO_SUPERUSER_PASSWORD` sont présents en tant que variables d'environnement au
+  démarrage du conteneur, `entrypoint.sh` crée un superutilisateur Django au premier démarrage. Utilisez
   `secret_environment_variables` pour le mot de passe :
   ```bash
   # Retrieve the SECRET_KEY or superuser password from Secret Manager
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 - **Tâches planifiées.** Les commandes de gestion Django (par exemple, `clearsessions`) peuvent être
-  planifiées en tant que CronJobs Kubernetes via la variable `cron_jobs` :
+  planifiées sous forme de CronJobs Kubernetes via la variable `cron_jobs` :
   ```bash
   kubectl get cronjobs -n "$NAMESPACE"
   kubectl get jobs -n "$NAMESPACE" --sort-by=.metadata.creationTimestamp
   ```
-- **Sondes de santé.** La sonde de démarrage par défaut cible `GET /healthz` avec un
+- **Sondes de santé.** La sonde de démarrage (startup probe) par défaut cible `GET /healthz` avec un
   délai initial de 90 secondes (pour permettre les migrations au premier démarrage) et la sonde de vivacité
-  cible `GET /healthz` avec un délai initial de 60 secondes. `/healthz` est défini dans le
-  fichier `urls.py` au niveau du projet, de sorte qu'il continue de renvoyer HTTP 200 après avoir remplacé l'exemple
-  d'application à `/` — ce qui est important car la sonde est mise en miroir dans la vérification de santé de la passerelle,
-  et une vue racine qui redirige vers une connexion laisserait autrement la passerelle servir 503 derrière un pod prêt.
-  Conservez cette route si vous restructurez `urls.py`.
-- **Affinité de session.** Par défaut à `ClientIP` afin que les requêtes d'un utilisateur donné soient
-  acheminées vers le même pod. Définissez `session_affinity = "None"` lorsque tout l'état de session est
+  cible `GET /healthz` avec un délai initial de 60 secondes. `/healthz` est défini dans
+  le fichier `urls.py` au niveau du projet, il continue donc à renvoyer HTTP 200 après avoir remplacé l'application d'exemple
+  par `/` — ce qui est important car la sonde est mise en miroir dans le bilan de santé (health check) de la Gateway, et une vue racine qui redirige vers une connexion laisserait autrement la Gateway renvoyer une erreur 503 pour un pod Ready. Conservez cette route si vous réstructurez `urls.py`.
+- **Affinité de session.** Valeur par défaut `ClientIP` afin que les requêtes d'un utilisateur donné soient
+  dirigées vers le même pod. Définissez `session_affinity = "None"` lorsque tout l'état de session est
   externalisé vers la base de données ou Redis.
 
 ---
@@ -394,14 +366,14 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service est exposé. |
-| `session_affinity` | `ClientIP` | Routage persistant recommandé pour le stockage de session en cours de processus. |
-| `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled` est défini. |
-| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
+| `session_affinity` | `ClientIP` | Routage persistant recommandé pour le stockage de session en mémoire (in-process). |
+| `workload_type` | `null` | Se résout automatiquement sur `StatefulSet` lorsque `stateful_pvc_enabled` est défini. |
+| `network_tags` | `["nfsserver"]` | Balises de nœuds/pods ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet, le cluster détermine lui-même les balises de ses machines. |
 
 ### Groupe 7 — StatefulSet / PVC {#group-7--statefulset--pvc}
 
@@ -438,19 +410,21 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `uptime_check_config` | désactivé, chemin `/` | Vérification de disponibilité Cloud Monitoring optionnelle ; désactivée par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique optionnelles. |
 
-### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
+### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` (utilise `db-init` + `db-migrate` intégrés) | Laisser vide pour utiliser les jobs de configuration de base de données et de migration par défaut. Fournir une liste non vide pour les remplacer par des jobs personnalisés. |
-| `cron_jobs` | `[]` | CronJobs Kubernetes planifiés (par exemple, `clearsessions`, `cleartokens`). |
-| `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés avec Django. |
+| `initialization_jobs` | `[]` (utilise les `db-init` + `db-migrate` intégrés) | Laissez vide pour utiliser la configuration de base de données et les jobs de migration par défaut. Les jobs que vous ajoutez s'exécutent en parallèle des intégrés ; un job portant le même nom remplace le job intégré. |
+| `cron_jobs` | `[]` | CronJobs Kubernetes planifiés (par ex., `clearsessions`, `cleartokens`). |
+| `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés aux côtés de Django. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -492,13 +466,13 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_postgres_extensions` | `false` | Définir `true` uniquement pour installer des extensions **supplémentaires** au-delà de `pg_trgm`, `unaccent`, `hstore` et `citext` (qui sont toujours installées). |
 | `postgres_extensions` | `[]` | Extensions PostgreSQL supplémentaires (par exemple, `postgis`, `uuid-ossp`). |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Définir `enable_backup_import = false` après une importation réussie. |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restaurer à partir d'une sauvegarde lors du déploiement. Définissez `enable_backup_import = false` après une importation réussie. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -514,14 +488,17 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Groupe 20 — Proxy d'identité (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Django. |
+| `enable_iap` | `false` | Exiger une connexion Google devant Django. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -575,38 +552,36 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES` ou `POSTGRES_15` | Critique | Django nécessite PostgreSQL ; MySQL ou `NONE` fera échouer le job `db-init`. |
-| `application_name` / `tenant_id` | défini une fois | Critique | Intégré dans les noms de ressources ; la modification recrée toutes les ressources nommées et détruit les données. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod. |
+| `database_type` | `POSTGRES` ou `POSTGRES_15` | Critique | Django requiert PostgreSQL ; MySQL ou `NONE` provoquera l'échec du job `db-init`. |
+| `application_name` / `tenant_id` | défini une fois | Critique | Intégré aux noms de ressources ; toute modification recrée toutes les ressources nommées et détruit les données. |
+| `application_database_name` / `_user` | défini une fois | Critique | Immutables après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`) | Critique | Des entiers bruts correspondent à des octets et bloquent la planification de tous les pods. |
 | `startup_probe` `failure_threshold` | ≥ 30 avec migrations | Critique | Trop faible : Kubernetes tue le pod avant la fin des migrations, provoquant une boucle de redémarrage. |
-| `cloudsql_volume_mount_path` | `/cloudsql` (par défaut) | Critique | Mauvais chemin : `db-init.sh` ne peut pas trouver le socket du proxy d'authentification ; toutes les opérations de base de données échouent. |
-| `enable_backup_import` | `false` après restauration | Élevé | Laisser `true` réexécute l'importation à chaque apply, écrasant les données en direct avec une sauvegarde obsolète. |
-| `enable_nfs` | `true` (par défaut) | Élevé | La désactivation avec `max_instance_count > 1` signifie que chaque pod a un stockage éphémère isolé ; les téléchargements sont perdus au redémarrage. |
-| `nfs_mount_path` | `/mnt/nfs` — doit correspondre à `MEDIA_ROOT` | Élevé | Une non-concordance entraîne l'écriture des médias par Django dans un stockage local éphémère ; les fichiers sont perdus au redémarrage du pod. |
-| `container_resources` mémoire | ≥ `512Mi` ; augmenter pour les charges de travail intensives en ORM | Élevé | Trop peu de mémoire : le pod est OOMKilled (code de sortie 137) sur de grands querysets ou le traitement de fichiers. |
-| `min_instance_count` | `1` pour la production | Moyen | `0` provoque des démarrages à froid (>60 s) à la première requête après l'inactivité ; les tâches planifiées peuvent ne trouver aucun pod. |
-| `application_version` | tag épinglé, pas `latest` | Moyen | `latest` rend le retour arrière ambigu ; Kubernetes ne peut pas distinguer deux pulls `latest`. |
-| `enable_redis` | `true` lors de l'utilisation de sessions basées sur Redis | Moyen | Laissé `false` avec `settings.py` configuré pour Redis : `ConnectionRefusedError` à chaque accès au cache/session. |
-| `session_affinity` | `ClientIP` pour les sessions basées sur la base de données | Moyen | `None` avec mise en cache en cours de processus : les requêtes du même utilisateur peuvent atteindre différents pods, perdant le cache. |
-| `enable_pod_disruption_budget` | `false` quand `max_instance_count = 1` | Élevé | `true` avec un seul réplica bloque le drainage des nœuds et bloque la maintenance du cluster. |
-| `enable_iap` / `enable_cloud_armor` | activer pour l'interface d'administration | Moyen | L'interface utilisateur d'administration de Django est autrement accessible publiquement. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `cloudsql_volume_mount_path` | `/cloudsql` (par défaut) | Critique | Chemin erroné : `db-init.sh` ne peut pas trouver le socket Auth Proxy ; toutes les opérations de base de données échouent. |
+| `enable_backup_import` | `false` après restauration | Élevé | Restaure uniquement dans une base de données vide. Sur un site en cours d'exécution, l'import s'arrête, rien n'est modifié et la mise à jour échoue. Le même fichier n'est pas restauré deux fois. |
+| `enable_nfs` | `true` (par défaut) | Élevé | Désactiver avec `max_instance_count > 1` signifie que chaque pod dispose d'un stockage éphémère isolé ; les fichiers téléversés sont perdus au redémarrage. |
+| `nfs_mount_path` | `/mnt/nfs` — doit correspondre à `MEDIA_ROOT` | Élevé | Une non-correspondance amène Django à écrire les médias sur le stockage local éphémère ; les fichiers sont perdus lors du redémarrage du pod. |
+| Mémoire `container_resources` | ≥ `512Mi` ; augmenter pour les charges de travail intensives en ORM | Élevé | Mémoire insuffisante : le pod est tué par l'OOM (OOMKilled, code de sortie 137) lors de grands querysets ou de traitements de fichiers. |
+| `min_instance_count` | `1` pour la production | Moyen | `0` provoque des démarrages à froid (> 60 s) sur la première requête après une inactivité ; les tâches planifiées risquent de ne trouver aucun pod. |
+| `application_version` | tag épinglé, pas `latest` | Moyen | `latest` rend le retour arrière ambigu ; Kubernetes ne peut pas distinguer deux extractions de `latest`. |
+| `enable_redis` | `true` lors de l'utilisation de sessions adossées à Redis | Moyen | `false` laissé tel quel avec un `settings.py` configuré pour Redis : `ConnectionRefusedError` à chaque accès au cache/à la session. |
+| `session_affinity` | `ClientIP` pour les sessions adossées à la base de données | Moyen | `None` avec mise en cache intraprocessus : les requêtes d'un même utilisateur peuvent atteindre des pods différents, entraînant la perte du cache. |
+| `enable_pod_disruption_budget` | `false` si `max_instance_count = 1` | Élevé | `true` avec un réplica unique bloque le drainage des nœuds et paralyse la maintenance du cluster. |
+| `enable_iap` / `enable_cloud_armor` | activer pour l'administration | Moyen | L'interface d'administration de Django est sinon accessible publiquement. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la rétention réglementaire. |
 
 ---
 
-Pour le comportement du socle référencé partout — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Django partagée avec la
-variante Cloud Run est décrite dans **[Django_Common](Django_Common.md)**.
+Pour le comportement du socle référencé tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, trafic d'entrée (ingress) et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Django partagée avec la variante Cloud Run est décrite dans **[Django_Common](Django_Common.md)**.
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

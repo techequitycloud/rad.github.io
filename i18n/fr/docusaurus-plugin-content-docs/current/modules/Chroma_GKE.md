@@ -1,27 +1,17 @@
 ---
 title: "Chroma sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Chroma sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Chroma sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Chroma_GKE.md @ d8297b62 sha256:3c198ac47489 -->
+<!-- translated-from: docs/modules/Chroma_GKE.md @ 3ab7d334 sha256:0a510c44a18c -->
 
 # Chroma sur GKE Autopilot {#chroma-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chroma_GKE.png" alt="Chroma sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Chroma est une base de données vectorielle open source native de l'IA, conçue
-spécifiquement pour les embeddings et la recherche de similarité. Elle alimente les
-pipelines RAG, la recherche sémantique et les workflows LangChain/LlamaIndex. Ce
-module déploie Chroma sur **GKE Autopilot** sur la base de la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google
-Cloud et Kubernetes.
+Chroma est une base de données vectorielle open source native pour l'IA, conçue spécifiquement pour les embeddings et la recherche par similarité. Elle alimente les pipelines RAG, la recherche sémantique et les workflows LangChain / LlamaIndex. Ce module déploie Chroma sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Chroma et sur la manière de
-les explorer et de les opérer depuis la console Google Cloud et la ligne de commande.
-Pour les mécanismes communs à toutes les applications GKE — Workload Identity,
-ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
-Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au
-[guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Chroma et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -62,17 +52,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un petit VPS exécutant le propre processus serveur de Chroma coûte moins cher en espèces : un Hetzner CPX22 ou un DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou un GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Chroma en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Chroma s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Chroma dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Chroma s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'entiereté du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un usage occasionnel de Chroma qu'une exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ni les ressources qu'il contient, seront utilisables après leur restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne démantèle pas les ressources GKE Autopilot une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 192 $ US par mois pour le maintenir en fonctionnement.** Déployez Chroma, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Chroma et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas les ressources GKE Autopilot une par une : l'ensemble du projet, et tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer **Update** (mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour constate que les ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 192 $ par mois nécessaires pour le maintenir en fonctionnement.** Déployez Chroma, utilisez-le, puis supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez qu'une seule fois les frais de module ainsi que les heures pendant lesquelles il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, utilisé pour la plupart des études et des démonstrations). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune notable : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas sur lui une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Chroma et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un autre bucket) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -91,28 +81,48 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle ; [Chroma Cloud](https://www.trychroma.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Chroma s'exécute comme une charge de travail de base de données vectorielle conteneurisée. Le déploiement connecte un ensemble ciblé de services Google Cloud :
+Chroma s'exécute en tant que charge de travail de base de données vectorielles conteneurisée. Le déploiement relie
+un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods StatefulSet ou Deployment, 1 vCPU / 1 GiB par défaut |
-| Persistance des données | StatefulSet PVC (par défaut) ou GCS FUSE | PVC par défaut ; GCS FUSE uniquement lorsque `stateful_pvc_enabled = false` |
-| Stockage d'objets | Cloud Storage | Bucket `<prefix>-data` auto-provisionné ; utilisé comme stockage principal lorsque PVC n'est pas activé |
-| Jeton d'authentification | Secret Manager | Jeton API optionnel — `CHROMA_SERVER_AUTHN_CREDENTIALS` injecté à l'exécution |
-| Ingress | Cloud Load Balancing | `ClusterIP` par défaut (accès interne au cluster) ; `LoadBalancer` optionnel avec IAP ou jeton d'authentification |
+| Calcul | GKE Autopilot | Pods StatefulSet ou Deployment, 1 vCPU / 1 Go par défaut |
+| Persistance des données | PVC StatefulSet (par défaut) ou GCS FUSE | Basé sur un PVC par défaut ; GCS FUSE uniquement lorsque `stateful_pvc_enabled = false` |
+| Stockage objet | Cloud Storage | Bucket `<prefix>-data` provisionné automatiquement ; utilisé comme magasin principal lorsque le PVC n'est pas activé |
+| Jeton d'authentification | Secret Manager | Jeton d'API optionnel — `CHROMA_SERVER_AUTHN_CREDENTIALS` injecté au moment de l'exécution |
+| Ingress | Cloud Load Balancing | `ClusterIP` par défaut (accès interne au cluster) ; `LoadBalancer` optionnel avec IAP ou jeton d'auth |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données SQL et pas de Redis.** Chroma gère son propre stockage embarqué. Aucune instance Cloud SQL n'est créée et aucune connexion Redis n'est configurée.
-- **`ClusterIP` par défaut.** Le service n'est accessible qu'à l'intérieur du cluster ; la sortie `endpoint_url` n'est pas accessible depuis l'extérieur du cluster avec cette valeur par défaut. Définissez `service_type = "LoadBalancer"` uniquement si un accès externe est nécessaire, et activez `enable_auth_token` ou IAP en même temps.
-- **Instance unique recommandée.** `max_instance_count = 1` est la valeur par défaut. Plusieurs pods Chroma partageant un seul PVC ne sont pas pris en charge — les écritures concurrentes corrompraient les collections.
-- **StatefulSet PVC par défaut.** `stateful_pvc_enabled = true` (la valeur par défaut) résout automatiquement le type de charge de travail en `StatefulSet` et désactive le volume GCS FUSE à `/data` pour éviter un conflit de double montage.
-- **Le jeton d'authentification est facultatif mais recommandé** pour tout déploiement accessible en dehors de l'espace de noms du pod. Lorsqu'il est activé, le jeton est stocké dans Secret Manager et doit être transmis comme `Authorization: Bearer <token>` dans chaque appel API.
-- **Les sondes de santé sont fixées à `/api/v2/heartbeat`.** C'est le seul point de terminaison de santé exposé par Chroma.
-- **La télémétrie anonymisée est toujours désactivée.** `ANONYMIZED_TELEMETRY=false` est injecté automatiquement.
-- **De nombreuses entrées de configuration de base de données/Redis/build sont inertes.** `Chroma_GKE` déclare la surface complète des variables App_GKE (base de données, Redis, build de conteneur, quota et autres entrées miroir de la fondation) pour la parité `check_conventions.py`, mais la plupart d'entre elles sont codées en dur ou ignorées par `Chroma_Common`/`main.tf` — voir la [Section 4](#4-configuration-variables) pour la liste complète, par groupe.
+- **Pas de base de données SQL et pas de Redis.** Chroma gère son propre stockage intégré. Aucune
+  instance Cloud SQL n'est créée et aucune connexion Redis n'est configurée.
+- **`ClusterIP` par défaut.** Le service n'est accessible que depuis l'intérieur du cluster ; la
+  sortie `endpoint_url` n'est pas accessible depuis l'extérieur du cluster avec cette valeur par défaut.
+  Définissez `service_type = "LoadBalancer"` uniquement si un accès externe est nécessaire, et activez
+  `enable_auth_token` ou l'IAP en même temps.
+- **Instance unique recommandée.** `max_instance_count = 1` est la valeur par défaut. Plusieurs
+  pods Chroma partageant un seul PVC ne sont pas pris en charge — les écritures concurrentes corrompraient
+  les collections.
+- **PVC StatefulSet par défaut.** `stateful_pvc_enabled = true` (la valeur par défaut) résout
+  automatiquement le type de charge de travail en `StatefulSet` et désactive le volume GCS FUSE à `/data`
+  pour éviter un conflit de double montage.
+- **Le jeton d'authentification est optionnel mais recommandé** pour tout déploiement accessible en dehors de l'espace de noms
+  du pod. Lorsqu'il est activé, le jeton est stocké dans Secret Manager et doit être transmis en tant que
+  `Authorization: Bearer <token>` dans chaque appel d'API.
+  La vérification est effectuée par un petit proxy dans le conteneur (`scripts/start.sh` dans `Chroma_Common`) :
+  Chroma 1.x ne possède pas de vérification de jeton native. `X-Chroma-Token: <token>` fonctionne également. Seul
+  `/api/v2/heartbeat` répond sans le jeton, pour les sondes de santé.
+- **Les sondes de santé sont fixées à `/api/v2/heartbeat`.** Il s'agit du seul point de terminaison de santé
+  exposé par Chroma.
+- **La télémétrie anonymisée est toujours désactivée.** `ANONYMIZED_TELEMETRY=false` est injecté
+  automatiquement.
+- **De nombreuses entrées de base de données / Redis / configuration de build sont inertes.** `Chroma_GKE` déclare toute
+  la surface des variables App_GKE (base de données, Redis, build de conteneur, quota et autres
+  entrées miroir de Foundation) pour la parité avec `check_conventions.py`, mais la plupart d'entre elles sont
+  codées en dur ou ignorées par `Chroma_Common`/`main.tf` — voir la [section 4](#4-configuration-variables)
+  pour la liste complète par groupe.
 
 ---
 
@@ -123,19 +133,19 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail Chroma {#a-gke-autopilot--the-chroma-workload}
+### A. GKE Autopilot — the Chroma workload {#a-gke-autopilot--the-chroma-workload}
 
-Les pods Chroma sont planifiés sur Autopilot, qui facture le CPU et la mémoire que les pods demandent réellement. Le déploiement s'exécute en tant que StatefulSet (lorsqu'il est soutenu par PVC) ou Deployment (lorsqu'il est soutenu par GCS FUSE), avec Horizontal Pod Autoscaling gérant le nombre de réplicas.
+Les pods Chroma sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. Le déploiement s'exécute sous la forme d'un StatefulSet (avec un stockage PVC) ou d'un Deployment (avec un stockage GCS FUSE), le nombre de réplicas étant géré par l'autoscaling (Horizontal Pod Autoscaling).
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Chroma pour voir les pods, les révisions et les événements. Kubernetes Engine → Services et Ingress affiche l'adresse IP du service.
+- **Console :** Kubernetes Engine → Workloads → sélectionnez la charge de travail Chroma pour afficher les pods, les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'IP du service.
 - **CLI :**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl describe statefulset -n "$NAMESPACE"    # when using StatefulSet
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment ou StatefulSet).
 
 ### B. Persistance des données — StatefulSet PVC ou GCS FUSE {#b-data-persistence--statefulset-pvc-or-gcs-fuse}
 
@@ -182,25 +192,22 @@ stocké en tant que secret Secret Manager. Il est injecté dans les pods à l'ex
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CSI.
 
-### D. Réseau et ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, le service Chroma est exposé en tant que `ClusterIP`, accessible uniquement au sein du
-cluster. Lorsque `service_type = "LoadBalancer"` est défini, une adresse IP externe de Cloud Load Balancing
-est provisionnée. Un domaine personnalisé, une adresse IP statique et Cloud Armor peuvent être superposés.
+Par défaut, le service Chroma est exposé sous la forme d'un `ClusterIP`, accessible uniquement au sein du cluster. Lorsque `service_type = "LoadBalancer"` est défini, une IP externe Cloud Load Balancing est provisionnée. Un domaine personnalisé, une IP statique et Cloud Armor peuvent y être ajoutés.
 
-- **Console :** Kubernetes Engine → Services et Ingress ; Services réseau → Équilibrage de charge ;
-  Réseau VPC → Adresses IP.
+- **Console :** Kubernetes Engine → Services & Ingress ; Network services → Load balancing ;
+  VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   # Test the Chroma heartbeat from inside the cluster:
   kubectl run -n "$NAMESPACE" --rm -it curl --image=curlimages/curl -- \
     curl http://<cluster-ip>:8000/api/v2/heartbeat
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et
-les détails de l'adresse IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les IP statiques.
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -242,29 +249,29 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Chroma sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Groupe 0 — Métadonnées du module {#group-0--module-metadata}
+### Group 0 — Module Metadata {#group-0--module-metadata}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `module_description` | `Chroma is the AI-native open-source vector database with 18,000+ GitHub stars, purpose-built for embeddings and similarity search. Accelerates AI application development with a production-grade store for RAG pipelines, semantic search, and LangChain/LlamaIndex workflows. Deploy on GKE Autopilot with StatefulSet persistence, GCS Fuse storage, optional token authentication, Workload Identity, Secret Manager, and horizontal auto-scaling.` | La description du module. (par exemple, "Chroma GKE : Déployer la base de données vectorielle Chroma sur GKE Autopilot.") |
+| `module_description` | `Chroma is the AI-native open-source vector database with 18,000+ GitHub stars, purpose-built for embeddings and similarity search. Accelerates AI application development with a production-grade store for RAG pipelines, semantic search, and LangChain/LlamaIndex workflows. Deploy on GKE Autopilot with StatefulSet persistence, GCS Fuse storage, optional token authentication, Workload Identity, Secret Manager, and horizontal auto-scaling.` | La description du module. (ex. : "Chroma GKE: Deploy Chroma vector database on GKE Autopilot.") |
 | `module_documentation` | `https://docs.radmodules.dev/docs/modules/Chroma_GKE` | L'URL de la documentation du module. |
-| `module_dependency` | _(défini)_ | Spécifiez les noms des modules dont dépend ce module dans l'ordre dans lequel ils doivent être déployés. (par exemple, ["Services_GCP"]) |
-| `module_services` | _(défini)_ | Spécifiez les services du module. |
-| `credit_cost` | `75` | Spécifiez le coût du module. (par exemple, 50) |
-| `require_credit_purchases` | `false` | Lorsque `true`, les frais de module ne peuvent être payés qu'avec des crédits achetés (abonnement ou recharge), et non avec des crédits offerts ou d'événement. |
-| `enable_purge` | `true` | Définir à true pour activer la possibilité de purger ce module. |
-| `public_access` | `true` | Définir à true pour activer la disponibilité du module pour tous les utilisateurs de la plateforme. |
-| `require_services_gcp_module` | `true` | Force le déploiement du module Services_GCP avant ce module. Lorsque true, le déploiement échoue au moment de la planification avec une erreur claire si aucun réseau VPC géré par Services_GCP n'est détecté dans le projet. Définir à false pour permettre un déploiement autonome avec des ressources prérequises intégrées. |
-| `resource_creator_identity` | `rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com` | Le compte de service utilisé par Terraform pour créer des ressources dans le projet de destination. (par exemple, "rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com") |
-| `shared_users` | _(défini)_ | Liste des utilisateurs qui peuvent afficher et déployer ce module quelle que soit la valeur du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateur. Métadonnées uniquement. |
-| `technical_support_users` | _(défini)_ | Liste des utilisateurs responsables du support technique de ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateur. Le portail de déploiement achemine les demandes de support pour ce module vers ces utilisateurs. Métadonnées uniquement. |
-| `impersonation_service_account` | `` | E-mail du compte de service à emprunter lors de l'appel des API GCP à partir de scripts shell. Laisser vide pour utiliser les propres identifiants de l'exécuteur. (par exemple, 'deployer@my-project.iam.gserviceaccount.com') |
-| `job_execution_wait_timeout` | `900` | Nombre maximal de secondes pendant lesquelles un déploiement attend que le job de configuration de la base de données (db-create) se termine avant d'avorter, de sorte qu'un job bloqué échoue rapidement au apply au lieu de rester bloqué jusqu'au timeout externe du build. Définissez-le à au moins la durée d'exécution du job plus une marge. |
-| `explicit_secret_values` | _(défini)_ | Valeurs sensibles brutes à injecter directement dans les Secrets Kubernetes, en contournant les lectures de source de données Secret Manager. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `scripts_dir` | `` | Chemin vers le répertoire des scripts d'initialisation. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `requires_services` | _(défini)_ | Mappage explicite des ressources provisionnées par Services_GCP dont ce module a besoin, indépendamment des valeurs par défaut actuelles des variables de Services_GCP. La plateforme lit ce mappage (pas module_services, qui est une liste lisible par l'homme pour l'interface utilisateur de confirmation de déploiement) pour décider quels commutateurs create_* de Services_GCP doivent être activés lors du provisionnement automatique ou de la mise à jour du déploiement Services_GCP partagé pour le projet de destination. Les clés reflètent les noms de variables booléennes de Services_GCP 1:1. create_redis et create_filestore_nfs doivent rester faux pour le chemin de déploiement automatisé : la VM NFS+Redis Compute Engine gratuite (create_network_filesystem) est ce que chaque déploiement automatisé obtient ; le passage à Cloud Memorystore/Filestore géré est une optimisation manuelle post-déploiement, jamais quelque chose qu'une chaîne de dépendances automatisée devrait demander par elle-même. |
+| `module_dependency` | _(set)_ | Spécifiez les noms des modules dont dépend ce module, dans l'ordre où ils doivent être déployés. (ex. : ["Services_GCP"]) |
+| `module_services` | _(set)_ | Spécifiez les services du module. |
+| `credit_cost` | `75` | Spécifiez le coût du module. (ex. : 50) |
+| `require_credit_purchases` | `false` | Lorsque `true`, les frais de module ne peuvent être payés qu'à partir de crédits achetés (abonnement ou recharge), et non à partir de crédits offerts ou promotionnels. |
+| `enable_purge` | `true` | N'a aucun effet. La suppression d'un déploiement supprime toujours ses ressources, y compris la base de données et les fichiers. Effectuez d'abord une sauvegarde. |
+| `public_access` | `true` | Définissez sur true pour permettre au module d'être disponible pour tous les utilisateurs de la plateforme. |
+| `require_services_gcp_module` | `true` | N'a aucun effet dans ce module : il n'est pas transmis. Le plan échoue toujours si aucun VPC géré par `Services_GCP` n'est trouvé dans le projet. |
+| `resource_creator_identity` | `rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com` | Le compte de service utilisé par terraform pour créer des ressources dans le projet de destination. (ex. : "rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com") |
+| `shared_users` | _(set)_ | Liste des utilisateurs qui peuvent afficher et déployer ce module indépendamment du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
+| `technical_support_users` | _(set)_ | Liste des utilisateurs responsables de fournir un support technique pour ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Le portail de déploiement achemine les demandes de support pour ce module vers ces utilisateurs. Métadonnées uniquement. |
+| `impersonation_service_account` | `` | E-mail du compte de service à emprunter lors des appels aux API GCP depuis des scripts shell. Laissez vide pour utiliser les propres identifiants du runner. (ex. : 'deployer@my-project.iam.gserviceaccount.com') |
+| `job_execution_wait_timeout` | `900` | Nombre maximal de secondes pendant lesquelles un déploiement attend qu'un job de configuration de base de données (db-create) se termine avant d'avorter, afin qu'un job bloqué fasse échouer rapidement l'apply au lieu de se figer jusqu'au délai d'expiration global du build. Définissez cette valeur au moins sur la durée d'exécution propre du job augmentée d'une marge. |
+| `explicit_secret_values` | _(set)_ | Valeurs sensibles brutes à injecter directement dans les Kubernetes Secrets, en contournant les lectures de sources de données Secret Manager. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `scripts_dir` | `` | Chemin d'accès au répertoire des scripts d'initialisation. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `requires_services` | _(set)_ | Correspondance explicite des ressources provisionnées par Services_GCP dont ce module a besoin, indépendamment des valeurs par défaut des variables de Services_GCP. La plateforme lit cette correspondance (et non module_services, qui est une liste lisible par l'homme pour l'interface de confirmation de déploiement) pour décider quels basculements create_* de Services_GCP doivent être activés lors du provisionnement automatique ou de la mise à jour du déploiement partagé Services_GCP pour le projet de destination. Les clés reflètent 1:1 les noms des variables booléennes de Services_GCP. create_redis et create_filestore_nfs doivent rester à false pour le chemin de déploiement automatisé : la VM NFS+Redis Compute Engine gratuite (create_network_filesystem) est ce que chaque déploiement automatisé obtient ; passer à Cloud Memorystore/Filestore managé est une optimisation manuelle post-déploiement, jamais quelque chose qu'une chaîne de dépendances automatisée doit demander de son propre chef. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
 
 ### Groupe 1 — Projet et identité {#group-1--project--identity}
 
@@ -297,32 +304,32 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définir à true pour déployer l'infrastructure de l'application. Lorsque false, seules les ressources partagées (secrets, stockage, IAM) sont créées sans déployer la charge de travail GKE réelle. |
-| `container_image_source` | `custom` | Détermine la source de l'image conteneur. Utilisez 'prebuilt' pour déployer directement une URI d'image existante, ou 'custom' pour construire l'image à partir de la source. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `container_image` | `` | URI de l'image. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `container_build_config` | _(défini)_ | Configuration de build. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `enable_image_mirroring` | `true` | Met en miroir l'image conteneur Chroma dans Artifact Registry avant le déploiement. Recommandé pour éviter les limites de débit de Docker Hub et améliorer la fiabilité du pull dans les environnements de production. |
-| `min_instance_count` | `1` | Nombre minimum de réplicas de pods à maintenir en cours d'exécution en permanence. Pour Chroma, définissez-le à au moins 1 pour éviter les démarrages à froid. Doit être inférieur ou égal à max_instance_count. (par exemple, 1) |
-| `max_instance_count` | `1` | Nombre maximal de réplicas de pods autorisés à s'exécuter simultanément. Pour Chroma sans mode distribué, 1 est typique. Doit être supérieur ou égal à min_instance_count. (par exemple, 1) |
-| `enable_vertical_pod_autoscaling` | `false` | Activer l'autoscaling vertical de pods (VPA). Lorsqu'il est activé, l'HPA basé sur le CPU/Mémoire est désactivé pour éviter les conflits. Le VPA optimise automatiquement les demandes de ressources. (par exemple, false) |
-| `container_port` | `8000` | Port TCP sur lequel le conteneur Chroma écoute. Pour Chroma, c'est toujours 8000 (défini via Chroma_Common) ; cette variable n'est pas transmise à App_GKE et n'a aucun effet. |
-| `container_protocol` | `http1` | Version du protocole HTTP utilisée par le backend du service Kubernetes. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `container_resources` | _(défini)_ | Limites CPU/Mémoire pour le conteneur Chroma. Remarque : utilisez les variables cpu_limit et memory_limit pour définir les ressources du conteneur — cet objet structuré est accepté pour la compatibilité de l'interface utilisateur mais ne remplace pas cpu_limit/memory_limit. |
-| `timeout_seconds` | `300` | Délai d'expiration de la requête en secondes (0-3600). Temps maximal qu'une requête peut prendre. (par exemple, 300) |
-| `enable_cloudsql_volume` | `false` | Injecte un conteneur sidecar Cloud SQL Auth Proxy dans le pod GKE. Chroma n'utilise pas Cloud SQL — cela doit rester faux à moins que vous n'exécutiez un sidecar personnalisé aux côtés de Chroma. |
+| `deploy_application` | `true` | Définir sur true pour déployer l'infrastructure de l'application. Si défini sur false, seules les ressources partagées (secrets, stockage, IAM) sont créées sans déployer la charge de travail GKE proprement dite. |
+| `container_image_source` | `custom` | Détermine la source de l'image de conteneur. Utilisez 'prebuilt' pour déployer directement l'URI d'une image existante, ou 'custom' pour builder l'image à partir du code source. Non référencé — la modification de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `container_image` | `` | URI de l'image. Non référencé — la modification de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `container_build_config` | _(set)_ | Configuration du build. Non référencé — la modification de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `enable_image_mirroring` | `true` | Met en miroir l'image de conteneur Chroma dans Artifact Registry avant le déploiement. Recommandé pour éviter les limites de taux de Docker Hub et améliorer la fiabilité des tirages (pulls) dans les environnements de production. |
+| `min_instance_count` | `1` | Nombre minimal de réplicas de pod à maintenir en cours d'exécution à tout moment. Pour Chroma, définissez-le sur au moins 1 pour éviter les démarrages à froid (cold starts). Doit être inférieur ou égal à max_instance_count. (par ex., 1) |
+| `max_instance_count` | `1` | Nombre maximal de réplicas de pod autorisés à s'exécuter simultanément. Pour Chroma sans mode distribué, 1 est typique. Doit être supérieur ou égal à min_instance_count. (par ex., 1) |
+| `enable_vertical_pod_autoscaling` | `false` | Active l'autoscaling vertical des pods (VPA). Lorsqu'il est activé, le HPA basé sur le CPU/la mémoire est désactivé pour éviter les conflits. Le VPA optimise automatiquement les requêtes de ressources. (par ex., false) |
+| `container_port` | `8000` | Port TCP sur lequel écoute le conteneur Chroma. Pour Chroma, il s'agit toujours de 8000 (défini via Chroma_Common) ; cette variable n'est pas transmise à App_GKE et n'a aucun effet. |
+| `container_protocol` | `http1` | Version du protocole HTTP utilisée par le backend du Service Kubernetes. Non référencé — la modification de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `container_resources` | _(set)_ | Limites de CPU/mémoire pour le conteneur Chroma. Remarque : utilisez les variables cpu_limit et memory_limit pour définir les ressources du conteneur — cet objet structuré est accepté pour la compatibilité avec l'interface utilisateur, mais ne remplace pas cpu_limit/memory_limit. |
+| `timeout_seconds` | `300` | Délai d'expiration de la requête en secondes (0-3600). Durée maximale qu'une requête peut prendre. (par ex., 300) |
+| `enable_cloudsql_volume` | `false` | Injecte un conteneur sidecar Cloud SQL Auth Proxy dans le pod GKE. Chroma n'utilise pas Cloud SQL — cette valeur doit rester à false, sauf si vous exécutez un sidecar personnalisé aux côtés de Chroma. |
 | `cloudsql_volume_mount_path` | `/cloudsql` | Chemin de montage du socket Cloud SQL Auth Proxy. Non référencé — Chroma n'a pas de base de données Cloud SQL. |
-| `service_annotations` | _(défini)_ | Annotations personnalisées appliquées à la ressource Service Kubernetes. (par exemple, `{ "cloud.google.com/neg" = "{\\"ingress\\": true}" }`) |
-| `service_labels` | _(défini)_ | Étiquettes personnalisées appliquées spécifiquement à la ressource Service Kubernetes. (par exemple, `{ category = "production", tier = "database" }`) |
+| `service_annotations` | _(set)_ | Annotations personnalisées appliquées à la ressource Service Kubernetes. (par ex., `{ "cloud.google.com/neg" = "{\\"ingress\\": true}" }`) |
+| `service_labels` | _(set)_ | Labels personnalisés appliqués spécifiquement à la ressource Service Kubernetes. (par ex., `{ category = "production", tier = "database" }`) |
 | `cloud_sql_proxy_version` | `2-alpine` | Tag d'image Cloud SQL Auth Proxy. Non applicable — Chroma n'a pas de base de données Cloud SQL. |
-| `cpu_limit` | `1000m` | Limite CPU allouée au conteneur Chroma. (par exemple, '1000m', '2000m') |
-| `memory_limit` | `1Gi` | Limite de mémoire allouée au conteneur Chroma. Chroma charge les index d'embedding en mémoire ; dimensionnez-le en fonction de vos collections. (par exemple, '1Gi', '4Gi') |
-| `enable_auth_token` | `false` | Génère un jeton d'authentification aléatoire et le stocke dans Secret Manager. Lorsque true, Chroma est démarré avec CHROMA_SERVER_AUTHN_CREDENTIALS et CHROMA_SERVER_AUTHN_PROVIDER définis de sorte que tous les appels API nécessitent le jeton. Recommandé pour tout déploiement accessible en dehors du pod/namespace. |
+| `cpu_limit` | `1000m` | Limite de CPU allouée au conteneur Chroma. (par ex., '1000m', '2000m') |
+| `memory_limit` | `1Gi` | Limite de mémoire allouée au conteneur Chroma. Chroma charge les index d'embedding en mémoire ; dimensionnez cette valeur en fonction de vos collections. (par ex., '1Gi', '4Gi') |
+| `enable_auth_token` | `false` | Génère un jeton d'authentification aléatoire et le stocke dans Secret Manager. Lorsque cette option est activée, un petit proxy dans le conteneur laisse passer une requête uniquement si elle contient le jeton (`Authorization: Bearer <token>` ou `X-Chroma-Token`) ; Chroma 1.x ne vérifie lui-même aucun jeton. L'adresse de battement de cœur (heartbeat) reste ouverte pour les sondes de santé. Recommandé pour tout déploiement accessible en dehors du pod/espace de noms. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres inputs de ce groupe suivent le comportement standard d'App_GKE.
 
 ### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
@@ -335,28 +342,28 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 6 — Backend et cluster GKE {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `gke_cluster_name` | `` | Nom du cluster GKE dans lequel déployer. Laisser vide pour la découverte automatique. (par exemple, 'gke-cluster-1') |
-| `prereq_gke_subnet_cidr` | `10.201.0.0/24` | Plage CIDR pour le sous-réseau GKE intégré. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `gke_cluster_selection_mode` | `primary` | Stratégie de choix du cluster GKE cible. (par exemple, 'primary') |
-| `prereq_subnet_cidr_override` | `` | Remplacement pour le CIDR du sous-réseau primaire VPC intégré. |
-| `namespace_name` | `` | Espace de noms Kubernetes pour le déploiement. Laisser vide pour générer automatiquement à partir de application_name et tenant_id. (par exemple, 'chroma-prod') |
+| `gke_cluster_name` | `` | Nom du cluster GKE dans lequel effectuer le déploiement. Laissez vide pour une découverte automatique. (ex. : 'gke-cluster-1') |
+| `prereq_gke_subnet_cidr` | `10.201.0.0/24` | Plage CIDR pour le sous-réseau GKE intégré. Non référencé — la configuration de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `gke_cluster_selection_mode` | `primary` | Stratégie de sélection du cluster GKE cible. (ex. : 'primary') Non affiché dans le formulaire : ce paramètre n'a aucun effet, la plateforme trouve le cluster par elle-même. |
+| `prereq_subnet_cidr_override` | `` | Remplacement pour le CIDR du sous-réseau principal VPC intégré. |
+| `namespace_name` | `` | Espace de noms Kubernetes pour le déploiement. Laissez vide pour générer automatiquement le nom à partir de application_name et tenant_id. (ex. : 'chroma-prod') |
 | `prereq_gke_pod_cidr_override` | `` | Remplacement pour le CIDR de la plage secondaire de pods GKE intégrée. |
 | `prereq_gke_service_cidr_override` | `` | Remplacement pour le CIDR de la plage secondaire de services GKE intégrée. |
-| `workload_type` | `null` | Type de charge de travail Kubernetes. Utilisez 'StatefulSet' (recommandé pour Chroma) pour une identité de pod stable et des redémarrages ordonnés, ou 'Deployment' pour un fonctionnement sans état avec un stockage basé sur GCS. (par exemple, 'Deployment' ou 'StatefulSet') |
-| `service_type` | `ClusterIP` | Type de service Kubernetes. Gardez 'ClusterIP' (par défaut) pour que Chroma ne soit accessible qu'à l'intérieur du cluster — la sortie api_url n'est pas accessible depuis l'extérieur du cluster avec ce paramètre. Définissez 'LoadBalancer' uniquement si un accès externe est nécessaire, et activez IAP ou enable_auth_token en même temps. |
-| `session_affinity` | `None` | Mode d'affinité de session pour le service Kubernetes. (par exemple, 'None' ou 'ClientIP') |
-| `enable_multi_cluster_service` | `false` | Active les services multi-clusters (MCS) pour l'application. Non référencé — la définition de cette variable n'a aucun effet. |
-| `extra_service_ports` | _(défini)_ | Ports supplémentaires à exposer sur le service Kubernetes, pour une charge de travail qui utilise plus d'un protocole sur le même pod. Reflète la variable App_GKE pour satisfaire les vérifications de convention ; déclarée mais NON transmise par ce module, donc sa définition n'a aucun effet ici. Par défaut, une liste vide, ce qui rend exactement le service que ce module rendait auparavant. |
-| `configure_service_mesh` | `false` | Active l'injection de maillage de services Istio pour l'espace de noms de l'application. Nécessite que Cloud Service Mesh ou Anthos Service Mesh soit installé sur le cluster. |
-| `enable_network_segmentation` | `false` | Activer les NetworkPolicies Kubernetes pour la micro-segmentation. (par exemple, false) |
-| `termination_grace_period_seconds` | `60` | Secondes pendant lesquelles Kubernetes attend après SIGTERM avant de terminer de force. Augmenter pour permettre à Chroma de vider les écritures en cours. Plage valide : 0–3600. (par exemple, 60) |
-| `deployment_timeout` | `1800` | Nombre maximal de secondes pendant lesquelles Terraform attend la fin du déploiement Kubernetes. (par exemple, 1800) |
+| `workload_type` | `null` | Type de charge de travail Kubernetes. Utilisez 'StatefulSet' (recommandé pour Chroma) pour une identité de pod stable et des redémarrages ordonnés, ou 'Deployment' pour un fonctionnement sans état avec un stockage sauvegardé par GCS. (ex. : 'Deployment' ou 'StatefulSet') |
+| `service_type` | `ClusterIP` | Type de service Kubernetes. Conservez 'ClusterIP' (par défaut) pour que Chroma ne soit accessible qu'au sein du cluster — la sortie api_url n'est pas accessible depuis l'extérieur du cluster avec ce paramètre. Définissez 'LoadBalancer' uniquement si un accès externe est nécessaire, et activez IAP ou enable_auth_token en même temps. |
+| `session_affinity` | `None` | Mode d'affinité de session pour le service Kubernetes. (ex. : 'None' ou 'ClientIP') |
+| `enable_multi_cluster_service` | `false` | Active les Multi-Cluster Services (MCS) pour l'application. Non référencé — la configuration de cette variable n'a aucun effet. |
+| `extra_service_ports` | _(set)_ | Ports supplémentaires à exposer sur le service Kubernetes, pour une charge de travail qui utilise plusieurs protocoles sur le même pod.reflète la variable App_GKE pour satisfaire aux vérifications de convention ; déclaré mais NON transféré par ce module, donc sa modification n'a aucun effet ici. Par défaut, une liste vide, ce qui génère exactement le même service que celui produit auparavant par ce module. |
+| `configure_service_mesh` | `false` | Active l'injection du maillage de services Istio pour l'espace de noms de l'application. Nécessite l'installation de Cloud Service Mesh ou d'Anthos Service Mesh sur le cluster. |
+| `enable_network_segmentation` | `false` | Active les NetworkPolicies Kubernetes pour la micro-segmentation. (ex. : false) |
+| `termination_grace_period_seconds` | `60` | Secondes d'attente par Kubernetes après SIGTERM avant une interruption forcée. Augmentez cette valeur pour permettre à Chroma de vider les écritures en cours. Plage valide : 0–3600. (ex. : 60) |
+| `deployment_timeout` | `1800` | Nombre maximal de secondes pendant lesquelles Terraform attend que le déploiement Kubernetes soit terminé. (ex. : 1800) |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
 
 ### Groupe 7 — Configuration StatefulSet {#group-7--statefulset-configuration}
 
@@ -422,33 +429,33 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 12 — CI/CD, Binary Authorization et Cloud Deploy {#group-12--cicd-binary-authorization--cloud-deploy}
+### Group 12 — CI/CD, Binary Authorization & Cloud Deploy {#group-12--cicd-binary-authorization--cloud-deploy}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_cicd_trigger` | `false` | Activer le déclencheur Cloud Build automatisé pour CI/CD. (par exemple, false) |
-| `github_repository_url` | `` | URL du dépôt GitHub pour CI/CD automatisé (par exemple, 'https://github.com/username/repo'). |
-| `github_token` | `` | Jeton d'accès personnel (PAT) GitHub. Requis lorsque enable_cicd_trigger est true. |
+| `enable_cicd_trigger` | `false` | Active le déclencheur Cloud Build automatisé pour la CI/CD (ex. : false). |
+| `github_repository_url` | `` | URL du dépôt GitHub pour la CI/CD automatisée (ex. : 'https://github.com/username/repo'). |
+| `github_token` | `` | Jeton d'accès personnel GitHub (PAT). Requis lorsque enable_cicd_trigger est défini sur true. |
 | `github_app_installation_id` | `` | ID d'installation de l'application GitHub. |
-| `cicd_trigger_config` | _(défini)_ | Configuration du déclencheur Cloud Build pour le pipeline CI/CD automatisé. Exemple : `{ branch_pattern = "^main$", included_files = [], ignored_files = [], trigger_name = null, description = "Automated build and deployment trigger", substitutions = { } }`. |
-| `enable_cloud_deploy` | `false` | Activer Google Cloud Deploy pour un pipeline de promotion géré Dev → Staging → Prod. Nécessite enable_cicd_trigger = true. |
-| `cloud_deploy_stages` | _(défini)_ | Liste ordonnée des étapes du pipeline Cloud Deploy. |
-| `enable_binary_authorization` | `false` | Activer Binary Authorization pour ce déploiement. (par exemple, false) |
-| `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Mode d'application de Binary Authorization. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `cicd_trigger_config` | _(set)_ | Configuration du déclencheur Cloud Build pour le pipeline CI/CD automatisé. Exemple : `{ branch_pattern = "^main$", included_files = [], ignored_files = [], trigger_name = null, description = "Automated build and deployment trigger", substitutions = { } }`. |
+| `enable_cloud_deploy` | `false` | Active Google Cloud Deploy pour un pipeline de promotion géré Dev → Staging → Prod. Nécessite enable_cicd_trigger = true. Chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié. |
+| `cloud_deploy_stages` | _(set)_ | Liste ordonnée des étapes du pipeline Cloud Deploy. |
+| `enable_binary_authorization` | `false` | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la stratégie par défaut (`ALWAYS_ALLOW`) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les vérifie et que la stratégie du projet exige des attestations. Les deux sont définis dans `Services_GCP` (`enable_binary_authorization`, `binauthz_evaluation_mode`). |
+| `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Mode d'application de Binary Authorization. Non référencé — la modification de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 13 — NFS {#group-13--nfs}
+### Group 13 — NFS {#group-13--nfs}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Provisionne une instance Cloud Filestore (NFS) et la monte dans le pod GKE en tant que volume persistant partagé. |
-| `nfs_mount_path` | `/mnt/nfs` | Chemin du système de fichiers à l'intérieur du conteneur où le volume NFS est monté. (par exemple, '/mnt/nfs') |
-| `nfs_volume_name` | `nfs-data-volume` | Nom du volume pour le montage NFS. (par exemple, 'nfs-data-volume') |
-| `nfs_instance_name` | `` | Nom d'une VM NFS GCE existante à utiliser. Laisser vide pour la découverte automatique. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base pour la VM NFS GCE intégrée. (par exemple, 'app-nfs') |
+| `nfs_mount_path` | `/mnt/nfs` | Chemin du système de fichiers à l'intérieur du conteneur où le volume NFS est monté (ex. : '/mnt/nfs'). |
+| `nfs_volume_name` | `nfs-data-volume` | Nom du volume pour le montage NFS (ex. : 'nfs-data-volume'). |
+| `nfs_instance_name` | `` | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base pour la VM GCE NFS intégrée (inline) (ex. : 'app-nfs'). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est découvert ou créé par la plateforme. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
@@ -476,45 +483,45 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 16 — Configuration de la base de données (transmis, non applicable à Chroma) {#group-16--database-configuration-forwarded-not-applicable-to-chroma}
+### Group 16 — Database Configuration (forwarded, not applicable to Chroma) {#group-16--database-configuration-forwarded-not-applicable-to-chroma}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `NONE` | Moteur de base de données Cloud SQL. Non référencé — Chroma n'a pas de base de données SQL ; le database_type est fixé à NONE par Chroma_Common. |
+| `database_type` | `NONE` | Moteur de base de données Cloud SQL. Non référencé — Chroma n'a pas de base de données SQL ; database_type est défini sur NONE par Chroma_Common. |
 | `sql_instance_name` | `` | Nom d'une instance Cloud SQL existante. Non référencé — Chroma n'a pas de base de données SQL. |
-| `sql_instance_base_name` | `app-sql` | Nom de base pour l'instance Cloud SQL intégrée. Non référencé — Chroma n'a pas de base de données SQL. |
-| `application_database_name` | `gkeappdb` | Nom de la base de données à créer dans l'instance Cloud SQL. Injecté dans l'application en tant que variable d'environnement DB_NAME. Utilisé uniquement lorsque database_type n'est pas 'NONE'. (par exemple, 'app_db', 'crm_production') |
-| `application_database_user` | `gkeappuser` | Nom d'utilisateur de l'utilisateur de la base de données créé pour l'application. Injecté dans l'application en tant que variable d'environnement DB_USER. Utilisé uniquement lorsque database_type n'est pas 'NONE'. (par exemple, 'app_user', 'crm_svc') |
-| `database_password_length` | `32` | Longueur du mot de passe de la base de données généré aléatoirement. Non référencé — Chroma n'a pas de base de données SQL. Transmis à la fondation pour compatibilité. (par exemple, 32) |
+| `sql_instance_base_name` | `app-sql` | Nom de base pour l'instance Cloud SQL intégrée (inline). Non référencé — Chroma n'a pas de base de données SQL. |
+| `application_database_name` | `gkeappdb` | Nom de la base de données à créer au sein de l'instance Cloud SQL. Injecté dans l'application en tant que variable d'environnement DB_NAME. Utilisé uniquement lorsque database_type n'est pas 'NONE'. (par ex., 'app_db', 'crm_production') |
+| `application_database_user` | `gkeappuser` | Nom d'utilisateur de la base de données créée pour l'application. Injecté dans l'application en tant que variable d'environnement DB_USER. Utilisé uniquement lorsque database_type n'est pas 'NONE'. (par ex., 'app_user', 'crm_svc') |
+| `database_password_length` | `32` | Longueur du mot de passe de base de données généré aléatoirement. Non référencé — Chroma n'a pas de base de données SQL. Transmis au socle pour des raisons de compatibilité. (par ex., 32) |
 | `enable_postgres_extensions` | `false` | Activer les extensions PostgreSQL. Non référencé — Chroma n'a pas de base de données SQL. |
-| `postgres_extensions` | _(défini)_ | Extensions PostgreSQL à installer. Non référencé — Chroma n'a pas de base de données SQL. |
-| `enable_mysql_plugins` | `false` | Activer les plugins MySQL. Non référencé — Chroma n'a pas de base de données SQL. (par exemple, false) |
-| `mysql_plugins` | _(défini)_ | Liste des plugins MySQL à installer. Non référencé — Chroma n'a pas de base de données SQL. |
+| `postgres_extensions` | _(set)_ | Extensions PostgreSQL à installer. Non référencé — Chroma n'a pas de base de données SQL. |
+| `enable_mysql_plugins` | `false` | Activer les plugins MySQL. Non référencé — Chroma n'a pas de base de données SQL. (par ex., false) |
+| `mysql_plugins` | _(set)_ | Liste des plugins MySQL à installer. Non référencé — Chroma n'a pas de base de données SQL. |
 | `enable_auto_password_rotation` | `false` | Activer la rotation automatique du mot de passe de la base de données. Non applicable — Chroma n'a pas de base de données SQL. |
 | `rotation_propagation_delay_sec` | `90` | Secondes à attendre après un événement de rotation du mot de passe de la base de données. Non applicable — Chroma n'a pas de base de données SQL. |
 | `db_password_env_var_name` | `` | Variable d'environnement supplémentaire pour exposer le mot de passe de la base de données. Non applicable — Chroma n'a pas de base de données SQL. |
-| `db_host_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer l'hôte de la base de données à côté du DB_HOST standard. Laisser vide pour injecter uniquement DB_HOST. (par exemple, 'DB_HOSTNAME') |
-| `db_user_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer l'utilisateur de la base de données à côté du DB_USER standard. Laisser vide pour injecter uniquement DB_USER. (par exemple, 'DB_USERNAME') |
-| `db_name_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer le nom de la base de données à côté du DB_NAME standard. Laisser vide pour injecter uniquement DB_NAME. (par exemple, 'DB_DATABASE') |
-| `db_port_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer le port de la base de données à côté du DB_PORT standard. Laisser vide pour injecter uniquement DB_PORT. (par exemple, 'DB_PORT_NUMBER') |
-| `db_name` | `chromadb` | Non référencé — Chroma n'a pas de base de données SQL. Transmis au module de fondation pour compatibilité. |
-| `db_user` | `chromauser` | Non référencé — Chroma n'a pas de base de données SQL. Transmis au module de fondation pour compatibilité. |
+| `db_host_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer l'hôte de la base de données en plus du DB_HOST standard. Laissez vide pour n'injecter que DB_HOST. (par ex., 'DB_HOSTNAME') |
+| `db_user_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer l'utilisateur de la base de données en plus du DB_USER standard. Laissez vide pour n'injecter que DB_USER. (par ex., 'DB_USERNAME') |
+| `db_name_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer le nom de la base de données en plus du DB_NAME standard. Laissez vide pour n'injecter que DB_NAME. (par ex., 'DB_DATABASE') |
+| `db_port_env_var_name` | `` | Nom de variable d'environnement supplémentaire pour exposer le port de la base de données en plus du DB_PORT standard. Laissez vide pour n'injecter que DB_PORT. (par ex., 'DB_PORT_NUMBER') |
+| `db_name` | `chromadb` | Non référencé — Chroma n'a pas de base de données SQL. Transmis au module socle pour des raisons de compatibilité. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `chromauser` | Non référencé — Chroma n'a pas de base de données SQL. Transmis au module socle pour des raisons de compatibilité. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Planification Cron pour les sauvegardes automatisées (par exemple, '0 2 * * *' pour tous les jours à 2h du matin). Laisser vide pour désactiver. |
-| `backup_retention_days` | `7` | Nombre de jours pour conserver les fichiers de sauvegarde dans le bucket de sauvegarde GCS. (par exemple, 7) |
-| `enable_backup_import` | `false` | Activer l'importation automatique d'une sauvegarde pendant le déploiement. (par exemple, false) |
-| `backup_source` | `gcs` | Source de sauvegarde : 'gdrive' ou 'gcs'. (par exemple, 'gcs') |
-| `backup_file` | `backup.tar` | Nom de fichier de la sauvegarde à importer. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `backup_uri` | `` | URI de sauvegarde. Pour GCS : URI complet comme 'gs://bucket/path/backup.tar'. Pour Google Drive : ID de fichier. |
-| `backup_format` | `tar` | Format du fichier de sauvegarde. (par exemple, 'tar') |
+| `backup_schedule` | `0 2 * * *` | Planification cron pour les sauvegardes automatiques (par ex., '0 2 * * *' pour tous les jours à 2 h). Laissez vide pour désactiver. |
+| `backup_retention_days` | `7` | Nombre de jours de conservation des fichiers de sauvegarde dans le bucket de sauvegarde GCS. (par ex., 7) |
+| `enable_backup_import` | `false` | Activer l'import automatique d'une sauvegarde lors du déploiement. (par ex., false) |
+| `backup_source` | `gcs` | Laisser sur `gcs` : sur GKE, l'import lit uniquement le bucket de sauvegardes. `gdrive` est refusé lors du plan. |
+| `backup_file` | `backup.tar` | Chemin de l'archive dans le bucket de sauvegardes pour une restauration (`backups/backup-<time>.tar.gz`). Lu lorsque `enable_backup_import = true`. |
+| `backup_uri` | `` | Not used. The import reads `backup_file`, un nom de fichier dans le bucket de sauvegardes. |
+| `backup_format` | `tar` | Format du fichier de sauvegarde. (par ex., 'tar') |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
 ### Groupe 18 — Scripts SQL personnalisés (non applicable à Chroma) {#group-18--custom-sql-scripts-not-applicable-to-chroma}
 
@@ -527,32 +534,35 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Activer la configuration de domaine personnalisé via l'API Kubernetes Gateway avec des certificats SSL. (par exemple, false) |
-| `application_domains` | _(défini)_ | Liste des domaines personnalisés pour l'application (par exemple, ['chroma.example.com']). |
-| `reserve_static_ip` | `true` | Réserver une IP externe statique. Recommandé pour la production. |
-| `static_ip_name` | `` | Nom de l'IP statique réservée. Laisser vide pour générer automatiquement. |
-| `network_tags` | _(défini)_ | Tags réseau appliqués aux nœuds GKE. Le tag 'nfsserver' est requis lorsque enable_nfs est true. (par exemple, ['allow-ingress', 'nfsserver']) |
-| `network_name` | `` | Nom du réseau VPC à utiliser. Laisser vide pour la découverte automatique. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
-| `gateway_backend_stage` | `dev` | Étape Cloud Deploy dont le service est ciblé par la Gateway HTTPRoute. Pertinent uniquement lorsque enable_cloud_deploy est true. (par exemple, 'dev') |
+| `enable_custom_domain` | `false` | Activer la configuration d'un domaine personnalisé via l'API Kubernetes Gateway avec des certificats SSL (par ex. false). |
+| `application_domains` | _(set)_ | Liste des domaines personnalisés pour l'application (par ex. ['chroma.example.com']). |
+| `reserve_static_ip` | `false` | Réserver une IP externe statique. Recommandé pour la production. |
+| `static_ip_name` | `` | Nom de l'IP statique réservée. Laissez vide pour une génération automatique. |
+| `network_tags` | _(set)_ | Tags réseau appliqués aux nœuds GKE. Le tag 'nfsserver' est requis lorsque enable_nfs est défini sur true (par ex. ['allow-ingress', 'nfsserver']). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
+| `network_name` | `` | Nom du réseau VPC à utiliser. Laissez vide pour une découverte automatique. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `gateway_backend_stage` | `dev` | Étape Cloud Deploy dont le Service est ciblé par le composant HTTPRoute de la Gateway. Uniquement pertinent lorsque enable_cloud_deploy est défini sur true (par ex. 'dev'). |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Activer Identity-Aware Proxy (IAP) pour l'authentification via Kubernetes Gateway. Requis lorsque service_type est 'LoadBalancer' pour empêcher l'accès externe non authentifié à l'API Chroma. Nécessite que enable_custom_domain ou enable_cdn soit true. (par exemple, false) |
-| `iap_authorized_users` | _(défini)_ | Liste des e-mails d'utilisateurs autorisés à accéder via IAP (par exemple, ['user:alice@example.com']). |
-| `iap_authorized_groups` | _(défini)_ | Liste des groupes Google autorisés à accéder via IAP (par exemple, ['group:engineering@example.com']). |
-| `iap_oauth_client_id` | `` | ID client OAuth pour IAP. Requis lorsque enable_iap est true. |
-| `iap_oauth_client_secret` | `` | Secret client OAuth pour IAP. Requis lorsque enable_iap est true. |
-| `iap_support_email` | `` | E-mail de support pour l'écran de consentement OAuth IAP. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
+| `enable_iap` | `false` | Activer Identity-Aware Proxy (IAP) pour l'authentification via Kubernetes Gateway. Recommandé lorsque service_type est défini sur 'LoadBalancer' pour empêcher tout accès externe non authentifié à l'API Chroma. Nécessite que enable_custom_domain ou enable_cdn soit défini sur true (par ex. false). |
+| `iap_authorized_users` | _(set)_ | Liste des e-mails d'utilisateurs autorisés à accéder via IAP (par ex. ['user:alice@example.com']). |
+| `iap_authorized_groups` | _(set)_ | Liste des groupes Google autorisés à accéder via IAP (par ex. ['group:engineering@example.com']). |
+| `iap_oauth_client_id` | `` | ID client OAuth pour IAP. Recommandé lorsque enable_iap est défini sur true. |
+| `iap_oauth_client_secret` | `` | Secret client OAuth pour IAP. Recommandé lorsque enable_iap est défini sur true. |
+| `iap_support_email` | `` | E-mail de support pour l'écran de consentement OAuth d'IAP. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
+Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
+
+> Une personne autorisée à accéder à une application via IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou autorisez les mêmes personnes partout. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor et CDN {#group-21--cloud-armor--cdn}
 

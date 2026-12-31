@@ -3,7 +3,7 @@ title: "MongoDB sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez MongoDB sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/MongoDB_GKE.md @ d8297b62 sha256:db7bd5f385f1 -->
+<!-- translated-from: docs/labs/MongoDB_GKE.md @ 3ab7d334 sha256:c1e57b75d2a6 -->
 
 # MongoDB sur GKE Autopilot — Guide de lab {#mongodb-on-gke-autopilot--lab-guide}
 
@@ -87,22 +87,19 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le StatefulSet est en cours d'exécution et repérez le point de terminaison du service :
+1. Confirm the StatefulSet is running and see its Service (inside the cluster only, port 27017) :
 
    ```bash
    kubectl get statefulset,pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
    ```
 
-   > **Remarque :** MongoDB utilise son propre protocole binaire sur le port 27017 — les contrôles
-   > d'état HTTP échouent toujours. Le module configure des sondes TCP sur le port 27017. Pour vérifier
+   > **Note :** MongoDB utilise son propre protocole binaire sur le port 27017 — les tests de santé HTTP
+   > échouent toujours. Le module configure des sondes TCP sur le port 27017. Pour vérifier
    > la connectivité, utilisez `mongosh` ou un test de connexion TCP ci-dessous.
 
-2. Récupérez dans Secret Manager le mot de passe root généré automatiquement :
+2. Récupérez le mot de passe root généré automatiquement depuis Secret Manager :
 
    ```bash
    MONGO_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -112,7 +109,7 @@ export REGION="us-central1"           # the region you deploy into
    echo "Root password retrieved (${#MONGO_PASSWORD} chars)"
    ```
 
-3. Ouvrez une connexion à MongoDB avec `kubectl port-forward` et `mongosh` :
+3. Ouvrez une connexion à MongoDB à l'aide de `kubectl port-forward` et `mongosh` :
 
    ```bash
    kubectl port-forward -n "$NS" svc/$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].metadata.name}') 27017:27017 &
@@ -123,44 +120,44 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — le StatefulSet, les pods et (s'ils sont activés) l'autoscaler
-   horizontal et la revendication de volume persistant (PVC) :
+1. **Inspectez la charge de travail** (workload) — StatefulSet, pods et (si activé) l'autoscaler
+   horizontal et la réclamation de volume persistant (PVC) :
 
    ```bash
    kubectl get statefulset,pods,hpa,pvc -n "$NS"
    kubectl describe statefulset -n "$NS"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de ressources dans la plateforme RAD et en les appliquant via **Update** — le module
-   possède la spécification de la charge de travail, donc la mise à l'échelle est une modification de configuration, et non un
-   `kubectl scale` manuel (une modification manuelle serait annulée lors de la prochaine application). Notez que
-   `max_instance_count` est imposé à 1 ; les replica sets MongoDB ne sont pas pris en charge par
+2. **Mettez à l'échelle** en modifiant les entrées de ressources dans la plateforme RAD et en appliquant les changements via **Update** — le module
+   gère la spécification de la charge de travail, le passage à l'échelle est donc une modification de configuration et non une commande
+   `kubectl scale` manuelle (une modification manuelle serait écrasée lors du prochain apply). Notez que
+   `max_instance_count` est forcé à 1 ; les replica sets MongoDB ne sont pas pris en charge par
    ce module.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version dans la plateforme RAD
-   et en l'appliquant via **Update** ; une nouvelle image est répliquée et une mise à jour progressive remplace le pod.
-   Testez d'abord les mises à niveau de version majeure sur un réplica — les versions majeures de MongoDB
-   modifient le format de stockage sur disque et ne permettent pas de revenir à une version antérieure.
+3. **Mettez à jour la version de l'application** en modifiant l'entrée de version dans la plateforme RAD
+   et en appliquant les changements via **Update** ; une nouvelle image est mise en miroir et une mise à jour continue (rolling update) remplace le pod.
+   Testez d'abord les montées de version majeure sur un réplica — les versions majeures de MongoDB
+   modifient le format de stockage sur disque et ne permettent pas de retour arrière (downgrade).
 
 4. **Gérez les secrets et les jobs de sauvegarde :**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~mongo-root-password"
-   kubectl get cronjobs -n "$NS"    # scheduled mongodump backup job (if configured)
+   kubectl get cronjobs -n "$NS"    # …-files-export on a site with a data disk: it archives a snapshot of the disk, not a mongodump
    ```
 
 5. **Ouvrez une session de base de données** pour inspection ou maintenance (via le port-forward
-   établi à la tâche 2) :
+   établi dans la tâche 2) :
 
    ```bash
    mongosh "mongodb://admin:${MONGO_PASSWORD}@localhost:27017/admin"
    ```
 
-   Le format correct de chaîne de connexion pour se connecter à des bases autres que admin avec
-   le compte root est :
+   Le format correct de la chaîne de connexion pour se connecter à des bases de données autres que admin avec
+   le compte root est le suivant :
    `mongodb://<username>:<password>@<host>:27017/<db>?authSource=admin`
 
 ---
@@ -183,43 +180,30 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit
-de diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de MongoDB.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de MongoDB.
 
-- **Pod non Ready / CrashLoopBackOff :** examinez les événements et les journaux ; prêtez attention aux
-  événements de rattachement du PVC et de récupération d'image :
+- **Pod not Ready / CrashLoopBackOff :** inspectez les événements et les logs ; prêtez attention à l'attachement des PVC et aux événements de téléchargement d'image :
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Expiration de la sonde de démarrage :** GKE Autopilot doit provisionner un nœud, rattacher le PVC
-  et récupérer l'image avant que `mongod` ne démarre. La sonde de démarrage accorde jusqu'à environ 8
-  minutes. Vérifiez que le PVC est `Bound` et que le nœud est `Ready`.
+- **Startup probe timeout :** GKE Autopilot doit provisionner un nœud, attacher le PVC et télécharger l'image avant que `mongod` ne démarre. La sonde de démarrage (startup probe) autorise jusqu'à environ 8 minutes. Vérifiez que le PVC est `Bound` et que le nœud est `Ready`.
   ```bash
   kubectl get pvc -n "$NS"
   kubectl get nodes
   ```
-- **Erreurs d'authentification / de connexion :** vérifiez que le secret du mot de passe root a été
-  créé, que `MONGO_INITDB_ROOT_PASSWORD` est injecté dans le pod et que
-  `mongosh` utilise `?authSource=admin` pour se connecter à des bases autres que admin.
-- **Répertoire de données inaccessible :** le conteneur MongoDB s'exécute avec l'UID/GID 999 et
-  exige que le montage du PVC sur `/data/db` appartienne à ce GID. Vérifiez que
-  `fsGroup: 999` est défini dans le StatefulSet et que le PVC est correctement monté.
+- **Authentication / connection errors :** confirmez que le secret du mot de passe root a bien été créé, que `MONGO_INITDB_ROOT_PASSWORD` est injecté dans le pod et que `mongosh` utilise `?authSource=admin` lors de la connexion à des bases de données autres que admin.
+- **Data directory inaccessible :** le conteneur MongoDB s'exécute en tant qu'UID/GID 999 et nécessite que le point de montage du PVC à `/data/db` appartienne à ce GID. Confirmez que le champ `fsGroup: 999` du StatefulSet est défini et que le PVC est monté correctement.
   ```bash
   kubectl exec -n "$NS" <pod> -- ls -la /data/db
   ```
-- **PVC plein :** un disque plein fait planter `mongod` avec `No space left on device`.
-  Vérifiez l'utilisation du disque ; augmentez `stateful_pvc_size` et appliquez la modification via **Update** (la taille du PVC peut seulement être
-  augmentée, pas réduite).
-- **Pod en attente / pas d'IP externe :** consultez les événements de `kubectl describe pod` pour repérer des problèmes de ressources
-  ou de quota, et vérifiez que le Service LoadBalancer s'est vu attribuer une IP.
-- **Erreurs de récupération d'image :** vérifiez que l'image `mongo` a bien été répliquée dans Artifact
-  Registry et que le compte de service des nœuds peut la récupérer.
+- **PVC full :** un disque plein provoque le plantage de `mongod` avec `No space left on device`. Vérifiez l'utilisation du disque ; augmentez `stateful_pvc_size` et appliquez la modification via **Update** (la taille d'un PVC ne peut être qu'augmentée, jamais réduite).
+- **Pending pod / no address :** consultez les événements `kubectl describe pod` pour détecter d'éventuels problèmes de ressources ou de quotas, et vérifiez que la passerelle (Gateway) dispose d'une adresse (`kubectl get gateway -n "$NS"`).
+- **Image pull errors :** confirmez que l'image `mongo` a bien été mise en miroir dans Artifact Registry et que le compte de service du nœud peut la télécharger.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre.
+Consultez la section *Configuration Pitfalls* du guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 

@@ -1,36 +1,17 @@
 ---
 title: "Emby sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement d'Emby sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Emby sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Emby_CloudRun.md @ d8297b62 sha256:68664ce3b988 -->
+<!-- translated-from: docs/modules/Emby_CloudRun.md @ 3ab7d334 sha256:41c5b923b41a -->
 
 # Emby sur Google Cloud Run {#emby-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Emby_CloudRun.png" alt="Emby sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Emby est un serveur multimédia auto-hébergé pour organiser et diffuser vos
-propres films, séries télévisées, musiques et photos, avec des applications
-clientes pour la plupart des téléviseurs, téléphones et navigateurs. La lecture
-principale, la diffusion sans transcodage et l'assistant de configuration sont
-gratuits — aucune clé de licence ou compte emby.media n'est requis pour démarrer
-ou naviguer. Emby Premiere, un module complémentaire payant acheté
-séparément dans l'application, permet le transcodage accéléré par le matériel,
-les applications mobiles/TV complètes, le DVR/TV en direct et la synchronisation
-hors ligne ; cela diffère de Jellyfin (également dans ce catalogue), un fork
-communautaire du code source original d'Emby Server qui est entièrement
-open-source sans niveau payant équivalent. Ce module déploie Emby sur
-**Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md),
-qui provisionne et gère l'infrastructure Google Cloud partagée.
+Emby est un serveur multimédia auto-hébergé permettant d'organiser et de diffuser vos propres films, émissions de télévision, musiques et photos, avec des applications clientes pour la plupart des téléviseurs, téléphones et navigateurs. La lecture de base, la diffusion sans transcodage et l'assistant de configuration sont gratuits — aucune clé de licence ni aucun compte emby.media ne sont requis pour démarrer ou naviguer. Emby Premiere, un module complémentaire payant acheté séparément dans l'application, restreint le transcodage matériel, les applications mobiles/TV complètes, les fonctions DVR/télévision en direct et la synchronisation hors ligne. Cela diffère de Jellyfin (également présent dans ce catalogue), un fork communautaire du code source d'origine d'Emby Server entièrement open-source, sans palier restreint équivalent. Ce module déploie Emby sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud qu'Emby utilise et sur la façon
-de les explorer et de les exploiter depuis la console Google Cloud et la ligne
-de commande. Pour les mécanismes communs à toutes les applications Cloud Run —
-identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter
-ici.
+Ce guide se concentre sur les services cloud utilisés par Emby et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -203,81 +184,34 @@ pour les mécanismes et la fenêtre de pause/restauration.
 [Tarification Emby Premiere](https://emby.media/premiere.html) pour les chiffres
 de licence du module complémentaire ;
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Emby s'exécute en tant que conteneur unique sur Cloud Run v2. Le déploiement
-relie un ensemble ciblé de services Google Cloud :
+Emby s'exécute sous la forme d'un conteneur unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Serveur multimédia, 1 vCPU / 1 GiB par défaut, épinglé à une seule instance chaude |
-| Persistance | Cloud Storage + GCS FUSE | Le répertoire `/config` (bases de données SQLite, métadonnées, plugins) est sauvegardé par un bucket GCS |
-| Base de données | SQLite interne (embarquée) | Pas de Cloud SQL — Emby conserve tout l'état dans des fichiers SQLite sous `/config` |
-| Secrets | Secret Manager | Clé API facultative auto-générée ; pas de secrets cryptographiques obligatoires |
-| Ingress | URL Cloud Run / Cloud Load Balancing | `internal` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
-| Livraison d'images | Artifact Registry | L'image `emby/embyserver` est mise en miroir avant le déploiement |
+| Calcul | Cloud Run v2 | Serveur multimédia, 1 vCPU / 1 Go par défaut, épinglé à une seule instance chaude |
+| Persistance | Disque partagé (NFS) | Le répertoire `/config` (bases de données SQLite, métadonnées, plugins) se trouve sur le disque partagé du projet. Les sites créés avant que cela ne devienne la valeur par défaut le conservent dans un bucket Cloud Storage |
+| Base de données | SQLite interne (intégré) | Pas de Cloud SQL — Emby conserve tout son état dans des fichiers SQLite sous `/config` |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` ; clé API optionnelle |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | `internal` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Distribution des images | Artifact Registry | L'image `emby/embyserver` est mise en miroir avant le déploiement |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Il n'y a pas de base de données externe.** Emby stocke toute sa
-  bibliothèque — les bases de données SQLite, la configuration, les métadonnées,
-  les illustrations, les plugins, le cache de transcodage et les journaux —
-  sous un seul répertoire `/config`. Aucune instance Cloud SQL, aucun job
-  `db-init` et aucun Redis ne sont provisionnés (`database_type = NONE`).
-- **`/config` doit persister entre les révisions.** Sur Cloud Run, le chemin
-  `/config` est sauvegardé par un bucket Cloud Storage monté via **GCS FUSE**
-  (`enable_gcs_storage_volume = true`). Sans `/config` persistant, chaque nouvelle révision
-  démarre avec une bibliothèque vide et réexécute l'assistant de première
-  exécution.
-- **Le conteneur écoute sur le port 8096.** Cloud Run achemine le trafic HTTP
-  vers le port web/API par défaut d'Emby. L'interface utilisateur web et
-  l'assistant de configuration de première exécution sont servis à `/web` (et
-  `/`). Contrairement à Jellyfin, Emby n'a **pas de point de terminaison de
-  santé HTTP non authentifié confirmé et documenté** — un test de conteneur en
-  direct a révélé que `/health` renvoie `404` tandis que `/` répond
-  `302` à l'assistant de configuration — de sorte que les deux sondes
-  utilisent par défaut une vérification **TCP** sur le port 8096 au lieu d'un
-  chemin HTTP supposé.
-- **Il n'y a pas d'identifiants par défaut.** Lors du premier accès, l'assistant
-  de configuration vous guide pour créer le compte administrateur et ajouter des
-  bibliothèques multimédias. Rien n'est utilisable tant que ce compte n'existe
-  pas.
-- **Une seule instance chaude est la valeur par défaut.** `min_instance_count = 1` maintient le
-  serveur multimédia chaud (évitant la latence de démarrage à froid en milieu
-  de flux) et `max_instance_count = 1` maintient une seule bibliothèque SQLite partagée sur un
-  seul volume. **Ne pas exécuter plusieurs réplicas** — des écritures
-  concurrentes sur un seul fichier SQLite corrompent la bibliothèque.
-- **Cloud Run est idéal pour une utilisation légère/de démonstration.** La
-  latence de GCS FUSE et le modèle d'exécution sans état de Cloud Run avec
-  délai d'expiration des requêtes rendent cette variante bien adaptée à
-  l'évaluation et à une utilisation personnelle légère — mais **pas** au
-  transcodage lourd ou à de nombreux flux concurrents. Pour une véritable
-  bibliothèque multimédia, déployez [Emby_GKE](Emby_GKE.md) avec un PVC de
-  bloc.
-- **L'authentification par clé API est facultative et désactivée par défaut.**
-  `enable_api_key = false`. L'authentification principale est le compte administrateur créé par
-  l'assistant ; les clés API par application sont créées dans l'application
-  sous **Dashboard → API Keys**. La valeur générée par Secret Manager est
-  injectée en tant que `EMBY_API_KEY` — pour les opérateurs qui souhaitent un
-  identifiant stable à transmettre aux clients API externes, et non quelque
-  chose qu'Emby lui-même lit au démarrage.
-- **Emby Premiere est un niveau payant distinct et facultatif.** Cela n'a aucune
-  incidence sur le déploiement réussi de ce module ou sur le fonctionnement du
-  streaming de base — cela ne fait que bloquer les fonctionnalités
-  facultatives client/DVR/transcodage matériel que l'opérateur peut déverrouiller
-  plus tard.
+- **Il n'y a pas de base de données externe.** Emby stocke l'intégralité de sa bibliothèque — les bases de données SQLite, la configuration, les métadonnées, les illustrations, les plugins, le cache de transcodage et les journaux — sous un répertoire unique `/config`. Aucune instance Cloud SQL, aucun job `db-init` et aucun Redis ne sont provisionnés (`database_type = NONE`).
+- **`/config` doit persister entre les révisions.** Un nouveau site conserve `/config` sur le disque partagé (`enable_nfs = true`), le projet en a donc besoin d'un : `Services_GCP` avec `create_network_filesystem = true`. Sans un `/config` persistant, chaque nouvelle révision démarre comme un nouveau serveur vide avec un nouveau compte `admin`.
+- **Un site dont la bibliothèque se trouve dans le bucket y reste.** Une mise à jour ne déplace pas les fichiers, quoi qu'en dise `enable_nfs`. Reportez-vous à la section C pour savoir comment en déplacer un.
+- **Le conteneur écoute sur le port 8096.** Cloud Run achemine le trafic HTTP vers le port Web/API par défaut d'Emby. L'interface utilisateur Web est accessible sur `/web` (et `/`). Contrairement à Jellyfin, Emby n'a **pas de point de terminaison de santé HTTP sans authentification confirmé et documenté** — un test sur un conteneur en direct a révélé que `/health` renvoie `404` tandis que `/` répond `302` à l'interface utilisateur Web —, de sorte que les deux sondes utilisent par défaut une vérification **TCP** sur le port 8096 au lieu d'un chemin HTTP supposé.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec l'administrateur `admin` et un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse le revendiquer. Un site existant conserve ses comptes et ses mots de passe ; pour lui, ce secret n'est pas utilisé. Un serveur existant dont la configuration n'a jamais été achevée constitue l'exception : ouvrez-le dès maintenant et créez vous-même l'administrateur. Le conteneur enregistre un avertissement pour un tel serveur.
+- **Une seule instance chaude est la valeur par défaut.** `min_instance_count = 1` maintient le serveur multimédia chaud (évitant la latence de démarrage à froid au milieu d'un flux) et `max_instance_count = 1` conserve une bibliothèque SQLite partagée unique sur un seul volume. **N'exécutez pas de réplicas multiples** — des écritures simultanées sur un même fichier SQLite corrompraient la bibliothèque.
+- **Cloud Run est idéal pour une utilisation légère ou de démonstration.** La latence de GCS FUSE combinée au modèle d'exécution sans état et avec délai d'attente par requête de Cloud Run rend cette variante bien adaptée à l'évaluation et à un usage personnel léger — mais **pas** au transcodage intensif ou à de nombreux flux simultanés. Pour une bibliothèque multimédia réelle, déployez [Emby_GKE](Emby_GKE.md) avec un PVC en mode bloc.
+- **L'authentification par clé API est optionnelle et désactivée par défaut.** `enable_api_key = false`. L'authentification principale s'effectue par compte utilisateur et mot de passe ; les clés API par application sont créées dans l'application sous **Dashboard → API Keys**. La valeur générée par Secret Manager est injectée en tant que `EMBY_API_KEY` — pour les administrateurs qui souhaitent un identifiant stable à fournir aux clients API externes, et non un élément qu'Emby lit lui-même au démarrage.
+- **Emby Premiere est un niveau payant distinct et optionnel.** Il n'a aucune incidence sur la réussite du déploiement de ce module ou sur le fonctionnement de la diffusion en continu de base — il restreint uniquement les fonctionnalités optionnelles de client, de DVR ou de transcodage matériel que l'administrateur pourra débloquer ultérieurement.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est inaccessible pendant une courte période (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec un `max_instance_count` plus élevé. Si une mise à jour échoue, l'ancienne version continue de s'exécuter ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant inaccessible pendant environ 2 minutes, en deux étapes. Ne définissez pas manuellement le dimensionnement à plus d'un conteneur, ne divisez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut mettre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
-> **Cloud Run vs GKE — choisissez le bon emplacement pour votre bibliothèque.**
-> **Cloud Run (ce module)** monte `/config` à partir d'un bucket GCS via FUSE. Il
-> est simple, s'adapte à une seule instance chaude et est idéal pour une démo
-> ou une petite bibliothèque personnelle avec un streaming direct occasionnel.
-> La latence E/S de FUSE et le modèle de délai d'expiration par requête le
-> rendent peu adapté au transcodage en direct ou au streaming multi-utilisateur
-> intensif. **[Emby_GKE](Emby_GKE.md)** s'exécute en tant que StatefulSet avec
-> un véritable **PVC de bloc** à `/config`, offrant une sémantique de système de
-> fichiers correcte pour SQLite et le cache de transcodage — le choix
-> recommandé pour un serveur multimédia de production, avec NFS facultatif pour
-> les grandes bibliothèques multimédias.
+> **Cloud Run vs GKE — choisissez la bonne infrastructure pour votre bibliothèque.**
+> **Cloud Run (ce module)** monte `/config` depuis le disque partagé. C'est simple, cela se dimensionne à une seule instance chaude et c'est idéal pour une démonstration ou une petite bibliothèque personnelle avec un streaming de lecture directe occasionnel. La latence d'un disque réseau et le modèle de délai d'attente par requête en font un choix peu judicieux pour le transcodage en direct ou le streaming multi-utilisateur intensif. **[Emby_GKE](Emby_GKE.md)** s'exécute sous la forme d'un StatefulSet avec un véritable **PVC en mode bloc** à `/config`, offrant des sémantiques de système de fichiers correctes pour SQLite et le cache de transcodage — le choix recommandé pour un serveur multimédia de production, avec NFS en option pour les grandes bibliothèques multimédias.
 
 ---
 
@@ -307,19 +241,18 @@ pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Stockage de configuration persistant (SQLite sur `/config`) {#b-persistent-configuration-store-sqlite-on-config}
+### B. Persistent configuration store (SQLite on `/config`) {#b-persistent-configuration-store-sqlite-on-config}
 
-Emby n'a **pas de base de données externe**. Tout son état — la bibliothèque
-SQLite et les bases de données de lecture, la configuration, les métadonnées et
-les illustrations mises en cache, les plugins installés, le cache de
-transcodage et les journaux — se trouve sous `/config` (`EMBY_CONFIG_DIR = /config`). Il n'y a pas
-d'instance Cloud SQL, pas de proxy d'authentification et pas de job
-d'initialisation pour créer un schéma ; Emby crée et migre ses propres bases de
-données SQLite au premier démarrage.
+Emby n'a **pas de base de données externe**. Tout son état — la médiathèque SQLite et
+les bases de données de lecture, la configuration, les métadonnées et illustrations en cache,
+les plugins installés, le cache de transcodage et les journaux — réside sous `/config`
+(`EMBY_CONFIG_DIR = /config`). Il n'y a pas d'instance Cloud SQL, pas d'Auth Proxy,
+et pas de job d'initialisation pour créer un schéma ; Emby crée et migre ses propres
+bases de données SQLite au premier démarrage.
 
-Parce que tout ce qui est important est un fichier sous `/config`, la persistance
-de ce répertoire **est** la persistance de l'ensemble du serveur. Sur Cloud Run,
-il est sauvegardé par un bucket Cloud Storage (voir ci-dessous).
+Puisque tout ce qui importe est un fichier sous `/config`, persister ce répertoire
+revient **à** persister l'ensemble du serveur. Sur Cloud Run, il se trouve sur le disque partagé, et sur
+les anciens sites, dans un bucket Cloud Storage (voir ci-dessous).
 
 - **Inspecter la configuration montée sur la révision en cours d'exécution :**
   ```bash
@@ -327,12 +260,31 @@ il est sauvegardé par un bucket Cloud Storage (voir ci-dessous).
     --format='value(spec.template.spec.containers[0].volumeMounts)'
   ```
 
-### C. Cloud Storage — le bucket `/config` {#c-cloud-storage--the-config-bucket}
+### C. Where `/config` lies — shared disk or bucket {#c-where-config-lies--shared-disk-or-bucket}
 
-Un bucket **Cloud Storage** dédié (suffixe de nom `storage`) est provisionné
-automatiquement et monté à `/config` via **GCS FUSE** (`enable_gcs_storage_volume = true`, environnement
-d'exécution gen2). Le bucket est de classe `STANDARD`, `force_destroy = true`, versioning
-désactivé, avec `public_access_prevention = enforced`. Des buckets supplémentaires peuvent être déclarés via
+| Site | `/config` |
+|---|---|
+| Nouveau | Le disque partagé, dossier `/share/<service-name>` |
+| Nouveau, avec `enable_nfs = false` | Le bucket |
+| Existant, bibliothèque dans le bucket | Le bucket, quel que soit le paramètre |
+| Existant, bibliothèque sur le disque partagé | Le disque partagé. `enable_nfs = false` est refusé : cela supprimerait le dossier |
+
+Chaque plan vérifie cela dans le service en cours d'exécution, ou dans le bucket lorsqu'il n'y a pas de service. S'il ne peut pas
+être lu, le plan s'arrête et rien n'est modifié.
+
+**Déplacer un site du bucket vers le disque partagé** passe par une sauvegarde et un nouveau site :
+
+1. Redémarrez l'ancien site, puis exécutez son job `SERVICE-files-export`.
+2. Créez un nouveau site (un autre nom de locataire ou d'application) avec `deploy_application = false`.
+3. Copiez le dossier `files/` de l'ancien bucket de sauvegardes dans le bucket de sauvegardes du nouveau site.
+4. Définissez `deploy_application = true` et `enable_backup_import = true`, et mettez à jour le nouveau site. Laissez le paramètre de
+   fichier de sauvegarde sur sa valeur par défaut. Les fichiers vont sur le disque partagé, et les utilisateurs se connectent avec leurs anciens mots de passe.
+5. Définissez `enable_backup_import = false`. Supprimez l'ancien site uniquement lorsque le nouveau affiche tout.
+
+Un bucket **Cloud Storage** (suffixe de nom `storage`) est créé pour chaque site. Sur un site qui utilise le disque
+partagé, il reste vide : laissez-le tel quel. Le bucket est de classe
+`STANDARD`, `force_destroy = true`, versioning désactivé, avec
+`public_access_prevention = enforced`. Des buckets supplémentaires peuvent être déclarés via
 `storage_buckets`.
 
 - **Console :** Cloud Storage → Buckets.
@@ -342,41 +294,39 @@ désactivé, avec `public_access_prevention = enforced`. Des buckets supplément
   gcloud storage ls gs://<storage-bucket>/        # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les options de montage GCS FUSE et
-CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour les options de montage GCS FUSE et CMEK.
 
-### D. Configuration initiale et bibliothèque multimédia {#d-first-run-setup--the-media-library}
+### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
 
-Lors du premier accès, Emby sert un **assistant de configuration** interactif à
-`/web` (et `/`) qui crée le compte administrateur, définit la langue
-préférée et vous permet d'ajouter des bibliothèques multimédias (films, TV,
-musique, photos). Rien n'est authentifié ou utilisable tant que vous n'avez pas
-terminé l'assistant — il n'y a pas d'identifiants par défaut.
+L'assistant de configuration est déjà terminé lorsqu'Emby s'ouvre. Connectez-vous à `/web` (ou `/`) en tant que
+`admin` avec le mot de passe provenant du secret nommé dans la sortie `admin_password_secret`, changez-le et ajoutez
+les médiathèques (Films, Séries, Musique, Photos) dans le **Dashboard** (Tableau de bord).
 
-Les bibliothèques multimédias pointent vers des chemins à l'intérieur du
-conteneur. Sur Cloud Run, les médias sont servis à partir du volume monté
-`/config` ou de montages GCS FUSE supplémentaires ; pour les grandes bibliothèques
-multimédias, préférez la variante GKE avec un stockage de bloc ou NFS.
+Les médiathèques pointent vers des chemins à l'intérieur du conteneur. Sur Cloud Run, les médias sont servis
+à partir de montages GCS FUSE supplémentaires (`gcs_volumes`) ; pour les grandes médiathèques,
+préférez la variante GKE avec un stockage par blocs ou NFS.
 
-- **Accéder à l'assistant / à l'interface utilisateur web :**
+- **Accéder à l'interface web :**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(status.url)'
   # open <url>/web in a browser (requires ingress=all or an LB/IAP path)
   ```
 
-### E. Secret Manager et la clé API facultative {#e-secret-manager--the-optional-api-key}
+### E. Secret Manager & the optional API key {#e-secret-manager--the-optional-api-key}
 
-Emby ne nécessite **aucun secret cryptographique obligatoire** — il n'y a pas
-de clé de chiffrement, de JWT ou de mot de passe maître à gérer. Lorsque
-`enable_api_key = true`, le module génère une valeur aléatoire de 32 caractères et la stocke
-dans Secret Manager sous le nom `secret-<prefix>-<app>-api-key`, injectée dans le conteneur en tant que
-`EMBY_API_KEY`. Emby lui-même n'a pas de variable d'environnement qui consomme cela au
-démarrage — la seule façon d'obtenir une clé API utilisable dans Emby est
-dans l'application sous **Dashboard → API Keys** ; ce secret existe en tant
-qu'identifiant stable, sauvegardé par Secret Manager, que les opérateurs
-peuvent référencer en externe. L'authentification principale reste le compte
-administrateur de l'assistant.
+Le module génère toujours un secret : le mot de passe du premier administrateur
+(`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il est lu
+uniquement tant que le site n'a pas d'administrateur : modifier le secret ne modifie pas le
+mot de passe dans Emby, et un mot de passe modifié dans Emby n'est pas réécrit. Il n'y a pas
+de clé de chiffrement ou de JWT à gérer. Lorsque `enable_api_key = true`, le module
+génère une valeur aléatoire de 32 caractères et la stocke dans Secret Manager sous le nom
+`secret-<prefix>-<app>-api-key`, injectée dans le conteneur en tant que `EMBY_API_KEY`.
+Emby lui-même n'a pas de variable d'environnement qui consomme cela au démarrage — la seule façon d'obtenir une
+clé API utilisable dans Emby est de le faire dans l'application sous **Dashboard → API Keys** (Tableau de bord → Clés API) ; ce secret
+existe en tant que cran stable, adossé à Secret Manager, que les opérateurs peuvent référencer
+de l'extérieur. L'authentification principale reste celle des
+comptes utilisateurs.
 
 - **Console :** Sécurité → Secret Manager.
 - **CLI :**
@@ -385,8 +335,7 @@ administrateur de l'assistant.
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de
-rotation.
+Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
@@ -421,40 +370,42 @@ disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Comportement de l'application Emby {#3-emby-application-behaviour}
+## 3. Emby Application Behaviour {#3-emby-application-behaviour}
 
-- **Pas de job d'initialisation.** Emby n'a pas besoin d'étape `db-init` — il
-  crée et migre ses propres bases de données SQLite sous `/config` la première
-  fois qu'il démarre. Laissez `initialization_jobs` vide, sauf si vous avez des tâches de
-  chargement de données personnalisées.
-- **L'assistant de première exécution crée l'administrateur.** L'assistant de
-  configuration `/web` vous guide pour créer le compte administrateur et
-  ajouter des bibliothèques. Tant qu'il n'est pas terminé, le serveur n'a pas
-  d'utilisateurs et pas de contenu.
-- **`/config` est la seule source de vérité — persistez-le.** Tout l'état de la
-  bibliothèque se trouve sur le volume `/config` sauvegardé par GCS. La
-  suppression ou la redirection de ce bucket efface la bibliothèque, les
-  plugins et les utilisateurs. Comme GCS FUSE n'est pas un véritable système
-  de fichiers POSIX, limitez Cloud Run à une utilisation légère/de démonstration
-  et déplacez une véritable bibliothèque vers la variante GKE avec PVC de bloc.
+> **Un site qui conserve `/config` dans le bucket : des modifications récentes peuvent manquer après un crash ou dans une sauvegarde.** La base de
+> données active, avec sa bibliothèque, ses utilisateurs et son historique de lecture, réside alors dans un bucket Cloud Storage, et le bucket reçoit les modifications après que l'application les a
+> effectuées. Mesuré : un nouvel utilisateur n'était toujours pas dans le bucket après une demi-heure, et un site restauré à partir d'une sauvegarde de
+> ce moment-là n'avait pas cet utilisateur. Un redémarrage normal a conservé un utilisateur créé quelques secondes avant, et a intégré les modifications
+> dans le bucket. Redémarrez donc le site avant une sauvegarde importante, et déplacez-le vers le disque partagé (section 2 C).
+
+- **Pas de job d'initialisation.** Emby n'a pas besoin d'étape `db-init` — il crée et
+  migre ses propres bases de données SQLite sous `/config` lors de son premier démarrage. Laissez
+  `initialization_jobs` vide, sauf si vous avez des tâches de chargement de données personnalisées.
+- **Première connexion.** Connectez-vous en tant que `admin` avec le mot de passe généré, modifiez-le et ajoutez
+  les bibliothèques. Si le conteneur ne peut pas déterminer s'il existe un administrateur, il s'arrête
+  et redémarre au lieu d'ouvrir le site.
+- **`/config` est la source de vérité unique — conservez-le.** Tout l'état de la bibliothèque se trouve sur
+  le volume `/config`. La suppression de ce dossier ou de ce bucket efface
+  la bibliothèque, les plugins et les utilisateurs. Réservez Cloud Run à un usage léger ou de démonstration et confiez
+  une grande bibliothèque à la variante GKE avec bloc-PVC.
 - **L'image personnalisée est un wrapper léger.** Le Dockerfile est
-  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, donc `image_source = "custom"` et la Fondation le met en miroir dans
-  Artifact Registry (`enable_image_mirroring = true`). `application_version = "latest"` se résout en `4.10.0.15` épinglé via
-  l'argument de build `EMBY_VERSION` spécifique à l'application — il n'est **pas**
-  écrasé par l'injection générique `APP_VERSION` de la Fondation. Une vérification
-  locale `docker build` + `docker run` a confirmé que l'image démarre proprement sur
+  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, plus un script
+  de point d'entrée qui crée l'administrateur d'un nouveau site, de sorte que
+  `image_source = "custom"` et le module socle la répliquent dans Artifact Registry
+  (`enable_image_mirroring = true`). `application_version = "latest"` résout vers la
+  `4.10.0.15` épinglée via l'argument de build `EMBY_VERSION` spécifique à l'application — elle n'est **pas**
+  écrasée par l'injection générique `APP_VERSION` du module socle. Une vérification locale
+  `docker build` + `docker run` a confirmé que l'image démarre proprement sur
   seulement `EMBY_CONFIG_DIR` et atteint la logique de démarrage réelle d'Emby Server.
-- **Pas de chemin de santé dédié — sondes TCP.** Les sondes de démarrage et de
-  vivacité utilisent toutes deux une vérification **TCP** sur le port 8096,
-  qui passe dès que l'écouteur d'Emby se lie. Un test en direct a confirmé que
-  `/health` renvoie `404` (pas de tel point de terminaison) tandis que `/`
-  répond `302` à l'assistant de configuration — excluant un chemin HTTP comme
-  cible de la sonde, contrairement à Jellyfin qui documente un `/health`
-  fonctionnel.
-- **Le transcodage est gourmand en CPU et sans GPU.** Cloud Run n'a pas de GPU,
-  donc préférez les clients de lecture directe. Augmentez `cpu_limit` pour le
-  transcodage en direct et `memory_limit` pour les grandes bibliothèques.
-- **Inspecter l'image et les montages de la révision en cours d'exécution :**
+- **Pas de chemin de santé dédié — sondes TCP.** Les sondes de démarrage et de vivacité utilisent toutes deux une
+  vérification **TCP** sur le port 8096, qui réussit dès que l'écouteur d'Emby se lie.
+  Un test en direct a confirmé que `/health` renvoie `404` (aucun point de terminaison de ce type) tandis que `/`
+  répond `302` à l'interface utilisateur web — excluant un chemin HTTP comme cible de sonde,
+  contrairement à Jellyfin qui documente un `/health` fonctionnel.
+- **Le transcodage est gourmand en CPU et sans GPU.** Cloud Run ne disposant pas de GPU, privilégiez
+  les clients de lecture directe. Dimensionnez `cpu_limit` à la hausse pour le transcodage en direct et `memory_limit`
+  pour les bibliothèques volumineuses.
+- **Inspectez l'image et les montages de la révision en cours d'exécution :**
   ```bash
   gcloud run services describe <service-name> \
     --region "$REGION" --project "$PROJECT" \
@@ -531,19 +482,22 @@ Emby sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC) du bucket `/config`. |
-| `backup_retention_days` | `7` | Rétention ; augmentez pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer un instantané `/config` lors du déploiement (valeur par défaut `tar`). |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC) : lance le job `SERVICE-files-export`. Il écrit `/config` du disque partagé dans une archive, `backups/backup-<time>.tar.gz`, avec une copie vérifiée de chaque base de données SQLite. Sur un site qui conserve `/config` dans le bucket, il copie à la place les fichiers du bucket vers `files/storage/` du bucket de sauvegardes (pas d'archive). |
+| `backup_retention_days` | `7` | Conservation ; à augmenter pour la production. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restauration au déploiement, uniquement sur un site **neuf** : le job `SERVICE-files-import` replace l'archive sur le disque partagé, et uniquement dans un dossier ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). La sauvegarde d'un site qui conservait `/config` dans le bucket n'a pas d'archive : copiez son dossier `files/` dans le nouveau bucket de sauvegardes, laissez le paramètre du fichier de sauvegarde sur sa valeur par défaut, et ses fichiers iront sur le disque partagé. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu à partir du code ; non exécuté en direct.* |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
-[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
-`enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Initialisation personnalisée et SQL {#group-9--custom-initialization--sql}
 
@@ -561,15 +515,15 @@ données SQL) ; conservé pour la compatibilité de la fondation. Héberge égal
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend du LB HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
+### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Provisionner le bucket Emby `/config` (créé automatiquement) et tout supplément. |
+| `create_cloud_storage` | `true` | Provisionner le bucket Emby `storage` (créé automatiquement) et d'autres éventuels. |
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires au-delà du bucket `storage` provisionné automatiquement. |
-| `enable_nfs` | `false` | Provisionner Cloud Filestore (NFS) ; activer pour les grandes bibliothèques multimédias partagées. |
-| `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
-| `gcs_volumes` | `[]` | Montages de volume GCS FUSE supplémentaires (le bucket `/config` est ajouté automatiquement). |
+| `enable_nfs` | `true` | Conserver `/config` d'un **nouveau** site sur le disque partagé. Un site existant reste là où se trouve sa bibliothèque (section 2 C). |
+| `nfs_mount_path` | `/config` | Toujours `/config` lorsque le disque partagé contient les données d'Emby. Un autre chemin ne compte que pour un site de type bucket qui utilise le disque partagé pour les médias. |
+| `gcs_volumes` | `[]` | montages de volumes GCS FUSE supplémentaires, par exemple pour les médias. Le bucket `/config` d'un site de type bucket est ajouté automatiquement. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
 ### Groupe 12 — Backend de base de données {#group-12--database-backend}
@@ -609,63 +563,57 @@ données SQL) ; conservé pour la compatibilité de la fondation. Héberge égal
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `emby_url` | URL du service pour l'interface web / API Emby (interne au VPC lorsque `ingress_settings = internal`). |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
-| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket `/config`). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
+| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket `storage`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (vide pour un déploiement Emby par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms de tous les jobs d'installation (vide pour un déploiement Emby par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`admin`). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un `gen1` runtime avec des montages NFS/GCS, IAP sans identités autorisées, un `container_port`/`backup_retention_days`/`timeout_seconds` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'apply ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un `gen1` runtime avec des montages NFS/GCS, l'IAP sans identités autorisées, un `container_port`/`backup_retention_days`/`timeout_seconds` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Bucket GCS `/config` | Ne jamais supprimer/repointer | Critique | Le bucket `/config` contient la bibliothèque SQLite, les utilisateurs et les métadonnées ; le supprimer efface l'intégralité du serveur. |
-| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent dans un seul fichier SQLite via FUSE et corrompent la bibliothèque. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
-| `execution_environment` | `gen2` | Élevé | Gen1 ne peut pas monter GCS FUSE, donc `/config` ne persiste jamais. |
-| `min_instance_count` | `1` | Élevé | Les démarrages à froid (scale-to-zero) interrompent les flux en cours et rechargent la bibliothèque. |
-| `memory_limit` | `1Gi` (augmenter pour les grandes bibliothèques) | Élevé | Trop peu de mémoire provoque des OOM-kills du serveur lors de la numérisation ou du transcodage d'une grande bibliothèque. |
-| `cpu_limit` | `1000m` (augmenter pour le transcodage) | Élevé | Le transcodage en direct sur Cloud Run (pas de GPU) sature le CPU ; préférer la lecture directe. |
-| Transcodage lourd / nombreux flux | Utiliser [Emby_GKE](Emby_GKE.md) | Élevé | La latence de GCS FUSE et les délais d'attente des requêtes Cloud Run rendent Cloud Run inadapté au streaming intensif. |
+| Le dossier sur le disque partagé, ou le bucket `/config` | Ne jamais supprimer | Critique | Il contient la bibliothèque SQLite, les utilisateurs et les métadonnées ; le supprimer efface l'intégralité du serveur. |
+| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent dans un seul fichier SQLite et corrompent la bibliothèque. |
+| `enable_backup_import` | `false` sauf en cas de restauration sur un nouveau site | Critique | Sur un site en cours d'exécution, qui contient déjà des fichiers, le job d'importation `SERVICE-files-import` s'arrête avec une erreur et la mise à jour échoue ; rien n'est modifié. Il ne se restaure que sur un nouveau site. |
+| `execution_environment` | `gen2` | Élevé | Gen1 ne peut monter ni le disque partagé ni un bucket, donc `/config` ne persiste jamais. |
+| `min_instance_count` | `1` | Élevé | Les démarrages à froid avec mise à l'échelle à zéro interrompent les flux en cours et rechargent la bibliothèque. |
+| `memory_limit` | `1Gi` (à augmenter pour les grandes bibliothèques) | Élevé | Trop peu de mémoire provoque une erreur OOM-kill du serveur lors de l'analyse ou du transcodage d'une grande bibliothèque. |
+| `cpu_limit` | `1000m` (à augmenter pour le transcodage) | Élevé | Le transcodage en direct sur Cloud Run (sans GPU) sature le CPU ; préférez la lecture directe. |
+| Transcodage lourd / nombreux flux | Utiliser [Emby_GKE](Emby_GKE.md) | Élevé | La latence de GCS FUSE et les délais d'attente des requêtes Cloud Run font de Cloud Run un choix inadapté pour le streaming intensif. |
 | Type `startup_probe`/`liveness_probe` | `TCP` (par défaut) | Élevé | Un chemin HTTP `/health` supposé renvoie une erreur 404 sur Emby (vérifié en direct) — une sonde HTTP ici ne passerait jamais. |
-| `ingress_settings` | `internal` sauf public | Moyen | `all` expose le serveur multimédia à Internet — à coupler avec IAP ou Cloud Armor. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour récupérer un ancien instantané de bibliothèque. |
-| Assistant de première exécution | Terminer immédiatement | Moyen | Un serveur non configuré n'a pas d'administrateur ; toute personne qui y accède peut revendiquer le compte administrateur. |
-| `enable_api_key` | Comprendre que c'est réservé à l'opérateur | Faible | Emby lui-même ne lit jamais `EMBY_API_KEY` au démarrage — créer des clés API in-app sous Tableau de bord → Clés API pour une authentification REST Emby réelle. |
+| `ingress_settings` | `internal` sauf s'il est public | Moyen | `all` expose le serveur multimédia à Internet — associez-le à IAP ou Cloud Armor. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour récupérer un instantané de bibliothèque plus ancien. |
+| Premier administrateur | Se connecter en tant que `admin` et changer le mot de passe généré | Moyen | Le mot de passe reste lisible dans Secret Manager pour toute personne ayant accès aux secrets du projet tant qu'il n'est pas modifié dans Emby. |
+| `enable_api_key` | Comprendre qu'il est réservé à l'opérateur | Faible | Emby ne lit jamais `EMBY_API_KEY` au démarrage — créez des clés d'API intégrées à l'application sous Dashboard → API Keys pour l'authentification REST réelle d'Emby. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à l'échelle et
-concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Emby
-partagée avec la variante GKE est décrite dans
-**[Emby_Common](Emby_Common.md)**. Pour une présentation guidée, voir le
-[lab Emby_CloudRun](../labs/Emby_CloudRun.md).
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Emby partagée avec la variante GKE est décrite dans **[Emby_Common](Emby_Common.md)**. Pour un guide pratique, consultez le [lab Emby_CloudRun](../labs/Emby_CloudRun.md).
 
 <!-- related-guides -->
 

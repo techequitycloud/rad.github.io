@@ -3,27 +3,26 @@ title: "Hasura sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Hasura sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Hasura_CloudRun.md @ d8297b62 sha256:2af62a77b933 -->
+<!-- translated-from: docs/modules/Hasura_CloudRun.md @ 3ab7d334 sha256:b28ec72c8993 -->
 
 # Hasura sur Google Cloud Run {#hasura-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hasura_CloudRun.png" alt="Hasura sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Hasura est un moteur open source sous licence Apache 2.0 qui fournit une API
-GraphQL (et REST) instantanée et en temps réel sur une base de données PostgreSQL,
-avec une autorisation basée sur les rôles à grain fin, des déclencheurs d'événements
-et une console d'administration intégrée. Ce module déploie le moteur GraphQL
-Hasura (`hasura/graphql-engine`) sur **Cloud Run v2** sur la base de la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+Hasura est un moteur open-source sous licence Apache 2.0 qui fournit instantanément
+une API GraphQL (et REST) en temps réel sur une base de données PostgreSQL, avec
+une autorisation fine basée sur les rôles, des déclencheurs d'événements et une console
+d'administration intégrée. Ce module déploie Hasura GraphQL Engine (`hasura/graphql-engine`) sur
+**Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne
+et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Hasura et sur la manière
-de les explorer et de les exploiter à partir de la console Google Cloud et de la
-ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run
-— identité de service, entrée et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Hasura et sur la manière de
+les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande.
+Pour les mécanismes communs à toutes les applications Cloud Run — identité de service,
+trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD,
+Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de
+vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
+plutôt que de les répéter ici.
 
 ---
 
@@ -82,53 +81,18 @@ jamais une session de lab ou un projet client).
   rotation des secrets — Cloud SQL, Secret Manager et la surveillance de RAD
   couvrent cela pour vous.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant
-la pause. La suppression d'un projet géré par RAD délie d'abord sa facturation,
-puis demande à Google de supprimer purement et simplement le projet — la
-suppression logicielle récupérable de 30 jours de Google. Contrairement à la
-suppression d'un module, cela ne **détruit pas** Cloud SQL, aucune VM ou la
-ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et
-rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+C'est l'avantage phare d'un projet géré par RAD : cela ne coûte absolument rien lorsqu'il est en pause.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** un par un Cloud SQL, une machine virtuelle ou la ressource de calcul : tout le projet s'arrête simplement et rien n'est facturé pendant son attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration, de sorte
-> que la restauration ne peut pas être considérée comme un moyen de récupérer un
-> projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des
-> sauvegardes appropriées des données et de la configuration de l'application et
-> de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le
-> projet restauré ne fonctionne pas, la solution de repli consiste à redéployer
-> l'application (voir la section suivante) et à restaurer sa configuration et ses
-> données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google de récupérer le projet et de rattacher son compte de facturation,
-puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer
-que tout est revenu. Étant donné que rien n'a été détruit individuellement, cette
-mise à jour trouve les mêmes ressources déjà présentes — il s'agit d'une vérification,
-pas d'une reconstruction, et une mise à jour ne facture jamais les frais de module
-à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque
-déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà en place — il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture plus jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce dont cela a besoin : vous devez être propriétaire du projet (pas un projet dont
-RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les
-30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, de sorte que votre solde de crédits
-achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau
-sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique
-que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures
-suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours — après quoi Google supprime définitivement le projet — et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox utilisé dans la plupart des cas d'étude ou de démonstration). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Une lacune réelle : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé Hasura et que vous souhaitez conserver ce
-travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Hasura et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket situé en dehors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -175,45 +139,48 @@ et les estimations de crédits quotidiens ;
 [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les revendications de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Hasura s'exécute comme un conteneur Haskell unique sur Cloud Run v2. Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+Hasura s'exécute dans un conteneur Haskell unique sur Cloud Run v2. Le déploiement relie
+un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Haskell, 1 vCPU / 512 Mio par défaut, autoscaling sans serveur ; prise en charge de la mise à l'échelle à zéro |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — le catalogue de métadonnées de Hasura et la source de données par défaut résident tous deux dans Postgres |
+| Calcul | Cloud Run v2 | Service Haskell, 1 vCPU / 512 Mo par défaut, autoscaling sans serveur ; prise en charge de la mise à l'échelle à zéro (scale-to-zero) |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — le catalogue de métadonnées de Hasura et la source de données par défaut résident tous deux dans Postgres |
 | Stockage d'objets | Aucun | Hasura est sans état ; aucun bucket n'est provisionné |
-| Secrets | Secret Manager | Auto-généré `HASURA_GRAPHQL_ADMIN_SECRET` ; mot de passe de la base de données |
-| Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL par défaut `run.app` ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Secrets | Secret Manager | Généré automatiquement `HASURA_GRAPHQL_ADMIN_SECRET` ; mot de passe de base de données |
+| Trafic entrant (ingress) | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app` ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la
-  couche d'application partagée ; Hasura conserve son propre catalogue de
-  métadonnées dans Postgres, donc aucun autre moteur n'est pris en charge.
-- **Le secret d'administration protège tout ce qui est sensible.** `HASURA_GRAPHQL_ADMIN_SECRET` est
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
+  d'application partagée ; Hasura conserve son propre catalogue de métadonnées dans Postgres,
+  aucun autre moteur n'est donc pris en charge.
+- **Le secret d'administration protège l'ensemble des éléments sensibles.** `HASURA_GRAPHQL_ADMIN_SECRET` est
   généré automatiquement et stocké dans Secret Manager. Il protège l'interface
-  utilisateur `/console` et les API `/v1/graphql` et `/v1/metadata`. `/healthz`
-  reste public pour les sondes de santé.
+  `/console` ainsi que les API `/v1/graphql` et `/v1/metadata`.
+  `/healthz` reste public pour les sondes de santé.
 - **Deux URL de connexion sont assemblées dans le conteneur.** Le point d'entrée
   de l'image personnalisée construit `HASURA_GRAPHQL_DATABASE_URL` (source de données par défaut) et
-  `HASURA_GRAPHQL_METADATA_DATABASE_URL` (magasin de métadonnées de Hasura) à partir des variables
-  `DB_*` injectées au moment de l'exécution — Cloud Run n'interpole pas
-  `$(VAR)` dans les valeurs d'environnement, donc cela ne peut pas être fait au
-  moment de la planification.
+  `HASURA_GRAPHQL_METADATA_DATABASE_URL` (stockage de métadonnées de Hasura) à partir des
+  variables `DB_*` injectées à l'exécution — Cloud Run n'interpole pas les variables
+  `$(VAR)` dans les valeurs d'environnement, cela ne peut donc pas être fait au moment du plan.
 - **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Étant donné que tout l'état est externe dans Postgres, une
-  instance démarrée à froid sert correctement ; les démarrages à froid ajoutent
-  quelques secondes de latence à la première requête après l'inactivité. Définissez
-  `min_instance_count = 1` pour les API sensibles à la latence.
-- **Entrée publique par défaut.** `ingress_settings = "all"` pour que les clients et la
-  console puissent atteindre le service. L'activation d'IAP protège l'ensemble du
-  service — y compris l'API — derrière l'identité Google.
-- **La console est livrée activée.** `HASURA_GRAPHQL_ENABLE_CONSOLE = "true"` sert la console
-  d'administration à `/console`. Désactivez-la en production si vous gérez les
-  métadonnées uniquement via CI (CLI `hasura` / migrations).
+  `cpu_always_allocated = false`). Comme tout l'état est externe dans Postgres,
+  une instance démarrée à froid dessert correctement les requêtes ; les démarrages à froid
+  ajoutent quelques secondes de latence à la première requête après une période d'inactivité.
+  Définissez `min_instance_count = 1` pour les API sensibles à la latence. Si vous
+  utilisez des déclencheurs d'événements (event triggers), des déclencheurs cron, des événements
+  programmés ou des actions asynchrones, définissez également `cpu_always_allocated = true` :
+  avec les valeurs par défaut, ils attendent la requête suivante, et tout événement cron ou
+  programmé ayant plus de 6 heures de retard (valeur par défaut de Hasura) est ignoré.
+- **Trafic entrant public par défaut.** `ingress_settings = "all"` afin que les clients et
+  la console puissent joindre le service. L'activation d'IAP protège l'ensemble du service — y compris
+  l'API — derrière l'identité Google.
+- **La console est activée par défaut.** `HASURA_GRAPHQL_ENABLE_CONSOLE = "true"` sert la console
+  d'administration sur `/console`. Désactivez-la en production si vous gérez
+  les métadonnées exclusivement via la CI (CLI `hasura` / migrations).
 - **Pas de stockage, pas de Redis, pas de NFS.** `storage_buckets = []`, `enable_redis = false`,
   `enable_nfs = false` — tout réside dans PostgreSQL.
 
@@ -243,29 +210,20 @@ révisions pour des déploiements sécurisés.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Hasura stocke son catalogue de métadonnées (tables suivies, relations,
-autorisations, déclencheurs d'événements) **et** les données de votre application
-dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte
-privatement via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP
-publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée
-la base de données et l'utilisateur de l'application ; Hasura installe son schéma
-de métadonnées au premier démarrage.
+Hasura stocke son catalogue de métadonnées (tables suivies, relations, autorisations, déclencheurs d'événements) **ainsi que** vos données applicatives dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données applicative et l'utilisateur ; Hasura installe son schéma de métadonnées au premier démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes,
-  les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir
-[App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et
-la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -377,35 +335,35 @@ Hasura sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `hasura` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `Hasura` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `hasura` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_display_name` | `Hasura` | Nom lisible affiché dans la console. |
 | `application_description` | `Hasura GraphQL Engine on Cloud Run` | Description du service. |
-| `application_version` | `v2.36.0` | Tag de l'image Hasura ; `latest` est remappé vers un tag v2.x épinglé au moment du build. |
+| `application_version` | `v2.51.11` | Tag de l'image Hasura ; `latest` est réassocié à un tag v2.x épinglé lors du build. Une mise à jour depuis la v2.36 conserve les données ; depuis la v2.50.4, Hasura n'intègre plus les commentaires sur les tables et colonnes de la base de données dans les descriptions GraphQL (`hasura metadata codemod migrate-postgres-comments` les copie une fois). |
 | `application_database_name` | `hasura` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `application_database_user` | `hasura` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `application_database_user` | `hasura` | Utilisateur de la base de données applicative. Mot de passe généré automatiquement dans Secret Manager. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | `custom` construit une image wrapper qui assemble les DSN ; `prebuilt` nécessite une configuration d'URL manuelle. |
-| `cpu_limit` | `1000m` | CPU par instance ; 1 vCPU convient à la plupart des charges de travail. |
-| `memory_limit` | `512Mi` | Mémoire par instance ; augmentez pour une concurrence de requêtes élevée. |
-| `min_instance_count` | `0` | `0` active la mise à l'échelle à zéro (sûr — tout l'état est dans Postgres). |
-| `max_instance_count` | `3` | Limite supérieure de l'autoscaling ; Hasura s'adapte horizontalement. |
-| `container_port` | `8080` | Hasura se lie à `HASURA_GRAPHQL_SERVER_PORT = 8080`. |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes — Hasura n'effectue aucun travail en arrière-plan entre les requêtes. |
-| `execution_environment` | `gen2` | Gen2 recommandé. |
-| `timeout_seconds` | `300` | Durée maximale de la requête (augmentez pour les abonnements/streaming longs). |
+| `container_image_source` | `custom` | `custom` construit une image wrapper qui assemble les DSN ; `prebuilt` nécessite une configuration manuelle de l'URL. |
+| `cpu_limit` | `1000m` | CPU par réplica ; 1 vCPU convient à la plupart des charges de travail. |
+| `memory_limit` | `512Mi` | Mémoire par réplica ; à augmenter en cas de forte concurrence de requêtes. |
+| `min_instance_count` | `0` | `0` active la mise à l'échelle à zéro (sans risque — tout l'état se trouve dans Postgres). |
+| `max_instance_count` | `3` | Limite supérieure de mise à l'échelle automatique ; Hasura s'adapte horizontalement. |
+| `container_port` | `8080` | Hasura écoute sur `HASURA_GRAPHQL_SERVER_PORT = 8080`. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Les déclencheurs d'événements, déclencheurs cron, événements planifiés et actions asynchrones attendent la requête suivante, et les événements cron ou planifiés ayant plus de 6 heures de retard sont abandonnés ; si vous les utilisez, définissez `true` avec `min_instance_count = 1`. |
+| `execution_environment` | `gen2` | Gen2 recommandée. |
+| `timeout_seconds` | `300` | Durée maximale d'une requête (à augmenter pour les abonnements longs / le streaming). |
 | `enable_cloudsql_volume` | `true` | Socket Cloud SQL Auth Proxy pour la connexion Postgres. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Hasura dans Artifact Registry. |
-| `traffic_split` | `[]` | Répartir le trafic entre les révisions pour des déploiements échelonnés. |
-| `max_revisions_to_retain` | `7` | Combien d'anciennes révisions conserver. |
+| `traffic_split` | `[]` | Répartir le trafic entre les révisions pour des déploiements progressifs. |
+| `max_revisions_to_retain` | `7` | Nombre d'anciennes révisions à conserver. |
 
 ### Groupe 5 — Contrôle d'accès et d'entrée {#group-5--access--ingress-control}
 
@@ -433,12 +391,14 @@ Hasura sont listés ; toutes les autres entrées sont héritées de
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -466,14 +426,14 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Hasura nécessite PostgreSQL. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
-| `enable_postgres_extensions` / `postgres_extensions` | désactivé / `[]` | Extensions Postgres facultatives. |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
+| `enable_postgres_extensions` / `postgres_extensions` | off / `[]` | Extensions Postgres optionnelles. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste d'extensions de base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -512,33 +472,33 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et
-d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URLs du service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
-| `storage_buckets` | Buckets Cloud Storage créés (vides pour Hasura). |
+| `storage_buckets` | Buckets Cloud Storage créés (vide pour Hasura). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le secret administrateur généré demandé par la console (il n'y a pas de nom d'utilisateur). |
 
 ---
 

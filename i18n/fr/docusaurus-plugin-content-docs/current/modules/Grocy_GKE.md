@@ -1,30 +1,31 @@
 ---
 title: "Grocy sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Grocy sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour le déploiement de Grocy sur GKE Autopilot avec le module RAD : variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Grocy_GKE.md @ d8297b62 sha256:abf3e47e0e6a -->
+<!-- translated-from: docs/modules/Grocy_GKE.md @ 3ab7d334 sha256:464d2989fbcd -->
 
 # Grocy sur GKE Autopilot {#grocy-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grocy_GKE.png" alt="Grocy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 [Grocy](https://grocy.info/) est un ERP domestique et d'épicerie auto-hébergé :
-suivi des stocks avec scan de codes-barres, gestion des tâches, listes de courses
-et planification des repas. Il est distinct du module `Mealie` de ce catalogue, qui
-ne couvre que la planification de recettes/repas — Grocy est l'outil ERP domestique plus large. Ce
-module déploie Grocy sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure Google
-Cloud et Kubernetes partagée ; `Grocy_GKE` est un wrapper léger qui fournit
-la propre configuration de Grocy (image, port, sondes, câblage de stockage) et transmet
-tout le reste directement.
+suivi des stocks avec lecture de codes-barres, gestion des tâches et corvées, listes
+de courses et planification des repas. Il se distingue du module `Mealie` de ce catalogue,
+qui couvre uniquement la planification de repas et de recettes — Grocy est l'outil
+d'ERP domestique plus complet. Ce module déploie Grocy sur **GKE Autopilot** au-dessus
+du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google
+Cloud et Kubernetes ; `Grocy_GKE` est une fine surcouche qui fournit la configuration
+propre à Grocy (image, port, sondes, raccordement du stockage) et transmet tout le
+reste directement.
 
-Ce guide se concentre sur les services cloud que Grocy utilise et comment les explorer et les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs
-à chaque application GKE — Workload Identity, ingress et équilibrage de charge,
-autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Grocy et sur la manière de
+les explorer et de les exploiter depuis la console Google Cloud et la ligne de
+commande. Pour les mécanismes communs à toute application GKE — Workload Identity,
+ingress et équilibrage de charge, mise à l'échelle automatique, CI/CD, Cloud Armor,
+IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
+déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les
+répéter ici.
 
 ---
 
@@ -60,35 +61,18 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Grocy n'a pas d'offre SaaS hébergée officielle — il n'est livré qu'en tant que logiciel auto-hébergé, il s'agit donc d'une comparaison VPS vs. pile gérée par RAD, et non RAD vs. un abonnement.
 - Ce qu'un VPS nu ne vous offre pas : sauvegardes automatiques du fichier de données SQLite, rotation des secrets ou surveillance — la pile gérée de RAD couvre ces aspects même si la base de données sous-jacente ici n'est qu'un fichier.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien lorsqu'il est en pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le
-projet purement et simplement — la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
-cela ne détruit **pas** Cloud SQL, aucune VM, ni la ressource de calcul une par une : l'ensemble du
-projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà
-déliée.
+C'est l'avantage majeur d'un projet géré par RAD : il ne coûte rien lorsqu'il est mis en pause.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (via la suppression douce récupérable de 30 jours propre à Google). Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : tout le projet s'arrête simplement et aucun frais n'est facturé pendant cette période, puisque la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à une suppression, assurez-vous d'avoir effectué des backups appropriés des données et de la configuration de l'application, et de les avoir stockés en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour
-confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve
-les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, consiste à demander à Google de réactiver le projet et de rattacher son compte de facturation, puis à vous inviter à lancer un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà en place : il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le
-seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des
-services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans un délai de 30 jours (passé ce délai, Google supprime définitivement le projet) et la restauration est admise comme la création d'un nouveau projet. Par conséquent, le solde de vos crédits achetés doit toujours atteindre le minimum requis par le palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations). Google indique que la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Grocy et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une lacune importante à noter : les backups nocturnes sont écrits dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (conformément à la suppression douce de Cloud Storage configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Grocy et que vous souhaitez conserver ce travail, extrayez un backup (vers Google Drive ou vers un bucket extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -112,43 +96,27 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Grocy s'exécute comme un conteneur nginx + php-fpm (l'image upstream LinuxServer.io `grocy`
-, non modifiée) sur GKE Autopilot en tant que **StatefulSet**. Le déploiement relie
-un ensemble ciblé de services Google Cloud :
+Grocy s'exécute en tant que conteneur nginx + php-fpm (l'image amont LinuxServer.io `grocy`, non modifiée) sur GKE Autopilot sous forme de **StatefulSet**. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot (StatefulSet) | 1 vCPU / 1 GiB par défaut, `min=max=1` (pas d'autoscaling — SQLite mono-écriture) |
-| Base de données | Aucune | Grocy utilise une base de données SQLite intégrée — aucune instance Cloud SQL n'est créée |
-| État persistant | **PVC de stockage par blocs** (`standard-rwo`, 20Gi) | `/config` (base de données SQLite, configuration, téléchargements, sauvegardes) est monté sur un véritable périphérique de blocs, par pod via `volumeClaimTemplates` — voir §4 |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` est provisionné mais inutilisé lorsque le PVC est activé (par défaut) |
-| Cache | Aucun | `enable_redis` est codé en dur `false` dans `main.tf` — Grocy n'a pas de dépendance de cache |
-| Secrets | Secret Manager | Aucun généré pour Grocy — aucune information d'identification d'administrateur injectable n'existe |
-| Ingress | Service Kubernetes | `LoadBalancer` par défaut du module ; ce déploiement utilise `ClusterIP` (voir §5) |
+| Calcul | GKE Autopilot (StatefulSet) | 1 vCPU / 1 GiB par défaut, `min=max=1` (pas d'autoscaling — SQLite à écriture unique) |
+| Base de données | Aucun | Grocy utilise une base de données SQLite embarquée — aucune instance Cloud SQL n'est créée |
+| État persistant | **PVC de stockage par blocs** (`standard-rwo`, 20Gi) | `/config` (base de données SQLite, configuration, imports, sauvegardes) est monté sur un véritable périphérique de bloc, par pod via `volumeClaimTemplates` — voir §4 |
+| Stockage d'objets | Cloud Storage | Un bucket `storage` est provisionné mais inutilisé lorsque le PVC est activé (comportement par défaut) |
+| Cache | Aucun | `enable_redis` est codé en dur `false` dans `main.tf` — Grocy n'a aucune dépendance de cache |
+| Secrets | Secret Manager | Le mot de passe du premier administrateur |
+| Ingress | Service Kubernetes | `LoadBalancer` par défaut pour le module ; ce déploiement utilise `ClusterIP` (voir §5) |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **SQLite est la seule base de données prise en charge par Grocy.** Confirmé en lisant la propre
-  source upstream de Grocy (`services/DatabaseService.php`) — il n'y a pas de branchement de pilote MySQL/Postgres
-  du tout. `database_type` est fixé à `NONE`.
-- **Un vrai PVC de bloc, pas NFS ou GCS FUSE — par conception, pas comme un correctif de bug.**
-  `stateful_pvc_enabled = true` est la valeur par défaut du module, résolvant automatiquement
-  `workload_type` en `"StatefulSet"`. `Grocy_Common` définit
-  `enable_gcs_storage_volume = !stateful_pvc_enabled`, de sorte que le volume GCS-FUSE est
-  entièrement ignoré chaque fois que le PVC est utilisé (l'état par défaut). Voir §4 pour savoir pourquoi
-  cela est important et comment cela se compare à la variante Cloud Run.
-- **Une seule instance.** `min_instance_count = 1`, `max_instance_count = 1`.
-  La base de données SQLite de Grocy est mono-écriture sans support de clustering — et
-  parce que le StatefulSet utilise `volumeClaimTemplates`, augmenter le nombre de réplicas
-  donnerait à chaque pod son propre PVC non synchronisé plutôt que de partager `/config`.
-- **Aucune information d'identification d'administrateur injectable.** L'image upstream fournit des informations d'identification par défaut `admin` /
-  `admin`, modifiables via l'interface web lors de la première connexion. Aucun secret Secret Manager
-  n'est créé pour Grocy.
-- **Les sondes de santé atteignent `/`, pas `/health`.** Grocy n'a pas de
-  point de terminaison de santé dédié ; la page de connexion (`200`, non authentifiée) est utilisée pour les sondes de démarrage et
-  de vivacité.
+- **SQLite est la seule base de données prise en charge par Grocy.** Confirmé par la lecture du code source amont de Grocy (`services/DatabaseService.php`) — il n'y a aucune bifurcation de pilote vers MySQL/Postgres. `database_type` est figé à `NONE`.
+- **Un véritable PVC de type bloc, et non NFS ou GCS FUSE — un choix de conception, et non la correction d'un bug.** `stateful_pvc_enabled = true` est la valeur par défaut du module, résolvant automatiquement `workload_type` en `"StatefulSet"`. `Grocy_Common` définit `enable_gcs_storage_volume = !stateful_pvc_enabled`, de sorte que le volume GCS-FUSE est entièrement ignoré dès lors que le PVC est utilisé (état par défaut). Voir la section §4 pour comprendre pourquoi c'est important et comment cela se compare à la variante Cloud Run.
+- **Instance unique uniquement.** `min_instance_count = 1`, `max_instance_count = 1`. La base de données SQLite de Grocy fonctionne avec un seul écrivain sans prise en charge du clustering — et comme le StatefulSet utilise `volumeClaimTemplates`, augmenter le nombre de réplicas donnerait à chaque pod son propre PVC non synchronisé au lieu de partager `/config`.
+- **Mot de passe administrateur généré.** L'image amont crée l'utilisateur `admin` avec un mot de passe publiquement connu et ne propose aucune variable d'environnement pour en définir un autre. Une étape de démarrage le remplace par un mot de passe généré avant le lancement du serveur web. Il se trouve dans le secret Secret Manager désigné par la sortie `admin_password_secret`.
+- **Les sondes de santé ciblent `/` et non `/health`.** Grocy ne dispose pas de point de terminaison de santé dédié ; la page de connexion (`200`, non authentifiée) est utilisée à la fois pour les sondes de démarrage et de vivacité.
 
 ---
 
@@ -228,38 +196,14 @@ avec des vérifications de disponibilité et des stratégies d'alerte facultativ
 
 ---
 
-## 3. Comportement de l'application Grocy {#3-grocy-application-behaviour}
+## 3. Grocy Application Behaviour {#3-grocy-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Grocy n'a pas de base de données externe et pas de
-  job `db-init` — il crée et migre son propre schéma SQLite intégré sous
-  `/config` au premier démarrage.
-- **La durabilité de `/config` dépend du PVC, pas d'une base de données gérée.** Parce que
-  tout l'état de Grocy (base de données, configuration, téléchargements, sauvegardes) réside dans des fichiers sur
-  `/config`, la correction du PVC de bloc *est* la correction du
-  déploiement. Confirmez que le PVC est lié et inscriptible avant de faire confiance à toute donnée
-  écrite dessus.
-- **Aucune information d'identification d'administrateur n'est générée ou injectable.** L'image upstream fournit
-  des informations d'identification par défaut `admin` / `admin`. Connectez-vous avec celles-ci lors du premier accès et
-  changez le mot de passe immédiatement via Utilisateurs → admin → Modifier dans l'interface utilisateur de Grocy —
-  il n'y a pas de variable d'environnement ou de valeur Secret Manager qui le définisse pour
-  vous.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité émettent toutes deux des requêtes HTTP `GET /`, qui
-  renvoient la page de connexion de Grocy (`200`) sans authentification requise. Ce n'est pas
-  un point de terminaison de santé dédié — Grocy n'en a pas — mais il indique de manière fiable que la pile
-  nginx + php-fpm fonctionne.
-- **La contrainte d'écriture unique est architecturale, pas un paramètre de mise à l'échelle.** Parce que
-  la base de données SQLite de Grocy n'a pas d'équivalent MySQL/Postgres et pas de support de clustering,
-  `max_instance_count` doit rester à `1`. Il n'y a pas de configuration qui
-  permette en toute sécurité la mise à l'échelle horizontale pour ce module.
-- **Vérifié en direct.** Le pod `grocygkee6a1e84d-0` a signalé `1/1 Running`, **0
-  redémarrages**. Les journaux de démarrage montrent un démarrage propre de s6-overlay/LinuxServer — les migrations
-  ont réussi, les clés TLS auto-signées générées sous `/config/keys` sans
-  erreurs de permission, `[ls.io-init] done.`. `kubectl exec ... curl` contre
-  `GET /` a renvoyé `302` → `Location: /stockoverview` → suivi vers `GET /login`
-  → `200`, corps contenant `<title>Login | Grocy</title>` (10 102 octets) —
-  correspondant exactement à la page de connexion vérifiée par Cloud Run.
-
----
+- **Aucune configuration de base de données au premier déploiement.** Grocy n'a pas de base de données externe ni de job `db-init` — il crée et migre son propre schéma SQLite intégré sous `/config` lors du premier démarrage.
+- **La durabilité de `/config` dépend du PVC, pas d'une base de données gérée.** Étant donné que l'état complet de Grocy (base de données, configuration, imports, sauvegardes) réside dans des fichiers sur `/config`, la fiabilité du PVC de blocs *garantit* la fiabilité du déploiement. Confirmez que le PVC est lié et inscriptible avant de faire confiance à toute donnée qui y est écrite.
+- **Mot de passe du premier administrateur.** Connectez-vous en tant que `admin` avec le mot de passe lu par `gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"`. Le contrôle s'exécute à chaque démarrage du conteneur. Seul le mot de passe connu publiquement est remplacé ; un mot de passe que vous choisissez n'est jamais modifié. Si le contrôle est ambigu, le démarrage s'arrête avec une erreur. Grocy lui-même n'a pas de variable d'environnement pour le mot de passe ; le secret `ADMIN_PASSWORD` est lu par cette étape.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité émettent toutes deux des requêtes HTTP `GET /`, ce qui renvoie la page de connexion de Grocy (`200`) sans authentification requise. Il ne s'agit pas d'un point de terminaison de santé dédié — Grocy n'en a aucun — mais cela indique de manière fiable que la pile nginx + php-fpm est opérationnelle.
+- **La contrainte d'écriture unique est architecturale, pas un paramètre de mise à l'échelle.** Étant donné que la base de données SQLite de Grocy n'a pas d'équivalent MySQL/Postgres et ne prend pas en charge le clustering, `max_instance_count` doit rester à `1`. Aucune configuration ne permet d'activer en toute sécurité la mise à l'échelle horizontale pour ce module.
+- **Testé en direct.** Le pod `grocygkee6a1e84d-0` a signalé `1/1 Running`, **0 redémarrages**. Les journaux de démarrage montrent un démarrage propre s6-overlay/LinuxServer — les migrations ont réussi, les clés TLS auto-signées ont été générées sous `/config/keys` sans erreur de permission, `[ls.io-init] done.`. `kubectl exec ... curl` vers `GET /` a renvoyé `302` → `Location: /stockoverview` → suivi vers `GET /login` → `200`, le corps contenant `<title>Login | Grocy</title>` (10 102 octets) — ce qui correspond exactement à la page de connexion vérifiée sur Cloud Run.
 
 ## 4. Pourquoi ce module utilise un PVC de bloc — une conception vierge, pas un correctif de bug {#4-why-this-module-uses-a-block-pvc--a-clean-slate-design-not-a-bug-fix}
 
@@ -382,57 +326,59 @@ Toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec un comp
 
 ---
 
-## 6. Sorties {#6-outputs}
+## 6. Outputs {#6-outputs}
 
 | Sortie | Description |
 |---|---|
 | `service_name` / `namespace` / `service_cluster_ip` | Identité du service Kubernetes. |
-| `service_external_ip` / `service_url` | Adresse externe (si `LoadBalancer` et une IP statique sont utilisées). |
+| `service_external_ip` / `service_url` | Adresse externe (si `LoadBalancer` et une IP statique sont utilisés). |
 | `statefulset_name` | Nom du StatefulSet exécutant Grocy. |
 | `storage_buckets` | Buckets Cloud Storage créés (le bucket `storage`, inutilisé pour `/config` lorsque le PVC est activé). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `initialization_jobs` | Noms des jobs d'initialisation créés (vides par défaut). |
-| `kubernetes_ready` | Indique si le point de terminaison du cluster est disponible et si toutes les ressources Kubernetes sont déployées. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails du CI/CD. |
+| `kubernetes_ready` | Indique si l'endpoint du cluster est disponible et si toutes les ressources Kubernetes sont déployées. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
 ---
 
-## 7. Pièges de configuration et valeurs par défaut judicieuses {#7-configuration-pitfalls--sensible-defaults}
+## 7. Configuration Pitfalls & Sensible Defaults {#7-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration
-> via le moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs
-> *et les combinaisons* au moment de la planification. La plupart des entrées hors limites ou contradictoires sont
-> détectées avant la création de toute ressource.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration
+> via le moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et
+> combinaisons* au moment du plan. La plupart des entrées hors limites ou
+> contradictoires sont interceptées avant qu'aucune ressource ne soit créée.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `stateful_pvc_enabled` | `true` | Critique | Le désactiver sans un montage `gcs_volumes` correspondant ramène `/config` à GCS FUSE, reproduisant le risque de corruption lié à la fréquence d'écriture confirmé sur `Grocy_CloudRun` — une couche de traduction réseau/stockage d'objets ne peut pas supporter le modèle d'écriture `grocy.db-journal` de Grocy. |
-| `stateful_pvc_mount_path` | `/config` | Critique | Grocy code en dur son chemin de données vers `/config`. Changer le chemin de montage sans un changement d'image correspondant entraîne la perte d'accès à la base de données, à la configuration et aux téléchargements. |
-| `max_instance_count` | `1` | Critique | La base de données SQLite de Grocy est mono-écriture sans support de clustering. Parce que le StatefulSet utilise `volumeClaimTemplates`, toute valeur supérieure à `1` ne partage même pas le stockage entre les réplicas — chaque pod obtient sa propre copie déconnectée des données. |
-| `stateful_fs_group` | `1000` | Élevé | Grocy s'exécute en tant qu'UID 1000 / GID 1000 (LinuxServer PUID/PGID). Un `fsGroup` non concordant rend le PVC non inscriptible par le processus réel du conteneur, produisant des erreurs de permission au premier démarrage. |
-| `enable_redis` | Toute valeur — ignorée | Faible | `main.tf` code en dur `enable_redis = false` quelle que soit cette variable, donc la définir `true` n'a aucun effet. Pas un risque, juste une opération nulle à connaître. |
-| `database_type` | `NONE` | Moyen | Grocy ignore cela entièrement (aucun chemin de code ne le lit), mais définir autre chose provisionne une instance Cloud SQL inutilisée et facturée. |
-| Mot de passe administrateur | Changer à la première connexion | Élevé | Les informations d'identification par défaut `admin` / `admin` de l'image upstream sont publiquement documentées ; les laisser inchangées sur un déploiement exposé `LoadBalancer` est une réelle exposition. |
-| `min_instance_count` | `1` | Faible | Définir `0` permet d'économiser des coûts mais réintroduit des démarrages à froid sur la pile nginx + php-fpm de Grocy. |
+| `stateful_pvc_enabled` | `true` | Critique | Le désactiver sans montage `gcs_volumes` correspondant fait revenir `/config` à GCS FUSE, reproduisant le risque de corruption lié à la fréquence des écritures confirmé sur `Grocy_CloudRun` — une couche de traduction réseau / stockage d'objets ne peut pas supporter le modèle d'écriture `grocy.db-journal` de Grocy. |
+| `stateful_pvc_mount_path` | `/config` | Critique | Grocy intègre en dur son chemin de données vers `/config`. Modifier le chemin de montage sans modification d'image correspondante fait perdre l'accès à la base de données, à la configuration et aux fichiers téléversés. |
+| `max_instance_count` | `1` | Critique | La base de données SQLite de Grocy fonctionne avec un écrivain unique et ne prend pas en charge le clustering. Étant donné que le StatefulSet utilise `volumeClaimTemplates`, toute valeur supérieure à `1` ne partage même pas le stockage entre réplicas — chaque pod obtient sa propre copie isolée des données. |
+| `stateful_fs_group` | `1000` | Élevé | Grocy s'exécute en UID 1000 / GID 1000 (LinuxServer PUID/PGID). Un `fsGroup` non concordant rend le PVC ininscriptible pour le processus réel du conteneur, générant des erreurs de permission au premier démarrage. |
+| `enable_redis` | Nimporte quelle valeur — ignorée | Faible | `main.tf` intègre en dur `enable_redis = false` indépendamment de cette variable, donc la définir à `true` n'a aucun effet. Ce n'est pas un risque, juste un no-op bon à savoir. |
+| `database_type` | `NONE` | Moyen | Grocy l'ignore entièrement (aucun chemin de code ne la lit), mais définir autre chose provisionne une instance Cloud SQL inutilisée et facturée. |
+| Mot de passe admin | Généré (`admin_password_secret`) | Moyen | Une sauvegarde restaurée à partir d'un site plus ancien peut réintroduire le mot de passe publiquement connu ; le démarrage suivant du conteneur le remplace. |
+| `min_instance_count` | `1` | Faible | Définir `0` permet des économies mais réintroduit des démarrages à froid sur la pile nginx + php-fpm de Grocy. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — Workload Identity, ingress
-et équilibrage de charge, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**.
-La configuration d'application spécifique à Grocy partagée avec la variante Cloud Run est
-décrite dans **[Grocy_Common](Grocy_Common.md)**. Pour le bug de corruption de stockage
-que ce module a évité par conception, voir **[Grocy_CloudRun](Grocy_CloudRun.md)**.
+Pour le comportement du socle mentionné tout au long de ce document (Workload
+Identity, ingress et répartition de charge, autoscaling, CI/CD, Cloud Armor,
+IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images),
+consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à
+Grocy partagée avec la variante Cloud Run est décrite dans
+**[Grocy_Common](Grocy_Common.md)**. Pour le bug de corruption du stockage que
+ce module évite par conception, consultez **[Grocy_CloudRun](Grocy_CloudRun.md)**.
 
 <!-- related-guides -->
 

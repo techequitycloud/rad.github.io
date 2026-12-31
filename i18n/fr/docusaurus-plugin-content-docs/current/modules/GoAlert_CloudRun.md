@@ -1,31 +1,17 @@
 ---
 title: "GoAlert sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de GoAlert sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer GoAlert sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/GoAlert_CloudRun.md @ d8297b62 sha256:e2937d2f72f7 -->
+<!-- translated-from: docs/modules/GoAlert_CloudRun.md @ 3ab7d334 sha256:9cf8610c8300 -->
 
 # GoAlert sur Google Cloud Run {#goalert-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoAlert_CloudRun.png" alt="GoAlert sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-GoAlert est une plateforme open source, sous licence Apache 2.0, de planification
-des astreintes et d'escalade des alertes d'incidents, initialement conçue par
-Target et exécutée en production à grande échelle. Elle permet aux équipes de
-définir des politiques d'escalade, des rotations et des plannings d'astreinte,
-et d'envoyer des notifications sortantes par e-mail, webhook ou (en option)
-SMS/voix Twilio. Ce module déploie GoAlert sur **Cloud Run v2** au-dessus de la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+GoAlert est une plateforme open source de planification d'astreinte et d'escalade d'incidents sous licence Apache 2.0, conçue à l'origine par Target et exploitée en production à grande échelle. Elle permet aux équipes de définir des politiques d'escalade, des rotations d'astreinte et des planifications, ainsi que d'envoyer des notifications sortantes par e-mail, webhook ou (en option) par SMS/voix via Twilio. Ce module déploie GoAlert sur **Cloud Run v2** par-dessus le module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par GoAlert et sur la
-manière de les explorer et de les opérer depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
-Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par GoAlert et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -85,56 +71,17 @@ réussir ; jamais une session de lab ou un projet client).
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est
   généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si GoAlert est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le
-payer entièrement sans le détruire. La suppression de ce projet dissocie d'abord
-sa facturation, puis demande à Google de supprimer purement et simplement le
-projet — la suppression logicielle récupérable de 30 jours de Google. Contrairement
-à la suppression du module GoAlert seul, cela ne détruit pas Cloud SQL, aucune VM
-ou la ressource de calcul une par une : l'ensemble du projet s'arrête
-simplement, et rien n'est facturé pendant qu'il attend, car la facturation est
-déjà dissociée.
+Si GoAlert s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (soft delete récupérable de 30 jours propre à Google). Contrairement à la suppression du module GoAlert seul, cela ne détruit pas Cloud SQL, les machines virtuelles ni les ressources de calcul une par une : le projet entier s'arrête simplement, et rien n'est facturé pendant son attente, car la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration. Par
-> conséquent, la restauration ne peut pas être considérée comme un moyen de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir
-> effectué des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, on ne peut pas compter sur la restauration comme méthode de récupération d'un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google d'annuler la suppression du projet et de rattacher son compte
-de facturation, puis vous demande d'exécuter une mise à jour sur chaque
-déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà présentes
-— il s'agit d'une vérification, pas d'une reconstruction, et une mise à jour ne
-facture plus jamais les frais de module. Les mises à jour sont incluses dans le
-prix (5 par mois pour chaque déploiement), donc une restauration ne coûte
-normalement aucun crédit. Les frais de module de 99 crédits ne sont pas
-facturés à nouveau.
+La restauration, dans un délai de 30 jours et réalisée uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update trouve les mêmes ressources déjà en place : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les Updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 101 crédits ne sont pas facturés à nouveau.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet que RAD
-gère uniquement pour la facturation), vous devez le restaurer vous-même dans
-les 30 jours — après cela, Google le supprime définitivement — et la
-restauration est admise comme la création d'un nouveau projet, donc votre
-solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits
-pour le palier sandbox, ce qui convient à la plupart des utilisations
-d'étude/démo). Google indique que la plupart des services sont à nouveau
-entièrement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela nécessite : vous devez être propriétaire du projet (et non un projet pour lequel RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours (après quoi Google le supprime définitivement), et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil plancher du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé GoAlert et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en
-dehors du projet) avant de supprimer. Pour une installation par défaut sans
-rien d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (soft delete de Cloud Storage, tel que le module le configure). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé GoAlert et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -268,28 +215,20 @@ boucle de moteur d'escalade continue de fonctionner en permanence.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL {#b-cloud-sql-for-postgresql}
+### B. Cloud SQL for PostgreSQL {#b-cloud-sql-for-postgresql}
 
-GoAlert stocke toutes les données de l'application — politiques d'escalade,
-plannings, rotations, alertes, historique des notifications et utilisateurs —
-dans une instance PostgreSQL Cloud SQL gérée. Le service se connecte
-privatement via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP
-publique n'est exposée. `entrypoint.sh` détecte le socket et le lie
-symboliquement à `/tmp/.s.PGSQL.5432` avant d'assembler `GOALERT_DB_URL`.
+GoAlert stocke toutes les données de l'application (politiques d'escalade, planning, rotations, alertes, historique des notifications et utilisateurs) dans une instance Cloud SQL PostgreSQL gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. `entrypoint.sh` détecte le socket et crée un lien symbolique vers `/tmp/.s.PGSQL.5432` avant d'assembler `GOALERT_DB_URL`.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir
-[App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et
-la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -412,17 +351,19 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails auxquels sont accordés l'accès au projet et les alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `goalert` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `GoAlert` | Nom lisible par l'homme affiché dans la console. |
-| `description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag de l'image. `"latest"` correspond à un argument de build Dockerfile épinglé (`GOALERT_VERSION = v0.34.1`), correspondant à la propre recommandation d'upstream contre `latest`/`nightly` nus en production. |
-| `admin_username` | `admin` | Nom d'utilisateur créé par le job d'initialisation `admin-bootstrap`. Véritablement transmis via `goalert.tf` dans `GoAlert_Common`. |
-| `admin_email` | `admin@techequity.cloud` | E-mail pour le compte administrateur initial. |
-| `public_url` | `""` | Laissé vide, calcule automatiquement `https://<service>-<project-number>.<region>.run.app`. Utilisé pour la validation OIDC/CSRF-referer et les liens de notification sortants. |
+| `application_name` | `goalert` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `display_name` | `GoAlert` | Nom lisible affiché dans la Console. |
+| `description` | _(set)_ | Description du service. |
+| `application_version` | `latest` | Tag de l'image. `"latest"` correspond à un build arg Dockerfile épinglé (`GOALERT_VERSION = v0.35.0`), conformément aux recommandations de l'éditeur contre l'utilisation de `latest`/`nightly` nus en production. |
+| `admin_username` | `admin` | Nom d'utilisateur créé par le job d'initialisation `admin-bootstrap`. Réellement transmis via `goalert.tf` dans `GoAlert_Common`. |
+| `admin_email` | `admin@example.com` | Adresse e-mail du compte administrateur initial. |
+| `public_url` | `""` | Laissé vide, calcule automatiquement `https://<service>-<project-number>.<region>.run.app`. Utilisé pour la validation OIDC/référent CSRF et les liens des notifications sortantes. |
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -457,22 +398,22 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. `GOALERT_LISTEN` et `GOALERT_PUBLIC_URL` sont définis automatiquement. |
 | `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_17` | Moteur Cloud SQL. GoAlert nécessite PostgreSQL. |
-| `db_name` | `goalert` | Nom de la base de données PostgreSQL. |
-| `db_user` | `goalert` | Utilisateur de l'application PostgreSQL. |
-| `db_password_env_var_name` | `""` | **Valeur par défaut copiée-collée d'un modèle précédent.** Additif selon la sémantique de la Fondation — injecte une variable d'environnement secrète supplémentaire inutilisée à côté du `DB_PASSWORD` standard que le point d'entrée de GoAlert lit réellement. Inoffensif ; effacez-le à `""` si cela vous dérange. |
+| `db_name` | `goalert` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `goalert` | Utilisateur applicatif PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_password_env_var_name` | `""` | **Valeur par défaut résiduelle d'un copier-coller issu d'un modèle précédent.** Additif selon la sémantique du module socle — injecte une variable d'environnement secrète supplémentaire inutilisée aux côtés de la variable standard `DB_PASSWORD` réellement lue par le point d'entrée de GoAlert. Inoffensif ; à vider vers `""` si cela vous gêne. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
+### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laissez vide pour la chaîne de 3 jobs par défaut de `GoAlert_Common` (`db-init` → `db-migrate` → `admin-bootstrap`). Une liste non vide la remplace entièrement — vous prenez en charge l'ordonnancement et le contenu. |
-| `cron_jobs` | `[]` | GoAlert n'a pas de tâches récurrentes planifiées par la plateforme par défaut. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne par défaut de 3 jobs de `GoAlert_Common` (`db-init` → `db-migrate` → `admin-bootstrap`). Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. |
+| `cron_jobs` | `[]` | Par défaut, GoAlert n'a pas de tâches récurrentes planifiées par la plateforme. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -488,33 +429,35 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `enable_redis` | `false` | Non requis par GoAlert ; présent pour la compatibilité de la plateforme. |
 
-### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
+### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
 
-Intégration standard `App_CloudRun` VPC-SC — voir [App_CloudRun](App_CloudRun.md).
+Intégration VPC-SC standard `App_CloudRun` — voir [App_CloudRun](App_CloudRun.md).
+
+**Clés après un restore.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` le nomme) — `GOALERT_DATA_ENCRYPTION_KEY` : les clés et paramètres sensibles que GoAlert conserve chiffrés dans sa base de données (clés de signature, identifiants de ses intégrations). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en note une empreinte, et une restauration dans un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit en indiquant la marche à suivre. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { GOALERT_DATA_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et
-d'explorer les ressources en cours d'exécution.
+Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_location` | Région dans laquelle s'exécute le service. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données / port. |
-| `storage_buckets` | Toujours `[]` — GoAlert ne provisionne pas de buckets de stockage. |
+| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison / port de la base de données. |
+| `storage_buckets` | Toujours `[]` — GoAlert ne provisionne aucun bucket de stockage. |
 | `container_image` | Image déployée. |
 | `initialization_jobs` | Noms des jobs d'initialisation créés (`db-init`, `db-migrate`, `admin-bootstrap`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` | État CI/CD. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` | Statut CI/CD. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, valeur par défaut admin). |
 
 ---
 

@@ -1,32 +1,30 @@
 ---
-title: "ClickHouse sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de ClickHouse sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "ClickHouse on GKE Autopilot"
+description: "Référence de configuration pour déployer ClickHouse sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ClickHouse_GKE.md @ d8297b62 sha256:e30dec56aa50 -->
+<!-- translated-from: docs/modules/ClickHouse_GKE.md @ 3ab7d334 sha256:4e4a7fa1294a -->
 
-# ClickHouse sur GKE Autopilot {#clickhouse-on-gke-autopilot}
+# ClickHouse on GKE Autopilot {#clickhouse-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ClickHouse_GKE.png" alt="ClickHouse sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ClickHouse_GKE.png" alt="ClickHouse on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-ClickHouse est une base de données OLAP orientée colonne open source (Apache-2.0)
-conçue pour l'analyse en temps réel de grands flux d'événements. Ce module déploie
-un **serveur ClickHouse à nœud unique** sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée
-de Google Cloud et Kubernetes.
+ClickHouse est une base de données OLAP orientée colonnes open source (Apache-2.0) conçue pour
+l'analyse en temps réel sur de grands flux d'événements. Ce module déploie un **serveur
+ClickHouse à nœud unique** sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md),
+qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-ClickHouse_GKE existe principalement en tant que **magasin d'événements obligatoire
-pour Plausible Analytics** (`Plausible_GKE`) : la base de données PostgreSQL de Plausible
-ne contient que les comptes et la configuration du site — chaque page vue/événement
-est écrit et interrogé à partir de cette instance ClickHouse. Le module fonctionne
-également comme une base de données OLAP à nœud unique à usage général.
+ClickHouse_GKE existe principalement en tant que **magasin d'événements obligatoire pour Plausible
+Analytics** (`Plausible_GKE`) : la base de données PostgreSQL de Plausible ne contient que les comptes et
+la configuration des sites — chaque consultation de page et chaque événement est écrit dans
+cette instance ClickHouse et interrogé depuis celle-ci. Le module fonctionne également
+comme une base de données OLAP à nœud unique polyvalente.
 
-Ce guide se concentre sur les services cloud utilisés par ClickHouse et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application GKE — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par ClickHouse et sur la manière de les explorer et de les exploiter
+depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à
+chaque application GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor,
+IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —
+reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -106,64 +104,17 @@ catalogue Google) :
   PostgreSQL gérée (et, le cas échéant, le serveur de fichiers partagé) — la
   partie qu'une comparaison avec un VPS nu doit exécuter et sauvegarder à la main.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si ClickHouse s'exécute dans **un projet géré par RAD pour vous**, vous avez une
-deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez
-l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela
-convient bien mieux à ClickHouse dont vous n'avez besoin qu'occasionnellement que
-de le faire fonctionner en continu.
+Si ClickHouse s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à ClickHouse dont vous n'avez besoin que de temps en temps qu'un fonctionnement continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration, de
-> sorte que la restauration ne peut pas être considérée comme un moyen de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué
-> des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen infaillible de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou de dysfonctionnement du projet restauré, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa
-  facturation, puis demande à Google de supprimer le projet. Google ne supprime
-  pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours.
-  Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend.
-  Contrairement à la suppression d'un module, cela ne démantèle pas les
-  ressources Cloud SQL ou GKE Autopilot une par une — l'ensemble du projet, et
-  tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30
-  jours, le propriétaire du projet peut le restaurer. RAD demande à Google de
-  réactiver le projet et de rattacher son compte de facturation, puis vous
-  demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que
-  tout est revenu. Comme rien n'a été détruit individuellement, cette mise à
-  jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas
-  une reconstruction, et une mise à jour ne facture jamais les frais de module
-  à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque
-  déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et
-  non les 408 $ US par mois pour le maintenir en fonctionnement.** Déployez
-  ClickHouse, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois
-  que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à
-  nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une
-  seule fois et les heures pendant lesquelles il a été réellement actif.
-- **Ce dont cela a besoin.** Vous devez posséder le projet (pas un projet que
-  vous apportez et dont RAD ne gère que la facturation), et vous le restaurez
-  vous-même dans les 30 jours — après cela, Google le supprime définitivement.
-  La restauration est admise comme la création d'un nouveau projet : votre
-  solde de crédits achetés doit toujours dépasser le seuil du niveau (100
-  crédits pour le niveau sandbox que la plupart des utilisations d'étude et de
-  démo conviennent). Google indique que la plupart des services sont
-  entièrement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les
-  sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et
-  ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probable qu'il disparaisse dès que vous supprimez
-  le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez personnalisé ClickHouse et que vous souhaitez conserver ce travail,
-  copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est engendré pendant cette période d'attente. Contrairement à la suppression d'un seul module, cette opération ne détruit pas les ressources Cloud SQL ou GKE Autopilot une par une : le projet entier, ainsi que tout ce qu'il contient, s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà en place : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 408 $ par mois d'un fonctionnement continu.** Déployez ClickHouse, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est soumise aux mêmes conditions que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, utilisé pour la plupart des études et des démos). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune notable : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ClickHouse et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -328,16 +279,16 @@ Plausible se compressent extrêmement bien dans ClickHouse, mais laissez de la
 marge pour les fusions (les fusions de parties en arrière-plan nécessitent
 temporairement un espace supplémentaire).
 
-### C. Point de terminaison du service ClickHouse et authentification {#c-clickhouse-service-endpoint--authentication}
+### C. ClickHouse service endpoint & authentication {#c-clickhouse-service-endpoint--authentication}
 
-L'interface HTTP de ClickHouse est exposée sur le port 8123 via un service
-Kubernetes LoadBalancer. L'adresse externe est la sortie `clickhouse_endpoint` ;
-l'adresse DNS intra-cluster est `clickhouse_internal_endpoint` (préférable lorsque
-Plausible s'exécute dans le même cluster). Le mot de passe de l'utilisateur
-amorcé réside dans Secret Manager.
+Par défaut, une passerelle publique (Gateway) place l'interface HTTP de ClickHouse derrière HTTPS ; sans elle
+(`enable_custom_domain = false`), un équilibreur de charge (load balancer) dessert le port 8123. L'adresse accessible depuis l'extérieur du
+cluster correspond à la sortie `clickhouse_endpoint` ; l'adresse
+DNS interne au cluster est `clickhouse_internal_endpoint` (recommandée lorsque Plausible
+s'exécute dans le même cluster). Le mot de passe de l'utilisateur initialisé se trouve dans Secret Manager.
 
-- **Console :** Kubernetes Engine → Services et Ingress pour l'adresse IP
-  externe ; Sécurité → Secret Manager pour le secret du mot de passe.
+- **Console :** Kubernetes Engine → Services & Ingress pour l'IP externe ; Security →
+  Secret Manager pour le secret du mot de passe.
 - **CLI :**
   ```bash
   CH_IP=$(kubectl get svc -n "$NAMESPACE" \
@@ -393,24 +344,18 @@ périmètre VPC.
   gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/<repo>" --project "$PROJECT"
   ```
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-Le service LoadBalancer expose ClickHouse sur le port 8123 afin que Plausible
-(et les services Cloud Run) puissent l'atteindre à travers les espaces de noms.
-L'authentification par mot de passe protège le point de terminaison, mais pour
-une défense en profondeur, préférez `service_type = "ClusterIP"` lorsque tout partage
-le cluster, ou restreignez l'accessibilité avec `enable_network_segmentation` /
-`admin_ip_ranges` / règles de pare-feu.
+La passerelle (Gateway) par défaut permet d'accéder à ClickHouse depuis Internet en HTTPS (ports 80 et 443, et non 8123), de sorte que les services Cloud Run puissent également l'utiliser. L'authentification par mot de passe protège le point de terminaison, mais par souci de défense en profondeur, préférez `service_type = "ClusterIP"` lorsque tout le monde partage le cluster, ou restreignez l'accessibilité avec `enable_network_segmentation` / `admin_ip_ranges` / des règles de pare-feu.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, les adresses IP
-statiques et les détails de Cloud Armor.
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les domaines personnalisés, les IP statiques et Cloud Armor.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -590,11 +535,13 @@ ClickHouse résident dans le PVC.
 | `initialization_jobs` | `[]` | Non requis — ClickHouse s'amorce lui-même ; Plausible crée le schéma. |
 | `cron_jobs` / `additional_services` | `[]` | CronJobs / services sidecar facultatifs. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
+Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupes 13-16 — NFS, Cloud Storage, Redis, Base de données {#groups-13-16--nfs-cloud-storage-redis-database}
 
@@ -605,35 +552,30 @@ pour la parité de l'interface de fondation). Les boutons de rétention d'Artifa
 Registry (`max_images_to_retain = 7`, `delete_untagged_images = true`,
 `image_retention_days = 30`) s'appliquent à l'image mise en miroir.
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron (UTC). Pour ClickHouse, préférez les instructions natives `BACKUP ... TO S3/GCS` aux sauvegardes au niveau du système d'exploitation. |
-| `backup_retention_days` | `7` | Rétention en jours. |
-| `enable_backup_import` | `false` | Non applicable pour ClickHouse. |
+| `backup_schedule` | `0 2 * * *` | Cron (UTC) du CronJob `SERVICE-files-export` : un instantané du disque de données est archivé vers le bucket de sauvegardes (`backups/backup-<time>.tar.gz`), avec les fichiers tels qu'ils étaient à ce moment-là. Il ne s'agit pas d'un backup ClickHouse `BACKUP` ; pour une copie réalisée par ClickHouse lui-même, utilisez des instructions `BACKUP ... TO S3/GCS` natives. Voir [App_GKE](App_GKE.md), Groupe 17. |
+| `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives : une fois qu'une nouvelle archive est terminée, il supprime les plus anciennes et ne garde que les trois plus récentes. |
+| `enable_backup_import` | `false` | Restaure une archive du job de sauvegarde dans un nouveau site (`backup_file`), avant que ClickHouse ne démarre. Ne charge pas un dump SQL. |
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner Ingress pour le routage d'hôtes personnalisés. |
-| `application_domains` | `[]` | Noms d'hôtes à servir. |
-| `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod GKE pour les règles de pare-feu. |
+| `enable_custom_domain` | `true` | Provisionne un Ingress pour le routage de noms d'hôtes personnalisés. |
+| `application_domains` | `[]` | Noms d'hôtes à desservir. |
+| `reserve_static_ip` | `true` | IP externe stable d'un redéploiement à l'autre. |
+| `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods GKE pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet, le cluster détermine lui-même les tags de ses machines. |
 
-**Quota d'IP statique :** sur les projets plafonnés sur le quota d'IP statique
-globale externe, lorsque le seul consommateur est intra-cluster (Plausible dans
-le même cluster GKE), définissez `service_type = "ClusterIP"`, `reserve_static_ip = false`, et
-`enable_custom_domain = false` — cela évite de consommer une IP externe statique globale
-pour une base de données que rien en dehors du cluster n'appelle.
+**Quota d'IP statiques :** sur les projets dont le quota d'IP statiques globales externes est limité, lorsque le seul consommateur est interne au cluster (Plausible dans le même cluster GKE), définissez `service_type = "ClusterIP"`, `reserve_static_ip = false` et `enable_custom_domain = false` — cela évite de consommer une IP externe statique globale pour une base de données qu'aucun élément extérieur au cluster n'appelle.
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-IAP n'est **pas recommandé** pour ClickHouse — les consommateurs sont des
-services, pas des navigateurs. Utilisez plutôt des contrôles au niveau du réseau.
-Lorsque `enable_iap = true`, `iap_oauth_client_id` et `iap_oauth_client_secret`
-sont tous deux requis (vérification au moment de la planification).
+L'IAP est **déconseillé** pour ClickHouse — les consommateurs sont des services, pas des navigateurs. Privilégiez des contrôles au niveau réseau. Lorsque `enable_iap = true`, `iap_oauth_client_id` et `iap_oauth_client_secret` sont tous deux requis (vérification au moment de la planification).
+
+> Une personne autorisée à accéder à une application protégée par IAP passe également la connexion Google des autres applications protégées par IAP dans le même projet : n'en prévoyez qu'une par projet, ou autorisez les mêmes personnes partout. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -647,35 +589,34 @@ sont tous deux requis (vérification au moment de la planification).
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Sorties | Description |
 |---|---|
-| `clickhouse_endpoint` | Point d'accès HTTP externe : `http://<external-ip>:8123`. À transmettre à Plausible en tant que `clickhouse_url`. Renvoie `null` tant que l'adresse IP externe n'est pas attribuée. |
-| `clickhouse_internal_endpoint` | Point d'accès intra-cluster : `http://<svc>.<ns>.svc.cluster.local:8123` — **préférable** lorsque `Plausible_GKE` s'exécute dans le même cluster. |
-| `clickhouse_database` | Base de données amorcée par l'image au premier démarrage. |
-| `clickhouse_username` | Nom d'utilisateur ClickHouse amorcé au premier démarrage. |
-| `clickhouse_password_secret_id` | ID du secret Secret Manager contenant le mot de passe de l'utilisateur. Les modules consommateurs le transmettent en tant que `Plausible_GKE`'s `clickhouse_password_secret`. |
-| `service_name` / `namespace` | Nom / espace de noms du service Kubernetes. |
-| `service_cluster_ip` / `service_external_ip` / `api_url` | IP intra-cluster, IP du LoadBalancer et URL. |
-| `stage_service_cluster_ips` | Carte des ClusterIPs pour les services spécifiques à l'étape (Cloud Deploy). |
+| `clickhouse_endpoint` | Point de terminaison depuis l'extérieur du cluster : l'adresse `https://` de la Gateway par défaut, `http://<load-balancer-ip>:8123` avec `enable_custom_domain = false`. Peut être transmis à Plausible en tant que `clickhouse_url`. `null` tant qu'il n'y a pas d'adresse. |
+| `clickhouse_internal_endpoint` | Point de terminaison au sein du cluster : `http://<svc>.<ns>.svc.cluster.local:8123` — **recommandé** lorsque `Plausible_GKE` s'exécute dans le même cluster. |
+| `clickhouse_database` | Base de données initialisée par l'image au premier démarrage. |
+| `clickhouse_username` | Nom d'utilisateur ClickHouse initialisé au premier démarrage. |
+| `clickhouse_password_secret_id` | ID de secret Secret Manager contenant le mot de passe utilisateur. Les modules consommateurs transmettent ceci en tant que `clickhouse_password_secret` de `Plausible_GKE`. |
+| `service_name` / `namespace` | Nom du Service Kubernetes / espace de noms. |
+| `service_cluster_ip` / `service_external_ip` / `api_url` | IP au sein du cluster, IP du LoadBalancer et URL. |
+| `stage_service_cluster_ips` | Map de ClusterIPs pour les services spécifiques à un stage (Cloud Deploy). |
 | `statefulset_name` | Nom de la ressource StatefulSet. |
-| `storage_buckets` | Buckets Cloud Storage créés (vides — aucun n'est provisionné). |
+| `storage_buckets` | Buckets Cloud Storage créés (vide — aucun n'est provisionné). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` | Noms des jobs de configuration (aucun par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de surveillance et canaux. |
+| `initialization_jobs` | Noms des éventuels jobs de configuration (aucun par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants du projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants de projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails du dépôt GitHub connecté. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | `true` lorsque le point d'accès du cluster est disponible et que toutes les ressources de charge de travail sont déployées ; `false` lors du premier apply d'un nouveau cluster intégré — relancez l'apply pour terminer. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | `true` lorsque le point de terminaison du cluster est disponible et que toutes les ressources de charge de travail sont déployées ; `false` lors du premier apply d'un nouveau cluster intégré — relancez l'apply pour terminer. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 
 ---
 

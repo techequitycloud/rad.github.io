@@ -1,17 +1,17 @@
 ---
 title: "Ghost sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Ghost sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour le déploiement de Ghost sur GKE Autopilot avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Ghost_GKE.md @ d8297b62 sha256:f3185bde90c4 -->
+<!-- translated-from: docs/modules/Ghost_GKE.md @ 3ab7d334 sha256:ab8944fd3009 -->
 
 # Ghost sur GKE Autopilot {#ghost-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghost_GKE.png" alt="Ghost sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Ghost est une plateforme de publication open source moderne qui alimente plus de 2 millions de publications avec des fonctionnalités intégrées d'adhésion, d'abonnements et de newsletters. Ce module déploie Ghost sur **GKE Autopilot** sur la base [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Ghost est une plateforme de publication moderne et open source qui propulse plus de 2 millions de publications, avec des fonctionnalités intégrées d'adhésion, d'abonnements et de lettres d'information. Ce module déploie Ghost sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Ghost et sur la manière de les explorer et de les opérer depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Ghost, ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -47,17 +47,17 @@ Ce guide se concentre sur les services cloud utilisés par Ghost et sur la mani�
 - Le véritable compromis ici est entre la limite et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix de siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Ghost est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression du module Ghost seul, cela ne supprime pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si Ghost s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (suppression logique récupérable de 30 jours propre à Google). Contrairement à la suppression isolée du module Ghost, cela ne détruit pas Cloud SQL, les machines virtuelles ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 270 crédits ne sont pas facturés à nouveau.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cet Update retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les Updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 270 crédits ne sont pas facturés à nouveau.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Conditions requises : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans un délai de 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est assimilée à la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours respecter le plancher du palier (100 crédits pour le palier bac à sable généralement utilisé pour les études et les démos conviennent). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Ghost et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Ghost et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket situé en dehors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -113,11 +113,11 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail Ghost {#a-gke-autopilot--the-ghost-workload}
+### A. GKE Autopilot — the Ghost workload {#a-gke-autopilot--the-ghost-workload}
 
-Les pods Ghost sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods demandent réellement. L'autoscaling horizontal des pods dimensionne le déploiement entre le nombre minimal et maximal de réplicas.
+Les pods Ghost sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. L'autoscaling horizontal de pods (Horizontal Pod Autoscaling) dimensionne le déploiement entre le nombre minimal et maximal de réplicas. La variable `max_instance_count` a pour valeur par défaut 1, car Ghost ne prend pas en charge plusieurs instances ; chacune exécuterait son propre planificateur (scheduler) pour les articles programmés et les newsletters.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Ghost pour voir les pods, les révisions et les événements. Kubernetes Engine → Services et Ingress affiche l'adresse IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Ghost pour afficher les pods, les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'adresse IP externe.
 - **CLI :**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
@@ -125,47 +125,48 @@ Les pods Ghost sont planifiés sur Autopilot, qui facture le CPU/la mémoire que
   kubectl describe hpa -n "$NAMESPACE"          # current vs target utilisation
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur la gestion d'Autopilot, du scaling et du type de charge de travail (Deployment ou StatefulSet).
 
-### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
-Ghost stocke toutes les données de l'application (articles, membres, paramètres) dans une instance Cloud SQL pour MySQL 8.0 gérée. Les pods l'atteignent en privé via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune IP publique n'est exposée. Lors du premier déploiement, un job `db-init` crée la base de données et l'utilisateur de l'application.
+Ghost stocke toutes les données applicatives (articles, membres, paramètres) dans une instance Cloud SQL for MySQL 8.0 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, sans qu'aucune adresse IP publique ne soit exposée. Lors du premier apply, un job `db-init` crée la base de données et l'utilisateur de l'application.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour consulter les connexions, les sauvegardes, les flags et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous restitués dans la section [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Le contenu téléchargé (images, thèmes, fichiers) est écrit sur un partage **Filestore (NFS)** monté dans chaque pod afin que tous les réplicas voient les mêmes fichiers. Un bucket **Cloud Storage** dédié (`ghost-content`) est également provisionné automatiquement pour le contenu ; le compte de service de la charge de travail se voit accorder l'accès automatiquement.
+Le contenu importé (images, thèmes, fichiers) est écrit dans un partage **Filestore (NFS)** monté dans chaque pod afin que tous les réplicas voient les mêmes fichiers. Un bucket **Cloud Storage** dédié (`ghost-content`) est également provisionné automatiquement pour le contenu ; un accès est automatiquement accordé au compte de service de la charge de travail.
 
-- **Console :** Filestore → Instances pour le partage NFS ; Cloud Storage → Buckets pour le bucket de contenu.
+- **Console :** Filestore → Instances pour le partage NFS ; Cloud Storage → Buckets (Buckets) pour le bucket de contenu.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<content-bucket>/          # bucket name is in the Outputs
   # Confirm the share is mounted inside a pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
 
-Voir [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
+Consultez [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
 
-### D. Cache Redis {#d-redis-cache}
+### D. Redis cache {#d-redis-cache}
 
-Redis prend en charge la mise en cache des pages de Ghost. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
+Redis prend en charge le cache de pages de Ghost. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm Redis env vars are set in the Ghost pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -i redis
@@ -184,18 +185,18 @@ Le mot de passe de la base de données est stocké en tant que secret Secret Man
 
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-La charge de travail est exposée via une adresse IP externe de Cloud Load Balancing. `enable_custom_domain` utilise par défaut `true`, provisionnant un Ingress Kubernetes avec un certificat géré par Google pour les noms d'hôtes dans `application_domains` ; une adresse IP statique est réservée par défaut (`reserve_static_ip = true`) afin que l'adresse survive aux redéploiements.
+La charge de travail est exposée via une IP externe Cloud Load Balancing. `enable_custom_domain` a pour valeur par défaut `true`, ce qui provisionne un Ingress Kubernetes avec un certificat géré par Google pour les noms d'hôtes figurant dans `application_domains` ; une IP statique est réservée par défaut (`reserve_static_ip = true`) afin que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -212,15 +213,14 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ## 3. Comportement de l'application Ghost {#3-ghost-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job `db-init` se connecte à Cloud SQL via le proxy d'authentification et crée de manière idempotente la base de données Ghost (avec le jeu de caractères `utf8mb4` et le classement `utf8mb4_0900_ai_ci`), crée l'utilisateur de l'application et accorde tous les privilèges. Le job s'exécute à chaque apply et peut être réexécuté en toute sécurité.
-- **Démarrage lent au premier lancement.** Ghost exécute des migrations de base de données et compile des thèmes au premier démarrage. La sonde de démarrage autorise un délai initial de 90 secondes (`initial_delay_seconds = 90`, `failure_threshold = 10`) — ne réduisez pas ce délai en dessous de 60 secondes, sinon Ghost sera tué avant d'avoir terminé son initialisation.
-- **Détection dynamique de l'URL.** Le script de point d'entrée personnalisé interroge le serveur de métadonnées Cloud Run/GKE au démarrage pour découvrir l'URL du service et l'exporter en tant que `url` et `admin__url` pour Ghost. Une variable d'environnement `url` explicite a toujours la priorité.
-- **Connexion à la base de données.** Le point d'entrée mappe automatiquement les variables `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD` et `DB_PORT` de la fondation aux paramètres `database__connection__*` de Ghost. Lorsque `DB_HOST` commence par `/`, il est traité comme un chemin de socket Unix.
-- **SMTP pour l'e-mail.** Ghost nécessite SMTP pour les inscriptions de membres, les réinitialisations de mot de passe et la livraison des newsletters. `environment_variables` pré-remplis (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) — configurez-les avant d'inviter des membres.
-- **Connexion administrateur.** Le panneau d'administration de Ghost se trouve à l'adresse `<url>/ghost`. Au premier démarrage, Ghost crée un utilisateur administrateur de manière interactive.
-- **Chemin de santé.** Les sondes de disponibilité/vivacité ciblent `/`, qui renvoie HTTP 200 lorsque Ghost est entièrement initialisé.
-
----
+- **Configuration de la base de données au premier déploiement.** Un `db-init` job se connecte à Cloud SQL via le proxy d'authentification et crée de manière idempotente la base de données Ghost (avec le charset `utf8mb4` et le collation `utf8mb4_0900_ai_ci`), crée l'utilisateur de l'application et octroie tous les privilèges. Le job s'exécute à chaque apply et peut être relancé en toute sécurité.
+- **Premier démarrage lent.** Ghost exécute des migrations de base de données et compile des thèmes lors de son premier démarrage. La sonde de vivacité tolère un délai initial de 90 secondes (`initial_delay_seconds = 90`, `failure_threshold = 10`) ; ne réduisez pas cette valeur en deçà de 60 secondes, sous peine de voir Ghost interrompu avant la fin de son initialisation.
+- **Détection dynamique des URL.** Le script de point d'entrée personnalisé interroge le serveur de métadonnées Cloud Run/GKE au démarrage pour découvrir l'URL du service et l'exporter en tant que `url` et `admin__url` pour Ghost. Une variable d'environnement explicite `url` prend toujours le pas sur cette détection.
+- **Connexion à la base de données.** Le point d'entrée associe automatiquement les variables `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD` et `DB_PORT` du socle aux paramètres `database__connection__*` de Ghost. Lorsque `DB_HOST` commence par `/`, il est traité comme un chemin de socket Unix.
+- **SMTP pour les e-mails.** Ghost requiert un serveur SMTP pour l'inscription des membres, la réinitialisation des mots de passe et l'envoi de bulletins d'information. Des variables `environment_variables` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) pré-remplies sont fournies ; configurez-les avant d'inviter des membres.
+- **Connexion du propriétaire.** L'espace d'administration de Ghost se trouve à l'adresse `<url>/ghost`. Le module crée le propriétaire avant que le site ne soit public : connectez-vous avec `admin_email` (par défaut `admin@example.com`) et le mot de passe généré dans Secret Manager (sortie `admin_password_secret`), puis modifiez l'un et l'autre dans votre profil. Sans cela, la première personne ouvrant un nouveau site en serait devenue le propriétaire. Un site possédant déjà un propriétaire n'est jamais modifié.
+- **Code de connexion par e-mail.** Lorsqu'un serveur de messagerie est configuré (`SMTP_HOST`), Ghost envoie par e-mail un code à l'adresse du membre du personnel lors de toute connexion depuis un navigateur qu'il ne connaît pas ; veillez donc à définir `admin_email` sur une adresse que vous consultez. Sans serveur de messagerie, le code ne peut pas être envoyé, de sorte que le module désactive cette option jusqu'à ce que `SMTP_HOST` soit défini.
+- **Chemin de santé.** Les sondes de disponibilité (readiness) et de vivacité ciblent `/`, qui renvoie un code HTTP 200 lorsque Ghost est entièrement initialisé.
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -241,28 +241,29 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `ghost` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `ghost` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Ghost Blog` | Nom convivial affiché dans la console. |
 | `application_description` | `Ghost Publishing Platform on GKE Autopilot` | Annotation de description de la charge de travail. |
-| `application_version` | `6.14.0` | Tag de version de l'image Ghost ; incrémenter pour déployer une nouvelle version. |
+| `application_version` | `6.83.0` | Tag de version de l'image Ghost ; incrémentez-le pour déployer une nouvelle version. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du propriétaire, créé avec un mot de passe généré. Utilisé uniquement sur un site qui n'a pas encore de propriétaire. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
+| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` | `2000m` | CPU par pod ; 2 vCPU minimum pour Ghost 6.x. |
-| `memory_limit` | `4Gi` | Mémoire par pod ; 4 Gio recommandés (Ghost OOM en dessous de 1 Gio). |
-| `min_instance_count` | `1` | Réplicas minimum. Garder ≥ 1 pour éviter les démarrages à froid et les retards de migration. |
-| `max_instance_count` | `5` | Réplicas maximum (plafond de l'autoscaler). |
-| `container_port` | `2368` | Port HTTP natif de Ghost. Ne pas modifier sauf si votre Dockerfile se lie à un port différent. |
-| `container_image_source` | `custom` | `custom` builds via Cloud Build (par défaut) ; `prebuilt` déploie une image existante. |
-| `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions socket. Requis pour Ghost. |
-| `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les demandes de ressources. |
+| `memory_limit` | `4Gi` | Mémoire par pod ; 4 GiB recommandés (Ghost subit des erreurs OOM en dessous de 1 GiB). |
+| `min_instance_count` | `1` | Réplicas minimaux. Maintenez à ≥ 1 pour éviter les démarrages à froid (cold starts) et les délais de migration. |
+| `max_instance_count` | `1` | Réplicas maximaux (plafond de l'autoscaler). Par défaut 1 : Ghost ne prend pas en charge plusieurs instances ; chacune exécuterait son propre planificateur pour les publications programmées et les newsletters. |
+| `container_port` | `2368` | Port HTTP natif de Ghost. Ne le modifiez pas sauf si votre Dockerfile se lie à un port différent. |
+| `container_image_source` | `custom` | `custom` effectue les builds via Cloud Build (par défaut) ; `prebuilt` déploie une image existante. |
+| `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions par socket. Requis pour Ghost. |
+| `enable_vertical_pod_autoscaling` | `false` | Permet à Autopilot d'ajuster automatiquement les requêtes de ressources. |
 
 ### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
@@ -271,14 +272,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `environment_variables` | `{SMTP_HOST="", SMTP_PORT="587", SMTP_USER="", SMTP_PASSWORD="", SMTP_SSL="false", EMAIL_FROM="ghost@example.com"}` | Paramètres SMTP pré-remplis pour la livraison d'e-mails Ghost. `database__client=mysql` est injecté automatiquement — ne le définissez pas ici. |
 | `secret_environment_variables` | `{}` | Mappage de var d'env → nom de secret Secret Manager. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service est exposé. |
-| `session_affinity` | `ClientIP` | Routage persistant requis pour les sessions d'administration et d'adhésion de Ghost. |
-| `workload_type` | `null` | Se résout automatiquement en StatefulSet lorsque le stockage par pod est activé. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
+| `session_affinity` | `ClientIP` | Routage persistant (sticky routing) requis pour les sessions d'administration et d'adhésion de Ghost. |
+| `workload_type` | `null` | Résolution automatique vers StatefulSet lorsque le stockage par pod est activé. |
+| `network_tags` | `['nfsserver']` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -304,14 +305,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `pdb_min_available` | `1` | Augmenter `min_instance_count` au-dessus de 1 si vous avez besoin d'une marge d'éviction. |
 | `enable_topology_spread` | `false` | Répartir les pods sur plusieurs zones. |
 
-### Groupe 10 — Observabilité et santé {#group-10--observability--health}
+### Group 10 — Observability & Health {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/` 90s de délai initial, 10 échecs | Sonde HTTP vers le chemin racine de Ghost (200 quand prêt). Délai généreux pour les migrations au premier démarrage. |
-| `liveness_probe` | HTTP `/` 60s de délai initial | Sonde de vivacité ciblant le chemin racine de Ghost. |
+| `startup_probe` | HTTP `/` délai initial de 90 s, 10 échecs | Le module interroge `/ghost/.well-known/jwks.json` au lieu de `/`, car Ghost redirige `/` vers https. Délai généreux pour les migrations au premier démarrage. |
+| `liveness_probe` | HTTP `/` délai initial de 60 s | Interroge la même adresse que la sonde de vivacité. L'équilibreur de charge l'utilise également. |
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring optionnel. |
-| `alert_policies` | `[]` | Politiques d'alerte métrique optionnelles. |
+| `alert_policies` | `[]` | Politiques d'alerte sur métriques optionnelles. |
 
 ### Groupe 11 — Automatisation de la charge de travail {#group-11--workload-automation}
 
@@ -320,9 +321,11 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (`mysql:8.0-debian`). |
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés pour les tâches de maintenance de Ghost. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu du site jusqu'alors reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -349,25 +352,25 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Group 16 — Database Backend {#group-16--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `MYSQL_8_0` | Ghost nécessite MySQL 8.0 — ne pas modifier. |
-| `db_name` | `ghost` | Nom de la base de données MySQL. Immuable après le premier déploiement. |
-| `db_user` | `ghost` | Utilisateur de l'application. Immuable après le premier déploiement. |
-| `application_database_name` | `gkeappdb` | Nom de la base de données Cloud SQL (variable App_GKE). Remplacer par `ghost` pour la cohérence. |
-| `application_database_user` | `gkeappuser` | Utilisateur Cloud SQL (variable App_GKE). Remplacer par `ghost` pour la cohérence. |
+| `database_type` | `MYSQL_8_0` | Ghost requiert MySQL 8.0 — ne modifiez pas cette valeur. |
+| `db_name` | `ghost` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `ghost` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `application_database_name` | `gkeappdb` | Nom de la base de données Cloud SQL (variable App_GKE). Remplacez par `ghost` pour plus de cohérence. |
+| `application_database_user` | `gkeappuser` | Utilisateur Cloud SQL (variable App_GKE). Remplacez par `ghost` pour plus de cohérence. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Options de restauration à partir d'une sauvegarde lors du déploiement. **Restaure uniquement dans une base de données vide**, veillez donc à restaurer vers un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle permettant de remplacer volontairement les données. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -381,14 +384,17 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `application_domains` | `[]` | Noms d'hôtes à servir. Ghost doit connaître son URL publique au démarrage — assurez-vous que le domaine correspond. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Ghost. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `enable_iap` | `false` | Exiger une connexion Google en amont de Ghost. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP passe également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes partout. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -408,7 +414,7 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -416,56 +422,57 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Ghost. |
+| `service_cluster_ip` | ClusterIP au sein du cluster. |
+| `service_external_ip` | IP externe du LoadBalancer (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à Ghost. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du propriétaire. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `ghost-content`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (optionnel). |
+| `monitoring_enabled` / `monitoring_notification_channels` | État de la surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms du job de configuration et du job d'import (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `cicd_enabled` / `cicd_configuration` | État et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation des audits et état de CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `MYSQL_8_0` | Critique | Ghost nécessite MySQL 8.0 ; tout autre moteur empêche le démarrage. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_nfs` | `true` | Critique | Sans stockage partagé, le contenu téléchargé est perdu au redémarrage du pod et n'est pas partagé entre les réplicas. |
-| `container_port` | `2368` | Critique | Port natif de Ghost ; une non-concordance entraîne l'échec de toutes les sondes de santé. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
-| `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets et bloquent toute planification. |
-| `startup_probe` initial_delay_seconds | `90` | Élevé | La réduction en dessous de 60 secondes entraîne l'arrêt de Ghost par Kubernetes avant qu'il ne termine l'exécution des migrations. |
-| `enable_redis` | `true` | Élevé | Sans Redis, Ghost sert toutes les pages sans cache, augmentant la charge de la base de données. |
-| `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison valide si Redis est activé mais NFS est désactivé et aucun hôte n'est défini. |
-| `memory_limit` | `4Gi` | Élevé | Trop peu de mémoire provoque un OOM de Node.js lors de l'envoi de newsletters ou de la compilation de thèmes. |
-| `session_affinity` | `ClientIP` | Élevé | Sans persistance, les sessions d'administration Ghost multi-réplicas échouent par intermittence. |
-| `environment_variables` Paramètres SMTP | vrai serveur SMTP | Élevé | Aucune livraison d'e-mail signifie aucune inscription de membre, aucune réinitialisation de mot de passe, aucune newsletter. |
-| `container_image_source` | `custom` | Élevé | L'image Ghost en amont ne contient pas le point d'entrée personnalisé qui mappe les identifiants de la base de données et détecte l'URL du service. |
-| `min_instance_count` | `1` | Moyen | `0` provoque des démarrages à froid pendant lesquels Ghost exécute des migrations, ce qui entraîne des délais d'attente pour les premières requêtes. |
-| `enable_iap` / `enable_cloud_armor` | activer pour l'administration | Moyen | Le panneau d'administration de Ghost (`/ghost`) est sinon publiquement accessible. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
-| `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peut bloquer les mises à niveau de nœuds (un seul pod ne peut pas être évincé). |
+| `database_type` | `MYSQL_8_0` | Critique | Ghost requiert MySQL 8.0 ; tout autre moteur empêche le démarrage. |
+| `db_name` / `db_user` | Never | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_nfs` | `true` | Critique | Sans stockage partagé, le contenu importé est perdu lors du redémarrage d'un pod et n'est pas partagé entre les réplicas. |
+| `container_port` | `2368` | Critique | Port natif de Ghost ; une incohésion provoque l'échec de toutes les sondes de santé. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer cette option sans `backup_file` valide entraîne l'échec du job d'import. **La restauration ne s'effectue que dans une base de données vide**, effectuez-la donc sur un nouveau site. Sur un site contenant des données, l'import s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job nomme l'autorisation unique qui remplace explicitement les données. |
+| `quota_memory_requests` / `_limits` | unités binaires | Critique | Des entiers bruts sont interprétés comme des octets et bloquent toute planification. |
+| `startup_probe` initial_delay_seconds | `90` | Élevé | Réduire cette valeur en dessous de 60 pousse Kubernetes à supprimer Ghost avant la fin des migrations. |
+| `enable_redis` | `true` | Élevé | Sans Redis, Ghost sert toutes les pages sans cache, augmentant la charge sur la base de données. |
+| `redis_host` | `""` (NFS) ou explicite | Élevé | Aucun point de terminaison valide si Redis est activé alors que NFS est désactivé et qu'aucun hôte n'est défini. |
+| `memory_limit` | `4Gi` | Élevé | Une mémoire insuffisante provoque des erreurs OOM de Node.js lors de l'envoi de newsletters ou de la compilation de thèmes. |
+| `session_affinity` | `ClientIP` | Élevé | Sans affinité de session (stickiness), les sessions administrateur de Ghost échouent par intermittence avec plusieurs réplicas. |
+| `environment_variables` Paramètres SMTP | vrai serveur SMTP | Élevé | L'absence d'envoi d'e-mails empêche l'inscription de membres, la réinitialisation des mots de passe et l'envoi de newsletters. Sans serveur de messagerie, la connexion administrateur se fait uniquement par mot de passe : le code de connexion par e-mail de Ghost ne pouvant pas être envoyé, le module le désactive. Définissez un serveur de messagerie (`SMTP_HOST`) pour récupérer le code. |
+| `container_image_source` | `custom` | Élevé | L'image Ghost amont (upstream) ne dispose pas du point d'entrée personnalisé qui associe les identifiants de base de données et détecte l'URL du service. |
+| `min_instance_count` | `1` | Moyen | `0` provoque des démarrages à froid pendant lesquels Ghost exécute les migrations, entraînant l'expiration (timeout) des premières requêtes. |
+| `enable_iap` / `enable_cloud_armor` | activer pour l'accès administrateur | Moyen | Le panneau d'administration de Ghost (`/ghost`) est sinon accessible publiquement. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
+| `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peuvent bloquer les mises à niveau des nœuds (impossible d'évincer un pod unique). |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Ghost partagée avec la variante Cloud Run est décrite dans **[Ghost_Common](Ghost_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique (autoscaling), trafic entrant (ingress) et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Ghost partagée avec la variante Cloud Run est décrite dans **[Ghost_Common](Ghost_Common.md)**.
 
 <!-- related-guides -->
 

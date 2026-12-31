@@ -3,7 +3,7 @@ title: "Services GCP — Guide de lab"
 description: "Lab pratique : déployez le module de fondation Services GCP — VPC, réseau et infrastructure Google Cloud partagée requise par tous les modules RAD."
 ---
 
-<!-- translated-from: docs/labs/Services_GCP.md @ d8297b62 sha256:5f3966a133b3 -->
+<!-- translated-from: docs/labs/Services_GCP.md @ 3ab7d334 sha256:7b59493d8a76 -->
 
 # Services GCP — Guide de lab {#services-gcp--lab-guide}
 
@@ -41,7 +41,7 @@ description: "Lab pratique : déployez le module de fondation Services GCP — V
 
 ---
 
-## Vue d'ensemble de la CLI et de l'API REST {#cli-and-rest-api-overview}
+## CLI and REST API Overview {#cli-and-rest-api-overview}
 
 ```bash
 # Set these variables at the start of each session
@@ -60,7 +60,7 @@ export PG_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~POSTGRES" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 # Discover the NFS/Redis VM (if created)
 export NFS_VM=$(gcloud compute instances list \
@@ -88,39 +88,39 @@ export NFS_VM=$(gcloud compute instances list \
 
 ## Phase 1 — Déployer l'infrastructure [AUTOMATISÉ] {#phase-1--deploy-infrastructure-automated}
 
-### Étape 1.1 — Configurer les variables {#step-11--configure-variables}
+### Step 1.1 — Configure Variables {#step-11--configure-variables}
 
-Les variables se configurent dans le formulaire de configuration du module de la plateforme RAD. Le formulaire de création ne demande que la première page de paramètres (dans un projet que RAD crée pour vous, guère plus que le nom du tenant et les régions) ; tout le reste se définit ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Le tableau ci-dessous présente les variables les plus couramment ajustées ; le **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Services_GCP)** documente chaque variable, regroupées exactement comme le formulaire les présente, avec pour chaque groupe une note de décision *« Choosing… »* expliquant les compromis coût / disponibilité / sécurité qui sous-tendent le choix.
+Les variables sont configurées dans le formulaire de configuration du module sur la plateforme RAD. Le formulaire de création ne demande que la première page de saisie (dans un projet créé par RAD pour vous, guère plus que le nom du locataire et les régions) ; tout le reste est défini par la suite à l'aide de **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont compris dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Le tableau ci-dessous couvre les variables les plus fréquemment ajustées ; le **[Configuration Guide](https://docs.radmodules.dev/docs/modules/Services_GCP)** documente chaque variable, regroupée exactement comme le présente le formulaire, avec pour chaque groupe une note de décision *"Choosing…"* expliquant les compromis coût / disponibilité / sécurité inhérents au choix.
 
-> **Les paramètres sont validés au moment du plan.** Vous n'avez pas à retenir de mémoire toutes les combinaisons valides — le module rejette les valeurs non valides (un `tenant_id` mal formé, une capacité Filestore inférieure au minimum du niveau, un seuil de budget hors de `0–1`) et les combinaisons non valides (un réplica en lecture sans instance principale, un périmètre VPC-SC appliqué sans IP autorisées, un module complémentaire GKE sans cluster) *avant* toute création, avec un message nommant la variable en cause. Considérez un plan sans erreur comme la confirmation que les règles de valeurs et de combinaisons sont respectées — le dimensionnement et les choix de topologie CIDR restent sous votre responsabilité.
+> **Inputs are validated at plan time.** Vous n'avez pas besoin de retenir par cœur chaque combinaison — le module rejette les valeurs invalides (un `tenant_id` mal formé, une capacité Filestore inférieure au minimum du palier, un seuil de budget en dehors de `0–1`) et les combinaisons invalides (un réplica en lecture sans instance principale, un périmètre VPC-SC renforcé sans IP autorisée sur liste blanche, un add-on GKE sans cluster) *avant* que quoi que ce soit ne soit créé, avec un message nommant la variable en cause. Considérez un plan propre comme la confirmation que les règles de valeur et de combinaison sont respectées — les choix de dimensionnement et de topologie CIDR restent de votre responsabilité.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(obligatoire)_ | ID du projet GCP dans lequel déployer |
-| `tenant_id` | `demo` | **Préfixe de chaque nom de ressource** (lettres minuscules et chiffres uniquement, sans trait d'union — contrôlé). Les modules applicatifs doivent utiliser cette même valeur pour se rattacher à cette fondation. Ne la modifiez jamais après le premier déploiement. |
-| `availability_regions` | `['us-central1']` | Liste des régions pour les sous-réseaux et les ressources ; la première entrée est la région principale. Une deuxième région active les réplicas en lecture interrégionaux. |
-| `subnet_cidr_range` | `['10.0.0.0/24']` | Plages CIDR des sous-réseaux VPC, une par région (au moins une par région est exigée). Le nom du réseau VPC est dérivé automatiquement du tenant — ce n'est pas une variable configurable. |
-| `support_users` | `[]` | Destinataires supplémentaires des alertes de **budget de facturation** uniquement, et seulement lorsque `create_billing_budget = true` (fusionnés avec `budget_alert_emails`). N'accorde aucun rôle IAM et n'alimente pas les alertes Cloud Monitoring — celles-ci proviennent de `notification_alert_emails` combiné à `configure_email_notification`. Sans effet tant que `create_billing_budget = false`. |
+| `project_id` | _(required)_ | ID du projet GCP dans lequel déployer |
+| `tenant_id` | `demo` | **Préfixe de chaque nom de ressource** (lettres minuscules/chiffres uniquement, sans tirets — appliqué de force). Les modules d'application doivent utiliser cette même valeur pour se lier à ce socle. Ne jamais modifier après le premier apply. |
+| `availability_regions` | `['us-central1']` | Liste des régions pour les sous-réseaux et les ressources ; la première entrée est la région principale. Une seconde région active des réplicas en lecture inter-régions. |
+| `subnet_cidr_range` | `['10.0.0.0/22']` | Plages CIDR pour les sous-réseaux VPC, une par région (au moins une par région est obligatoire). Le nom du réseau VPC est dérivé automatiquement du locataire — ce n'est pas une variable configurable. |
+| `support_users` | `[]` | Destinataires supplémentaires pour les alertes de **budget de facturation** uniquement, et seulement lorsque `create_billing_budget = true` (fusionné avec `budget_alert_emails`). N'accorde aucun rôle IAM et n'alimente pas les alertes Cloud Monitoring — celles-ci proviennent de `notification_alert_emails` plus `configure_email_notification`. Inactif tant que `create_billing_budget = false`. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources provisionnées |
-| `create_postgres` | `false` | Provisionne une instance Cloud SQL PostgreSQL. Désactivée par défaut — le tfvars du lab ci-dessous la définit explicitement. |
+| `create_postgres` | `false` | Provisionner une instance Cloud SQL PostgreSQL. Désactivé par défaut — le fichier tfvars du lab ci-dessous l'active explicitement. |
 | `postgres_database_version` | `POSTGRES_17` | Version du moteur PostgreSQL (`POSTGRES_17`/`16`/`15`/`14` — validée) |
-| `postgres_database_availability_type` | `ZONAL` | `ZONAL` pour le développement et les tests ; `REGIONAL` pour une production en haute disponibilité |
-| `postgres_tier` | `db-custom-1-3840` | Type de machine Cloud SQL (1 vCPU, 3,75 GB de RAM) |
-| `create_mysql` | `false` | Provisionne une instance Cloud SQL MySQL (requise par WordPress, Moodle, Odoo) |
-| `enable_alloydb` | `false` | Provisionne un cluster AlloyDB pour PostgreSQL (charges de travail d'analyse/IA/vectorielles). Coût supérieur à celui d'une petite instance Cloud SQL. |
-| `create_firestore` | `false` | Crée une base de données documentaire Firestore Native (Enterprise). Serverless, facturée à l'usage. |
-| `create_network_filesystem` | `true` | Déploie une VM NFS + Redis autogérée sous forme de groupe d'instances géré |
-| `network_filesystem_machine` | `e2-small` | Type de machine Compute Engine de la VM NFS/Redis |
-| `network_filesystem_capacity` | `10` | Taille du disque de données NFS en GB (agrandissement uniquement) |
-| `create_redis` | `false` | Provisionne Cloud Memorystore pour Redis (alternative gérée ; définissez `create_network_filesystem = false`) |
-| `create_filestore_nfs` | `false` | Provisionne Cloud Filestore NFS (alternative gérée ; définissez `create_network_filesystem = false`) |
-| `create_google_kubernetes_engine` | `false` | Provisionne un ou plusieurs clusters GKE Autopilot/Standard |
-| `enable_vulnerability_scanning` | `false` | Analyse des CVE lors du push pour les images Artifact Registry (faible coût, forte valeur) |
-| `enable_cmek` | `false` | Chiffre les ressources avec des clés de chiffrement gérées par le client via Cloud KMS (à décider dès le premier déploiement) |
-| `enable_binary_authorization` | `false` | Active l'application des règles d'images Binary Authorization (commencez en `ALWAYS_ALLOW`) |
-| `enable_vpc_sc` | `false` | Crée un périmètre VPC Service Controls autour du projet (commencez avec `vpc_sc_dry_run = true`) |
-| `enable_security_command_center` | `false` | Active Security Command Center pour centraliser les résultats de sécurité |
-| `configure_email_notification` | `false` | Crée des règles d'alerte Cloud Monitoring pour le CPU, la mémoire et le disque (fournissez `notification_alert_emails`) |
+| `postgres_database_availability_type` | `ZONAL` | `ZONAL` pour le dev/test ; `REGIONAL` pour la production en haute disponibilité |
+| `postgres_tier` | `db-custom-1-3840` | Type de machine Cloud SQL (1 vCPU, 3,75 Go de RAM) |
+| `create_mysql` | `false` | Provisionner une instance Cloud SQL MySQL (requise par WordPress, Moodle, Odoo) |
+| `enable_alloydb` | `false` | Provisionner un cluster AlloyDB for PostgreSQL (charges de travail analytiques/IA/vecteurs). Coût supérieur à une petite instance Cloud SQL. |
+| `create_firestore` | `false` | Créer une base de données de documents Firestore Native (Enterprise). Sans serveur, paiement à l'utilisation. |
+| `create_network_filesystem` | `true` | Déployer une machine virtuelle NFS + Redis autogérée en tant que groupe d'instances géré |
+| `network_filesystem_machine` | `e2-small` | Type de machine Compute Engine pour la machine virtuelle NFS/Redis |
+| `network_filesystem_capacity` | `10` | Taille du disque de données NFS en Go (augmentation unilatérale uniquement) |
+| `create_redis` | `false` | Provisionner Cloud Memorystore for Redis (alternative gérée ; définir `create_network_filesystem = false`) |
+| `create_filestore_nfs` | `false` | Provisionner Cloud Filestore NFS (alternative gérée ; définir `create_network_filesystem = false`) |
+| `create_google_kubernetes_engine` | `false` | Provisionner un ou plusieurs clusters GKE Autopilot/Standard |
+| `enable_vulnerability_scanning` | `false` | Analyse CVE à la poussée (scan-on-push) pour les images Artifact Registry (faible coût, forte valeur) |
+| `enable_cmek` | `false` | Chiffrer les bases de données Cloud SQL et AlloyDB ainsi que le dépôt d'images partagé avec vos propres clés Cloud KMS. Non couverts : le disque partagé, Redis et GKE, qui restent sur le chiffrement géré par Google ; les buckets de stockage d'une application disposent de leur propre paramètre, `manage_storage_kms_iam`. À décider lors du premier déploiement |
+| `enable_binary_authorization` | `false` | Préparer Binary Authorization : attestateur, clé de signature et contrôle d'image sur les clusters GKE. La politique par défaut (`ALWAYS_ALLOW`) ne bloque rien |
+| `enable_vpc_sc` | `false` | Créer un périmètre VPC Service Controls autour du projet (démarrer en `vpc_sc_dry_run = true`) |
+| `enable_security_command_center` | `false` | Activer Security Command Center pour centraliser les observations de sécurité |
+| `configure_email_notification` | `false` | Créer des politiques d'alerte Cloud Monitoring pour le processeur, la mémoire et le disque (fournir `notification_alert_emails`) |
 
 ### Étape 1.1b — Choisir votre parcours de lab {#step-11b--choose-your-lab-path}
 
@@ -187,14 +187,14 @@ Le déploiement se lance depuis la plateforme RAD : ouvrez **Solutions → Solut
 | **Total (parcours A : PostgreSQL + VM NFS)** | **20–35 min** |
 | **Total (avec cluster GKE)** | **35–55 min** |
 
-### Étape 1.3 — Relever les sorties {#step-13--record-outputs}
+### Step 1.3 — Record Outputs {#step-13--record-outputs}
 
 Une fois le déploiement terminé, les sorties suivantes sont disponibles dans l'onglet **Outputs** du déploiement.
 
 | Sortie | Description |
 |---|---|
 | `deployment_id` | ID hexadécimal aléatoire utilisé comme suffixe dans tous les noms de ressources |
-| `primary_region` | Première région de `availability_regions` |
+| `primary_region` | Première région parmi `availability_regions` |
 | `host_project_id` | ID du projet GCP |
 | `vpc_network_name` | Nom du réseau VPC |
 | `vpc_network_id` | ID de ressource du réseau VPC |
@@ -207,15 +207,15 @@ Une fois le déploiement terminé, les sorties suivantes sont disponibles dans l
 | `postgres_instance_connection_name` | Nom de connexion Cloud SQL Auth Proxy (si `create_postgres = true`) |
 | `postgres_instance_ip` | IP privée de l'instance PostgreSQL (si `create_postgres = true`) |
 | `mysql_instance_connection_name` | Nom de connexion Cloud SQL Auth Proxy (si `create_mysql = true`) |
-| `redis_host` | IP de l'hôte Memorystore Redis (si `create_redis = true`) |
+| `redis_host` | Adresse IP de l'hôte Memorystore Redis (si `create_redis = true`) |
 | `filestore_ip` | IP du serveur NFS Filestore (si `create_filestore_nfs = true`) |
 | `alloydb_cluster_name` | Nom du cluster AlloyDB (si `enable_alloydb = true`) |
 | `alloydb_primary_ip` | IP privée de l'instance principale AlloyDB (si `enable_alloydb = true`) |
 | `gke_cluster_name` | Nom du cluster GKE principal (si `create_google_kubernetes_engine = true`) |
-| `binauthz_attestor_name` | Nom de l'attesteur Binary Authorization (si `enable_binary_authorization = true`) |
-| `storage_kms_key_name` | Nom de ressource de la clé KMS pour Cloud Storage (si `enable_cmek = true`) |
+| `binauthz_attestor_name` | Nom de l'attestateur Binary Authorization (si `enable_binary_authorization = true`) |
+| `storage_kms_key_name` | Clé KMS créée pour Cloud Storage (si `enable_cmek = true`). Aucun bucket ne l'utilise de lui-même |
 
-Définissez les variables shell utilisées dans les étapes suivantes :
+Définissez des variables d'environnement pour les étapes ultérieures :
 
 ```bash
 export PROJECT="your-gcp-project-id"   # set this first — your GCP project ID
@@ -231,7 +231,7 @@ export PG_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~POSTGRES" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 export NFS_VM=$(gcloud compute instances list \
   --project=${PROJECT} \
@@ -314,7 +314,7 @@ gcloud compute firewall-rules list \
 >   | jq '.items[] | select(.network | endswith("'${NETWORK}'")) | {name, direction, allowed}'
 > ```
 
-### Étape 2.5 — Inspecter les comptes de service IAM {#step-25--inspect-iam-service-accounts}
+### Step 2.5 — Inspect IAM Service Accounts {#step-25--inspect-iam-service-accounts}
 
 ```bash
 gcloud iam service-accounts list \
@@ -322,9 +322,9 @@ gcloud iam service-accounts list \
   --format="table(displayName,email,disabled)"
 ```
 
-**Résultat attendu :** quatre comptes de service sont listés — `cloudbuild-sa-*`, `clouddeploy-sa-*`, `cloudrun-sa-*` et `app-nfs-sa-*` — chacun portant le suffixe de nommage issu de l'ID de déploiement.
+**Résultat attendu :** Cinq comptes de service sont listés — `jobs-sa-*` (jobs de configuration et de sauvegarde), `cloudbuild-sa-*`, `clouddeploy-sa-*`, `cloudrun-sa-*` et `app-nfs-sa-*` —, chacun avec le suffixe de nommage issu de l'ID de déploiement.
 
-Inspectez les liaisons IAM du compte de service Cloud Run :
+Inspectez les liaisons IAM (IAM bindings) pour le compte de service Cloud Run :
 
 ```bash
 export CLOUDRUN_SA=$(gcloud iam service-accounts list \
@@ -339,7 +339,7 @@ gcloud projects get-iam-policy ${PROJECT} \
   --format="table(bindings.role)"
 ```
 
-**Résultat attendu :** le compte de service Cloud Run détient notamment les rôles `run.admin`, `secretmanager.secretAccessor`, `storage.objectAdmin`, `cloudsql.client` et `vpcaccess.user`.
+**Résultat attendu :** Le SA Cloud Run détient des rôles incluant `storage.objectAdmin`, `cloudsql.client` et `vpcaccess.user`. Il ne détient **aucun** rôle Secret Manager au niveau du projet : les secrets sont accordés un par un. `gcloud secrets get-iam-policy secret-<instance>-root-password` liste uniquement `jobs-sa-<tenant>` en tant que `secretAccessor` : les jobs ont besoin du mot de passe root, pas un site.
 
 > **Équivalent API REST :**
 > ```bash
@@ -448,21 +448,21 @@ gcloud sql instances describe ${PG_INSTANCE} \
 
 **Résultat attendu :** l'indicateur `max_connections` est défini sur `200` (valeur par défaut) ou sur la valeur que vous avez configurée.
 
-### Étape 3.6 — Vérifier l'instance Cloud SQL MySQL [`create_mysql = true`] {#step-36--confirm-cloud-sql-mysql-instance-create_mysql--true}
+### Step 3.6 — Confirm Cloud SQL MySQL Instance [`create_mysql = true`] {#step-36--confirm-cloud-sql-mysql-instance-create_mysql--true}
 
 ```bash
 export MY_INSTANCE=$(gcloud sql instances list \
   --project=${PROJECT} \
   --filter="databaseVersion~MYSQL" \
   --format="value(name)" \
-  --limit=1)
+  | head -1)
 
 gcloud sql instances describe ${MY_INSTANCE} \
   --project=${PROJECT} \
   --format="yaml(name,databaseVersion,settings.tier,settings.availabilityType,ipAddresses,state)"
 ```
 
-**Résultat attendu :** une deuxième instance Cloud SQL à l'état `RUNNABLE` avec une version `MYSQL_*`, une IP privée uniquement et son propre mot de passe root dans Secret Manager (`gcloud secrets list --filter="name~mysql"`). PostgreSQL et MySQL coexistent en tant qu'instances indépendantes — les applications se rattachent à celle qu'exige leur pile.
+**Résultat attendu :** Une seconde instance Cloud SQL à l'état `RUNNABLE` avec une version `MYSQL_*`, disposant uniquement d'une adresse IP privée et de son propre mot de passe root dans Secret Manager (`gcloud secrets list --filter="name~mysql"`). PostgreSQL et MySQL coexistent en tant qu'instances indépendantes — les applications se connectent à celle requise par leur stack.
 
 ### Étape 3.7 — Vérifier le cluster AlloyDB [`enable_alloydb = true`] {#step-37--confirm-alloydb-cluster-enable_alloydb--true}
 
@@ -682,7 +682,7 @@ gcloud kms keys list \
 
 **Résultat attendu :** un trousseau de clés et au moins une clé d'objectif `ENCRYPT_DECRYPT` existent dans la région principale. L'état de la version principale de la clé est `ENABLED`. Vérifiez que l'instance Cloud SQL et le dépôt Artifact Registry affichent un chiffrement géré par le client sur leurs pages de console respectives.
 
-### Étape 6.2 — Binary Authorization : vérifier la règle {#step-62--binary-authorization-verify-policy}
+### Étape 6.2 — Binary Authorization : Vérifier la politique {#step-62--binary-authorization-verify-policy}
 
 S'applique lorsque `enable_binary_authorization = true` :
 
@@ -690,9 +690,9 @@ S'applique lorsque `enable_binary_authorization = true` :
 gcloud container binauthz policy export --project=${PROJECT}
 ```
 
-**Résultat attendu :** une règle Binary Authorization est renvoyée, indiquant le `evaluationMode` configuré (`ALWAYS_ALLOW`, `REQUIRE_ATTESTATION` ou `ALWAYS_DENY`).
+**Résultat attendu :** Une politique Binary Authorization est renvoyée, affichant son `evaluationMode`. Avec `ALWAYS_ALLOW`, la valeur par défaut, toutes les images s'exécutent ; seul `REQUIRE_ATTESTATION` assure une protection.
 
-Listez les attesteurs configurés :
+Lister les attestataires configurés :
 
 ```bash
 gcloud container binauthz attestors list \
@@ -700,7 +700,7 @@ gcloud container binauthz attestors list \
   --format="table(name,userOwnedGrafeasNote.noteReference)"
 ```
 
-Dans la console Cloud, accédez à **Security → Binary Authorization** pour afficher la règle et les attesteurs.
+Dans la console Cloud, accédez à **Security → Binary Authorization** pour afficher la politique et les attestataires.
 
 ### Étape 6.3 — VPC Service Controls : vérifier le périmètre {#step-63--vpc-service-controls-verify-perimeter}
 

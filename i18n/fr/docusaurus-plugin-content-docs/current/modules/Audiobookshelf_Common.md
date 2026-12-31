@@ -3,7 +3,7 @@ title: "Audiobookshelf Common — Configuration applicative partagée"
 description: "Référence de la configuration partagée du module Audiobookshelf — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Audiobookshelf_Common.md @ 3055034 sha256:235cb5d049c5 -->
+<!-- translated-from: docs/modules/Audiobookshelf_Common.md @ 3ab7d334 sha256:8fb3033418f6 -->
 
 # Audiobookshelf Common — Configuration applicative partagée {#audiobookshelf-common--shared-application-configuration}
 
@@ -23,40 +23,35 @@ les guides des plateformes ([Audiobookshelf_GKE](Audiobookshelf_GKE.md),
 
 ---
 
-## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
+## 1. What this layer provides {#1-what-this-layer-provides}
 
 | Domaine | Fourni par Audiobookshelf_Common | Où cela apparaît |
 |---|---|---|
-| Image de conteneur | Encapsule l'image officielle `ghcr.io/advplyr/audiobookshelf` dans un `Dockerfile` léger et la construit/met en miroir dans **Artifact Registry** via Cloud Build (Kaniko) | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | **Aucun** — Audiobookshelf embarque sa propre base de données **SQLite** sous `CONFIG_PATH` ; pas de Cloud SQL, pas de job d'initialisation, pas de job de migration | `database_type = "NONE"` dans la configuration |
+| Image de conteneur | Enveloppe l'image officielle `ghcr.io/advplyr/audiobookshelf` avec un léger `Dockerfile` et la build/met en miroir dans **Artifact Registry** via Cloud Build (Kaniko) | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | **Aucun** — Audiobookshelf intègre sa propre base de données **SQLite** sous `CONFIG_PATH` ; pas de Cloud SQL, pas de job d'initialisation, pas de job de migrations | `database_type = "NONE"` dans la configuration |
 | Stockage persistant | Déclare un unique bucket de données **Cloud Storage** et le monte sur `/data` (couvrant à la fois `CONFIG_PATH` et `METADATA_PATH`) | Sortie `storage_buckets` |
-| Paramètres de base | Définit l'environnement de référence : `CONFIG_PATH`, `METADATA_PATH`, port du conteneur `80` (pas de variable d'environnement `PORT` — c'est un nom réservé de Cloud Run) | Comportement de l'application dans les guides des plateformes |
-| Contrôles d'état | Fournit la sonde de démarrage/de vivacité par défaut ciblant `/healthcheck` | §Observabilité dans les guides des plateformes |
-| Secrets | **Aucun** — le premier utilisateur administrateur (« root ») est créé de manière interactive dans l'interface web lors du premier lancement ; `secret_ids` et `secret_values` sont vides | — |
+| Paramètres principaux | Définit l'environnement de base : `CONFIG_PATH`, `METADATA_PATH`, port du conteneur `80` (pas de variable d'environnement `PORT` — c'est un nom réservé de Cloud Run) | Comportement de l'application dans les guides de la plateforme |
+| Contrôles de santé | Fournit la sonde de vivacité/démarrage par défaut ciblant `/healthcheck` | §Observabilité dans les guides de la plateforme |
+| Secrets | Le mot de passe généré du premier administrateur (`admin`), créé avant que le site ne soit accessible | Sortie `admin_password_secret` |
 
 ---
 
-## 2. Aucun secret de service {#2-no-service-secrets}
+## 2. One secret: the first administrator's password {#2-one-secret-the-first-administrators-password}
 
-Contrairement aux applications adossées à une base de données, Audiobookshelf n'a
-**aucun amorçage de l'administrateur ou de l'API par variables d'environnement**. Il
-n'y a ni clé cryptographique, ni secret JWT, ni mot de passe de base de données à
-générer :
+Il n'y a pas de clés cryptographiques, pas de secret JWT et pas de mot de passe de base de données à générer.
+Le seul secret est le mot de passe du premier administrateur :
 
-- L'utilisateur **root** initial est créé de manière interactive lors du premier
-  accès à `/` dans l'interface web.
-- Les jetons d'API sont émis ensuite dans l'interface web (Settings → Users), et non
-  injectés au moment du déploiement.
+- Sur un nouveau site, le point d'entrée du conteneur démarre Audiobookshelf sur localhost uniquement, crée
+  l'utilisateur **root** `admin` avec le mot de passe généré, puis ouvre le site.
+- Le secret n'est lu que tant que le site n'a pas d'administrateur. Un site existant conserve ses
+  comptes, et un mot de passe modifié dans l'interface web n'est pas réécrit dans Secret Manager.
+- Les jetons API sont générés ensuite dans l'interface web (Settings → Users), et non injectés au
+  moment du déploiement.
 
-En conséquence, `Audiobookshelf_Common` expose des sorties `secret_ids` et
-`secret_values` **vides**. Les deux wrappers de variante les raccordent néanmoins de
-manière uniforme (via `module_secret_env_vars` / `explicit_secret_values`) afin que
-l'appel au socle soit identique d'une plateforme à l'autre — il n'y a
-simplement rien à injecter.
-
-Il n'y a donc aucun secret applicatif à récupérer dans Secret Manager pour ce module.
-(Le socle peut néanmoins créer des secrets au niveau de la plateforme sans lien
-avec l'application ; voir [App_Common](App_Common.md).)
+`Audiobookshelf_Common` transmet le mot de passe sous forme de `RAD_ADMIN_PASSWORD` via ses
+sorties `secret_ids` et `secret_values`, que les deux wrappers de variantes connectent au socle
+(`module_secret_env_vars` / `explicit_secret_values`). Consultez [App_Common](App_Common.md) pour le
+modèle de secret partagé.
 
 ---
 
@@ -118,21 +113,22 @@ gcloud storage ls gs://<data-bucket>/          # bucket name is in the platform 
 
 ---
 
-## 5. Image de conteneur et épinglage de version {#5-container-image-and-version-pinning}
+## 5. Container image and version pinning {#5-container-image-and-version-pinning}
 
-L'image est un **wrapper léger** construit `FROM ghcr.io/advplyr/audiobookshelf` afin
-que le socle puisse la mettre en miroir dans Artifact Registry :
+L'image est un **wrapper léger** (thin wrapper) construit `FROM ghcr.io/advplyr/audiobookshelf` afin que
+le socle puisse la mettre en miroir dans Artifact Registry :
 
-- Le build passe par **Cloud Build avec Kaniko** et respecte l'ARG de build propre à
-  l'application **`AUDIOBOOKSHELF_VERSION`** — délibérément *pas* l'`APP_VERSION`
-  générique qu'injecte le socle (qu'elle forcerait à `latest`). Lorsque
-  `application_version = "latest"`, l'ARG correspond à la valeur épinglée par défaut
-  `2.17.0` ; sinon, il utilise le tag demandé.
-- `enable_image_mirroring = true` par défaut : l'image est donc récupérée une seule
-  fois dans l'Artifact Registry du locataire et servie depuis celui-ci.
+- Le build s'exécute via **Cloud Build avec Kaniko** et respecte l'ARG de
+  build spécifique à l'application **`AUDIOBOOKSHELF_VERSION`** — et délibérément *pas* l'ARG
+  générique `APP_VERSION` injecté par le socle (qui le
+  forcerait à `latest`). Lorsque `application_version = "latest"`, l'ARG
+  résout vers la valeur par défaut épinglée `2.39.0` ; sinon,
+  il utilise le tag demandé.
+- `enable_image_mirroring = true` par défaut, de sorte que l'image soit tirée une seule
+  fois dans l'Artifact Registry du tenant et servie depuis cet emplacement.
 
-Inspectez l'image construite et le registre à partir des sorties du déploiement de la
-plateforme (`container_image`, `container_registry`) ou :
+Inspectez l'image construite et le registre à partir des sorties de déploiement de la plateforme
+(`container_image`, `container_registry`) ou de la commande suivante :
 
 ```bash
 gcloud artifacts docker images list \
@@ -161,24 +157,16 @@ orphelines la base de données SQLite existante et les métadonnées en cache.
 
 ---
 
-## 7. Comportement des sondes de santé {#7-health-probe-behaviour}
+## 7. Health probe behaviour {#7-health-probe-behaviour}
 
-Les sondes de démarrage et de vivacité par défaut ciblent **`/healthcheck`** — le point
-de terminaison non authentifié d'Audiobookshelf qui renvoie `200` dès que le serveur
-est prêt. Comme le chemin de la sonde est public, elle réussit dès que le serveur HTTP
-est à l'écoute et ne nécessite aucune authentification.
+Les sondes de démarrage et de vivacité par défaut ciblent **`/healthcheck`**, l'endpoint non authentifié d'Audiobookshelf qui renvoie `200` une fois que le serveur est prêt. Le chemin de la sonde étant public, elle réussit dès que le serveur HTTP se lie et ne nécessite pas d'authentification.
 
-- **Sonde de démarrage** — HTTP `/healthcheck`, délai initial de 15 secondes, période
-  de 10 secondes, 10 échecs tolérés (≈115 secondes de marge au premier démarrage).
-- **Sonde de vivacité** — HTTP `/healthcheck`, délai initial de 30 secondes, période
-  de 30 secondes, 3 échecs tolérés.
+- **Sonde de démarrage (startup)** — HTTP `/healthcheck`, délai initial de 15 secondes, période de 10 secondes, 55 échecs autorisés (soit environ 565 secondes de grâce au premier démarrage).
+- **Sonde de vivacité** — HTTP `/healthcheck`, délai initial de 30 secondes, période de 30 secondes, 3 échecs autorisés.
 
 ---
 
-Pour la configuration propre à Audiobookshelf exposée à l'utilisateur (variables par
-groupe, sorties et exploration de chaque service depuis la console et la CLI),
-consultez les guides des plateformes : **[Audiobookshelf_GKE](Audiobookshelf_GKE.md)**
-et **[Audiobookshelf_CloudRun](Audiobookshelf_CloudRun.md)**.
+Pour la configuration spécifique à Audiobookshelf et destinée aux utilisateurs (variables par groupe, sorties et méthode d'exploration de chaque service depuis la Console et la CLI), consultez les guides de la plateforme : **[Audiobookshelf_GKE](Audiobookshelf_GKE.md)** et **[Audiobookshelf_CloudRun](Audiobookshelf_CloudRun.md)**.
 
 <!-- related-guides -->
 

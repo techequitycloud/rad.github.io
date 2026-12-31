@@ -1,27 +1,17 @@
 ---
 title: "Changedetection sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Changedetection sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Changedetection sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Changedetection_CloudRun.md @ d8297b62 sha256:548c73beca4b -->
+<!-- translated-from: docs/modules/Changedetection_CloudRun.md @ 3ab7d334 sha256:7bde54ad0972 -->
 
 # Changedetection sur Google Cloud Run {#changedetection-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Changedetection_CloudRun.png" alt="Changedetection sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-changedetection.io est un service open source auto-hébergé qui surveille les pages web
-pour détecter les changements et envoie des notifications lorsqu'ils se produisent. Ce
-module déploie changedetection.io sur **Cloud Run v2** au-dessus de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud
-partagée.
+changedetection.io est un service open source auto-hébergé qui surveille les pages web à la recherche de modifications et envoie des notifications lorsqu'elles se produisent. Ce module déploie changedetection.io sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par changedetection.io et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne
-de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de
-service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD,
-Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de
-vie du déploiement — veuillez vous référer au [guide de la fondation
-App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par changedetection.io et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -61,15 +51,15 @@ Ces prix sont les mêmes à africa-south1 (Johannesburg).
 
 L'équipe de changedetection.io vend un plan hébergé directement sur changedetection.io : **8,99 US$ par mois**, incluant 5 000 surveillances d'URL, annulable à tout moment. Ce plan unique est le moyen le plus simple de l'utiliser sans rien à exécuter ; le module de RAD exécute le même changedetection.io open source sur une infrastructure que vous pouvez voir, sans plafond de nombre de surveillances autre que ce que la taille de l'instance supporte, pour les frais de module plus l'utilisation de Google Cloud ci-dessus — environ 19 US$ par mois dans votre propre projet, un peu plus que le plan hébergé mais avec les données résidant dans votre propre projet.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si changedetection.io s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL, une VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement.
+Si changedetection.io s'exécute dans **un projet géré par RAD pour vous**, la suppression de tout le projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est engendré pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas un à un Cloud SQL, une VM ou la ressource de calcul : tout le projet s'arrête simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de restaurer le projet et de rattacher son compte de facturation, puis d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et effacer à nouveau le seuil d'admission du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque chose à conserver ; pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas un refactoring.** Dans un délai de 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et satisfaire de nouveau au seuil d'admission du palier (100 crédits pour le palier sandbox que la plupart des environnements d'étude/démo utilisent conviennent). Google indique que la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que le module la configure), alors n'y comptez pas une fois le projet supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive ou un bucket situé en dehors du projet) avant la suppression s'il y a quelque chose d'important à conserver ; pour une installation par défaut sans données irremplaçables, cela n'a pas d'importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -90,43 +80,57 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; [plan hébergé changedetection.io](https://changedetection.io/) ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-changedetection.io s'exécute comme un conteneur Python/Flask unique sur Cloud Run v2. Le
-déploiement relie un ensemble délibérément restreint de services Google Cloud — il n'y a
-pas de base de données et pas de cache :
+changedetection.io s'exécute sous la forme d'un conteneur Python/Flask unique sur Cloud Run v2. Le
+déploiement assemble un ensemble délibérément restreint de services Google Cloud — il n'y a
+ni base de données ni cache :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Python/Flask, 1 vCPU / 1 Gio par défaut, écoute sur le port 5000 |
-| Base de données | _Aucune_ | `database_type = NONE` — changedetection.io stocke tout l'état sur disque, pas en SQL |
-| Stockage de données persistant | Cloud Storage (GCS FUSE) | Un bucket de données monté à `/datastore` contenant la configuration de surveillance, les instantanés et l'historique |
-| Cache et file d'attente | _Aucun_ | Redis n'est pas utilisé ; explicitement désactivé |
-| Secrets | Secret Manager | Aucun secret d'application n'est injecté ; le jeton d'API REST est créé dans l'interface web |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app` ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Calcul | Cloud Run v2 | Service Python/Flask, 1 vCPU / 1 Go par défaut, écoute sur le port 5000 |
+| Base de données | _Aucun_ | `database_type = NONE` — changedetection.io stocke tout l'état sur disque, pas en SQL |
+| Magasin de données persistant | Cloud Storage (GCS FUSE) | Un bucket de données monté sur `/datastore` contenant la configuration des surveillances, les instantanés et l'historique |
+| Cache & file d'attente | _Aucun_ | Redis n'est pas utilisé ; explicitement désactivé |
+| Secrets | Secret Manager | Le premier mot de passe d'un nouveau site ; le jeton d'API REST est créé dans l'interface web |
+| Trafic entrant (Ingress) | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données, pas de Redis.** changedetection.io est entièrement autonome. Il n'y a pas
-  d'instance Cloud SQL, pas de job `db-init`, et pas d'étape de migration de schéma. Redis est désactivé
+- **Pas de base de données, pas de Redis.** changedetection.io est entièrement autonome. Il n'y a
+  aucune instance Cloud SQL, aucun job `db-init` et aucune étape de migration de schéma. Redis est désactivé
   (`enable_redis = false`) et `enable_cloudsql_volume = false`.
-- **Tout l'état réside dans un seul bucket GCS.** Le bucket de stockage de données est monté à `/datastore`
-  via GCS FUSE (`enable_gcs_storage_volume = true`, nécessite l'environnement d'exécution gen2). La suppression ou la recréation de ce bucket entraîne la perte de chaque surveillance et de son historique.
+- **Tout l'état réside dans un seul bucket GCS.** Le bucket du magasin de données est monté sur `/datastore`
+  via GCS FUSE (`enable_gcs_storage_volume = true`, nécessite l'environnement d'exécution
+  gen2). La suppression ou la recréation de ce bucket entraîne la perte de chaque surveillance et de son historique.
 - **Instance unique par défaut.** `min_instance_count = 1` et `max_instance_count = 1`.
-  changedetection.io exécute son planificateur de récupération en interne par rapport à un seul stockage de données sur disque ; l'exécution de plusieurs instances par rapport au même stockage de données monté via FUSE risque une corruption par écriture concurrente. Gardez `max_instance_count = 1`.
-- **`min_instance_count = 1` (pas de mise à l'échelle à zéro).** L'instance unique est maintenue chaude afin que
-  le planificateur de récupération continue d'exécuter les vérifications de surveillance même sans trafic web entrant.
-  Le CPU reste basé sur les requêtes (`cpu_always_allocated = false`), ce qui est suffisant pour les vérifications HTTP simples ; définissez-le sur `true` pour les récupérations de navigateur/Playwright ou les filtres lourds.
-- **Ingress public par défaut.** `ingress_settings = "all"` afin que le tableau de bord web soit
-  accessible depuis un navigateur. L'interface utilisateur est livrée **sans connexion** — définissez un mot de passe dans
-  **Paramètres → Général** immédiatement, et/ou activez IAP.
-- **`BASE_URL` est injecté automatiquement.** L'URL de service Cloud Run prévue est
+  changedetection.io exécute son planificateur de récupération en interne par rapport à un unique magasin de données
+  sur disque ; exécuter plus d'une instance sur le même magasin de données monté via FUSE
+  risquerait de provoquer des corruptions dues à des écritures concurrentes. Conservez `max_instance_count = 1`.
+- **`min_instance_count = 1` (pas de réduction à zéro).** L'instance unique est maintenue active afin
+  que le planificateur de récupération continue d'exécuter les vérifications de surveillance même en l'absence de trafic web entrant.
+  Le processeur reste basé sur les requêtes (`cpu_always_allocated = false`), ce qui suffit pour les vérifications
+  HTTP simples ; définissez-le sur `true` pour les récupérations par navigateur/Playwright ou les filtres lourds.
+- **Trafic entrant public par défaut.** `ingress_settings = "all"` pour que le tableau de bord web soit
+  accessible depuis un navigateur. Un nouveau site possède un
+  mot de passe généré (sortie `admin_password_secret`) ; IAP peut être ajouté en amont.
+- **`BASE_URL` est injecté automatiquement.** L'URL du service Cloud Run prédite est
   injectée sous `BASE_URL` (`service_url_env_var_name = "BASE_URL"`) afin que les liens de notification
-  résolvent l'adresse de service réelle.
-- **Épinglage de version.** Avec `application_version = "latest"`, la construction de l'image épingle une
-  balise connue et fonctionnelle (`0.50.19`) via l'argument de construction `CHANGEDETECTION_VERSION` spécifique à l'application.
+  résolvent vers l'adresse réelle du service.
+- **Épinglage de version.** Avec `application_version = "latest"`, le build d'image épingle une
+  étiquette connue et valide (`0.71.5`) via l'argument de build spécifique à l'application `CHANGEDETECTION_VERSION`.
 
 ---
+
+
+**Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version alors
+que l'ancienne s'exécute encore, et toutes deux écriraient les mêmes fichiers dans le bucket. Les enregistrements
+écrits pendant ce laps de temps ont été perdus lors d'un test. Un petit conteneur supplémentaire (`rad-one-owner`) évite
+cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas accessible pendant une courte
+période lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un conteneur s'exécute, également avec un
+`max_instance_count` supérieur. La **première** mise à jour d'un site antérieur à cette modification est plus
+longue (environ 5 minutes mesurées). Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur et ne divisez pas
+les visiteurs entre deux versions ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -183,18 +187,16 @@ interne. `enable_redis = false` est défini explicitement et aucune entrée Redi
 
 ### E. Secret Manager {#e-secret-manager}
 
-Aucun secret d'application n'est injecté dans le conteneur — le jeton d'API REST facultatif est
-généré dans l'interface web (**Paramètres → API**), et le stockage de données n'utilise aucune clé de chiffrement.
-Secret Manager est toujours disponible pour tout `secret_environment_variables` fourni par l'opérateur.
+Un secret d'application : le premier mot de passe d'un nouveau site (sortie `admin_password_secret`). Le jeton d'API REST optionnel est généré dans l'interface web (**Settings → API**), et le magasin de données n'utilise aucune clé de chiffrement. Secret Manager reste disponible pour tout `secret_environment_variables` fourni par l'opérateur.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
+Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
@@ -225,34 +227,21 @@ des tests de disponibilité et des stratégies d'alerte facultatifs.
 
 ---
 
-## 3. Comportement de l'application changedetection.io {#3-changedetectionio-application-behaviour}
+## 3. changedetection.io Application Behaviour {#3-changedetectionio-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de base de données et pas de job d'initialisation. Au premier
-  démarrage, changedetection.io crée ses fichiers de stockage de données (`url-watches.json` et les
-  répertoires d'historique par surveillance) sous `/datastore` s'ils n'existent pas déjà.
-- **Pas de migrations de schéma.** Les mises à niveau du format de stockage de données sont gérées en interne par l'application au démarrage ; il n'y a pas d'étape de migration distincte à exécuter.
-- **Le stockage de données est le seul actif avec état.** Tout ce dont l'application se souvient — surveillances,
-  instantanés, historique des différences, configuration des notifications et tout mot de passe d'interface utilisateur — réside dans le bucket de stockage de données GCS. Protégez-le en conséquence ; la recréation du bucket efface tout l'état.
-- **Pas de connexion par défaut.** Le tableau de bord est livré ouvert. Définissez un mot de passe sous
-  **Paramètres → Général → Mot de passe** immédiatement après le premier accès, et/ou activez IAP
-  devant le service. Il n'y a pas de compte ou de credential administrateur par défaut.
-- **Le jeton d'API REST est créé dans l'interface utilisateur.** Pour utiliser l'API REST, générez un jeton sous
-  **Paramètres → API** et passez-le comme en-tête `x-api-key`. Il n'est pas injecté via une
-  variable d'environnement.
-- **`BASE_URL` pour les liens de notification.** L'URL de service prévue est injectée sous
-  `BASE_URL` afin que les corps de notification contiennent des liens absolus fonctionnels. Vérifiez qu'elle correspond
-  à l'URL de service réelle après le déploiement :
+- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de base de données ni de job d'initialisation. Au premier démarrage, changedetection.io crée ses fichiers de banque de données (`url-watches.json` et les répertoires d'historique par surveillance) sous `/datastore` s'ils n'existent pas déjà.
+- **Pas de migration de schéma.** Les mises à jour du format de la banque de données sont gérées en interne par l'application au démarrage ; il n'y a pas d'étape de migration distincte à exécuter.
+- **La banque de données est le seul actif avec état.** Tout ce dont l'application se souvient — surveillances, instantanés, historique des différences, configuration des notifications et mot de passe de l'interface utilisateur — réside dans le bucket GCS de la banque de données. Protégez-le en conséquence ; recréer le bucket efface tout l'état.
+- **Mot de passe.** Un nouveau site démarre avec un mot de passe généré. Luvlez-le avec `gcloud secrets versions access latest --secret=<admin_password_secret>` et modifiez-le sous **Settings → General** si vous le souhaitez ; votre propre mot de passe est conservé. Un site installé avant cela conserve ce qu'il avait : s'il n'y avait pas de mot de passe, définissez-en un maintenant, car toute personne disposant de l'adresse peut utiliser le site.
+- **Le jeton de l'API REST est créé dans l'interface utilisateur.** Pour utiliser l'API REST, générez un jeton sous **Settings → API** et transmettez-le en tant qu'en-tête `x-api-key`. Il n'est pas injecté via une variable d'environnement.
+- **`BASE_URL` pour les liens de notification.** L'URL de service prédite est injectée sous `BASE_URL` afin que les corps des notifications contiennent des liens absolus fonctionnels. Vérifiez qu'elle correspond à l'URL de service réelle après le déploiement :
   ```bash
   gcloud run services describe <service-name> \
     --region "$REGION" --project "$PROJECT" --format='value(status.url)'
   ```
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` — l'interface web, qui renvoie
-  HTTP 200 une fois que le serveur Flask est prêt. Le premier démarrage est rapide (pas de migrations) ; la
-  sonde de démarrage par défaut autorise un délai initial de 15 secondes plus une fenêtre de 10 tentatives.
-- **Contrainte de mise à l'échelle.** Gardez `max_instance_count = 1`. Plusieurs instances partagent le
-  même stockage de données monté via FUSE et entreraient en concurrence sur les écritures ; l'application n'a pas de
-  coordination distribuée.
-- **Inspecter l'environnement d'exécution :**
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` — l'interface Web, qui renvoie HTTP 200 une fois que le serveur Flask est prêt. Le premier démarrage est rapide (pas de migrations) ; la sonde de démarrage par défaut autorise un délai initial de 15 secondes ainsi qu'une fenêtre de 10 essais.
+- **Contrainte de mise à l'échelle.** Conservez `max_instance_count = 1`. Plusieurs instances partagent la même banque de données montée via FUSE et entrerait en concurrence lors des écritures ; l'application ne dispose pas de coordination distribuée.
+- **Inspecter l'environnement en cours d'exécution :**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -285,16 +274,16 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `changedetection` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `Changedetection.io` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `changedetection` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_display_name` | `Changedetection.io` | Nom lisible affiché dans la Console. |
 | `description` | `changedetection.io — self-hosted website change detection and monitoring/notification service` | Description du service. |
-| `application_version` | `latest` | Tag de version de l'image. `latest` épingle le build à `0.50.19` via `CHANGEDETECTION_VERSION` ; épinglez explicitement pour des déploiements reproductibles. |
+| `application_version` | `latest` | Tag de version de l'image. `latest` épingle le build sur `0.71.5` via `CHANGEDETECTION_VERSION` ; épinglez explicitement pour des déploiements reproductibles. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -314,16 +303,16 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 5 — Accès et contrôle d'ingress {#group-5--access--ingress-control}
+### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `ingress_settings` | `all` | Accès public au tableau de bord via un navigateur. |
-| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Acheminer uniquement le trafic RFC 1918 via VPC. |
-| `enable_iap` | `false` | Exiger la connexion Google devant le tableau de bord (recommandé — l'application n'a pas de connexion par défaut). |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
+| `ingress_settings` | `all` | Accès public par navigateur au tableau de bord. |
+| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Router uniquement le trafic RFC 1918 via le VPC. |
+| `enable_iap` | `false` | Exiger une connexion Google en amont du tableau de bord (en plus du propre mot de passe de l'application). |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder via l'IAP. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
@@ -335,21 +324,23 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Puisqu'il n'y a pas de base de données, sauvegardez le bucket de stockage de données. |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
+| `backup_schedule` | `0 2 * * *` | Expression cron pour les sauvegardes automatiques (UTC). En l'absence de base de données, le job `SERVICE-files-export` copie le bucket du magasin de données dans `files/storage/` du bucket de sauvegardes. |
+| `backup_retention_days` | `7` | Durée de rétention ; à augmenter pour la production ou pour des raisons de conformité. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
-[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Inputs clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste en l'état et n'est pas copié.
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -416,29 +407,29 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
-ressources en cours d'exécution.
+Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `changedetection_url` | URL du service pour le tableau de bord changedetection.io / API REST (port 5000). |
+| `changedetection_url` | URL du service pour le tableau de bord / l'API REST changedetection.io (port 5000). |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
-| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket de stockage de données). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
+| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket du magasin de données). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (vides par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité (uptime checks). |
+| `initialization_jobs` | Noms de tous les jobs d'installation (vides par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe initial d'un nouveau site. Un site installé avant cela, ou dont le propriétaire a défini un autre mot de passe sous Paramètres (Settings), ne l'utilise pas. |
 
 ---
 
@@ -447,29 +438,25 @@ ressources en cours d'exécution.
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, un runtime `gen1` avec des montages GCS FUSE, un `backup_retention_days` hors plage, `min_instance_count > max_instance_count`. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — IAP sans identités autorisées, un runtime `gen1` avec des montages GCS FUSE, un `backup_retention_days` hors limites, `min_instance_count > max_instance_count`. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Bucket GCS de stockage de données | Ne jamais supprimer/recréer | Critique | Le bucket contient chaque surveillance, instantané et entrée d'historique — sa suppression entraîne la perte permanente de tout l'état de surveillance. |
-| `max_instance_count` | `1` | Critique | Plusieurs instances écrivent concurremment dans le même stockage de données monté via FUSE et corrompent `url-watches.json` ; l'application n'a pas de verrouillage distribué. |
-| Mot de passe de l'interface web | Définir immédiatement | Élevé | Le tableau de bord est livré **sans connexion** ; le laisser ouvert sur un ingress public expose toutes les surveillances et la configuration des notifications à quiconque ayant l'URL. |
-| `application_name` | Définir une fois | Élevé | Immuable après le premier déploiement ; le renommage recrée le bucket de stockage de données et orpheline les données existantes. |
-| `enable_gcs_storage_volume` / montage de stockage de données | Maintenir activé | Élevé | Sans le montage `/datastore`, l'état est écrit sur le disque éphémère du conteneur et perdu à chaque révision/redémarrage. |
-| `execution_environment` | `gen2` | Élevé | GCS FUSE nécessite gen2 ; `gen1` ne peut pas monter le bucket de stockage de données (bloqué au moment de la planification). |
-| `ingress_settings` | `all` (ou IAP) | Élevé | Ingress public + pas de connexion = tableau de bord ouvert. Associez `all` à un mot de passe d'interface utilisateur ou à IAP ; `internal` bloque entièrement l'accès au navigateur. |
-| `service_url_env_var_name` / `BASE_URL` | URL de service réelle | Moyen | Un `BASE_URL` incorrect produit des liens absolus brisés dans les notifications de changement. |
-| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (`0`) arrête le planificateur de récupération interne pendant l'inactivité, de sorte que les surveillances ne sont pas vérifiées avant la prochaine requête entrante. |
-| `enable_cloudsql_volume` / `database_type` | `false` / `NONE` | Faible | changedetection.io n'a pas de base de données ; l'activation du câblage Cloud SQL provisionne une infrastructure inutilisée. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité de la sauvegarde du stockage de données. |
+| Bucket GCS du magasin de données | Ne jamais supprimer/recréer | Critique | Le bucket contient toutes les surveillance, instantanés et entrées d'historique — le supprimer entraîne la perte définitive de tout l'état de surveillance. |
+| `max_instance_count` | `1` | Critique | Plusieurs instances écrivent simultanément dans le même magasin de données monté via FUSE et corrompent `url-watches.json` ; l'application ne dispose pas de verrouillage distribué. |
+| Mot de passe de l'interface Web | Le mot de passe généré ou le vôtre | Élevé | Un nouveau site possède un mot de passe dès le départ. Un site installé avant cette modification peut n'en avoir aucun : n'importe qui disposant de l'adresse peut alors voir et modifier toutes les surveillances. |
+| `application_name` | À définir une seule fois | Élevé | Immutable après le premier déploiement ; le renommage recrée le bucket du magasin de données et isole les données existantes. |
+| `enable_gcs_storage_volume` / montage du magasin de données | Laisser activé | Élevé | Sans le montage `/datastore`, l'état est écrit sur le disque éphémère du conteneur et perdu à chaque révision/redémarrage. |
+| `execution_environment` | `gen2` | Élevé | GCS FUSE nécessite la gen2 ; `gen1` ne peut pas monter le bucket du magasin de données (bloqué au moment du plan). |
+| `ingress_settings` | `all` (ou IAP) | Élevé | Tout le monde peut ouvrir la page de connexion. Conservez le mot de passe ou ajoutez IAP ; `internal` bloque entièrement l'accès par navigateur. |
+| `service_url_env_var_name` / `BASE_URL` | URL de service réelle | Moyen | Un `BASE_URL` incorrect génère des liens absolus cassés dans les notifications de changement. |
+| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (scale-to-zero, `0`) arrête le planificateur de récupération intégré en cas d'inactivité, de sorte que les surveillances ne sont pas vérifiées jusqu'à la prochaine requête entrante. |
+| `enable_cloudsql_volume` / `database_type` | `false` / `NONE` | Faible | changedetection.io n'a pas de base de données ; activer la liaison Cloud SQL provisionne une infrastructure inutilisée. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation de la sauvegarde du magasin de données requise par la conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et
-concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**.
-La configuration d'application spécifique à changedetection.io partagée avec la variante GKE est
-décrite dans **[Changedetection_Common](Changedetection_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à changedetection.io partagée avec la variante GKE est décrite dans **[Changedetection_Common](Changedetection_Common.md)**.
 
 <!-- related-guides -->
 

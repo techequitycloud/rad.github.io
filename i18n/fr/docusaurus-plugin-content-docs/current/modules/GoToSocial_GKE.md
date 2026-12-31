@@ -1,27 +1,27 @@
 ---
-title: "GoToSocial sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de GoToSocial sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "GoToSocial on GKE Autopilot"
+description: "Configuration reference for deploying GoToSocial on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/GoToSocial_GKE.md @ d8297b62 sha256:5998d9961a3c -->
+<!-- translated-from: docs/modules/GoToSocial_GKE.md @ 3ab7d334 sha256:82564c989e64 -->
 
-# GoToSocial sur GKE Autopilot {#gotosocial-on-gke-autopilot}
+# GoToSocial on GKE Autopilot {#gotosocial-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoToSocial_GKE.png" alt="GoToSocial sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoToSocial_GKE.png" alt="GoToSocial on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GoToSocial est un serveur ActivityPub/Fediverse léger et auto-hébergé — une
-petite alternative à Mastodon, écrit sous la forme d'un unique binaire Go
-statique. Ce module déploie GoToSocial sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure
-partagée de Google Cloud et Kubernetes.
+petite alternative à Mastodon, écrite sous la forme d'un unique binaire Go statique. Ce
+module déploie GoToSocial sur **GKE Autopilot** au-dessus du
+socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure
+partagée Google Cloud et Kubernetes.
 
 Ce guide se concentre sur les services cloud utilisés par GoToSocial et sur la
-manière de les explorer et de les opérer depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à toutes les applications GKE
-— Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — veuillez vous référer au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+manière de les explorer et de les exploiter depuis la Google Cloud Console et la
+ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
+Workload Identity, trafic entrant, mise à l'échelle automatique, CI/CD,
+Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
+cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md)
+plutôt que de les répéter ici.
 
 ---
 
@@ -85,56 +85,19 @@ vous exécutez.*
   de passe de la base de données, appliquez les mises à jour de sécurité et
   restaurez à partir de la sauvegarde si le disque est plein.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien
-pendant la pause. La suppression d'un projet géré par RAD délie d'abord sa
-facturation, puis demande à Google de supprimer purement et simplement le
-projet — la suppression logicielle récupérable de 30 jours de Google. Contrairement
-à la suppression d'un module, cela ne démantèle **pas** Cloud SQL, aucune VM
-ou la ressource de calcul une par une : l'ensemble du projet s'arrête
-simplement, et rien n'est facturé pendant qu'il attend, car la facturation est
-déjà déliée.
+C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+le projet purement et simplement — via la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne détruit **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : tout le projet s'arrête simplement, et rien n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres
-> sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un
-> projet restauré, ou les ressources qu'il contient, seront utilisables après
-> sa restauration, de sorte que la restauration ne peut pas être invoquée
-> comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous
-> d'avoir effectué des sauvegardes appropriées des données et de la
-> configuration de l'application et de les avoir stockées en dehors du projet.
-> Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la
-> solution de repli consiste à redéployer l'application (voir la section
-> suivante) et à restaurer sa configuration et ses données à partir de ces
-> sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du
-projet, demande à Google de récupérer le projet et de rattacher son compte de
-facturation, puis vous demande d'exécuter une mise à jour sur chaque
-déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà
-présentes — c'est une vérification, pas une reconstruction, et une mise à jour
-ne facture jamais les frais de module à nouveau. Les mises à jour sont
-incluses dans le prix (5 par mois pour chaque déploiement), donc une
-restauration ne coûte normalement aucun crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google de rétablir le projet et de rattacher son compte de facturation, puis vous invite à exécuter Update (mettre à jour) sur chaque déploiement pour confirmer que tout est bien revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD
-gère uniquement la facturation), vous devez le restaurer vous-même dans les
-30 jours — après cela, Google le supprime définitivement — et la restauration
-est admise comme la création d'un nouveau projet, donc votre solde de crédits
-achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier
-sandbox qui convient à la plupart des utilisations d'étude/démo). Google
-indique que la plupart des services sont à nouveau pleinement fonctionnels
-dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est traitée de la même manière que la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud
-Storage explicitement désactivée, il est donc très probable qu'il disparaisse
-dès que vous supprimez le projet — même si le projet lui-même est récupérable
-pendant 30 jours. Si vous avez personnalisé GoToSocial et que vous souhaitez
-conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans
-rien d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé GoToSocial et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -183,58 +146,53 @@ propres frais de RAD et les estimations de crédits quotidiens ;
 [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-GoToSocial s'exécute comme une seule charge de travail binaire Go sur GKE
-Autopilot, déployée directement à partir de l'image officielle `docker.io/superseriousbusiness/gotosocial`
-— pas de build personnalisé. Le déploiement relie un ensemble ciblé de
-services Google Cloud :
+GoToSocial s'exécute en tant que charge de travail binaire Go unique sur GKE Autopilot, déployée
+directement à partir de l'image officielle `docker.io/superseriousbusiness/gotosocial`
+— aucun build personnalisé. Le déploiement associe un ensemble ciblé de services
+Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods binaires Go sur le port 8080, 2 vCPU / 4 Gio par défaut ; **`max_instance_count` fixé à 1** |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — fixé à `POSTGRES_15` ; MySQL non pris en charge. Base de données créée avec la collation obligatoire `LC_COLLATE='C' LC_CTYPE='C'` |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` + compte de service HMAC dédié, consommé inconditionnellement via le client compatible S3 natif de GoToSocial — pas de montage GCS FUSE |
-| Secrets | Secret Manager | Clé d'accès/secrète HMAC S3 auto-générée `SUPERUSER_PASSWORD` ; mot de passe de la base de données. Projeté via le pilote CSI du Secret Store |
-| Ingress | Cloud Load Balancing / Gateway API | Service `LoadBalancer` par défaut ; IP statique réservée par défaut |
+| Calcul | GKE Autopilot | Pods binaires Go sur le port 8080, 2 vCPU / 4 GiB par défaut ; **`max_instance_count` figé à 1** |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — figé à `POSTGRES_15` ; MySQL non pris en charge. Base de données créée avec la collation obligatoire `LC_COLLATE='C' LC_CTYPE='C'` |
+| Stockage d'objets | Cloud Storage | Un bucket `storage` + un compte de service HMAC dédié, consommés inconditionnellement via le client natif compatible S3 de GoToSocial — aucun montage GCS FUSE |
+| Secrets | Secret Manager | `SUPERUSER_PASSWORD` généré automatiquement, paire de clés d'accès/secrète HMAC S3 ; mot de passe de base de données. Projeté via le pilote CSI Secret Store |
+| Trafic entrant | Cloud Load Balancing / Gateway API | Service `LoadBalancer` par défaut ; IP statique réservée par défaut |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
 - **PostgreSQL 15 avec la collation `C` est obligatoire.** `database_type =
-  "POSTGRES_15"` est la valeur par défaut, et `GoToSocial_GKE` de `validation.tf`
-  rejette toute base de données `database_type` non-Postgres au moment de la planification. Le job `db-init`
+  "POSTGRES_15"` est la valeur par défaut, et le `validation.tf` de `GoToSocial_GKE`
+  rejette tout `database_type` non-Postgres au moment du plan. Le job `db-init`
   crée en outre la base de données avec `LC_COLLATE='C' LC_CTYPE='C'` —
   GoToSocial refuse de démarrer avec toute autre collation.
-- **Image pré-construite, pas personnalisée.** `container_image_source = "prebuilt"`
-  déploie `docker.io/superseriousbusiness/gotosocial` directement. Aucun wrapper de point d'entrée
-  n'est nécessaire — la configuration se fait entièrement via des variables
-  d'environnement `GTS_*` discrètes que le binaire lit nativement.
-- **Pas de job de migration.** GoToSocial crée et met à jour son propre schéma
-  automatiquement à chaque démarrage ; `db-init` ne fait que préparer la
-  base de données et le rôle avec collation C.
-- **`max_instance_count` est fixé à 1.** Le cache interne de GoToSocial
-  n'a pas de synchronisation inter-instances ; l'amont ne prend pas en charge
-  plusieurs instances sur la même base de données/stockage. `min_instance_count = 0`
+- **Image pré-construite, non personnalisée.** `container_image_source = "prebuilt"`
+  déploie `docker.io/superseriousbusiness/gotosocial` directement. Aucun wrapper
+  de point d'entrée n'est nécessaire — la configuration s'effectue entièrement via des variables d'environnement `GTS_*` distinctes que le binaire lit nativement.
+- **Pas de job de migration.** GoToSocial crée et met à niveau son propre schéma
+  automatiquement à chaque démarrage ; `db-init` prépare uniquement
+  la base de données et le rôle avec la collation C.
+- **`max_instance_count` est figé à 1.** Le cache en mémoire de GoToSocial
+  ne dispose d'aucune synchronisation inter-instance ; l'éditeur ne prend pas en charge plusieurs
+  instances sur la même base de données / le même stockage. `min_instance_count = 0`
   (mise à l'échelle à zéro) est sûr.
-- **Cloud SQL est atteint via le bouclage du sidecar cloud-sql-proxy —
+- **Cloud SQL est atteint via la boucle locale (loopback) du sidecar cloud-sql-proxy —
   `GTS_DB_TLS_MODE = "disable"` est correct sur GKE**, contrairement à Cloud Run (voir
-  l'explication du mode TLS du guide CloudRun). L'implémentation `App_GKE` de
-  `db_host_env_var_name` préfère `127.0.0.1` lorsque le sidecar
-  est présent, donc la valeur par défaut de la couche commune de `GoToSocial_Common` est utilisée
-  sans modification — `GoToSocial_GKE` de `module_env_vars` est vide.
-- **Pas de montage GCS FUSE.** Le stockage des médias/avatars/pièces jointes
-  utilise le client compatible S3 natif de GoToSocial pointant vers le point
-  de terminaison XML d'interopérabilité S3 de GCS via un compte de service
-  HMAC dédié — pas un montage de système de fichiers.
+  l'explication du mode TLS dans le guide CloudRun). L'implémentation `db_host_env_var_name` de `App_GKE`
+  privilégie `127.0.0.1` lorsque le sidecar
+  est présent, de sorte que la valeur par défaut de la couche commune `GoToSocial_Common` est utilisée
+  sans modification — `module_env_vars` local de `GoToSocial_GKE` est vide.
+- **Aucun montage GCS FUSE.** Le stockage des médias / avatars / pièces jointes utilise le client
+  compatible S3 natif de GoToSocial pointant vers le point de terminaison XML d'interopérabilité S3 de GCS via un
+  compte de service HMAC dédié — et non un montage de système de fichiers.
 - **Les sondes de santé sont TCP, pas HTTP.** Les points de terminaison `/readyz`/`/livez`
-  de GoToSocial rejettent toute requête sans en-tête `User-Agent` avec une
-  réponse `418` anti-scraper — le sondeur HTTP intégré de Kubernetes n'en envoie
-  jamais. Les deux `startup_probe` et `liveness_probe` sont TCP sur le port 8080.
-- **Le compte administrateur est créé automatiquement au mieux, mais non
-  garanti.** Contrairement à Cloud Run, l'ordonnancement plus souple des jobs
-  d'initialisation de GKE donne à la boucle de nouvelle tentative du job `admin-create` une
-  réelle chance de gagner la course contre le démarrage du pod principal — mais
-  il peut toujours perdre. Voir §3.
+  de GoToSocial rejettent toute requête dépourvue d'un en-tête `User-Agent` avec une
+  réponse anti-scraping `418` — la sonde HTTP intégrée de Kubernetes n'envoie
+  jamais un tel en-tête. Les sondes `startup_probe` et `liveness_probe` sont toutes deux TCP sur le port 8080.
+- **Le premier administrateur est créé par lui-même.** Le job `admin-create` attend le serveur, et
+  le déploiement ne se termine correctement que lorsque le compte existe et possède le rôle d'administrateur. Voir §3.
 
 ---
 
@@ -245,42 +203,32 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail GoToSocial {#a-gke-autopilot--the-gotosocial-workload}
+### A. GKE Autopilot — the GoToSocial workload {#a-gke-autopilot--the-gotosocial-workload}
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
-  de travail GoToSocial pour les pods, les révisions et les événements.
-  Kubernetes Engine → Services et Ingress affiche l'IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail GoToSocial pour les réplicas (pods), les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'adresse IP externe.
 - **CLI :**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector="app.kubernetes.io/name=gotosocial" 2>/dev/null \
-    || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
-et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-GoToSocial stocke toutes les données de l'application (comptes, statuts,
-suivis, métadonnées des médias) dans une instance gérée de Cloud SQL pour
-PostgreSQL 15, créée avec la collation obligatoire `C` par le job `db-init`. Les pods
-l'atteignent via le **sidecar cloud-sql-proxy** sur `127.0.0.1` ; aucune IP
-publique n'est exposée.
+GoToSocial stocke toutes les données applicatives (comptes, statuts, abonnements, métadonnées des médias) dans une instance Cloud SQL for PostgreSQL 15 gérée, créée avec le classement (collation) `C` obligatoire par le job `db-init`. Les réplicas (pods) s'y connectent via le **sidecar cloud-sql-proxy** sur le port `127.0.0.1` ; aucune IP publique n'est exposée.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~gotosocial"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md)
-pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour connaître le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage — médias, avatars, pièces jointes {#c-cloud-storage--media-avatars-attachments}
 
@@ -354,83 +302,54 @@ disponibilité et des stratégies d'alerte facultatifs sont disponibles.
 
 ---
 
-## 3. Comportement de l'application GoToSocial {#3-gotosocial-application-behaviour}
+## 3. GoToSocial Application Behaviour {#3-gotosocial-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute
-  `scripts/db-init.sh` en utilisant `postgres:15-alpine`. Il attend que Cloud SQL
-  accepte les connexions, puis crée de manière idempotente le rôle de
-  l'application et la base de données avec `LC_COLLATE='C' LC_CTYPE='C'`, accorde les
-  privilèges et signale au sidecar cloud-sql-proxy de s'arrêter (`POST
-  http://127.0.0.1:9091/quitquitquit`)
-  afin que le Job se termine. Peut être réexécuté en toute sécurité
+- **Configuration initiale de la base de données au premier déploiement.** Le job `db-init` exécute
+  `scripts/db-init.sh` à l'aide de `postgres:15-alpine`. Il attend que Cloud SQL
+  accepte les connexions, puis crée de manière idempotente le rôle de l'application et la
+  base de données avec `LC_COLLATE='C' LC_CTYPE='C'`, accorde les privilèges et signale
+  au sidecar cloud-sql-proxy de s'arrêter (`POST
+  http://127.0.0.1:9091/quitquitquit`) pour que le Job se termine. Il peut être relancé en toute sécurité
   (`execute_on_apply = true`, `max_retries = 3`).
 - **Pas de job de migration séparé.** GoToSocial migre son propre schéma
   automatiquement à chaque démarrage du serveur.
-- **Le compte administrateur est automatique au mieux — mais confirmez-le, ne
-  le supposez pas.** GoToSocial n'a pas de flux d'inscription basé sur le web
-  et pas de point de terminaison REST pour le tout premier compte. Confirmé en
-  direct : la CLI panique avec `NewSignup: instance application not yet created, run the server at least
-  once before creating users` à moins que le serveur
-  principal n'ait déjà démarré avec succès une fois. Sur GKE, `execute_on_apply`
-  contrôle uniquement si **Terraform attend** un job (`App_GKE/jobs.tf` :
-  `wait_for_completion = try(execute_on_apply, true)`) — le pod Job sous-jacent est toujours
-  planifié immédiatement, en concurrence avec le premier pod du déploiement
-  principal. `admin-create.sh` réessaie jusqu'à 20 fois à intervalles de 15
-  secondes pour absorber cette course et gagne souvent pendant le même `apply`
-  — mais ce n'est pas garanti. Vérifiez que le compte existe (Tâche 2 dans le
-  lab) et redéclenchez manuellement s'il n'existe pas :
-  ```bash
-  kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/<admin-create-job-name>
-  kubectl create job --from=job/<admin-create-job-name> <admin-create-job-name>-retry -n "$NAMESPACE"
-  ```
-  Récupérez le mot de passe généré :
+- **Le premier administrateur est créé de lui-même, et le déploiement le vérifie.** GoToSocial ne dispose pas de
+  page d'inscription pour le premier compte. Le job `admin-create` démarre à côté du serveur, attend qu'un
+  serveur de sa propre version réponde, crée le compte et vérifie qu'il s'agit d'un
+  administrateur confirmé. Le déploiement attend ce résultat une fois le site en ligne. En cas d'échec,
+  le déploiement se termine par une erreur indiquant où se trouve le journal ; déployez à nouveau (une mise à jour sans modification)
+  et le job est relancé. Le mot de passe généré :
   ```bash
   SECRET=$(gcloud secrets list --project "$PROJECT" --filter="name~superuser-password" --format="value(name)")
   gcloud secrets versions access latest --secret="$SECRET" --project "$PROJECT"
   ```
-- **Ligne de compte orpheline — un mode de défaillance réel et récurrent, pas
-  un cas unique.** Si une tentative `admin-create` échoue en cours de route (le
-  cas courant : elle a couru contre le démarrage du serveur et a perdu en
-  plein milieu, ou a été interrompue), le flux `NewSignup` de GoToSocial
-  peut laisser la ligne de table `accounts` insérée sans la ligne
-  correspondante `users` (il insère d'abord le compte, puis panique à
-  l'étape de la ligne utilisateur si l'application de l'instance n'existe pas
-  encore). Une nouvelle tentative échoue alors de manière confuse : `IsUsernameAvailable`
-  signale "déjà utilisé" (la ligne de compte orpheline existe), mais `GetAccountByUsernameDomain`/
-  `GetUserByAccountID` (utilisé à la fois par une nouvelle tentative `create` et
-  `admin account promote`) ne trouve rien, paniquant avec
-  `sql: no rows in result set` — un symptôme qui ressemble à un bug complètement
-  différent. **Correction :** connectez-vous directement à la base de données
-  (par exemple, un pod de débogage `postgres:15-alpine` unique sur GKE, en utilisant
-  les identifiants de la base de données de Secret Manager) et exécutez :
-  ```sql
-  SELECT id, username, domain FROM accounts WHERE username='<username>';
-  DELETE FROM account_settings WHERE account_id='<the id above>';
-  DELETE FROM account_stats WHERE account_id='<id>';
-  DELETE FROM accounts WHERE id='<id>';
-  ```
-  puis réessayez `admin-create` proprement. Cela peut se reproduire à chaque
-  déploiement où la première tentative court contre le démarrage et perd —
-  voir la Tâche 5 du lab pour la procédure complète.
-- **Chemin de santé — TCP uniquement, et pourquoi `curl` a besoin d'un `User-Agent`.** GoToSocial
-  sert de véritables points de terminaison `/readyz` (DB `SELECT`, 500 en cas d'échec) et
-  `/livez` (200 bon marché) non authentifiés, mais les deux rejettent toute requête sans
-  en-tête `User-Agent` avec une réponse `418 I'm a teapot` — confirmé en direct.
-  Le sondeur HTTP de Kubernetes n'en envoie jamais, donc les deux `startup_probe` et
-  `liveness_probe` restent TCP sur le port 8080. Chaque commande de vérification manuelle
-  nécessite un drapeau `-A`/`--user-agent` explicite :
+- **Sites issus de versions antérieures où personne ne peut se connecter.** Le job et le serveur risquaient de modifier la
+  base de données au même moment. Le compte se retrouvait alors à moitié créé : « already in use » (déjà utilisé) lors d'une nouvelle création,
+  « no rows in result set » (aucune ligne dans le jeu de résultats) lors de la promotion, et le déploiement se terminait tout de même correctement. Mettez le site à jour une fois :
+  `db-init` supprime le compte partiellement créé et `admin-create` le recrée. Cela concerne uniquement le
+  nom configuré, et uniquement sur un site sans aucun utilisateur et sans publication de ce compte.
+- **Un redémarrage après la création du compte.** Le serveur conserve les comptes en mémoire, ainsi que la réponse « no such
+  user » (aucun utilisateur de ce nom) suite à une tentative de connexion précédente. Lorsque `admin-create` a créé ou modifié le compte,
+  le déploiement redémarre donc le site une fois ; il est indisponible pendant environ deux minutes. Si le bon mot de passe est tout de même refusé,
+  redémarrez-le manuellement : `kubectl rollout restart deployment/<service-name> -n <namespace>`.
+- **Chemin de santé — TCP uniquement, et pourquoi `curl` nécessite un `User-Agent`.** GoToSocial
+  sert de véritables points de terminaison `/readyz` non authentifiés (base de données `SELECT`, 500 en cas d'échec) et
+  `/livez` (200 économique), mais tous deux rejetteront toute requête sans en-tête
+  `User-Agent` avec une réponse `418 I'm a teapot` — confirmé actif.
+  La sonde HTTP de Kubernetes n'envoie jamais cet en-tête, de sorte que les sondes `startup_probe` et
+  `liveness_probe` restent toutes deux en TCP sur le port 8080. Chaque commande de vérification manuelle
+  nécessite un indicateur explicite `-A`/`--user-agent` :
   ```bash
   curl -A "gotosocial-check/1.0" -s "http://${EXTERNAL_IP}/readyz"
   ```
-- **Propagation IAM du stockage.** GoToSocial panique au démarrage s'il ne peut
-  pas atteindre son backend de stockage S3. L'octroi `roles/storage.objectAdmin` du SA de
-  stockage est câblé sur la sortie `storage_buckets` de la Fondation (pas un
-  `depends_on` de module entier, ce qui provoquerait un blocage) — mais un
-  premier déploiement frais peut toujours voir le tout premier pod démarrer
-  avant le délai de propagation de ~1-2 minutes de l'octroi IAM, produisant
-  une brève boucle de crash `Access Denied` qui se résout d'elle-même.
-- **Inspecter les jobs d'initialisation et la configuration en cours :**
+- **Propagation IAM du stockage.** GoToSocial provoque une erreur fatale (panic) au démarrage s'il ne parvient pas à joindre
+  son backend de stockage S3. L'attribution du rôle `roles/storage.objectAdmin` au compte de service de stockage
+  est liée à la propre sortie `storage_buckets` du module socle (Foundation) (et non à une sortie `depends_on`
+  de tout le module, ce qui créerait un interblocage) — mais un premier
+  déploiement récent peut tout de même subir une concurrence au démarrage (boot race) entre le tout premier pod et le délai
+  de propagation de ~1 à 2 minutes de l'attribution IAM, produisant une brève boucle de plantage (crash-loop) `Access Denied`
+  qui se résout d'elle-même.
+- **Inspecter les jobs d'initialisation et la configuration en cours d'exécution :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<db-init-job-name>
@@ -447,16 +366,16 @@ GoToSocial sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs par
 défaut.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `gotosocial` | Nom de base des ressources. Doit être en minuscules. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `GoToSocial` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `gotosocial` | Nom de base des ressources. Doit être en minuscules. Ne modifiez pas cette valeur après le premier déploiement. |
+| `application_display_name` | `GoToSocial` | Nom lisible affiché dans la console. |
 | `application_description` | `GoToSocial — a lightweight, self-hosted ActivityPub/Fediverse server, on GKE Autopilot` | Champ de description de la charge de travail. |
 | `application_version` | `latest` | Tag d'image Docker Hub. |
-| `host` | `gotosocial.local` | `GTS_HOST` — le domaine public. Intégré à chaque URI ActivityPub au moment de la création, **immuable après le premier démarrage**. Définissez votre vrai domaine avant la production. |
-| `account_domain` | `""` | `GTS_ACCOUNT_DOMAIN` — domaine de poignée de vanité facultatif, distinct de `host`. Par défaut `host` lorsqu'il est vide. Même risque d'immutabilité. |
+| `host` | `""` | `GTS_HOST` — le domaine public. Vide : le site utilise l'adresse obtenue automatiquement par le déploiement, et la connexion fonctionne. Ce nom est intégré à chaque compte et publication ; configurez donc votre vrai domaine **avant** la mise en production, car il ne pourra plus être modifié par la suite. Un site encore configuré sur l'ancienne valeur par défaut `gotosocial.local`, sur laquelle personne ne pouvait se connecter, adopte sa propre adresse lors de la mise à jour suivante. |
+| `account_domain` | `""` | `GTS_ACCOUNT_DOMAIN` — domaine d'identifiant personnalisé optionnel, distinct de `host`. Par défaut, utilise `host` lorsqu'il est vide. Même risque d'immutabilité. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -529,78 +448,62 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le
-moyen le plus rapide de localiser et d'explorer les ressources en cours
-d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
 | `service_cluster_ip` | ClusterIP intra-cluster. |
-| `service_external_ip` | IP externe du LoadBalancer (réservée par défaut). |
-| `service_url` | URL pour atteindre GoToSocial. |
+| `service_external_ip` | IP LoadBalancer externe (réservée par défaut). |
+| `service_url` | URL pour accéder à GoToSocial. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (`127.0.0.1` via le sidecar Auth Proxy) / port. |
-| `storage_buckets` | Buckets Cloud Storage créés (le bucket média `storage`). |
+| `storage_buckets` | Buckets Cloud Storage créés (le bucket de médias `storage`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`, `admin-create`) et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`, `admin-create`) et d'importation (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails CI/CD (dépôt, déclencheur, registre). |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com ; le compte est admin). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les
-> valeurs *et les combinaisons* au moment de la planification. `GoToSocial_GKE` de
-> `validation.tf` bloque en outre `min_instance_count > max_instance_count`, `enable_redis = true` sans
-> `redis_host` ni `enable_nfs`, `database_type` loin de PostgreSQL,
-> `enable_iap = true` sans les deux identifiants OAuth, et `enable_cloudsql_volume = true` avec
-> `database_type = "NONE"`.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan. Le propre composant `GoToSocial_GKE` de `validation.tf` bloque en outre `min_instance_count > max_instance_count`, `enable_redis = true` sans `redis_host` ni `enable_nfs`, `database_type` en dehors de PostgreSQL, `enable_iap = true` sans les deux identifiants OAuth, et `enable_cloudsql_volume = true` avec `database_type = "NONE"`.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `host` (`GTS_HOST`) | Définissez votre vrai domaine avant le premier déploiement | Critique | Intégré à chaque URI d'acteur/objet ActivityPub au moment de la création ; le modifier après l'existence de comptes/publications réels rompt la fédération pour tout ce qui a été créé sous l'ancienne valeur. |
-| `max_instance_count` | `1` (ne pas augmenter) | Critique | Le cache interne de GoToSocial n'a pas de synchronisation inter-instances ; l'amont ne prend pas en charge plusieurs instances sur la même base de données/stockage. |
-| `database_type` | `POSTGRES_15` | Critique | Validé au moment de la planification par `GoToSocial_GKE` de `validation.tf` — MySQL/SQL Server sont rejetés avant l'apply. |
-| `container_port` / ports de sonde | `8080` partout | Critique | Une non-concordance fait que la sonde atteint un port mort et le pod ne devient jamais Prêt même si l'application est saine. |
-| Câblage IAM du stockage (`google_storage_bucket_iam_member`) | Laisser tel quel (référence `module.app_gke.storage_buckets["storage"]`) | Critique | GoToSocial panique au démarrage sans accès S3. Une alternative `depends_on = [module.app_gke]` bloquerait le déploiement contre sa propre condition préalable IAM. |
-| Récupération `admin-create` | Suivez la correction SQL de la ligne de compte orpheline si une nouvelle tentative panique avec "no rows" | Élevé | Une première tentative partiellement échouée peut laisser une ligne `accounts` orpheline sans ligne `users` correspondante ; les nouvelles tentatives naïves échouent de manière confuse sans le SQL de nettoyage. |
-| Sondes de santé (`startup_probe`/`liveness_probe`) | Laisser `type = "TCP"` | Élevé | Les points de terminaison `/readyz`/`/livez` de GoToSocial rejettent toute requête sans en-tête `User-Agent` (`418`) ; passer à `type = "HTTP"` fait échouer la sonde indéfiniment, car le sondeur de Kubernetes n'en envoie jamais. |
-| Résultat du job `admin-create` | Vérifier, ne pas supposer | Élevé | L'ordonnancement plus souple des jobs de GKE permet souvent à `admin-create` de gagner sa course contre le démarrage du pod automatiquement, mais pas toujours — confirmez que le compte existe avant de considérer le déploiement comme pleinement opérationnel. |
-| `reserve_static_ip` | `true` (par défaut) | Moyen | Sans cela, `GKE_SERVICE_URL` peut revenir à un nom d'hôte interne `*.svc.cluster.local` inaccessible avant que l'IP éphémère du LoadBalancer ne soit connue — une course documentée à l'échelle de la flotte. |
-| Vérifications manuelles `curl`/de santé | Toujours passer `-A "<agent>"` | Moyen | Les `curl` nus (et la plupart des clients/moniteurs HTTP par défaut) obtiennent `418 I'm a teapot` de la porte User-Agent anti-scraper de GoToSocial, même sur les points de terminaison "non authentifiés". |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
+| `host` (`GTS_HOST`) | Définir votre domaine réel avant le premier déploiement | Critique | Intégré dans l'URI de chaque acteur/objet ActivityPub lors de la création ; le modifier après l'existence de comptes/messages réels rompt la fédération pour tout ce qui a été créé sous l'ancienne valeur. |
+| `max_instance_count` | `1` (ne pas augmenter) | Critique | Le cache en mémoire de GoToSocial ne dispose d'aucune synchronisation inter-instances ; l'amont ne prend pas en charge plusieurs instances sur la même base de données / le même stockage. |
+| `database_type` | `POSTGRES_15` | Critique | Validé au moment du plan par le propre composant `GoToSocial_GKE` de `validation.tf` — MySQL/SQL Server sont rejetés avant l'apply. |
+| `container_port` / ports de sonde | `8080` partout | Critique | Une non-correspondance fait que la sonde atteint un port mort et le pod ne devient jamais Ready bien que l'application soit saine. |
+| Câblage IAM du stockage (`google_storage_bucket_iam_member`) | Laisser tel qu'expédié (fait référence à `module.app_gke.storage_buckets["storage"]`) | Critique | GoToSocial panique au démarrage sans accès S3. Une alternative `depends_on = [module.app_gke]` créerait un interblocage (deadlock) du déploiement par rapport à sa propre préousse IAM. |
+| `admin-create` échoué | Lire son journal (log), puis mettre à jour sans modifications | Élevé | Personne ne peut se connecter tant qu'il n'a pas s'exécuter. La mise à jour relance le job et supprime un compte partiellement créé d'une version précédente. |
+| Sondes de santé (`startup_probe`/`liveness_probe`) | Laisser `type = "TCP"` | Élevé | Les composants `/readyz`/`/livez` de GoToSocial rejettent toute requête sans en-tête `User-Agent` (`418`) ; passer à `type = "HTTP"` fait échouer la sonde indéfiniment, car la sonde Kubernetes n'envoie jamais un tel en-tête. |
+| `reserve_static_ip` | `true` (défaut) | Moyen | Sans cela, `GKE_SERVICE_URL` peut retomber sur un nom d'hôte interne `*.svc.cluster.local` injoignable avant que l'IP LoadBalancer éphémère ne soit connue — une course documentée à l'échelle de la flotte. |
+| `curl` / vérifications de santé manuelles | Toujours passer `-A "<agent>"` | Moyen | Les requêtes `curl` brutes (et la plupart des clients/moniteurs HTTP par défaut) reçoivent `418 I'm a teapot` de la part du filtre User-Agent anti-aspirateur de GoToSocial, même sur les points de terminaison « non authentifiés ». |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pods dans l'espace de noms. |
 | `enable_nfs` | `false` (par défaut) | Faible | GoToSocial n'utilise pas le montage NFS dans sa configuration par défaut, et Filestore est facturé que l'application y écrive ou non. |
-| `enable_redis` | `false` (par défaut) | Faible | GoToSocial n'a aucune dépendance Redis ; laisser ce `true` n'a aucun effet fonctionnel. |
+| `enable_redis` | `false` (par défaut) | Faible | GoToSocial n'a aucune dépendance à Redis ; laisser cette valeur `true` n'a aucun effet fonctionnel. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload
-Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à
-GoToSocial partagée avec la variante Cloud Run (secrets, les jobs `db-init`/`admin-create`
-et le compte de service de stockage) est décrite dans
-**[GoToSocial_Common](GoToSocial_Common.md)** (source du module :
-`modules/GoToSocial_Common`).
+Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à GoToSocial partagée avec la variante Cloud Run (les secrets, les jobs `db-init`/`admin-create` et le compte de service de stockage) est décrite dans **[GoToSocial_Common](GoToSocial_Common.md)** (source du module : `modules/GoToSocial_Common`).
 
 <!-- related-guides -->
 

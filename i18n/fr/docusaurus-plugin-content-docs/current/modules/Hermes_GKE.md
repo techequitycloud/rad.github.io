@@ -3,29 +3,20 @@ title: "Agent Hermes sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de l'agent Hermes sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Hermes_GKE.md @ d8297b62 sha256:43a62cf41248 -->
+<!-- translated-from: docs/modules/Hermes_GKE.md @ 3ab7d334 sha256:9056be8e7b1f -->
 
 # Agent Hermes sur GKE Autopilot {#hermes-agent-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hermes_GKE.png" alt="Agent Hermes sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-L'agent Hermes est un agent IA personnel auto-hébergé et auto-améliorant, open
-source (licence MIT) de Nous Research : il apprend des compétences par
-l'expérience, conserve sa mémoire entre les sessions et se connecte aux
-plateformes de messagerie ainsi qu'à une API compatible OpenAI à partir d'un
-processus de passerelle unique
+L'agent Hermes est l'agent IA personnel open-source (sous licence MIT) et auto-évolutif de Nous Research : il apprend des compétences par l'expérience, conserve sa mémoire d'une session à l'autre et se connecte à des plateformes de messagerie ainsi qu'à une API compatible OpenAI depuis un unique processus passerelle
 ([documentation](https://hermes-agent.nousresearch.com/docs/)). Ce module
-déploie l'image officielle `nousresearch/hermes-agent` sur **GKE Autopilot**
-par-dessus la fondation [App_GKE](App_GKE.md), qui provisionne et gère
-l'infrastructure partagée de Google Cloud et Kubernetes.
+déploie l'image officielle `nousresearch/hermes-agent` sur **GKE Autopilot** au-dessus
+du socle [App_GKE](App_GKE.md), qui provisionne et gère
+l'infrastructure Google Cloud et Kubernetes partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Hermes et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-—, reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de
-les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Hermes ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, consultez le
+[guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -91,54 +82,18 @@ exécutez.*
   deux cas — cette comparaison ne concerne que l'infrastructure d'hébergement
   sur laquelle Hermes s'exécute, pas les appels de modèle qu'il effectue.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien
-lorsqu'il est en pause. La suppression d'un projet géré par RAD délie d'abord sa
-facturation, puis demande à Google de supprimer purement et simplement le projet
-— la propre suppression logicielle récupérable de 30 jours de Google. Contrairement
-à la suppression d'un module, cela ne supprime **pas** Cloud SQL, aucune VM ou la
-ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et
-rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+C'est l'avantage principal d'un projet géré par RAD : il ne coûte rien lorsqu'il est mis en pause.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (via la suppression douce de 30 jours récupérable propre à Google). Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : tout le projet s'arrête simplement et rien n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration, de
-> sorte que la restauration ne peut pas être invoquée comme moyen de récupérer
-> un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des
-> sauvegardes appropriées des données et de la configuration de l'application et
-> de les avoir stockées en dehors du projet. Si une restauration échoue, ou si
-> le projet restauré ne fonctionne pas, la solution de repli consiste à
-> redéployer l'application (voir la section suivante) et à restaurer sa
-> configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google de récupérer le projet et de rattacher son compte de
-facturation, puis vous demande d'exécuter « Update » sur chaque déploiement pour
-confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà présentes
-— c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le
-prix (5 par mois pour chaque déploiement), donc une restauration ne coûte
-normalement aucun crédit.
+La restauration, possible dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis vous invite à lancer un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les Updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD
-gère uniquement la facturation), vous devez le restaurer vous-même dans les 30
-jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits
-achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier
-sandbox qui convient à la plupart des utilisations d'étude/démo). Google
-indique que la plupart des services sont à nouveau pleinement fonctionnels dans
-les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans un délai de 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le plancher du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-jours. Si vous avez personnalisé Hermes et que vous souhaitez conserver ce
-travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune à noter : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (conformément à la configuration de la suppression douce Cloud Storage définie par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Hermes et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 

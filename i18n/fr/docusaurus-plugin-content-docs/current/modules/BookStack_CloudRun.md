@@ -1,30 +1,17 @@
 ---
 title: "BookStack sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de BookStack sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer BookStack sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/BookStack_CloudRun.md @ d8297b62 sha256:abc815397ae6 -->
+<!-- translated-from: docs/modules/BookStack_CloudRun.md @ 3ab7d334 sha256:7c31a998adb8 -->
 
 # BookStack sur Google Cloud Run {#bookstack-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/BookStack_CloudRun.png" alt="BookStack sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-BookStack est une plateforme wiki et de documentation gratuite, open source, sous
-licence MIT, construite sur Laravel (PHP), organisant le contenu en étagères
-(Shelves) → livres (Books) → chapitres (Chapters) → pages (Pages) avec édition
-WYSIWYG et Markdown, recherche en texte intégral, révisions de pages et
-permissions granulaires. Ce module déploie BookStack sur **Cloud Run v2** sur la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+BookStack est une plateforme de wiki et de documentation gratuite, open-source et sous licence MIT, construite sur Laravel (PHP). Elle organise le contenu sous forme de Bibliothèques → Livres → Chapitres → Pages, avec des modes d'édition WYSIWYG et Markdown, une recherche textuelle, des révisions de pages et des permissions granulaires. Ce module déploie BookStack sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par BookStack et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, entrée et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par BookStack ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -69,15 +56,29 @@ Le projet BookStack lui-même ne vend pas d'hébergement ; une poignée de fourn
 - Un droplet Hetzner CPX22 ou DigitalOcean (2 vCPU/4 Go, environ 24 US$/mois) ou un GCP e2-standard-2 (2 vCPU/8 Go, environ 49 US$/mois) ferait fonctionner BookStack et sa base de données MySQL.
 - Sur un VPS nu, vous gérez vous-même MySQL, les sauvegardes, les correctifs de sécurité et les mises à niveau. Le module de RAD vous offre Cloud SQL géré, Secret Manager et Cloud Monitoring pour les frais de module plus l'utilisation de Google Cloud ci-dessus.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si BookStack s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant cette période. Contrairement à la suppression d'un seul module, cela ne supprime pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement.
+Si BookStack s'exécute dans **un projet géré par RAD**, supprimer l'intégralité du projet — plutôt que de supprimer
+uniquement ce module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google
+le conserve, récupérable, pendant 30 jours et, comme la facturation est déjà dissociée, aucun frais n'est appliqué pendant cette
+période d'attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, les machines virtuelles ou les ressources de calcul une
+à une : l'ensemble du projet s'arrête simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après leur restauration ; vous ne pouvez donc pas compter sur cette méthode pour récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des backups appropriés des données et de la configuration de l'application, et de les avoir stockés en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de récupérer le projet et de rattacher son compte de facturation, puis d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et effacer à nouveau le seuil d'admission du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque chose d'irremplaçable ; pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas un re-build.** Dans un délai de 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression
+  du projet et de rattaché son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer
+  que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources
+  déjà présentes, et un Update ne facture plus jamais les frais de module. Les Updates sont compris dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), le restaurer
+  vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et respecter à nouveau
+  le seuil d'admission du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
+- **Une réelle lacune : les backups nocturnes ne survivent pas.** Les backups sont écrits dans un bucket situé à l'intérieur du
+  projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le
+  module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet
+  lui-même reste récupérable pendant 30 jours. Copiez un backup à l'extérieur (sur Google Drive ou dans un bucket hors du
+  projet) avant la suppression s'il y a dedans des éléments qui valent la peine d'être conservés ; pour une installation par défaut
+  ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -98,51 +99,31 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-BookStack s'exécute comme un conteneur PHP sur Cloud Run v2. Le déploiement relie
-un ensemble ciblé de services Google Cloud :
+BookStack s'exécute sous la forme d'un conteneur PHP sur Cloud Run v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur PHP (LinuxServer), 1 vCPU / 2 Gio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro prise en charge |
-| Base de données | Cloud SQL pour MySQL 8.0 | Requis — BookStack ne prend pas en charge PostgreSQL ou d'autres moteurs |
+| Calcul | Cloud Run v2 | Conteneur PHP (LinuxServer), 1 vCPU / 2 Go par défaut, autoscaling sans serveur (serverless) ; scale-to-zero pris en charge |
+| Base de données | Cloud SQL pour MySQL 8.0 | Obligatoire — BookStack ne prend pas en charge PostgreSQL ou d'autres moteurs |
 | Stockage d'objets | Cloud Storage | Un bucket `data` dédié (`gcs-bookstack<tenant>-data`) provisionné automatiquement |
-| Fichiers persistants | Filestore / NFS | Images et pièces jointes téléchargées persistantes à `/var/lib/bookstack` |
-| Cache et sessions | Redis (facultatif) | Désactivé par défaut ; BookStack utilise le pilote de cache/session local |
-| Secrets | Secret Manager | `APP_KEY` Laravel auto-généré ; mot de passe de la base de données |
-| Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Fichiers persistants | Filestore / NFS | Images et pièces jointes importées conservées sur `/config/www` |
+| Cache et sessions | Redis (optionnel) | Désactivé par défaut ; BookStack utilise le pilote de cache/session local |
+| Secrets | Secret Manager | `APP_KEY` Laravel généré automatiquement ; mot de passe de base de données |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses utiles à connaître d'emblée :**
 
-- **MySQL 8.0 est obligatoire.** Le moteur de base de données est fixé par la couche
-  d'application partagée (`database_type = "MYSQL_8_0"`) ; PostgreSQL n'est pas pris en charge et la
-  sélection d'un autre moteur entraîne un échec au démarrage.
-- **L'image `linuxserver/bookstack` pré-construite est utilisée directement.** Il n'y a pas de
-  Cloud Build personnalisé pour le déploiement par défaut ; l'image officielle
-  LinuxServer.io est mise en miroir dans Artifact Registry (`enable_image_mirroring = true`) et déployée
-  telle quelle.
+- **MySQL 8.0 est obligatoire.** Le moteur de base de données est imposé par la couche applicative partagée (`database_type = "MYSQL_8_0"`) ; PostgreSQL n'est pas pris en charge et la sélection d'un autre moteur provoque une erreur au démarrage.
+- **L'image préconstruite `linuxserver/bookstack` est utilisée directement.** Il n'y a pas de Cloud Build personnalisé pour le déploiement par défaut ; l'image officielle LinuxServer.io est mise en miroir dans Artifact Registry (`enable_image_mirroring = true`) et déployée telle quelle.
 - **Le conteneur écoute sur le port 80** (`container_port = 80`, `container_protocol = "http1"`).
-- **La persistance NFS des téléchargements est activée par défaut.** `enable_nfs = true` monte NFS à
-  `/var/lib/bookstack` afin que les images et pièces jointes téléchargées survivent aux redémarrages,
-  redéploiements et événements de mise à l'échelle. La désactivation entraîne la perte des
-  fichiers téléchargés.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`, `max_instance_count = 1`).
-  Les démarrages à froid ajoutent quelques secondes de latence à la première requête après
-  l'inactivité ; BookStack est un wiki purement requête/réponse sans workers en arrière-plan,
-  donc la facturation basée sur les requêtes (`cpu_always_allocated = false`) est correcte.
-- **`APP_KEY` est immuable après le premier démarrage.** La clé d'application Laravel est
-  générée une fois et stockée dans Secret Manager ; sa rotation rend toutes les valeurs
-  chiffrées de la base de données (secrets à deux facteurs, certains paramètres)
-  indéchiffrables.
-- **L'image exécute `php artisan migrate --force` automatiquement au démarrage**, de sorte que le schéma est
-  créé au premier démarrage après que `db-init` ait provisionné la base de données et
-  l'utilisateur — il n'y a pas de job de migration séparé.
-- **Un administrateur par défaut est initialisé** par l'image LinuxServer : `admin@admin.com`
-  avec le mot de passe `password`. Changez-le immédiatement après la première connexion.
-- **Cloud Run se connecte à Cloud SQL via TCP IP privée.** `enable_cloudsql_volume = false` par défaut,
-  donc `DB_HOST` est l'IP privée de l'instance ; MySQL via TCP IP privée n'a pas besoin
-  de SSL.
+- **La persistance NFS des imports est activée par défaut.** `enable_nfs = true` monte le système NFS sur `/config/www` afin que les images et pièces jointes importées survivent aux redémarrages, redéploiements et événements de scaling. Sa désactivation entraîne la perte des fichiers importés.
+- **Le scale-to-zero est activé par défaut** (`min_instance_count = 0`, `max_instance_count = 1`). Les démarrages à froid ajoutent quelques secondes de latence à la première requête après une période d'inactivité ; BookStack est un wiki pur basé sur le modèle requête/réponse sans worker en arrière-plan, la facturation à la requête (`cpu_always_allocated = false`) est donc adaptée.
+- **`APP_KEY` est immuable après le premier démarrage.** La clé d'application Laravel est générée une seule fois et stockée dans Secret Manager ; la rotation de cette clé rend illisible l'ensemble des valeurs chiffrées de la base de données (secrets d'authentification à deux facteurs, certains paramètres).
+- **L'image exécute `php artisan migrate --force` automatiquement au démarrage**, de sorte que le schéma est créé dès le premier démarrage après que `db-init` a provisionné la base de données et l'utilisateur — il n'y a pas de job de migration séparé.
+- **Premier administrateur.** L'administrateur est `admin@admin.com`. Chaque déploiement remplace le mot de passe par défaut publiquement connu `password` par un mot de passe généré, conservé dans le secret nommé par la sortie `admin_password_secret`. Un mot de passe que vous avez choisi vous-même n'est jamais modifié.
+- **Cloud Run se connecte à Cloud SQL via TCP sur IP privée.** `enable_cloudsql_volume = false` par défaut, `DB_HOST` correspond donc à l'IP privée de l'instance ; MySQL sur TCP avec IP privée ne nécessite pas de SSL.
 
 ---
 
@@ -168,25 +149,20 @@ révision immuable ; le trafic peut être réparti entre les révisions pour des
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
-BookStack stocke toutes les données de l'application (livres, pages, utilisateurs, révisions,
-permissions) dans une instance Cloud SQL pour MySQL 8.0 gérée. Le service se connecte via
-l'**IP privée** de Cloud SQL via l'égresse VPC (`enable_cloudsql_volume = false`) ; `DB_HOST` est
-défini sur l'IP privée de l'instance et aucune IP publique n'est exposée. Lors du premier
-déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application.
+BookStack stocke toutes les données de l'application (livres, pages, utilisateurs, révisions, autorisations) dans une instance Cloud SQL for MySQL 8.0 gérée. Le service se connecte via l'**IP privée** Cloud SQL par le biais d'une sortie VPC (egress) (`enable_cloudsql_volume = false`) ; `DB_HOST` est défini sur l'IP privée de l'instance et aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation (initialization Job) crée la base de données de l'application et l'utilisateur.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les drapeaux, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=bookstack --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de
-connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -203,17 +179,18 @@ supplémentaires peuvent être déclarés via `storage_buckets`.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Redis (cache et sessions facultatifs) {#d-redis-optional-cache--sessions}
+### D. Redis (optional cache & sessions) {#d-redis-optional-cache--sessions}
 
-Redis est **désactivé par défaut** (`enable_redis = false`) ; BookStack utilise ses pilotes de
-cache et de session locaux. Lorsque `enable_redis = true` est défini, la couche partagée injecte
-`REDIS_HOST` et `REDIS_PORT` afin que BookStack puisse utiliser Redis pour le cache et les
-sessions. Lorsque `redis_host` est laissé vide et `enable_nfs` est vrai, l'IP Redis
-co-hébergée de la VM du serveur NFS est utilisée.
+Redis est **désactivé par défaut** (`enable_redis = false`) ; BookStack utilise ses
+pilotes de cache et de session locaux. Lorsque `enable_redis = true` est défini, la couche
+partagée injecte `REDIS_HOST` et `REDIS_PORT` pour que BookStack puisse utiliser Redis
+pour le cache et les sessions. Lorsque `redis_host` est laissé vide et que `enable_nfs`
+est vrai, l'IP du Redis co-hébergé sur la VM du serveur NFS est utilisée.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm the DB wiring in the running revision:
@@ -267,35 +244,14 @@ d'alerte facultatives.
 
 ---
 
-## 3. Comportement de l'application BookStack {#3-bookstack-application-behaviour}
+## 3. BookStack Application Behaviour {#3-bookstack-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute
-  `db-init.sh` en utilisant `mysql:8.0-debian`. Il détecte le socket Cloud SQL ou le point de terminaison
-  TCP, attend que MySQL soit accessible, crée la base de données et l'utilisateur de l'application,
-  accorde les privilèges, vérifie que l'utilisateur de l'application peut se connecter et arrête
-  gracieusement le sidecar Cloud SQL Auth Proxy. Le job est idempotent et peut être réexécuté en
-  toute sécurité (`max_retries = 3`).
-- **Auto-migration du schéma au démarrage.** L'image LinuxServer BookStack exécute
-  `php artisan migrate --force` automatiquement à chaque démarrage de conteneur, de sorte que le schéma est
-  créé au premier démarrage et mis à niveau lors des démarrages ultérieurs — il n'y a **pas de
-  job de migration séparé**.
-- **`APP_KEY` est immuable après le premier démarrage.** La clé d'application Laravel est
-  générée une fois et écrite dans Secret Manager. La faire pivoter rend toutes les valeurs
-  chiffrées de la base de données (secrets à deux facteurs, certains paramètres)
-  indéchiffrables de manière permanente. Ne la faites pivoter que pendant une fenêtre de
-  maintenance planifiée avec un plan de rechiffrement.
-- **Administrateur de première exécution.** L'image initialise un compte administrateur par
-  défaut, `admin@admin.com` / `password`. Changez le mot de passe (et idéalement l'e-mail)
-  immédiatement après la première connexion.
-- **Les fichiers téléchargés résident sur NFS.** Les images, les pièces jointes et autres
-  téléchargements sont stockés sur le système de fichiers sous `/var/lib/bookstack`, qui est
-  sauvegardé par NFS par défaut afin qu'ils survivent aux redémarrages, aux redéploiements et
-  à la mise à l'échelle à zéro.
-- **Chemin de santé.** La sonde de vivacité cible `/status` — le point de terminaison de
-  santé JSON non authentifié de BookStack qui signale l'état de l'application/base de
-  données/cache/session. La sonde de démarrage est une vérification TCP sur le port 80.
-  Prévoyez une fenêtre généreuse pour le premier démarrage : la sonde de vivacité a un délai
-  initial de 300 secondes pour s'adapter aux migrations automatiques.
+- **Configuration initiale de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `mysql:8.0-debian`. Il détecte la socket ou l'adresse TCP Cloud SQL, attend que MySQL soit accessible, crée la base de données et l'utilisateur de l'application, accorde les privilèges, vérifie que l'utilisateur de l'app peut se connecter, puis arrête proprement le conteneur secondaire (sidecar) Cloud SQL Auth Proxy. Le job est idempotent et peut être relancé en toute sécurité (`max_retries = 3`).
+- **Migration automatique du schéma au démarrage.** L'image LinuxServer de BookStack exécute `php artisan migrate --force` automatiquement à chaque démarrage de conteneur. Le schéma est ainsi créé au premier démarrage et mis à jour lors des démarrages ultérieurs — il n'y a **pas de job de migration séparé**.
+- **`APP_KEY` est immuable après le premier démarrage.** La clé d'application Laravel est générée une seule fois et enregistrée dans Secret Manager. Sa rotation rend définitivement indéchiffrables toutes les valeurs chiffrées de la base de données (secrets d'authentification à deux facteurs, certains paramètres). N'effectuez une rotation que lors d'une fenêtre de maintenance planifiée et accompagnée d'un plan de rechiffrement.
+- **Administrateur du premier lancement.** Connectez-vous en tant que `admin@admin.com` avec le mot de passe récupéré dans le secret nommé par la sortie `admin_password_secret`, puis remplacez l'adresse e-mail par la vôtre.
+- **Les fichiers importés résident sur NFS.** Les images, pièces jointes et autres fichiers importés sont stockés sur le système de fichiers sous `/config/www`, qui utilise NFS par défaut afin de persister après les redémarrages, les redéploiements et la mise à l'échelle à zéro (scale-to-zero).
+- **Chemin de santé.** La sonde de vivacité cible `/status`, le point de terminaison JSON de santé non authentifié de BookStack qui renvoie l'état de l'application, de la base de données, du cache et des sessions. La sonde de démarrage est un test TCP sur le port 80. Prévoyez une large marge pour le premier démarrage : la sonde de vivacité dispose d'un délai initial de 300 secondes pour laisser le temps aux migrations automatiques de s'exécuter.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -326,15 +282,18 @@ comportement standard.
 | `support_users` | `[]` | E-mails auxquels sont accordés l'accès au projet et les alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `bookstack` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `BookStack` | Nom lisible par l'homme affiché dans la console. |
-| `description` | `BookStack wiki on Cloud Run` | Description du service. |
-| `application_version` | `latest` | Tag d'image `linuxserver/bookstack` ; épingler (par exemple `version-v24.10`) en production. |
-| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | `512M` / `64M` / `64M` | Indices de réglage PHP ; inertes pour l'image LinuxServer par défaut. |
+| `application_name` | `bookstack` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `display_name` | `BookStack` | Nom lisible affiché dans la console. |
+| `description` | `BookStack wiki on Cloud Run`. Non affiché dans le formulaire : ce paramètre n'a aucun effet et n'apparaît nulle part. | Description du service. |
+| `application_version` | `latest` | Tag de l'image `linuxserver/bookstack` ; épinglez-le (par exemple `version-v24.10`) en production. |
+| `php_memory_limit` / `upload_max_filesize` / `post_max_size` | `512M` / `64M` / `64M` | Limites PHP pour une requête de page, un fichier importé et une requête d'import globale, dans cet ordre. Sur Cloud Run, 32 Mio maximum par requête. |
+
+> **Les limites PHP sont configurées ici.** `php_memory_limit`, `upload_max_filesize` et `post_max_size` sont écrits dans
+> `/config/php/php-local.ini` à chaque démarrage. Les limites que vous auriez écrites manuellement dans ce fichier sont écrasées : saisissez-les plutôt dans ces paramètres.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -373,20 +332,25 @@ comportement standard.
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
+### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement du site dans lequel vous restaurez : les clés du site qui a réalisé la sauvegarde. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` l'indique) — `APP_KEY` : les secrets d'authentification à deux facteurs des utilisateurs et d'autres valeurs que BookStack stocke de manière chiffrée. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde note son empreinte digitale, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration » (Keys after a restore).
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -404,24 +368,24 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Groupe 11 — Cloud Storage et NFS {#group-11--cloud-storage--nfs}
+### Group 11 — Cloud Storage & NFS {#group-11--cloud-storage--nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Créer le bucket `data` par défaut et tous ceux de `storage_buckets`. |
+| `create_cloud_storage` | `true` | Créer le bucket `data` par défaut et tout autre bucket dans `storage_buckets`. |
 | `storage_buckets` | `[{ name_suffix="data" }]` | Buckets GCS à provisionner. |
-| `enable_nfs` | `true` | Persister les images/pièces jointes téléchargées sur NFS. |
-| `nfs_mount_path` | `/var/lib/bookstack` | Chemin de montage où BookStack stocke les téléchargements. |
-| `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
+| `enable_nfs` | `true` | Persister les images/pièces jointes importées sur NFS. |
+| `nfs_mount_path` | `/config/www` | Chemin de montage où BookStack stocke les imports. |
+| `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (requiert gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Base de données {#group-12--database}
+### Group 12 — Database {#group-12--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `MYSQL_8_0` | Fixe — BookStack nécessite MySQL 8.0. |
-| `db_name` | `bookstack` | Nom de la base de données MySQL (préfixé par le locataire). Immuable après le premier déploiement. |
-| `db_user` | `bookstack` | Utilisateur de la base de données de l'application (préfixé par le locataire). Mot de passe auto-généré dans Secret Manager. |
+| `database_type` | `MYSQL_8_0` | Fixe — BookStack requiert MySQL 8.0. |
+| `db_name` | `bookstack` | Nom de la base de données MySQL (préfixé par le tenant). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `bookstack` | Utilisateur de la base de données de l'application (préfixé par le tenant). Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | Rotation du mot de passe de la base de données. |
 
@@ -460,68 +424,62 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
-ressources en cours d'exécution.
+Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URLs du service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (IP privée, sensible) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut du VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de admin@admin.com. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un réplica en lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas au moteur requis par BookStack, un `redis_port`/`backup_retention_days` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas au moteur requis par BookStack, un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide échoue au **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `APP_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend toutes les valeurs chiffrées de la base de données (secrets à deux facteurs, certains paramètres) indéchiffrables de manière permanente. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide fait échouer le job d'importation. |
-| `database_type` | `MYSQL_8_0` | Critique | BookStack nécessite MySQL ; tout autre moteur entraîne un échec au démarrage. |
-| `APP_URL` (via `environment_variables`) | URL réelle du service | Élevé | Une URL de base erronée interrompt le chargement des ressources, les liens et les redirections de connexion. |
+| `APP_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend toutes les valeurs de base de données chiffrées (secrets à double facteur, certains paramètres) définitivement indéchiffrables. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans un `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job nomme l'autorisation ponctuelle qui remplace intentionnellement les données. |
+| `database_type` | `MYSQL_8_0` | Critique | BookStack nécessite MySQL ; tout autre moteur perturbe le démarrage. |
+| `APP_URL` (via `environment_variables`) | URL de service réelle | Élevé | Une URL de base erronée perturbe le chargement des ressources, les liens et les redirections de connexion. |
 | `enable_nfs` | `true` | Élevé | La désactivation entraîne la perte de toutes les images et pièces jointes téléchargées lors d'un redéploiement ou d'une mise à l'échelle à zéro. |
-| `memory_limit` | `2Gi` | Élevé | Des valeurs inférieures risquent des arrêts OOM en cas d'édition concurrente et d'indexation en texte intégral. |
-| `enable_cloudsql_volume` | `false` (TCP IP privée) | Élevé | Sur Cloud Run, BookStack se connecte via TCP IP privée ; forcer le chemin du socket est inutile et peut interrompre la connectivité de la base de données. |
-| `ingress_settings` | `all` | Élevé | La définition à `internal` bloque tous les lecteurs externes du wiki. |
+| `memory_limit` | `2Gi` | Élevé | Des valeurs plus faibles risquent des arrêts OOM (Out Of Memory) lors d'éditions simultanées et d'indexation de texte intégral. |
+| `enable_cloudsql_volume` | `false` (TCP en IP privée) | Élevé | Sur Cloud Run, BookStack se connecte via TCP en IP privée ; forcer le chemin de la socket est inutile et peut rompre la connectivité à la base de données. |
+| `ingress_settings` | `all` | Élevé | Définir sur `internal` bloque tous les lecteurs externes du wiki. |
 | `enable_iap` | uniquement lorsque les lecteurs doivent s'authentifier | Élevé | IAP bloque tout accès anonyme, y compris les lecteurs de documentation publique. |
-| `max_instance_count` | `1` | Moyen | BookStack n'a pas de coordination multi-instances ; la mise à l'échelle risque une incohérence du cache/des sessions. |
-| `min_instance_count` | `0` (CR) | Moyen | La mise à l'échelle à zéro ajoute un délai de démarrage à froid à la première requête après l'inactivité. |
-| `admin@admin.com` mot de passe par défaut | Changer lors de la première connexion | Moyen | Laisser le `password` par défaut permet à quiconque ayant l'URL de se connecter en tant qu'administrateur. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `max_instance_count` | `1` | Moyen | BookStack n'a pas de coordination multi-instance ; la mise à l'échelle horizontale risque d'entraîner des incohérences de cache/session. |
+| `min_instance_count` | `0` (CR) | Moyen | La mise à l'échelle à zéro ajoute un délai de démarrage à froid sur la première requête après une inactivité. |
+| `admin@admin.com` mot de passe | Généré (`admin_password_secret`) | Moyen | Une sauvegarde restaurée à partir d'un ancien site peut réintroduire le `password` publiquement connu ; déployez à nouveau pour le remplacer. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la rétention réglementaire. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et
-concurrence, entrée et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à BookStack
-partagée avec la variante GKE est décrite dans
-**[BookStack_Common](BookStack_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à BookStack partagée avec la variante GKE est décrite dans **[BookStack_Common](BookStack_Common.md)**.
 
 <!-- related-guides -->
 

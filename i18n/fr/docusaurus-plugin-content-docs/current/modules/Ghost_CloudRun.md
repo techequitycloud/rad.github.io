@@ -1,17 +1,17 @@
 ---
 title: "Ghost sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Ghost sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Ghost sur Google Cloud Run avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Ghost_CloudRun.md @ d8297b62 sha256:4029d76b96e1 -->
+<!-- translated-from: docs/modules/Ghost_CloudRun.md @ 3ab7d334 sha256:be597cd2f862 -->
 
 # Ghost sur Google Cloud Run {#ghost-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ghost_CloudRun.png" alt="Ghost sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Ghost est une plateforme de publication open source moderne qui alimente plus de 2 millions de publications avec des fonctionnalités intégrées d'adhésion, d'abonnements et de newsletters. Ce module déploie Ghost sur **Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Ghost est une plateforme de publication moderne et open source qui fait tourner plus de 2 millions de publications grâce à des fonctionnalités intégrées d'adhésion, d'abonnements et de newsletters. Ce module déploie Ghost sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Ghost et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, entrée et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Ghost et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run (identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement), reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -48,17 +48,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le véritable compromis ici est entre la limite et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix de siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Ghost est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression du module Ghost seul, cela ne démantèle pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si Ghost s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans pour autant le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression isolée du module Ghost, cette opération ne supprime pas un par un Cloud SQL, les machines virtuelles ou la ressource de calcul : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ni les ressources qu'il contient, seront fonctionnels après leur restauration. Par conséquent, la restauration ne peut pas constituer une méthode fiable pour récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir réalisé les sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké celles-ci en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de secours consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis vous invite à lancer une opération Update sur chaque déploiement afin de confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update détecte les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les Updates sont compris dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 100 crédits ne sont pas facturés une seconde fois.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Prérequis : vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est traitée comme la création d'un nouveau projet, ce qui signifie que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (le palier sandbox, utilisé pour la plupart des études et démos, nécessite 100 crédits). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Ghost et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une limite importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (conformément à la suppression douce de Cloud Storage configurée par le module). Ne comptez donc pas sur ce bucket une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Ghost et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant aucun élément irremplaçable, cela n'a aucune incidence.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -111,9 +111,9 @@ Ghost s'exécute en tant que conteneur Node.js sur Cloud Run v2. Le déploiement
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de service et de ressource sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — le service Ghost {#a-cloud-run--the-ghost-service}
+### A. Cloud Run — the Ghost service {#a-cloud-run--the-ghost-service}
 
-Ghost s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes entre le nombre minimal et maximal d'instances. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sûrs.
+Ghost s'exécute en tant que service Cloud Run v2 qui met à l'échelle en fonction de la charge des requêtes, entre le nombre minimal et maximal d'instances. Les valeurs par défaut sont 0 et 1 : Ghost passe à l'échelle zéro et s'exécute sur au plus une instance, car Ghost ne prend pas en charge plusieurs instances (chacune exécuterait son propre planificateur pour les articles planifiés et les newsletters). Le maximum peut être augmenté avec `max_instance_count` si vous l'acceptez. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sécurisés.
 
 - **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic, les journaux et les métriques.
 - **CLI :**
@@ -123,43 +123,45 @@ Ghost s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement e
   gcloud run revisions list --service <service-name> --project "$PROJECT" --region "$REGION"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
+Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
-Ghost stocke toutes les données de l'application (articles, membres, paramètres) dans une instance Cloud SQL pour MySQL 8.0 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, un job `db-init` crée la base de données et l'utilisateur de l'application.
+Ghost stocke toutes les données de l'application (articles, membres, paramètres) dans une instance Cloud SQL for MySQL 8.0 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'adresse IP publique). Lors du premier déploiement, un job `db-init` crée la base de données et l'utilisateur de l'application.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Le contenu téléchargé (images, thèmes, fichiers) est écrit sur un partage **Filestore (NFS)** monté dans le service afin que toutes les instances partagent les mêmes fichiers. Un bucket **Cloud Storage** dédié (`ghost-content`) est également provisionné automatiquement pour le contenu. L'environnement d'exécution gen2 est requis pour les montages NFS.
+Le contenu importé (images, thèmes, fichiers) est écrit sur un partage **Filestore (NFS)** monté dans le service afin que toutes les instances partagent les mêmes fichiers. Un bucket **Cloud Storage** dédié (`ghost-content`) est également provisionné automatiquement pour le contenu. L'environnement d'exécution gen2 est requis pour les montages NFS.
 
 - **Console :** Filestore → Instances ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<content-bucket>/        # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
-### D. Cache Redis {#d-redis-cache}
+### D. Redis cache {#d-redis-cache}
 
 Redis prend en charge la mise en cache des pages de Ghost. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   ```
@@ -204,15 +206,14 @@ Les journaux de conteneurs sont acheminés vers Cloud Logging ; les métriques C
 
 ## 3. Comportement de l'application Ghost {#3-ghost-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job `db-init` se connecte à Cloud SQL via le proxy d'authentification et crée de manière idempotente la base de données Ghost (avec le jeu de caractères `utf8mb4` et la collation `utf8mb4_0900_ai_ci`), crée l'utilisateur de l'application et accorde tous les privilèges. Le job s'exécute à chaque apply et peut être relancé en toute sécurité.
-- **Démarrage lent au premier lancement.** Ghost exécute des migrations de base de données et compile des thèmes au premier démarrage. La sonde de démarrage autorise un délai initial de 90 secondes — ne le réduisez pas en dessous de 60 secondes, sinon l'instance sera tuée avant que Ghost ne termine son initialisation.
-- **Détection dynamique d'URL.** Au démarrage, le point d'entrée personnalisé interroge l'API de métadonnées Cloud Run pour découvrir l'URL du service et la définit comme `url` et `admin__url` de Ghost. Une variable d'environnement explicite `url` a toujours la priorité. Cela garantit que Ghost génère des liens absolus corrects dans les e-mails d'adhésion et la navigation d'administration.
-- **Connexion à la base de données.** Le point d'entrée mappe `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD` et `DB_PORT` aux paramètres `database__connection__*` de Ghost automatiquement. Lorsque `DB_HOST` commence par `/`, il est traité comme un chemin de socket Unix (le socket du proxy d'authentification Cloud SQL).
-- **SMTP pour les e-mails.** Ghost nécessite SMTP pour les inscriptions de membres, les réinitialisations de mot de passe et la livraison de newsletters. Paramètres `environment_variables` pré-remplis (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) — configurez-les avant d'inviter des membres.
-- **Connexion administrateur.** Le panneau d'administration de Ghost se trouve à `<url>/ghost`. Au premier démarrage, Ghost crée un utilisateur administrateur de manière interactive.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/`, qui renvoie HTTP 200 lorsque Ghost est entièrement initialisé.
-
----
+- **Configuration de la base de données au premier déploiement.** Un job `db-init` se connecte à Cloud SQL via le proxy d'authentification et crée de manière idempotente la base de données Ghost (avec le jeu de caractères `utf8mb4` et le collationnement `utf8mb4_0900_ai_ci`), crée l'utilisateur de l'application et octroie tous les privilèges. Le job s'exécute à chaque apply et peut être relancé sans risque.
+- **Premier démarrage lent.** Ghost exécute des migrations de base de données et compile les thèmes lors du premier démarrage. La sonde de démarrage (startup) tolère un délai initial de 90 secondes — ne réduisez pas cette valeur en dessous de 60 secondes, sous peine de voir l'instance supprimée avant que Ghost n'ait fini de s'initialiser.
+- **Détection dynamique des URL.** Au démarrage, le point d'entrée personnalisé interroge l'API de métadonnées de Cloud Run pour récupérer l'URL du service et la définit comme les valeurs `url` et `admin__url` de Ghost. Une variable d'environnement explicite `url` prend toujours le pas. Cela garantit que Ghost génère des liens absolus corrects dans les e-mails d'adhésion et la navigation de l'administration.
+- **Connexion à la base de données.** Le point d'entrée associe automatiquement `DB_HOST`, `DB_USER`, `DB_NAME`, `DB_PASSWORD` et `DB_PORT` aux paramètres `database__connection__*` de Ghost. Lorsque `DB_HOST` commence par `/`, il est traité comme un chemin de socket Unix (le socket du proxy d'authentification Cloud SQL).
+- **SMTP pour les e-mails.** Ghost requiert SMTP pour les inscriptions de membres, les réinitialisations de mot de passe et l'envoi de newsletters. `environment_variables` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL`, `EMAIL_FROM`) pré-remplis — configurez-les avant d'inviter des membres.
+- **Connexion du propriétaire.** L'espace d'administration de Ghost se trouve sur `<url>/ghost`. Le module crée le propriétaire avant que le site ne soit public : connectez-vous avec `admin_email` (par défaut `admin@example.com`) et le mot de passe généré dans Secret Manager (sortie `admin_password_secret`), puis modifiez les deux dans votre profil. Sans cela, quiconque ouvrait un nouveau site en devenait le propriétaire. Un site qui possède déjà un propriétaire n'est jamais modifié.
+- **Code de connexion par e-mail.** Lorsqu'un serveur de messagerie est configuré (`SMTP_HOST`), Ghost envoie un code par e-mail à l'adresse du membre du personnel à chaque connexion depuis un navigateur inconnu. Veillez donc à définir `admin_email` sur une adresse que vous consultez. Sans serveur de messagerie, le code ne peut pas être envoyé ; le module le désactive donc tant que `SMTP_HOST` n'est pas renseigné.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/`, qui renvoie un code HTTP 200 lorsque Ghost est entièrement initialisé.
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -233,30 +234,31 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `ghost` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `ghost` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `display_name` | `Ghost Publishing` | Nom convivial affiché dans la console. |
 | `description` | `Ghost - Professional publishing platform` | Description du service. |
-| `application_version` | `6.14.0` | Tag de version de l'image Ghost ; incrémenter pour déclencher une nouvelle révision. |
+| `application_version` | `6.83.0` | Tag de version de l'image Ghost ; incrémentez-le pour déclencher une nouvelle révision. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du propriétaire, créé avec un mot de passe généré. Utilisé uniquement sur un site qui n'a pas encore de propriétaire. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
-| `cpu_limit` | `1000m` | CPU par instance ; dimensionné pour une utilisation légère/typique — augmenter à `2000m` pour la production avec un traitement d'image ou une gestion des membres intensifs. |
-| `memory_limit` | `512Mi` | Mémoire par instance (plancher de Ghost) ; augmenter à `1Gi`+ pour la production avec des fonctionnalités d'adhésion actives. |
-| `min_instance_count` | `0` | Instances minimales ; `0` active la mise à l'échelle à zéro — définir `1` pour éviter les démarrages à froid avec des retards de migration. **Bug connu :** le local `main.tf` de `ghost_module` code actuellement en dur `min_instance_count = 0`, écrasant silencieusement cette variable quelle que soit la configuration (signalé par un `TODO` dans `main.tf`) — voir l'entrée Pièges de configuration ci-dessous. |
-| `max_instance_count` | `1` | Instances maximales ; limite la mise à l'échelle concurrente. **Bug connu :** le local `main.tf` de `ghost_module` code actuellement en dur `max_instance_count = 5`, écrasant silencieusement cette variable quelle que soit la configuration. |
+| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
+| `cpu_limit` | `1000m` | CPU par réplica ; dimensionné pour un usage léger ou standard — augmentez à `2000m` pour la production avec un traitement d'image intensif ou des abonnements. |
+| `memory_limit` | `512Mi` | Mémoire par réplica (minimum pour Ghost) ; augmentez à `1Gi`+ pour la production avec des fonctionnalités d'abonnement actives. |
+| `min_instance_count` | `0` | Nombre minimal de réplicas ; `0` active la mise à l'échelle à zéro — définissez `1` pour éviter les démarrages à froid (cold starts) entraînant des retards de migration. |
+| `max_instance_count` | `1` | Nombre maximal de réplicas ; limite la mise à l'échelle horizontale concurrente. Valeur par défaut 1 : Ghost ne prend pas en charge plusieurs réplicas ; chacun exécuterait son propre planificateur pour les articles planifiés et les newsletters. |
 | `container_port` | `2368` | Port HTTP natif de Ghost. |
-| `container_image_source` | `custom` | `custom` construit via Cloud Build (par défaut) ; `prebuilt` déploie une image existante. |
-| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions socket. Requis pour Ghost. |
+| `container_image_source` | `custom` | `custom` effectue le build via Cloud Build (par défaut) ; `prebuilt` déploie une image existante. |
+| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions par socket. Requis pour Ghost. |
 | `execution_environment` | `gen2` | Cloud Run gen2 requis pour les montages NFS. |
-| `traffic_split` | `[]` | Répartir le trafic entre les révisions pour des déploiements progressifs. |
-| `max_revisions_to_retain` | `7` | Combien d'anciennes révisions conserver. |
+| `traffic_split` | `[]` | Répartit le trafic entre les révisions pour des déploiements progressifs. |
+| `max_revisions_to_retain` | `7` | Nombre d'anciennes révisions à conserver. |
 
 ### Groupe 5 — Contrôle d'accès et d'entrée {#group-5--access--ingress-control}
 
@@ -276,17 +278,19 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Attente de réplication après la création du secret. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. **La restauration ne s'effectue que dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique (one-time) qui permet de remplacer intentionnellement les données. |
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -310,15 +314,15 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_Clou
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Buckets supplémentaires / montages GCS Fuse. Le bucket `ghost-content` est toujours provisionné automatiquement. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `MYSQL_8_0` | Ghost nécessite MySQL 8.0 — ne pas modifier. |
-| `db_name` | `ghost` | Nom de la base de données MySQL. Immuable après le premier déploiement. |
-| `db_user` | `ghost` | Utilisateur de l'application. Immuable après le premier déploiement. |
+| `database_type` | `MYSQL_8_0` | Ghost requiert MySQL 8.0 — ne modifiez pas cette valeur. |
+| `db_name` | `ghost` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `ghost` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement supplémentaires pour les détails de connexion. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
@@ -356,61 +360,62 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_Clou
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'activé). |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URL de service spécifiques à chaque environnement (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du propriétaire. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `ghost-content`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `database_type` | `MYSQL_8_0` | Critique | Ghost nécessite MySQL 8.0 ; tout autre moteur empêche le démarrage. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_nfs` | `true` | Critique | Sans stockage partagé, le contenu téléchargé est perdu entre les instances/redémarrages. |
-| `container_port` | `2368` | Critique | Port natif de Ghost ; une non-concordance entraîne l'échec de toutes les sondes de santé. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
-| `startup_probe` initial_delay_seconds | `90` | Élevé | La réduction en dessous de 60 secondes entraîne l'arrêt de Ghost par Cloud Run avant qu'il ne termine l'exécution des migrations. |
-| `enable_redis` | `true` | Élevé | Sans Redis, Ghost sert toutes les pages sans cache, augmentant la charge de la base de données. |
-| `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison valide si Redis est activé mais NFS est désactivé et aucun hôte n'est défini. |
-| `memory_limit` | `512Mi`+ | Élevé | Trop peu de mémoire provoque des OOM Node.js lors de l'envoi de newsletters ou de la compilation de thèmes ; augmenter au-delà de la valeur par défaut `512Mi` pour une utilisation active de l'adhésion/newsletter. |
-| `environment_variables` Paramètres SMTP | serveur SMTP réel | Élevé | Aucune livraison d'e-mail signifie aucune inscription de membre, aucune réinitialisation de mot de passe, aucune newsletter. |
-| `container_image_source` | `custom` | Élevé | L'image Ghost en amont ne contient pas le point d'entrée personnalisé qui mappe les identifiants de base de données et détecte l'URL du service. |
-| `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent gen2 ; gen1 ne peut pas monter Filestore. |
-| `min_instance_count` / `max_instance_count` | `0` (par défaut) ou `1` | Moyen | **Bug connu :** le local `main.tf` de `ghost_module` code en dur `min_instance_count = 0` et `max_instance_count = 5`, écrasant silencieusement ces variables — les définir dans `tfvars` et réappliquer n'a actuellement aucun effet sur les limites de mise à l'échelle du service déployé tant que la surcharge codée en dur n'est pas supprimée de la source du module. |
-| `enable_iap` / `enable_cloud_armor` | activer pour l'administration | Moyen | Le panneau d'administration de Ghost (`/ghost`) est autrement accessible publiquement. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_nfs` | `true` | Critique | Sans stockage partagé, le contenu importé est perdu entre les instances / redémarrages. |
+| `container_port` | `2368` | Critique | Port natif de Ghost ; une non-concordance provoque l'échec de toutes les sondes de santé. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans `backup_file` valide fait échouer le job d'importation. **Restauration uniquement dans une base de données vide**, restaurez donc dans un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les journaux du job indique l'autorisation ponctuelle qui remplace intentionnellement les données. |
+| `startup_probe` initial_delay_seconds | `90` | Élevé | Une réduction en deçà de 60 pousse Cloud Run à tuer Ghost avant qu'il n'ait fini d'exécuter les migrations. |
+| `enable_redis` | `true` | Élevé | Sans Redis, Ghost sert toutes les pages sans cache, augmentant la charge sur la base de données. |
+| `redis_host` | `""` (NFS) ou explicite | Élevé | Aucun point de terminaison valide si Redis est activé mais que NFS est désactivé et qu'aucun hôte n'est défini. |
+| `memory_limit` | `512Mi`+ | Élevé | Une mémoire insuffisante provoque une erreur OOM de Node.js lors de l'envoi de newsletters ou de la compilation de thèmes ; augmentez au-delà de la valeur par défaut de `512Mi` pour un usage actif d'abonnements ou de newsletters. |
+| `environment_variables` Paramètres SMTP | vrai serveur SMTP | Élevé | L'absence de livraison d'e-mails empêche les inscriptions de membres, la réinitialisation des mots de passe et l'envoi de newsletters. Sans serveur de messagerie, la connexion administrateur s'effectue uniquement par mot de passe : le code de connexion par e-mail de Ghost ne pouvant pas être envoyé, le module le désactive. Configurez un serveur de messagerie (`SMTP_HOST`) pour rétablir ce code. |
+| `container_image_source` | `custom` | Élevé | L'image Ghost amont (upstream) ne possède pas le point d'entrée personnalisé qui mappe les identifiants de la base de données et détecte l'URL du service. |
+| `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent la v2 (gen2) ; la v1 ne peut pas monter Filestore. |
+| `min_instance_count` / `max_instance_count` | `0` (par défaut) ou `1` / conserver `1` | Moyen | Les deux variables s'appliquent au service déployé. Conservez `max_instance_count = 1` : Ghost ne prend pas en charge plusieurs instances ; chacune exécuterait son propre planificateur pour les articles planifiés et les newsletters. N'augmentez cette valeur que si vous l'acceptez. |
+| `enable_iap` / `enable_cloud_armor` | activer pour les accès admin | Moyen | Le panneau d'administration de Ghost (`/ghost`) est sinon accessible publiquement. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conformité de conservation des données. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, entrée et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Ghost partagée avec la variante GKE est décrite dans **[Ghost_Common](Ghost_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant (ingress) et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Ghost, partagée avec la variante GKE, est décrite dans **[Ghost_Common](Ghost_Common.md)**.
 
 <!-- related-guides -->
 

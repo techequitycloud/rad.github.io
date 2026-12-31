@@ -3,7 +3,7 @@ title: "Xibo sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Xibo sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Xibo_GKE.md @ d8297b62 sha256:c9e1fb4d10fa -->
+<!-- translated-from: docs/labs/Xibo_GKE.md @ 3ab7d334 sha256:e254843b5946 -->
 
 # Xibo sur GKE Autopilot — Guide de lab {#xibo-on-gke-autopilot--lab-guide}
 
@@ -60,31 +60,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** dans la navigation supérieure de la plateforme RAD, ouvrez **Xibo (GKE)** depuis la liste **Modules de plateforme** pour commencer la configuration, choisissez **Formulaire de configuration** sous *Comment souhaitez-vous configurer ce déploiement ?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, et examinez les entrées.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Xibo (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, puis examinez les entrées.
    Ne configurez que ce dont vous avez besoin — le
    [Guide de configuration](https://docs.radmodules.dev/docs/modules/Xibo_GKE)
-   documente chaque entrée par groupe, avec des valeurs par défaut. **Décidez de la persistance des médias
-   maintenant :** avec les valeurs par défaut du module, la bibliothèque de médias de Xibo n'est pas sur un
-   volume persistant, et les paramètres de volume d'un StatefulSet ne peuvent pas être modifiés sur place
-   ultérieurement. Pour un déploiement que vous avez l'intention de conserver, définissez `stateful_pvc_enabled = true`,
-   `stateful_pvc_mount_path = "/var/www/cms/library"`, un `stateful_pvc_size` qui
-   correspond à vos médias, et `max_instance_count = 1` (ceux-ci peuvent n'être accessibles qu'en
-   mode avancé ; voir Prérequis). Cliquez sur **Déployer le module**, examinez le coût estimé dans la
-   boîte de dialogue **Confirmation de déploiement** lorsqu'elle apparaît et cliquez sur **Soumettre** (si la
-   boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous
-   apportez, complétez-la et cliquez sur **Confirmer**), ce qui ouvre la page d'état du déploiement avec
-   des logs en temps réel.
+   documente chaque entrée par groupe, avec ses valeurs par défaut. La médiathèque se trouve par défaut sur le disque partagé du tenant. Pour utiliser un disque dédié, définissez
+   `stateful_pvc_enabled = true`, `stateful_pvc_mount_path = "/var/www/cms/library"`
+   ainsi qu'un `stateful_pvc_size` adapté à vos médias actuels : la taille pourra augmenter par la suite mais pas diminuer, et les deux autres paramètres ne pourront pas être modifiés en place. Définissez `max_instance_count = 1` (ces paramètres ne sont accessibles qu'en mode Avancé ; consultez les prérequis). Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page de statut du déploiement avec les journaux en temps réel.
 
-2. La plateforme construit l'image Xibo (un wrapper léger sur
+2. La plateforme build l'image Xibo (une fine surcouche de
    `ghcr.io/xibosignage/xibo-cms`) avec Cloud Build, provisionne une base de données Cloud SQL
    (MySQL 8.0) avec ses secrets Secret Manager, exécute le job unique `db-init`,
    et déploie le CMS dans le cluster GKE Autopilot derrière une Gateway. Au premier
    démarrage, Xibo installe son propre schéma. Les premiers déploiements prennent environ **20 à 35 minutes**
-   (la création de Cloud SQL domine).
+   (la création de Cloud SQL représente la majeure partie du temps).
 
-3. Connectez-vous au cluster et découvrez l'espace de noms avec des filtres agnostiques au nom :
+3. Connectez-vous au cluster et découvrez l'espace de noms à l'aide de filtres agnostiques :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
@@ -97,9 +89,9 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Confirmez que la charge de travail est en cours d'exécution et que le job de base de données est terminé :
+1. Vérifiez que la charge de travail est en cours d'exécution et que le job de base de données est terminé :
 
    ```bash
    kubectl get deploy,statefulset,pods,pvc,jobs -n "$NS"
@@ -107,40 +99,39 @@ export REGION="us-central1"           # the region you deploy into
    kubectl logs -n "$NS" "$POD" | grep "\[startup\]"
    ```
 
-   La ligne `[startup]` affiche l'hôte et le port de la base de données (l'IP privée de Cloud SQL
-   sur `3306`) et le `server_name` dérivé pour les lecteurs.
+   La ligne `[startup]` indique l'hôte et le port de la base de données (l'IP privée Cloud SQL
+   sur `3306`) ainsi que le `server_name` dérivé pour les players.
 
-2. Vérifiez si la bibliothèque de médias se trouve sur un volume persistant :
+2. Vérifiez si la médiathèque se trouve sur un volume persistant :
 
    ```bash
    kubectl exec -n "$NS" "$POD" -- df -h /var/www/cms/library
    ```
 
-   Si cela affiche le système de fichiers overlay du conteneur plutôt qu'un volume monté,
-   les téléchargements seront perdus lorsque le pod sera remplacé — voir Tâche 5.
+   Si cela affiche le système de fichiers de superposition du conteneur plutôt qu'un volume monté,
+   les imports seront perdus lorsque le pod sera remplacé — voir la tâche 5.
 
-3. Trouvez l'URL. Sur la page du déploiement dans la plateforme RAD, lisez la
-   sortie `service_url` ; c'est l'URL `nip.io` de la Gateway, sauf si vous avez défini un domaine personnalisé.
-   Vérifiez la page de connexion :
+3. Recherchez l'URL. Sur la page du déploiement dans la plateforme RAD, lisez la
+   sortie `service_url` ; il s'agit de l'URL `nip.io` de la Gateway, sauf si vous avez défini un domaine
+   personnalisé. Vérifiez la page de connexion :
 
    ```bash
    SERVICE_URL="<service_url from the deployment outputs>"
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/login"   # expect 200
    ```
 
-4. Ouvrez le CMS via **HTTPS** dans un navigateur (les cookies de session sont marqués `Secure`,
-   donc une connexion via HTTP simple ne persiste pas). L'image amorce un compte `xibo_admin`
-   fixe ; le module ne définit pas son mot de passe. Connectez-vous avec les identifiants initiaux
-   documentés par Xibo pour son image Docker et **changez le mot de passe
-   immédiatement**. Le mot de passe de la base de données utilisé par le CMS se trouve dans Secret Manager :
+4. Ouvrez le CMS en **HTTPS** dans un navigateur (les cookies de session sont marqués `Secure`,
+   donc une connexion en HTTP simple ne fonctionnera pas). Connectez-vous en tant que `xibo_admin`
+   avec le mot de passe généré depuis Secret Manager :
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~xibo" --format="value(name)"
+   SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~xibo AND name~admin-password" --format="value(name)")
+   gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
 ---
 
-## Tâche 3 — Opérer et maintenir en fonctionnement (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez la charge de travail** — la charge de travail du CMS, son pod et (si activé) son
    volume persistant :
@@ -150,14 +141,14 @@ export REGION="us-central1"           # the region you deploy into
    kubectl describe pod -n "$NS" "$POD"
    ```
 
-2. **Gardez un seul réplica.** Chaque réplica aurait sa propre bibliothèque, donc laissez
-   `min_instance_count`/`max_instance_count` à `1`. Les modifications passent par **Update** sur
-   la page des détails du déploiement — le module possède la spécification de la charge de travail, donc un
+2. **Conservez un seul réplica.** Chaque réplica aurait sa propre bibliothèque, donc laissez
+   `min_instance_count`/`max_instance_count` sur `1`. Les modifications passent par **Update** sur
+   la page des détails du déploiement — le module gère la spécification de la charge de travail, de sorte qu'un
    `kubectl scale` manuel serait annulé lors du prochain apply.
 
-3. **Mettez à jour la version de Xibo** en changeant `application_version` via **Update** pour
-   une autre balise exacte publiée sur `ghcr.io/xibosignage/xibo-cms`. Une nouvelle image est construite,
-   le pod est remplacé, et le point d'entrée de Xibo migre le schéma au démarrage.
+3. **Mettez à jour la version de Xibo** en modifiant `application_version` via **Update** pour
+   pointer vers un autre tag exact publié sur `ghcr.io/xibosignage/xibo-cms`. Une nouvelle image est buildée,
+   le pod est remplacé et le point d'entrée de Xibo migre le schéma au démarrage.
 
 4. **Gérez les secrets, le stockage et les jobs :**
 
@@ -167,18 +158,25 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs -n "$NS"          # db-init and any scheduled jobs
    ```
 
-5. **Ouvrez une session de base de données** pour inspection ou maintenance :
+5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^xibo" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 6. **Domaine personnalisé.** Si vous servez le CMS sur votre propre domaine, définissez également
    `CMS_SERVER_NAME` sur cet hôte dans `environment_variables` — Xibo l'écrit dans
-   la configuration que les lecteurs reçoivent.
+   la configuration reçue par les players.
 
 ---
 
@@ -197,39 +195,27 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépannage et débogage [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Ce sont
-des diagnostics au niveau de la plateforme et ils ne changent pas avec les versions de Xibo.
+Techniques durables pour les modes de défaillance les plus fréquents. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas selon les versions de Xibo.
 
-- **Pod non prêt / CrashLoopBackOff :** inspectez les événements et les logs. Les sondes ciblent
-  `/login` ; un chemin de sonde de `/healthz` renvoie 404 et redémarre un pod sain.
+- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les logs. Les sondes ciblent `/login` ; un chemin de sonde de `/healthz` renvoie 404 et redémarre un pod sain.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le
-  job `db-init` est terminé, et que la ligne `[startup]` affiche l'IP privée sur `3306`.
-  Si `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` a été remplacé par `true`, PDO refuse la
-  connexion Cloud SQL.
-- **Le job d'initialisation a échoué :** inspectez le job et ses logs de pod :
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le job `db-init` est terminé et que la ligne `[startup]` affiche l'IP privée sur `3306`. Si `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` a été remplacé par `true`, PDO refuse la connexion Cloud SQL.
+- **Le job d'initialisation a échoué :** inspectez le job et les logs de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Les médias téléchargés ont disparu après un redémarrage :** la bibliothèque n'était pas sur un
-  volume persistant (Tâche 2, étape 2). La solution est `stateful_pvc_enabled = true` avec
-  `stateful_pvc_mount_path = "/var/www/cms/library"` ; l'activer sur un déploiement existant
-  remplace la charge de travail par un StatefulSet dont la bibliothèque démarre vide, donc
-  re-téléchargez les médias après.
+- **Les médias téléchargés ont disparu après un redémarrage :** la bibliothèque n'était pas sur un disque monté (Tâche 2, étape 2). Les déploiements effectués avant décembre 2026 présentaient ce défaut : mettez-les à jour. Vérifiez que `enable_nfs` est `true`. Les fichiers perdus avant la mise à jour doivent être téléchargés à nouveau.
 - **La connexion ne persiste pas :** utilisez l'URL HTTPS ; les cookies sont `Secure`.
-- **Les lecteurs pointent vers la mauvaise adresse :** vérifiez `server_name` dans la ligne `[startup]`
-  et définissez `CMS_SERVER_NAME` pour un domaine personnalisé.
-- **La construction de l'image a échoué :** examinez **Cloud Build → Historique** ; confirmez que la
-  balise `application_version` existe sur `ghcr.io/xibosignage/xibo-cms` (pas Docker
-  Hub).
+- **Les players pointent vers la mauvaise adresse :** vérifiez `server_name` dans la ligne `[startup]` et définissez `CMS_SERVER_NAME` pour un domaine personnalisé.
+- **Échec du build de l'image :** consultez **Cloud Build → History** ; confirmez que le tag `application_version` existe sur `ghcr.io/xibosignage/xibo-cms` (pas sur Docker Hub).
 
-Consultez la section *Pièges de configuration* du Guide de configuration pour les problèmes spécifiques aux paramètres.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 

@@ -1,17 +1,17 @@
 ---
 title: "Gitea sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Gitea sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Gitea sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gitea_CloudRun.md @ d8297b62 sha256:f14071994247 -->
+<!-- translated-from: docs/modules/Gitea_CloudRun.md @ 3ab7d334 sha256:e804adf2492d -->
 
 # Gitea sur Google Cloud Run {#gitea-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gitea_CloudRun.png" alt="Gitea sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Gitea est un service Git léger et auto-hébergé, ainsi qu'une forge logicielle (un fork communautaire de Gogs, plus de 45 000 étoiles GitHub) qui offre l'hébergement de dépôts, le suivi des problèmes, les pull requests, la revue de code, un registre de paquets et un système CI/CD Actions intégré à partir d'un seul binaire Go. Ce module déploie Gitea sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Gitea est un service Git léger auto-hébergé et une forge logicielle (un fork communautaire de Gogs, avec plus de 45 000 étoiles sur GitHub) qui fournit l'hébergement de dépôts, le suivi des tickets, les pull requests, la revue de code, un registre de paquets et un système CI/CD Actions intégré à partir d'un unique binaire Go. Ce module déploie Gitea sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Gitea et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Gitea, ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toute application Cloud Run — identité de service, trafic entrant et répartition de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, référez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -48,17 +48,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le véritable compromis ici est entre le plafond et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix par siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Gitea est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression du module Gitea seul, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si Gitea s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression du module Gitea de manière autonome, cela ne démonte pas Cloud SQL, une machine virtuelle ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement et rien n'est facturé pendant son attente, car la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, on ne peut pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google de rétablir le projet et de rattacher son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est assimilée à la création d'un nouveau projet. Par conséquent, votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, utilisé pour la plupart des études ou des démos, conviennent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Gitea et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une lacune concrète : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Gitea et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -80,32 +80,33 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tarification de Gitea Cloud](https://about.gitea.com/pricing) pour les chiffres de Gitea Cloud.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Gitea s'exécute sous forme de conteneur binaire Go unique sur Cloud Run v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
+Gitea s'exécute sous la forme d'un conteneur binaire Go unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | 1 vCPU / 2 Gio par défaut, facturation basée sur les requêtes, mise à l'échelle à zéro |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Métadonnées de dépôt, utilisateurs, problèmes, PR — `GITEA__database__DB_TYPE = "postgres"` |
+| Calcul | Cloud Run v2 | 1 vCPU / 2 GiB par défaut, facturation par requête, passage à zéro |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Métadonnées de dépôts, utilisateurs, tickets, PR — `GITEA__database__DB_TYPE = "postgres"` |
 | Fichiers partagés | Filestore / NFS | Dépôts, objets LFS et pièces jointes sur le volume partagé `/mnt/nfs` (gen2 requis) |
-| Stockage d'objets | Cloud Storage | Un bucket `data` provisionné par la fondation, plus le bucket de sauvegarde automatisée |
+| Stockage d'objets | Cloud Storage | Un bucket `data` provisionné par le socle, ainsi que le bucket de sauvegarde automatisée |
 | Secrets | Secret Manager | `SECRET_KEY`, `INTERNAL_TOKEN` et le mot de passe de la base de données gérés automatiquement |
-| Image de conteneur | Artifact Registry + Cloud Build | Build personnalisé léger sur l'image officielle `gitea/gitea` |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Image de conteneur | Artifact Registry + Cloud Build | Build personnalisé léger par rapport à l'image officielle `gitea/gitea` |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est le moteur câblé.** `Gitea_Common` définit `GITEA__database__DB_TYPE = "postgres"` ; ne pas basculer `database_type` vers MySQL.
-- **L'image est une build personnalisée quasi-standard.** Cloud Build produit `FROM gitea/gitea:<version>` plus un petit point d'entrée de plateforme. Le point d'entrée existe parce que Cloud Run **n'interpole pas** les références d'environnement `$(VAR)` — il compose `GITEA__database__{HOST,NAME,USER,SSL_MODE}` à partir des valeurs `DB_*` injectées par la fondation au démarrage du conteneur et choisit le bon mode SSL Postgres par saut de connexion.
-- **L'utilisateur et le nom de la base de données sont préfixés par le locataire.** La fondation crée le rôle et la base de données comme `gitea<tenant><hex>` et les injecte comme `DB_USER` / `DB_NAME` ; le point d'entrée les mappe dans Gitea. Ne jamais coder en dur `gitea` dans les paramètres de la base de données.
-- **TCP par défaut.** `enable_cloudsql_volume = false` — Gitea se connecte à l'IP privée de Cloud SQL via TCP avec `SSL_MODE = require` (le point d'entrée bascule automatiquement vers `disable` sur les chemins de socket Unix ou de bouclage proxy).
-- **Toutes les données du dépôt résident sur NFS.** `GITEA__server__APP_DATA_PATH` est défini sur le montage NFS (`/mnt/nfs`), de sorte que les dépôts, LFS et les pièces jointes survivent aux redémarrages et sont partagés entre les instances.
-- **L'installateur web de première exécution est ignoré.** `GITEA__security__INSTALL_LOCK = "true"` — la configuration est entièrement fournie via des variables d'environnement. Le **premier utilisateur à s'inscrire devient l'administrateur**.
-- **L'auto-inscription est activée par défaut** (`GITEA__service__DISABLE_REGISTRATION = "false"`). Enregistrez votre compte administrateur immédiatement après le déploiement, puis désactivez l'inscription pour les forges privées.
-- Un job **`db-init` s'exécute à chaque apply** pour créer de manière idempotente le rôle et la base de données PostgreSQL de Gitea.
+- **PostgreSQL 15 est le moteur configuré.** `Gitea_Common` définit `GITEA__database__DB_TYPE = "postgres"` ; ne basculez pas `database_type` sur MySQL.
+- **L'image est un build personnalisé quasi standard.** Cloud Build produit `FROM gitea/gitea:<version>` ainsi qu'un petit point d'entrée pour la plateforme. Ce point d'entrée existe parce que Cloud Run n'interpole **pas** les références de variables d'environnement `$(VAR)` — il compose `GITEA__database__{HOST,NAME,USER,SSL_MODE}` à partir des valeurs `DB_*` injectées par le socle au démarrage du conteneur et choisit le mode SSL Postgres adapté à chaque tronçon de connexion.
+- **Le nom d'utilisateur et de base de données comportent un préfixe locataire.** Le socle crée le rôle et la base de données sous la forme `gitea<tenant><hex>` et les injecte sous `DB_USER` / `DB_NAME` ; le point d'entrée les mappe dans Gitea. Ne codez jamais `gitea` en dur dans les paramètres de la base de données.
+- **TCP par défaut.** `enable_cloudsql_volume = false` — Gitea se connecte à l'IP privée de Cloud SQL en TCP avec `SSL_MODE = require` (le point d'entrée bascule automatiquement sur `disable` sur les chemins de socket Unix ou de boucle de rétroaction du proxy).
+- **Toutes les données de dépôt résident sur NFS.** `GITEA__server__APP_DATA_PATH` est défini sur le point de montage NFS (`/mnt/nfs`), de sorte que les dépôts, les fichiers LFS et les pièces jointes survivent aux redémarrages et sont partagés entre les instances.
+- **L'assistant d'installation Web du premier lancement est ignoré.** Tous les paramètres proviennent de variables d'environnement.
+- **Le premier administrateur est créé avant que le site ne soit public.** Sur un site sans aucun compte, `scripts/first-admin.sh` crée `admin_username` (par défaut `siteadmin`) avec le mot de passe provenant du secret Secret Manager se terminant par `-admin-password`. Il ne modifie jamais un compte existant. Si les comptes ne peuvent pas être lus, le serveur Web ne démarre pas.
+- **L'inscription est fermée sur un nouveau site** ; un administrateur ajoute des comptes. Un site existant conserve son paramètre. L'entrée `registration` décide : `auto`, `open` ou `closed`. Avec `container_image_source = "prebuilt"`, le script est absent : la première personne à s'inscrire devient administrateur.
+- Un **job `db-init` s'exécute à chaque apply** pour créer de manière idempotente le rôle Gitea PostgreSQL et la base de données.
 - **Les sondes de santé ciblent `/api/healthz`** — le point de terminaison de santé non authentifié de Gitea.
-- **Mise à l'échelle à zéro, facturation basée sur les requêtes.** `min_instance_count = 0`, `max_instance_count = 1`, `cpu_always_allocated = false`. Définissez `cpu_always_allocated = true` uniquement si vous comptez sur la synchronisation miroir planifiée, le cron de santé du dépôt ou la livraison de webhook temporisée.
+- **Facturation par requête, passage à zéro.** `min_instance_count = 0`, `max_instance_count = 1`, `cpu_always_allocated = false`. Ne définissez `cpu_always_allocated = true` que si vous dépendez d'une synchronisation planifiée de miroirs, d'une tâche cron de santé des dépôts ou d'une distribution chronométrée de webhooks.
 
 ---
 
@@ -127,33 +128,34 @@ Gitea s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement e
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Gitea stocke toutes les données relationnelles (utilisateurs, métadonnées des dépôts, problèmes, pull requests, état des Actions) dans une instance Cloud SQL pour PostgreSQL 15 gérée, accessible via l'**IP privée du VPC** (pas de point de terminaison public). Lors du premier déploiement, un job `db-init` crée le rôle et la base de données de l'application préfixés par le locataire.
+Gitea stocke toutes les données relationnelles (utilisateurs, métadonnées des dépôts, tickets, pull requests, état des Actions) dans une instance gérée Cloud SQL for PostgreSQL 15, accessible via l'**IP privée du VPC** (aucun point de terminaison public). Lors du premier déploiement, un job `db-init` crée le rôle applicatif et la base de données préfixés par le tenant.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionner l'instance pour les connexions, les sauvegardes, les indicateurs (flags), les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=postgres --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Les données du dépôt — dépôts Git nus, objets LFS et pièces jointes aux problèmes — sont écrites sous `GITEA__server__APP_DATA_PATH` sur un partage **NFS** monté dans le service, de sorte qu'elles persistent après les redémarrages et les révisions. Un bucket **Cloud Storage** `data` est également provisionné, et les sauvegardes planifiées atterrissent dans le bucket de sauvegarde de la fondation. L'environnement d'exécution gen2 est requis pour les montages NFS.
+Les données des dépôts (dépôts Git bruts, objets LFS et pièces jointes des tickets) sont écrites sous `GITEA__server__APP_DATA_PATH` sur un partage **NFS** monté dans le service, ce qui garantit leur persistance entre les redémarrages et les révisions. Un bucket **Cloud Storage** `data` est également provisionné, et les sauvegardes planifiées atterrissent dans le bucket de sauvegarde du socle. L'environnement d'exécution gen2 est requis pour les montages NFS.
 
 - **Console :** Filestore → Instances (ou Compute Engine → Instances de VM pour le serveur NFS autogéré) ; Cloud Storage → Buckets.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -204,22 +206,20 @@ Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques 
 
 ---
 
-## 3. Comportement de l'application Gitea {#3-gitea-application-behaviour}
+## 3. Gitea Application Behaviour {#3-gitea-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) attend l'instance Cloud SQL, puis crée de manière idempotente le rôle d'application préfixé par le locataire (avec `CREATEDB`), crée la base de données Gitea appartenant à ce rôle et accorde les privilèges. Le job s'exécute à chaque apply (`execute_on_apply = true`, jusqu'à 3 tentatives) et peut être réexécuté en toute sécurité.
-- **Câblage de la base de données à l'exécution.** Le point d'entrée de la plateforme enregistre une ligne comme `Gitea DB wired: host=… sslmode=… name=… user=…` à chaque démarrage, puis passe la main au point d'entrée standard de Gitea (qui écrit toutes les variables d'environnement `GITEA__*` dans `app.ini` et lance le serveur sous s6). Lorsque `DB_HOST` démarre avec `/`, il est traité comme le répertoire de socket du proxy d'authentification Cloud SQL (`SSL_MODE=disable`) ; un hôte de bouclage signifie un sidecar proxy (`disable`) ; tout le reste est l'IP privée via TCP (`SSL_MODE=require`).
-- **Installateur ignoré ; le premier inscrit est administrateur.** `INSTALL_LOCK=true` supprime l'installateur web. Enregistrez le premier compte immédiatement après le déploiement — il reçoit les privilèges d'administrateur. Pour les forges privées, définissez ensuite `GITEA__service__DISABLE_REGISTRATION = "true"` via `environment_variables`.
-- **Les URL de clonage proviennent de `public_domain` / `public_url`.** Celles-ci pilotent `GITEA__server__DOMAIN` et `GITEA__server__ROOT_URL`. Les valeurs par défaut (`localhost` / dérivées) produisent des URL de clonage et des redirections incorrectes — définissez-les sur l'hôte `run.app` du service ou votre domaine personnalisé.
-- **Clonage HTTPS uniquement.** Cloud Run ne route que le port HTTP `container_port` (3000). Le démon SSH intégré à l'image n'est pas accessible, utilisez donc des remotes HTTPS (avec un jeton d'accès Gitea ou un mot de passe) ; `git clone` basé sur SSH n'est pas disponible sur cette plateforme.
-- **Actions Gitea.** Le serveur CI/CD Actions intégré est livré avec Gitea, mais l'exécution des jobs nécessite un calcul `act_runner` séparé que ce module ne provisionne pas.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/healthz`, qui renvoie HTTP 200 sans authentification une fois que Gitea est en service.
+- **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) attend l'instance Cloud SQL, puis crée de manière idempotente le rôle d'application préfixé par le tenant (avec `CREATEDB`), crée la base de données Gitea possédée par ce rôle et accorde les privilèges. Le job s'exécute à chaque apply (`execute_on_apply = true`, jusqu'à 3 nouvelles tentatives) et peut être relancé en toute sécurité.
+- **Routage de la base de données au moment de l'exécution.** Le point d'entrée de la plateforme journalise une ligne telle que `Gitea DB wired: host=… sslmode=… name=… user=…` à chaque démarrage, puis passe le relais au point d'entrée standard de Gitea (qui écrit toutes les variables d'environnement `GITEA__*` dans `app.ini` et lance le serveur sous s6). Lorsque `DB_HOST` démarre avec `/`, il est traité comme le répertoire de sockets du Cloud SQL Auth Proxy (`SSL_MODE=disable`) ; un hôte de boucle locale (loopback) désigne un sidecar proxy (`disable`) ; toute autre valeur correspond à l'IP privée sur TCP (`SSL_MODE=require`).
+- **Installateur ignoré.** `INSTALL_LOCK=true` ; le premier administrateur est créé par le script de démarrage (section 1).
+- **Les URL de clonage proviennent de `public_domain` / `public_url`.** Celles-ci alimentent `GITEA__server__DOMAIN` et `GITEA__server__ROOT_URL`. Les valeurs par défaut (`localhost` / dérivées) génèrent des URL de clonage et des redirections incorrectes — définissez-les sur l'hôte `run.app` du service ou sur votre domaine personnalisé.
+- **Clonage HTTPS uniquement.** Cloud Run achemine uniquement le port HTTP `container_port` (3000). Le démon SSH fourni avec l'image n'est pas accessible, utilisez donc des remotes HTTPS (avec un jeton d'accès ou un mot de passe Gitea) ; le clonage basé sur SSH `git clone` n'est pas disponible sur cette plateforme.
+- **Gitea Actions.** Le serveur CI/CD Actions intégré est fourni avec Gitea, mais l'exécution des jobs nécessite une instance de calcul `act_runner` séparée que ce module ne provisionne pas.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/healthz`, qui renvoie un code HTTP 200 sans authentification une fois que Gitea est opérationnel.
 - **CLI de vérification :**
   ```bash
   SERVICE_URL=$(gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)')
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthz"
   ```
-
----
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -275,24 +275,30 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 6 — Variables d'environnement, secrets et URL publique {#group-6--environment-variables-secrets--public-url}
+### Group 6 — Environment Variables, Secrets & Public URL {#group-6--environment-variables-secrets--public-url}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | carte `EMAIL_SMTP_*` de substitution | Variables d'environnement supplémentaires fusionnées sur les valeurs par défaut du module. Gitea lui-même est configuré via des noms `GITEA__<section>__<KEY>` (par exemple `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`) ; les clés `EMAIL_SMTP_*` de substitution ne sont pas lues par Gitea. |
-| `public_domain` | `localhost` | Définit `GITEA__server__DOMAIN` — pilote les URL de clonage. Définir sur votre véritable hôte. |
-| `public_url` | `""` | Définit `GITEA__server__ROOT_URL` ; vide dérive `http://<public_domain>/`. Définir sur `https://<host>/` en production. |
-| `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
+| `environment_variables` | `{}` | Variables d'environnement supplémentaires fusionnées avec les valeurs par défaut du module. Gitea lui-même se configure via des noms `GITEA__<section>__<KEY>` (par exemple `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`) |
+| `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : seul un administrateur ajoute des comptes. `open` : toute personne connaissant l'adresse. |
+| `admin_username` | `siteadmin` | Nom du premier administrateur. Utilisé une seule fois, sur un site sans aucun compte. |
+| `admin_email` | `admin@example.com` | Adresse du premier administrateur. Utilisée une seule fois ; définissez la vôtre. |
+| `public_domain` | `localhost` | Définit `GITEA__server__DOMAIN` — pilote les URL de clonage. Définissez sur votre hôte réel. |
+| `public_url` | `""` | Définit `GITEA__server__ROOT_URL` ; vide, dérive `http://<public_domain>/`. Définir sur `https://<host>/` en production. |
+| `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom de secret Secret Manager. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée de la base de données/NFS (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée base de données/NFS (UTC). |
+| `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` la nomme) — `GITEA__security__SECRET_KEY` : les secrets à double facteur, les identifiants des miroirs et des sources de connexion, ainsi que les secrets Actions conservés dans Gitea. Gitea écrit également cette clé dans son fichier de paramètres (`gitea/conf/app.ini` parmi ses données), et ce fichier se trouve dans la sauvegarde, car il contient une clé et des paramètres qui n'existent nulle part ailleurs. **Par conséquent, quiconque peut lire une sauvegarde peut lire ce que la clé protège** : limitez l'accès au bucket de sauvegardes et à chaque copie. Une restauration ne prend pas la clé à partir de ce fichier. Chaque sauvegarde en consigne une empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { GITEA__security__SECRET_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Clés après une restauration ».
 
 ### Groupes 8-11 — CI/CD, SQL personnalisé, Domaine/CDN/WAF, Stockage {#groups-811--cicd-custom-sql-domaincdnwaf-storage}
 
@@ -305,17 +311,17 @@ Comportement standard d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). E
 | `storage_buckets` | un bucket `data` | Bucket GCS provisionné par la fondation. |
 | `application_domains` | `[]` | Noms d'hôtes personnalisés pour l'équilibreur de charge externe — maintenir synchronisé avec `public_domain`. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Gitea est câblé pour PostgreSQL — ne pas modifier. |
-| `db_name` | `gitea` | Nom de base de la base de données ; la fondation le préfixe par le locataire et l'injecte comme `DB_NAME`. |
-| `db_user` | `gitea` | Utilisateur de base de l'application ; préfixé par le locataire et injecté comme `DB_USER`. Le mot de passe est injecté comme `GITEA__database__PASSWD`. |
+| `database_type` | `POSTGRES_15` | Gitea est configuré pour PostgreSQL — ne pas modifier. |
+| `db_name` | `gitea` | Nom de base de la base de données ; le socle (foundation) lui ajoute un préfixe de locataire et l'injecte sous forme de `DB_NAME`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `gitea` | Utilisateur applicatif de base ; doté d'un préfixe de locataire et injecté sous forme de `DB_USER`. Le mot de passe est injecté sous forme de `GITEA__database__PASSWD`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation automatisée du mot de passe de la base de données. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -347,60 +353,61 @@ Les entrées Redis (`enable_redis`, `redis_host`, `redis_port`, `redis_auth`) so
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (si activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données d'application préfixé par le locataire. |
+| `database_name` / `database_user` | Nom de la base de données / utilisateur de l'application préfixé par le tenant. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (sensible) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
 | `initialization_jobs` | Noms des jobs de configuration. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de la journalisation d'audit et CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, siteadmin par défaut). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Le module câble `GITEA__database__DB_TYPE=postgres` ; un autre moteur interrompt le démarrage. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline toutes les données de la forge. |
-| `enable_nfs` | `true` | Critique | Sans le partage NFS, les dépôts/LFS/pièces jointes résident sur un disque éphémère et disparaissent au redémarrage ou à la mise à l'échelle à zéro. |
-| `container_image_source` | `custom` | Critique | L'image standard n'a pas de point d'entrée de plateforme ; Gitea essaie de composer un hôte littéralement nommé `$(DB_HOST)` et ne démarre jamais. |
-| `container_port` | `3000` | Critique | Un port HTTP de Gitea non concordant fait échouer toutes les sondes. |
-| Paramètres de base de données via env | ne jamais coder en dur `gitea` | Critique | Les vrais `DB_USER`/`DB_NAME` sont préfixés par le locataire ; le codage en dur échoue avec `password authentication failed`. |
-| `GITEA__service__DISABLE_REGISTRATION` | `true` après le premier administrateur | Élevé | Laissé ouvert, quiconque trouve l'URL peut s'inscrire sur votre forge (le tout premier inscrit est administrateur — réclamez-le immédiatement). |
-| `public_domain` / `public_url` | hôte réel | Élevé | Les valeurs par défaut (`localhost`) produisent des URL de clonage et des redirections cassées dans l'interface utilisateur. |
+| `database_type` | `POSTGRES_15` | Critique | Le module connecte `GITEA__database__DB_TYPE=postgres` ; un autre moteur empêche le démarrage. |
+| `db_name` / `db_user` | Never | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_nfs` | `true` | Critique | Sans le partage NFS, les dépôts / LFS / pièces jointes résident sur un disque éphémère et disparaissent au redémarrage ou en cas de mise à l'échelle à zéro. |
+| `container_image_source` | `custom` | Critique | L'image de base n'a pas de point d'entrée de plateforme ; Gitea essaie d'appeler un hôte nommé littéralement `$(DB_HOST)` et ne démarre jamais. |
+| `container_port` | `3000` | Critique | Faire correspondre incorrectement le port HTTP de Gitea fait échouer toutes les sondes. |
+| Paramètres de base de données via env | ne jamais coder en dur `gitea` | Critique | Les véritables `DB_USER`/`DB_NAME` sont préfixés par le tenant ; coder en dur provoque l'échec avec `password authentication failed`. |
+| `registration` | `closed` sur une forge privée | Élevé | Un site provenant d'une version de module plus ancienne maintient l'inscription ouverte tant que vous ne définissez pas ceci. Vérifiez d'abord sa liste d'utilisateurs : la première personne inscrite est administrateur. |
+| `public_domain` / `public_url` | hôte réel | Élevé | Les valeurs par défaut (`localhost`) génèrent des URL de clone et des redirections incorrectes dans l'interface utilisateur. |
 | `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent gen2. |
-| `enable_cloudsql_volume` | `false` (TCP) | Élevé | Si basculé en mode socket, le point d'entrée s'adapte — mais les remplacements manuels `GITEA__database__HOST` non concordants cassent la sélection du mode SSL. |
-| `cpu_always_allocated` | `false`, ou `true` pour les miroirs/cron | Moyen | La facturation basée sur les requêtes limite le travail en arrière-plan ; la synchronisation miroir planifiée et les webhooks temporisés s'arrêtent pendant l'inactivité. |
-| `min_instance_count` | `0` (ou `1` pour les équipes) | Moyen | La mise à l'échelle à zéro ajoute un démarrage à froid à la première opération `git` après l'inactivité. |
-| `uptime_check_config` | activer pour la production | Moyen | Désactivé par défaut ; pas de signal de disponibilité externe. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `enable_cloudsql_volume` | `false` (TCP) | Élevé | En cas de basculement vers le mode socket, le point d'entrée s'adapte — mais les surcharges manuelles non concordantes de `GITEA__database__HOST` cassent la sélection du mode SSL. |
+| `cpu_always_allocated` | `false`, ou `true` pour les miroirs/cron | Moyen | La facturation basée sur les requêtes bride le travail en arrière-plan ; la synchronisation planifiée des miroirs et les webhooks minutés se figent en cas d'inactivité. |
+| `min_instance_count` | `0` (ou `1` pour les équipes) | Moyen | La mise à l'échelle à zéro ajoute un démarrage à froid à la première opération `git` après une inactivité. |
+| `uptime_check_config` | activer pour la production | Moyen | Désactivé par défaut ; aucun signal de disponibilité externe. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Gitea partagée avec la variante GKE est décrite dans **[Gitea_Common](Gitea_Common.md)**.
+Pour le comportement du socle référencé tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Gitea partagée avec la variante GKE est décrite dans **[Gitea_Common](Gitea_Common.md)**.
 
 <!-- related-guides -->
 

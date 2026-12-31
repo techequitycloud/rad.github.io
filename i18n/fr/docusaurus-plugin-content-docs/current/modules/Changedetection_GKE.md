@@ -3,24 +3,15 @@ title: "Changedetection sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Changedetection sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Changedetection_GKE.md @ d8297b62 sha256:a507dc178848 -->
+<!-- translated-from: docs/modules/Changedetection_GKE.md @ 3ab7d334 sha256:de7219f3187b -->
 
 # Changedetection sur GKE Autopilot {#changedetection-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Changedetection_GKE.png" alt="Changedetection sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-changedetection.io est un service open source auto-hébergé qui surveille les pages web
-pour détecter les changements et envoie des notifications lorsqu'ils se produisent. Ce module
-déploie changedetection.io sur **GKE Autopilot** au-dessus de la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud
-et Kubernetes.
+changedetection.io est un service auto-hébergé et open-source qui surveille les pages Web à la recherche de modifications et envoie des notifications lorsqu'elles se produisent. Ce module déploie changedetection.io sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par changedetection.io et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne
-de commande. Pour les mécanismes communs à toutes les applications GKE — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par changedetection.io ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -96,46 +87,27 @@ plus que le plan hébergé mais avec les données résidant dans votre propre pr
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si changedetection.io s'exécute dans **un projet géré par RAD pour vous**, la
-suppression de l'ensemble du projet — plutôt que la suppression de ce seul module —
-délie d'abord sa facturation, puis demande à Google de supprimer le projet
-définitivement. Google le conserve, récupérable, pendant 30 jours, et comme la
-facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à
-la suppression d'un module, cela ne supprime pas Cloud SQL, aucune VM ou la ressource
-de calcul une par une : l'ensemble du projet s'arrête simplement.
+Si changedetection.io s'exécute dans **un projet géré pour vous par RAD**, supprimer l'intégralité du projet — plutôt que de supprimer
+uniquement ce module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google
+le conserve, récupérable, pendant 30 jours et, comme la facture est déjà dissociée, aucun frais n'est facturé pendant cette
+période d'attente. Contrairement à la suppression d'un module unique, cela ne détruit pas Cloud SQL, les machines virtuelles ou les ressources de calcul une
+par une : tout le projet s'arrête simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les
-> conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les
-> ressources qu'il contient, seront utilisables après sa restauration, de sorte que la
-> restauration ne peut pas être considérée comme un moyen de récupérer un projet
-> supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes
-> appropriées des données et de la configuration de l'application et de les avoir
-> stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne
-> fonctionne pas, la solution de repli consiste à redéployer l'application (voir la
-> section suivante) et à restaurer sa configuration et ses données à partir de ces
-> sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, on ne peut pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours,
-  le propriétaire du projet peut demander à Google de récupérer le projet et de
-  rattacher son compte de facturation, puis d'exécuter **Update** sur chaque
-  déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit
-  individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et
-  une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour
-  sont incluses dans le prix (5 par mois pour chaque déploiement), donc une
-  restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet
-  dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours
-  — après cela, Google le supprime définitivement — et atteindre à nouveau le seuil
-  d'admission du niveau (100 crédits pour le niveau sandbox qui convient à la plupart
-  des utilisations d'étude/démo). Google indique que la plupart des services
-  fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes
-  sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression
-  logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse
-  dès que le projet est supprimé — même si le projet lui-même est récupérable pendant
-  30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-  projet) avant de supprimer s'il y a quelque chose à conserver ; pour une
-  installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression
+  du projet et de rattacher son compte de facturation, puis d'exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer
+  que tout est bien revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour constate que les mêmes ressources
+  sont déjà présentes, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non pas d'un projet dont RAD gère uniquement la facturation), le restaurer
+  vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et franchir à nouveau le seuil d'admission
+  du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Selon Google, la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
+  projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par
+  le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet
+  lui-même est récupérable pendant 30 jours. Copiez une sauvegarde en dehors (vers Google Drive ou un bucket extérieur au
+  projet) avant la suppression s'il s'y trouve des éléments qui valent la peine d'être conservés ; pour une installation par défaut sans
+  rien d'irremplaçable, cela n'a pas d'importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -185,49 +157,44 @@ la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegard
 [plan hébergé changedetection.io](https://changedetection.io/) ; les prix changent,
 vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-changedetection.io s'exécute comme une seule charge de travail web Python/Flask. Le
-déploiement relie un ensemble délibérément restreint de services Google Cloud — il n'y
-a pas de base de données et pas de cache :
+changedetection.io s'exécute sous la forme d'une unique charge de travail web Python/Flask. Le déploiement relie
+un ensemble délibérément restreint de services Google Cloud — il n'y a ni base de données ni
+cache :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod Python/Flask, 1 vCPU / 1 Gio par défaut, écoute sur le port 5000 |
-| Base de données | _Aucune_ | changedetection.io stocke tout l'état sur disque, pas en SQL |
-| Stockage de données persistant | Disque persistant par blocs (PVC) ou Cloud Storage (GCS FUSE) | Monté à `/datastore` ; un PVC par blocs via StatefulSet est fortement préféré |
+| Calcul | GKE Autopilot | Pod Python/Flask, 1 vCPU / 1 GiB par défaut, écoute sur le port 5000 |
+| Base de données | _Aucune_ | changedetection.io stocke tout l'état sur disque, pas dans une base SQL |
+| Magasin de données persistant | Block Persistent Disk (PVC) ou Cloud Storage (GCS FUSE) | Monté sur `/datastore` ; un PVC bloc via un StatefulSet est fortement recommandé |
 | Cache et file d'attente | _Aucun_ | Redis n'est pas utilisé ; explicitement désactivé |
-| Secrets | Secret Manager | Aucun secret d'application n'est injecté ; le jeton d'API REST est créé dans l'interface utilisateur web |
-| Ingress | Cloud Load Balancing | Service `ClusterIP` derrière un Ingress Kubernetes avec une IP statique réservée et un certificat géré (domaine personnalisé activé par défaut ; un hôte `nip.io` est utilisé si aucun n'est défini) |
+| Secrets | Secret Manager | Le premier mot de passe d'un nouveau site ; le jeton d'API REST est créé dans l'interface web |
+| Ingress | Cloud Load Balancing | `ClusterIP` Service derrière un Ingress Kubernetes avec une IP statique réservée et un certificat géré (domaine personnalisé activé par défaut ; un hôte `nip.io` est utilisé lorsqu'aucun n'est défini) |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données, pas de Redis.** changedetection.io est entièrement
-  autonome. Il n'y a pas d'instance Cloud SQL, pas de job `db-init`, et pas
-  d'étape de migration de schéma. Redis est désactivé (`enable_redis = false`) et `enable_cloudsql_volume = false`.
-- **Le PVC par blocs est la valeur par défaut pour le stockage de données.**
-  changedetection.io écrit un stockage de données basé sur des fichiers (JSON de
-  surveillance plus fichiers d'instantanés d'historique) qui se comporte mieux sur un
-  volume de blocs POSIX, donc `stateful_pvc_enabled = true` par défaut, montant un PVC de blocs de 20 Gio
-  (via un StatefulSet) à `/datastore`. Cela **désactive automatiquement le volume GCS
-  FUSE** au même chemin (`enable_gcs_storage_volume = false`) pour éviter un double montage.
-- **GCS FUSE est la solution de repli.** Avec `stateful_pvc_enabled = false`, le bucket GCS du
-  stockage de données est monté à `/datastore` via GCS FUSE à la place. Cela
-  fonctionne mais est moins bien adapté aux écritures basées sur des fichiers de
-  l'application qu'un PVC par blocs.
-- **Réplica unique par défaut.** `min_instance_count = 1` et `max_instance_count = 1`. Le
-  planificateur de récupération s'exécute en interne sur un seul stockage de données ;
-  l'exécution de plusieurs réplicas sur le même stockage de données risque une
-  corruption par écriture concurrente. Gardez `max_instance_count = 1`.
-- **Pas de connexion par défaut.** Le tableau de bord est livré sans connexion.
-  Définissez un mot de passe dans **Settings → General** immédiatement, et/ou placez
-  l'application derrière IAP.
-- **`BASE_URL` n'est pas défini automatiquement sur GKE.** Définissez `BASE_URL`
-  (l'hôte du lien de notification) sur l'URL externe du LoadBalancer ou du domaine
-  personnalisé via `environment_variables` après que l'IP externe est connue.
-- **Verrouillage de version.** Avec `application_version = "latest"`, le build de l'image verrouille
-  une balise connue et fonctionnelle (`0.50.19`) via l'argument de build
-  spécifique à l'application `CHANGEDETECTION_VERSION`.
+- **Pas de base de données, pas de Redis.** changedetection.io est entièrement autonome. Il n'y a
+  aucune instance Cloud SQL, aucun job `db-init` et aucune étape de migration de schéma. Redis est désactivé
+  (`enable_redis = false`) et `enable_cloudsql_volume = false`.
+- **Le PVC bloc est la valeur par défaut pour le magasin de données.** changedetection.io écrit un magasin de données
+  basé sur des fichiers (fichiers JSON de surveillance et d'historique) qui fonctionne de manière optimale sur un volume bloc POSIX,
+  donc `stateful_pvc_enabled = true` par défaut, en montant un PVC bloc de 20Go (via un
+  StatefulSet) sur `/datastore`. Cela **désactive automatiquement le volume GCS FUSE** au
+  même emplacement (`enable_gcs_storage_volume = false`) pour éviter un double montage.
+- **GCS FUSE constitue la solution de repli.** Avec `stateful_pvc_enabled = false`, le seau (bucket)
+  GCS du magasin de données est monté sur `/datastore` via GCS FUSE à la place. Cela fonctionne
+  mais s'avère moins adapté aux écritures de l'application basées sur des fichiers qu'un PVC bloc.
+- **Réplica unique par défaut.** `min_instance_count = 1` et `max_instance_count = 1`.
+  Le planificateur de récupération (fetch scheduler) s'exécute au sein du processus par rapport à un unique magasin de données ; l'exécution de plus d'un
+  réplica sur le même magasin de données présente des risques de corruption liés à des écritures concurrentes. Conservez
+  `max_instance_count = 1`.
+- **Mot de passe.** Un nouveau site dispose d'un mot de passe généré (sortie `admin_password_secret`) ; IAP peut être ajouté en amont.
+- **`BASE_URL` n'est pas défini automatiquement sur GKE.** Définissez `BASE_URL` (l'hôte
+  du lien de notification) sur l'URL du LoadBalancer externe ou du domaine personnalisé via `environment_variables`
+  une fois l'IP externe connue.
+- **Épinglage de version.** Avec `application_version = "latest"`, le build de l'image épingle une
+  étiquette (tag) stable connue (`0.71.5`) via l'argument de build `CHANGEDETECTION_VERSION` spécifique à l'application.
 
 ---
 
@@ -299,10 +266,9 @@ aucune entrée Redis n'est câblée.
 
 ### E. Secret Manager {#e-secret-manager}
 
-Aucun secret d'application n'est injecté dans le pod — le jeton d'API REST optionnel
-est généré dans l'interface utilisateur web (**Settings → API**), et le stockage de
-données n'utilise pas de clé de chiffrement. Secret Manager est toujours disponible
-pour tout `secret_environment_variables` fourni par l'opérateur.
+Un secret d'application : le premier mot de passe d'un nouveau site (sortie `admin_password_secret`). Le jeton d'API REST optionnel est généré
+dans l'interface Web (**Settings → API**), et la base de données n'utilise aucune clé de chiffrement. Secret
+Manager reste disponible pour tout `secret_environment_variables` fourni par l'opérateur.
 
 - **Console :** Security → Secret Manager.
 - **CLI :**
@@ -311,25 +277,24 @@ pour tout `secret_environment_variables` fourni par l'opérateur.
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CSI.
+Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et la rotation.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-Par défaut, le service Kubernetes est `ClusterIP` (`service_type = ClusterIP`) et la charge de
-travail est exposée via un Ingress Kubernetes avec une IP statique réservée et un
+Derrière la passerelle (Gateway), le Service Kubernetes est `ClusterIP`, et la
+charge de travail est exposée via un Ingress Kubernetes avec une IP statique réservée et un
 certificat géré par Google (`enable_custom_domain = true`, `reserve_static_ip = true`).
-Lorsque aucun `application_domains` n'est défini, un nom d'hôte `nip.io` dérivé de l'IP
-réservée est utilisé pour que HTTPS fonctionne dès la sortie de la boîte.
+Lorsqu'aucun `application_domains` n'est défini, un nom d'hôte `nip.io` déduit de l'IP réservée
+est utilisé afin que le HTTPS fonctionne immédiatement.
 
 - **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de
-l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -348,43 +313,20 @@ d'alerte optionnels sont disponibles.
 
 ## 3. Comportement de l'application changedetection.io {#3-changedetectionio-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de
-  base de données et pas de job d'initialisation. Au premier démarrage,
-  changedetection.io crée ses fichiers de stockage de données (`url-watches.json` et
-  répertoires d'historique par surveillance) sous `/datastore` s'ils n'existent pas
-  déjà.
-- **Pas de migrations de schéma.** Les mises à niveau du format de stockage de données
-  sont gérées en interne par l'application au démarrage ; il n'y a pas d'étape de
-  migration distincte à exécuter.
-- **Le volume de stockage de données est le seul actif avec état.** Tout ce dont
-  l'application se souvient — surveillances, instantanés, historique des différences,
-  configuration des notifications et tout mot de passe d'interface utilisateur — réside
-  sur le volume `/datastore` (PVC par blocs ou bucket GCS). La suppression du PVC/bucket
-  efface tout l'état.
-- **Pas de connexion par défaut.** Le tableau de bord est ouvert. Définissez un mot de
-  passe sous **Settings → General → Password** immédiatement après le premier accès,
-  et/ou activez IAP devant la charge de travail. Il n'y a pas de compte ou de
-  crédentiel administrateur par défaut.
-- **Le jeton d'API REST est créé dans l'interface utilisateur.** Pour utiliser l'API
-  REST, générez un jeton sous **Settings → API** et transmettez-le comme en-tête
-  `x-api-key`. Il n'est pas injecté via une variable d'environnement.
-- **Définissez `BASE_URL` après que l'IP externe est connue.** Contrairement à la
-  variante Cloud Run, le wrapper GKE n'injecte pas un `BASE_URL` utilisable.
-  Définissez-le sur l'URL externe afin que les corps de notification contiennent des
-  liens fonctionnels :
+- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de base de données ni de job d'initialisation. Au premier démarrage, changedetection.io crée ses fichiers de banque de données (`url-watches.json` et les répertoires d'historique par surveillance) sous `/datastore` s'ils n'existent pas déjà.
+- **Pas de migration de schéma.** Les mises à niveau du format de la banque de données sont gérées en interne par l'application au démarrage ; il n'y a pas d'étape de migration distincte à exécuter.
+- **Le volume de la banque de données est le seul actif persistant.** Tout ce que l'application mémorise — surveillances, instantanés, historique des différences, configuration des notifications et éventuel mot de passe d'interface — réside sur le volume `/datastore` (PVC bloc ou bucket GCS). La suppression du PVC ou du bucket efface tout l'état.
+- **Mot de passe.** Un nouveau site démarre avec un mot de passe généré. Lisez-le avec `gcloud secrets versions access latest --secret=<admin_password_secret>` et modifiez-le sous **Settings → General** si vous le souhaitez ; votre propre mot de passe est conservé. Un site installé avant cela conserve ce qu'il avait : s'il n'y avait pas de mot de passe, définissez-en un maintenant, car n'importe quelle personne disposant de l'adresse peut utiliser le site.
+- **Le jeton de l'API REST est créé dans l'interface.** Pour utiliser l'API REST, générez un jeton sous **Settings → API** et transmettez-le dans l'en-tête `x-api-key`. Il n'est pas injecté via une variable d'environnement.
+- **Définissez `BASE_URL` une fois l'IP externe connue.** Contrairement à la variante Cloud Run, le wrapper GKE n'injecte pas de `BASE_URL` utilisable. Définissez-le sur l'URL externe pour que les corps de notification contiennent des liens fonctionnels :
   ```bash
   kubectl set env -n "$NAMESPACE" statefulset/<name> \
     BASE_URL=https://changedetection.example.com
   ```
   Ou définissez `environment_variables = { BASE_URL = "https://…" }` dans la configuration du module.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` —
-  l'interface utilisateur web, qui renvoie HTTP 200 une fois que le serveur Flask est
-  prêt. Le premier démarrage est rapide (pas de migrations) ; la sonde de démarrage par
-  défaut autorise un délai initial de 15 secondes plus une fenêtre de 10 tentatives.
-- **Contrainte de mise à l'échelle.** Gardez `max_instance_count = 1`. Plusieurs réplicas
-  partagent le même stockage de données et entreraient en concurrence sur les écritures
-  ; l'application n'a pas de coordination distribuée.
-- **Inspecter l'environnement d'exécution :**
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` — l'interface Web, qui renvoie HTTP 200 dès que le serveur Flask est prêt. Le premier démarrage est rapide (pas de migrations) ; la sonde de démarrage par défaut autorise un délai initial de 15 secondes ainsi qu'une fenêtre de 10 essais.
+- **Contrainte de mise à l'échelle.** Conservez `max_instance_count = 1`. De multiples réplicas partageraient la même banque de données et se concurrenceraient lors des écritures ; l'application ne dispose d'aucune coordination distribuée.
+- **Inspecter l'environnement en cours d'exécution :**
   ```bash
   kubectl exec -n "$NAMESPACE" <pod-name> -- env | grep -E 'DATASTORE_PATH|BASE_URL'
   ```
@@ -417,14 +359,14 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `changedetection` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Balise de version de l'image. `latest` verrouille le build sur `0.50.19` via `CHANGEDETECTION_VERSION` ; verrouillez explicitement pour des déploiements reproductibles. |
+| `application_name` | `changedetection` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_version` | `latest` | Tag de version de l'image. `latest` épingle le build à `0.71.5` via `CHANGEDETECTION_VERSION` ; épinglez explicitement pour des déploiements reproductibles. |
 
-Toutes les autres entrées suivent le comportement standard de App_GKE.
+Tous les autres inputs suivent le comportement standard de App_GKE.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -502,11 +444,13 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard de Cloud Build / Cloud Deploy de App_GKE — voir [App_GKE](App_GKE.md).
+Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu du site jusqu'à présent reste en place et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -563,18 +507,20 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-> **Recommandé.** changedetection.io n'a pas de connexion propre — IAP place
-> l'authentification Google devant le tableau de bord.
+> IAP place une invite de connexion Google en amont du mot de passe de l'application.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant changedetection.io. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+| `enable_iap` | `false` | Exiger une connexion Google en amont de changedetection.io. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Obligatoire lorsque IAP est activé (sensible). |
 
-Toutes les autres entrées suivent le comportement standard de App_GKE.
+Tous les autres inputs suivent le comportement standard de App_GKE.
+
+> Une personne autorisée à accéder à une application avec IAP franchit également la connexion Google des autres applications dotées d'IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes partout. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -598,65 +544,64 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus
-rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à la phase. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre changedetection.io. |
-| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket de stockage de données). |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques aux environnements (stage). |
+| `service_external_ip` | Adresse IP externe du LoadBalancer (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à changedetection.io. |
+| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket du magasin de données). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` | Noms des jobs de configuration (vide par défaut). |
-| `statefulset_name` | Nom du StatefulSet (lorsque `stateful_pvc_enabled = true`). |
+| `monitoring_enabled` / `monitoring_notification_channels` | État de la surveillance et canaux. |
+| `initialization_jobs` | Noms de tous les jobs de configuration (vides par défaut). |
+| `statefulset_name` | Nom du StatefulSet (quand `stateful_pvc_enabled = true`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
 | `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
 | `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État des journaux d'audit et CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe initial d'un nouveau site. Un site installé avant cela, ou dont le propriétaire a défini un autre mot de passe sous Settings, ne l'utilise pas. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de base [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, `min_instance_count > max_instance_count`, une charge de travail `Deployment` associée à `stateful_pvc_enabled = true`, des valeurs de quota de ressources en unités binaires, un `backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — IAP sans identités autorisées, `min_instance_count > max_instance_count`, une charge de travail `Deployment` associée à `stateful_pvc_enabled = true`, des valeurs de quotas de ressources en unités binaires, un paramètre `backup_retention_days` hors plage. Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant la création de la moindre ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| PVC Datastore / bucket GCS | Ne jamais supprimer/recréer | Critique | Le volume contient chaque surveillance, instantané et entrée d'historique — sa suppression entraîne la perte permanente de tout l'état de surveillance. |
-| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent simultanément dans le même datastore et corrompent `url-watches.json` ; l'application n'a pas de verrouillage distribué. |
-| `stateful_pvc_enabled` vs `workload_type` | `true` (StatefulSet sélectionné automatiquement ; les deux par défaut) | Élevé | La définition de `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` échoue au moment de la planification ; la persistance du PVC de bloc nécessite un StatefulSet. |
-| Mot de passe de l'interface web | Définir immédiatement | Élevé | Le tableau de bord est livré **sans connexion** ; exposer le point d'entrée Ingress sans mot de passe (ou IAP) révèle toutes les surveillances et la configuration des notifications. |
-| `application_name` | Définir une fois | Élevé | Immuable après le premier déploiement ; le renommage recrée le bucket/PVC du datastore et orpheline les données existantes. |
-| `stateful_pvc_mount_path` / `DATASTORE_PATH` | `/datastore` | Élevé | Une non-concordance signifie que le datastore est écrit sur un disque de pod éphémère et perdu au redémarrage/replanification. |
-| `BASE_URL` | Équilibreur de charge externe / URL de domaine | Moyen | Non injecté sur GKE — le laisser non défini produit des liens absolus brisés dans les notifications de changement. |
-| `enable_iap` | Activer (ou définir un mot de passe d'interface utilisateur) | Élevé | Sans IAP ou mot de passe d'interface utilisateur, le point d'entrée Ingress public expose un tableau de bord non authentifié. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la garde de validation rejette les valeurs invalides. Garder 1 maintient le planificateur de récupération en cours d'exécution. |
-| `enable_redis` / `enable_cloudsql_volume` | `false` / `false` | Faible | changedetection.io n'a besoin ni de l'un ni de l'autre ; leur activation provisionne une infrastructure inutilisée. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité de la sauvegarde du datastore. |
+| PVC du magasin de données / bucket GCS | Ne jamais supprimer / recréer | Critique | Le volume contient toutes les surveillances, tous les instantanés et l'historique — sa suppression entraîne la perte définitive de tout l'état de surveillance. |
+| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent simultanément dans le même magasin de données et corrompent `url-watches.json` ; l'application ne dispose pas de verrouillage distribué. |
+| `stateful_pvc_enabled` vs `workload_type` | `true` (StatefulSet sélectionné automatiquement ; les deux par défaut) | Élevé | Définir `workload_type = "Deployment"` en même temps que `stateful_pvc_enabled = true` échoue au moment du plan ; la persistance par PVC en mode bloc nécessite un StatefulSet. |
+| Mot de passe de l'interface Web | Le mot de passe généré, ou le vôtre | Élevé | Un nouveau site dispose d'un mot de passe dès le départ. Un site installé avant cette modification peut n'en avoir aucun : toute personne disposant de l'adresse peut alors voir et modifier toutes les surveillances. |
+| `application_name` | À définir une seule fois | Élevé | Immuable après le premier déploiement ; le renommage recrée le bucket / PVC du magasin de données et rend orphelines les données existantes. |
+| `stateful_pvc_mount_path` / `DATASTORE_PATH` | `/datastore` | Élevé | Une inéquation signifie que le magasin de données est écrit sur le disque éphémère du pod et perdu lors d'un redémarrage ou d'un replanification. |
+| `BASE_URL` | LoadBalancer externe / URL du domaine | Moyen | Non injecté sur GKE — laisser ce champ vide génère des liens absolus cassés dans les notifications de modification. |
+| `enable_iap` | Optionnel, en plus du mot de passe | Moyen | Un site installé avant le mot de passe généré, sans mot de passe et sans IAP, est accessible à tous. |
+| `min_instance_count` | `1` | Élevé | GKE exige un minimum ≥ 1 ; la règle de validation rejette les valeurs non valides. Conserver 1 permet de maintenir le planificateur de récupération en marche. |
+| `enable_redis` / `enable_cloudsql_volume` | `false` / `false` | Faible | changedetection.io n'a besoin ni de l'un ni de l'autre ; les activer provisionne de l'infrastructure inutilisée. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Des entiers bruts sont interprétés comme des octets et bloquent la planification de tous les pods dans l'espace de noms. |
+| `backup_retention_days` | `7` (à augmenter pour la production) | Moyen | Trop court pour la conformité de conservation de la sauvegarde du magasin de données. |
 
 ---
 
-Pour le comportement de la fondation référencé partout — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**.
-La configuration d'application spécifique à changedetection.io partagée avec la variante Cloud Run
-est décrite dans **[Changedetection_Common](Changedetection_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez la page **[App_GKE](App_GKE.md)**.
+La configuration applicative spécifique à changedetection.io partagée avec la variante Cloud Run est décrite dans **[Changedetection_Common](Changedetection_Common.md)**.
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

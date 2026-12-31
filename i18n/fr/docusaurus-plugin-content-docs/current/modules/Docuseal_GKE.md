@@ -1,27 +1,25 @@
 ---
-title: "Docuseal sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Docuseal sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Docuseal on GKE Autopilot"
+description: "Référence de configuration pour le déploiement de Docuseal sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Docuseal_GKE.md @ d8297b62 sha256:cc0474f4eb3b -->
+<!-- translated-from: docs/modules/Docuseal_GKE.md @ 3ab7d334 sha256:96cc015d69f9 -->
 
-# Docuseal sur GKE Autopilot {#docuseal-on-gke-autopilot}
+# Docuseal on GKE Autopilot {#docuseal-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Docuseal_GKE.png" alt="Docuseal sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-DocuSeal est une plateforme de signature de documents open source — une
-alternative auto-hébergée à DocuSign pour créer, remplir et signer des
-documents PDF avec un constructeur de formulaires visuel, des modèles
-réutilisables et des pistes d'audit. Ce module déploie DocuSeal sur **GKE
-Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne et
-gère l'infrastructure partagée de Google Cloud et Kubernetes.
+DocuSeal est une plateforme de signature de documents open-source — une alternative
+autohébergée à DocuSign permettant de créer, remplir et signer des documents PDF à l'aide
+d'un générateur de formulaires visuel, de modèles réutilisables et de pistes d'audit.
+Ce module déploie DocuSeal sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md),
+qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par DocuSeal et sur la
-manière de les explorer et de les opérer depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation App_GKE](App_GKE.md)
+Ce guide se concentre sur les services cloud utilisés par DocuSeal et sur la manière de les
+explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour
+les mécanismes communs à toutes les applications GKE — Workload Identity, ingress,
+autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
+sauvegardes et cycle de vie du déploiement —, référez-vous au [guide du socle App_GKE](App_GKE.md)
 plutôt que de les répéter ici.
 
 ---
@@ -66,17 +64,18 @@ Si vous n'en avez besoin qu'occasionnellement — pour des études, une démo, u
 - Le plan Pro de Docuseal est tarifé par signataire ; même avec cinq utilisateurs (100 $ US/mois), il coûte plus cher que le coût de fonctionnement du projet propre à RAD, et le coût de RAD ne change pas lorsque vous ajoutez un autre signataire.
 - Le plan Basic de Docuseal est gratuit mais plafonné à 10 e-mails de demande de signature par mois ; le module de RAD exécute le même logiciel open source sans un tel plafonnement.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Docuseal s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Docuseal dont vous n'avez besoin qu'occasionnellement — études, démo, activité saisonnière — que de le faire fonctionner en continu.
+Si Docuseal s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une deuxième option qui va bien au-delà de la réduction à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à un usage occasionnel de Docuseal (études, démo, activité saisonnière) que de le laisser tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké ces sauvegardes en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne démantèle pas Cloud SQL, la VM NFS ou le pod GKE un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 423 $ US par mois de fonctionnement continu.** Déployez Docuseal, utilisez-le pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et les heures pendant lesquelles Docuseal a été réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette période d'attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas un par un Cloud SQL, la machine virtuelle NFS ou le pod GKE : l'ensemble du projet et tout ce qu'il contient s'arrête tout simplement.
+- **La restauration est une vérification, pas un refactoring.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattachera son compte de facturation, puis vous invite à exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 423 $ par mois nécessaires pour le maintenir en fonctionnement.** Déployez Docuseal, utilisez-le pendant un certain temps, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où Docuseal a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet « bring-your-own » où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google supprime définitivement le projet. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier sandbox, ce qui correspond à la plupart des utilisations pour les études et les démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression différée de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe au projet) avant de procéder à la suppression, tout comme pour le flux de travail de redéploiement décrit ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -96,49 +95,29 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes et la fenêtre de pause/restauration. [Tarification DocuSeal](https://www.docuseal.com/pricing) pour le chiffre du plan Pro ;
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-DocuSeal s'exécute comme une seule charge de travail web Ruby on Rails (Puma). Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+DocuSeal s'exécute sous la forme d'une unique charge de travail web Ruby on Rails (Puma). Le déploiement combine un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods Rails/Puma sur le port 3000, 2 vCPU / 4 Gio par défaut |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — DocuSeal ne prend pas en charge MySQL ou d'autres moteurs |
-| Documents persistants | Filestore / NFS **ou** PVC de bloc | Les documents téléchargés se trouvent à `/data/docuseal` |
-| Stockage d'objets | Cloud Storage | Un bucket provisionné automatiquement (pas le magasin de documents par défaut) |
-| Secrets | Secret Manager | `SECRET_KEY_BASE` auto-généré ; mot de passe de la base de données |
-| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
+| Calcul | GKE Autopilot | Pods Rails/Puma sur le port 3000, 2 vCPU / 4 GiB par défaut |
+| Base de données | Cloud SQL for PostgreSQL 15 | Obligatoire — DocuSeal ne prend pas en charge MySQL ou d'autres moteurs |
+| Documents persistants | Filestore / NFS **ou** PVC de type bloc | Les documents importés résident sur `/data/docuseal` |
+| Stockage d'objets | Cloud Storage | Un bucket provisionné automatiquement (ce n'est pas le stockage de documents par défaut) |
+| Secrets | Secret Manager | `SECRET_KEY_BASE` généré automatiquement ; mot de passe de base de données |
+| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé optionnel + certificat géré |
 
-**Valeurs par défaut judicieuses à connaître à l'avance :**
+**Valeurs par défaut judicieuses utiles à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la
-  couche d'application partagée ; la sélection de tout autre moteur interrompt le
-  démarrage.
-- **`container_port = 3000` et les sondes doivent correspondre.** Sur GKE, la variable d'environnement
-  `PORT` n'est **pas** injectée (contrairement à Cloud Run), donc Puma utilise sa
-  configuration par défaut de 3000. Si `container_port` ou les sondes pointent ailleurs,
-  elles atteignent un port mort et le pod ne devient jamais Prêt même si
-  l'application est saine.
-- **Le sidecar Auth Proxy est utilisé sur GKE.** `enable_cloudsql_volume = true` exécute le sidecar
-  Cloud SQL Auth Proxy, de sorte que DocuSeal atteint PostgreSQL via `127.0.0.1` (TCP
-  simple, TLS terminé par le proxy) — le point d'entrée prend la branche de
-  bouclage.
-- **`SECRET_KEY_BASE` est généré automatiquement** et stocké dans Secret Manager. Il ne
-  doit jamais être renouvelé après le premier démarrage — cela invaliderait tous
-  les cookies de session signés, déconnectant chaque utilisateur.
-- **Les documents téléchargés nécessitent un volume persistant.** Par défaut,
-  `enable_nfs = true` monte le volume NFS partagé à `/data/docuseal` ; alternativement, définissez
-  `stateful_pvc_enabled = true` (sélectionne automatiquement un StatefulSet) avec `stateful_pvc_mount_path = /data/docuseal` pour un PVC
-  de bloc par pod.
-- **Minimum 1 réplica** (GKE ne prend pas en charge la mise à l'échelle à zéro) ;
-  `session_affinity` par défaut à `ClientIP` et une IP statique est réservée afin que l'adresse
-  du LoadBalancer survive aux redéploiements.
-- **Pas de Redis.** DocuSeal utilise une file d'attente/cache basée sur PostgreSQL
-  (`enable_redis = false`).
-- **Les migrations s'exécutent au démarrage.** DocuSeal applique ses propres
-  migrations ActiveRecord à chaque démarrage ; le seul job d'initialisation crée
-  le rôle et la base de données PostgreSQL.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est figé par la couche applicative partagée ; la sélection de tout autre moteur provoque l'échec du démarrage.
+- **`container_port = 3000` et les sondes doivent y correspondre.** Sur GKE, la variable d'environnement `PORT` n'est **pas** injectée (contrairement à Cloud Run), donc Puma utilise sa configuration par défaut (port 3000). Si `container_port` ou les sondes pointent ailleurs, elles se connectent à un port inactif et le pod ne devient jamais Ready, même si l'application est saine.
+- **Le sidecar Auth Proxy est utilisé sur GKE.** `enable_cloudsql_volume = true` exécute le sidecar Cloud SQL Auth Proxy, de sorte que DocuSeal accède à PostgreSQL via `127.0.0.1` (TCP en clair, TLS terminé par le proxy) — le point d'entrée emprunte la branche locale (loopback).
+- **`SECRET_KEY_BASE` est généré automatiquement** et stocké dans Secret Manager. Il ne doit jamais être permuté après le premier démarrage — faire cela invalide tous les cookies de session signés et déconnecte tous les utilisateurs.
+- **Les documents importés nécessitent un volume persistant.** Par défaut, `enable_nfs = true` monte le volume NFS partagé sur `/data/docuseal` ; vous pouvez également définir `stateful_pvc_enabled = true` (ce qui sélectionne automatiquement un StatefulSet) avec `stateful_pvc_mount_path = /data/docuseal` pour un PVC de type bloc par pod.
+- **Minimum 1 réplica** (GKE ne prend pas en charge la mise à l'échelle à zéro) ; `session_affinity` prend la valeur par défaut `ClientIP` et une IP statique est réservée afin que l'adresse du LoadBalancer persiste après les nouveaux déploiements.
+- **Pas de Redis.** DocuSeal n'a pas besoin d'un Redis externe (`enable_redis = false`).
+- **Les migrations s'exécutent au démarrage.** DocuSeal applique ses propres migrations ActiveRecord à chaque démarrage ; le seul job d'initialisation crée le rôle et la base de données PostgreSQL.
 
 ---
 
@@ -169,29 +148,20 @@ bloc est activé, la charge de travail devient un StatefulSet.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et
 du type de charge de travail (Déploiement vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-DocuSeal stocke toutes les données de l'application (modèles, soumissions,
-soumissionnaires, utilisateurs, piste d'audit) dans une instance gérée de Cloud
-SQL pour PostgreSQL 15. Les pods l'atteignent en privé via le sidecar
-**Cloud SQL Auth Proxy** sur `127.0.0.1` ; aucune IP publique n'est exposée. Lors du
-premier déploiement, un job d'initialisation crée la base de données et le rôle
-de l'application.
+DocuSeal stocke toutes les données de l'application (modèles, soumissions, signataires, utilisateurs, piste d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent en privé via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1` ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les drapeaux et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=docuseal --database=docuseal --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes
-automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans la section [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Documents persistants — NFS ou PVC de bloc {#c-persistent-documents--nfs-or-block-pvc}
 
@@ -245,22 +215,18 @@ Le nom du secret du mot de passe de la base de données se trouve dans les
 [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la
 rotation de Secret Store CSI.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe Cloud Load
-Balancing (`service_type = LoadBalancer`) avec une IP statique réservée afin que l'adresse survive
-aux redéploiements. Un domaine personnalisé avec un certificat géré par Google
-peut être activé.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing (`service_type = LoadBalancer`) avec une adresse IP statique réservée afin que l'adresse persiste lors des redéploiements. Un domaine personnalisé avec un certificat géré par Google peut être activé.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les
-détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -280,33 +246,12 @@ d'alerte facultatifs sont disponibles.
 
 ## 3. Comportement de l'application Docuseal {#3-docuseal-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job
-  d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le
-  Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de
-  données `docuseal`, accorde tous les privilèges, réaffecte la propriété du schéma
-  `public` au rôle de l'application (PostgreSQL 15 n'accorde plus `CREATE` sur
-  `public` par défaut), et signale au sidecar proxy de s'arrêter afin que le pod
-  du job se termine. Le job peut être réexécuté en toute sécurité.
-- **Migrations au démarrage.** DocuSeal exécute automatiquement ses propres
-  migrations ActiveRecord à chaque démarrage en tant que rôle d'application, de
-  sorte que la mise à niveau de la version de l'application applique les
-  modifications de schéma sans étape de migration distincte.
-- **`SECRET_KEY_BASE` est immuable après le premier démarrage.** Il est généré une fois
-  et écrit dans Secret Manager. Le renouveler invalide tous les cookies de
-  session signés, forçant chaque utilisateur à se reconnecter. Ne le renouvelez
-  que pendant une fenêtre de maintenance planifiée.
-- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité
-  ciblent `/up` — le point de terminaison de santé intégré de Rails, qui
-  renvoie un `200` non authentifié une fois l'application démarrée. Les sondes
-  s'exécutent sur le port 3000 ; comme GKE n'injecte pas `PORT`, `container_port` et le
-  port de la sonde doivent tous deux être 3000.
-- **Configuration initiale.** DocuSeal n'a pas de identifiants par défaut. Une
-  fois l'adresse IP du LoadBalancer attribuée, ouvrez l'URL du service et
-  remplissez l'écran de configuration pour créer le compte administrateur
-  initial (e-mail + mot de passe) avant d'inviter des utilisateurs ou de créer
-  des modèles.
-- **Documents persistants.** Les documents téléchargés se trouvent à `/data/docuseal` sur
-  le volume NFS (ou le PVC de bloc). Inspectez le montage depuis un pod :
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de données `docuseal`, accorde tous les privilèges, réattribue la propriété du schéma `public` au rôle de l'application (PostgreSQL 15 n'accorde plus `CREATE` sur `public` par défaut) et indique au conteneur secondaire (sidecar) du proxy de s'arrêter afin que le pod du job se termine. Le job peut être relancé en toute sécurité.
+- **Migrations au démarrage.** DocuSeal exécute automatiquement ses propres migrations ActiveRecord à chaque démarrage en tant que rôle de l'application, de sorte que la mise à niveau de la version de l'application applique les modifications de schéma sans étape de migration séparée.
+- **`SECRET_KEY_BASE` est immuable après le premier démarrage.** Il est généré une seule fois et écrit dans Secret Manager. Sa rotation invalide tous les cookies de session signés, obligeant chaque utilisateur à se reconnecter. N'effectuez une rotation que pendant une fenêtre de maintenance planifiée.
+- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité (readiness) ciblent `/up` — le point de terminaison de santé intégré de Rails, qui renvoie un code `200` non authentifié une fois que l'application est démarrée. Les sondes s'exécutent sur le port 3000 ; étant donné que GKE n'injecte pas `PORT`, `container_port` et le port de la sonde doivent tous deux être 3000.
+- **Premier administrateur.** Le module crée le compte et son premier administrateur avant que le site ne soit public : connectez-vous avec `admin_email` (par défaut `admin@example.com`) et le mot de passe généré dans Secret Manager (sortie `admin_password_secret`), puis modifiez le nom, l'e-mail et le mot de passe dans votre profil. La page de configuration propre à DocuSeal est fermée dès le départ, de sorte qu'un inconnu ne peut pas s'approprier le site. Un site qui compte déjà des utilisateurs n'est jamais modifié : un propriétaire qui a créé le compte sur la page de configuration le conserve, et le mot de passe généré n'est pas utilisé.
+- **Documents persistants.** Les documents importés se trouvent dans `/data/docuseal` sur le volume NFS (ou le PVC bloc). Inspectez le point de montage depuis un pod :
   ```bash
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h /data/docuseal
   ```
@@ -315,8 +260,6 @@ d'alerte facultatifs sont disponibles.
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<job-name>
   ```
-
----
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -341,12 +284,12 @@ défaut.
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `docuseal` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image DocuSeal (`FROM docuseal/docuseal:<tag>`) ; épingler à une version spécifique en production. |
+| `application_name` | `docuseal` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_version` | `latest` | Version de DocuSeal à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.4.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -408,95 +351,83 @@ défaut.
 | `enable_nfs` | `true` | Monter le volume NFS partagé à `/data/docuseal` pour les documents persistants (le modèle de persistance par défaut). |
 | `nfs_mount_path` | `/data/docuseal` | Chemin de montage — doit correspondre à `WORKDIR` de DocuSeal. |
 
-### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
+### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | DocuSeal utilise une file d'attente/cache basée sur PostgreSQL ; laisser désactivé. |
+| `enable_redis` | `false` | DocuSeal n'a pas besoin de Redis externe ; laissez désactivé. |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Group 16 — Database Backend {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_database_name` | `docuseal` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `application_database_user` | `docuseal` | Utilisateur de la base de données de l'application. Immuable après le premier déploiement. |
+| `application_database_name` | `docuseal` | Nom de la base de données PostgreSQL. Immutable après le premier déploiement. |
+| `application_database_user` | `docuseal` | Utilisateur de la base de données de l'application. Immutable après le premier déploiement. |
 
-Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
+Tous les autres inputs suivent le comportement standard de [App_GKE](App_GKE.md).
+
+**Clés après un restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `SECRET_KEY_BASE` : les paramètres que DocuSeal stocke de manière chiffrée (identifiants de messagerie et de stockage) et les secrets à usage unique des utilisateurs. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne une empreinte de celle-ci, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique comment procéder. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY_BASE = "..." }`. Une clé n'est créée qu'au moment de la génération du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Clés après une restauration ».
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à l'étape. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Mappage des adresses ClusterIP pour les services spécifiques aux environnements (stage). |
 | `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre DocuSeal. |
+| `service_url` | URL pour accéder à DocuSeal. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et (facultatifs) d'importation. |
+| `monitoring_enabled` / `monitoring_notification_channels` | État de la surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et (optionnel) d'importation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `cicd_configuration` | État et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les
-> valeurs *et les combinaisons* au moment de la planification — un `Deployment`
-> `workload_type` à côté de `stateful_pvc_enabled = true`, des unités `quota_memory_*` non binaires, IAP sans
-> identités autorisées, un `database_type` qui ne correspond pas à une extension
-> activée. Une configuration invalide échoue la **planification** avec une
-> erreur claire et nommée avant la création de toute ressource, de sorte que la
-> plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de
-> l'application ou de l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan time) — un `Deployment` `workload_type` associé à `stateful_pvc_enabled = true`, des unités non binaires `quota_memory_*`, IAP sans identités autorisées, un `database_type` qui ne correspond pas à une extension activée. Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée ; la plupart des erreurs ci-dessous sont ainsi détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `SECRET_KEY_BASE` (auto-généré) | Ne jamais renouveler après le premier démarrage | Critique | Le renouvellement invalide tous les cookies de session signés — chaque utilisateur est déconnecté. |
-| `enable_nfs` / `stateful_pvc_enabled` | Exactement un activé | Critique | Sans aucun des deux, les documents sont écrits sur le disque éphémère du pod et sont perdus au redémarrage/replanification. |
+| `SECRET_KEY_BASE` (généré automatiquement) | Ne jamais effectuer de rotation après le premier démarrage | Critique | Une rotation invalide tous les cookies de session signés — tous les utilisateurs sont déconnectés. |
+| `enable_nfs` / `stateful_pvc_enabled` | Exactement un activé | Critique | Sans aucun des deux, les documents sont écrits sur le disque éphémère du pod et sont perdus lors d'un redémarrage ou d'un replanification. |
 | `nfs_mount_path` / `stateful_pvc_mount_path` | `/data/docuseal` | Critique | Doit correspondre à `WORKDIR` de DocuSeal ; un chemin non concordant signifie que les documents sont écrits sur un stockage non persistant. |
-| `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `container_port` | `3000` | Élevé | GKE n'injecte pas `PORT` ; un port non concordant fait que les sondes atteignent un port mort et le pod ne devient jamais Prêt. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy fournit le chemin de bouclage attendu par le point d'entrée ; le désactiver interrompt la connectivité de la base de données sur GKE. |
-| `workload_type` | `null` / `StatefulSet` | Élevé | Forcer `Deployment` avec `stateful_pvc_enabled = true` échoue au moment de la planification. |
-| `session_affinity` | `ClientIP` | Moyen | Sans persistance, les sessions de signature en plusieurs étapes peuvent être acheminées vers différents pods. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `memory_limit` | `4Gi` | Moyen | Le rendu/la signature de PDF consomme beaucoup de mémoire ; une réduction excessive risque un OOM sous charge. |
-| `application_version` | Épingler en production | Moyen | `latest` peut tirer une nouvelle version majeure lors du redéploiement, appliquant des migrations que vous n'avez pas examinées. |
+| `application_database_name` / `application_database_user` | Définir une seule fois | Critique | Immutable après le premier déploiement ; le renommage recrée la base de données / l'utilisateur et détruit toutes les données. |
+| `container_port` | `3000` | Élevé | GKE n'injecte pas `PORT` ; un port non concordant amène les sondes à cibler un port mort et le pod ne passe jamais à l'état Ready. |
+| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy fournit le chemin de bouclage (loopback) attendu par le point d'entrée ; le désactiver rompt la connectivité à la base de données sur GKE. |
+| `workload_type` | `null` / `StatefulSet` | Élevé | Forcer `Deployment` avec `stateful_pvc_enabled = true` échoue au moment du plan. |
+| `session_affinity` | `ClientIP` | Moyen | Sans affinité de session (stickiness), les sessions de signature en plusieurs étapes risquent d'être routées vers des pods différents. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Des nombres entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
+| `memory_limit` | `4Gi` | Moyen | Le rendu et la signature de PDF sont gourmands en mémoire ; une réduction excessive risque une erreur OOM sous charge. |
+| `application_version` | `latest` (`3.4.4`) ou un tag exact | Moyen | Version de DocuSeal à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.4.4`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload
-Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à DocuSeal
-partagée avec la variante Cloud Run est décrite dans
-**[Docuseal_Common](Docuseal_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique (autoscaling), ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à DocuSeal et partagée avec la variante Cloud Run est décrite dans **[Docuseal_Common](Docuseal_Common.md)**.
 
 <!-- related-guides -->
 

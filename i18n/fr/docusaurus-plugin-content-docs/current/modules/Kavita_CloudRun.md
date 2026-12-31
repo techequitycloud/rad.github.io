@@ -1,17 +1,17 @@
 ---
 title: "Kavita sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Kavita sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Kavita sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Kavita_CloudRun.md @ d8297b62 sha256:98d22dbe0692 -->
+<!-- translated-from: docs/modules/Kavita_CloudRun.md @ 3ab7d334 sha256:e740460873d8 -->
 
 # Kavita sur Google Cloud Run {#kavita-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Kavita_CloudRun.png" alt="Kavita sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Kavita est un serveur de bibliothèque numérique et de lecture rapide, auto-hébergé, pour les bandes dessinées, les mangas et les livres électroniques — une interface utilisateur web de lecture propre, des flux OPDS, des collections, des listes de lecture et une recherche en texte intégral dans votre bibliothèque, construit sur .NET avec une base de données SQLite interne. Ce module déploie Kavita sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Kavita est un serveur de lecture et de bibliothèque numérique rapide et auto-hébergé pour les bandes dessinées, les mangas et les e-books. Il offre une interface web épurée, des flux OPDS, des collections, des listes de lecture et une recherche textuelle complète dans votre bibliothèque. Construit sur .NET avec une base de données SQLite interne, ce module déploie Kavita sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud que Kavita utilise et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Kavita et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -47,19 +47,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - L'empreinte de Kavita est légère (1 vCPU, 1 GiB), donc même un niveau de VPS moins cher/plus petit que ceux ci-dessous ferait fonctionner confortablement une bibliothèque personnelle ; à titre de référence, un Hetzner CPX22 ou un droplet DigitalOcean 2 vCPU/4 Go coûte environ 24 $/mois, et un GCP Compute Engine e2-standard-2 environ 49 $/mois.
 - Ce que RAD ajoute par rapport à un VPS nu : persistance basée sur Cloud Storage, mise en réseau et surveillance gérées — Kavita n'a pas besoin de service de base de données séparé, donc la majeure partie de la valeur ici est opérationnelle plutôt que d'administration de base de données.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Kavita s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre les cours, un creux saisonnier, ou simplement ne pas savoir encore si vous en aurez besoin le mois prochain — c'est la meilleure option, et cela ne coûte presque rien.
+Si Kavita s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et elle ne coûte presque rien.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression de Kavita en tant que module unique, cela ne démantèle pas le service Cloud Run/GKE et le réseau un par un — l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : c'est la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression de Kavita en tant que module unique, cela ne supprime pas un par un le service Cloud Run/GKE et la mise en réseau : tout le projet s'arrête simplement et rien n'est facturé pendant l'attente, puisque la facturation est déjà dissociée.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, effectuée dans les 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification, et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart utilisent conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Conditions requises : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est admise de la même manière que la création d'un projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, que la plupart utilisent, conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de Kavita couvre sa base de données SQLite (progression de lecture, collections, listes de lecture) ; pour une installation par défaut, c'est la seule copie qui vaille la peine d'être conservée, car les fichiers source de votre bibliothèque proviennent généralement d'ailleurs.
+Une lacune importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Par conséquent, ne comptez pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne propre à Kavita couvre sa base de données SQLite (progression de lecture, collections, listes de lecture) ; pour une installation par défaut, c'est la seule copie qui vaille la peine d'être conservée, puisque les fichiers source de votre bibliothèque proviennent généralement d'ailleurs.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -79,29 +79,67 @@ Dans votre propre projet, ou une fois que la fenêtre de 30 jours ci-dessus est 
 
 ---
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Kavita s'exécute comme un conteneur .NET unique sur Cloud Run v2 **sans base de données externe ni cache** — tout ce dont il a besoin (paramètres, sa base de données SQLite interne et l'index de la bibliothèque) se trouve sur le disque sous `/kavita/config`.
+Kavita s'exécute sous forme de conteneur .NET unique sur Cloud Run v2 **sans
+base de données ni cache externes** — tout ce dont il a besoin (paramètres,
+base de données SQLite interne et index de bibliothèque) réside sur le disque
+dans `/kavita/config`.
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur web .NET sur le port 5000, `1000m` CPU / `1Gi` mémoire par défaut ; `min=1`/`max=1` |
+| Calcul | Cloud Run v2 | Conteneur Web .NET sur le port 5000, `1000m` de processeur / `1Gi` de mémoire par défaut ; `min=1`/`max=1` |
 | Base de données | **Aucune** — SQLite interne | `database_type` est fixé à `NONE` par `Kavita_Common` ; aucune instance Cloud SQL n'est créée |
-| Persistance d'état | Bucket Cloud Storage monté via **GCS Fuse** | `/kavita/config` contient la base de données SQLite (`kavita.db`), les paramètres, les couvertures et les logs — c'est la **seule** option de persistance de Cloud Run (pas de PVC de bloc) |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` est auto-provisionné et monté à `/kavita/config` |
-| Secrets | Secret Manager | **Aucun généré** — l'assistant de configuration de première exécution crée le compte administrateur ; `secret_ids`/`secret_values` sont vides |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Persistance des données | Bucket Cloud Storage monté via **GCS Fuse** | `/kavita/config` contient la base de données SQLite (`kavita.db`), les paramètres, les couvertures et les journaux — c'est la **seule** option de persistance de Cloud Run (pas de PVC de type bloc) |
+| Stockage d'objets | Cloud Storage | Un bucket `storage` est provisionné automatiquement et monté sur `/kavita/config` |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **SQLite n'a pas d'autre choix que de vivre sur GCS Fuse ici.** Cloud Run n'a pas d'option de volume persistant de bloc, donc `/kavita/config` (base de données SQLite et paramètres de Kavita) est toujours monté via gcsfuse. C'est le seul endroit dans ce module où la mise en garde habituelle du dépôt "gcsfuse corrompt SQLite" est inévitable plutôt qu'une mauvaise configuration — la description du module elle-même recommande [Kavita_GKE](Kavita_GKE.md) pour les bibliothèques de production, où les mêmes données résident plutôt sur un véritable PVC de bloc. Considérez `Kavita_CloudRun` comme mieux adapté aux bibliothèques légères à moyennes.
-- **`min_instance_count` est par défaut à `1`, pas `0`.** Contrairement à la plupart des modules d'application Cloud Run (qui par défaut se mettent à l'échelle à zéro), Kavita maintient une instance toujours chaude par défaut, évitant les retards de démarrage à froid pendant qu'il recharge son index de bibliothèque et remonte le volume gcsfuse.
-- **`max_instance_count` est épinglé à `1`.** Kavita n'a pas de clustering ou de coordination d'écriture partagée ; une deuxième instance écrivant dans le même fichier SQLite monté sur gcsfuse risque de corrompre l'index de la bibliothèque.
-- **Pas de base de données, pas de Redis.** `database_type` est fixé à `NONE`, et Redis est forcé d'être désactivé : `main.tf` code en dur `enable_redis = false` quelle que soit la valeur par défaut héritée de la variable (`true`) — Kavita n'a aucune utilité pour une file d'attente ou un cache.
-- **Pas de secrets auto-générés.** Il n'y a pas de mot de passe administrateur, de clé API ou de clé de signature créé dans Secret Manager. Le compte administrateur est créé de manière interactive via l'assistant de configuration de première exécution de Kavita la première fois que vous ouvrez l'URL du service.
-- **Image personnalisée, tag de version épinglé.** Le Dockerfile enveloppe finement `jvmilazz0/kavita:${KAVITA_VERSION}`. `application_version = "latest"` se résout en un argument de build `KAVITA_VERSION = 0.8.7` épinglé dans `Kavita_Common` (pas le générique `APP_VERSION` que la Fondation injecte) — la mise à jour de la version nécessite de modifier cette valeur épinglée et de reconstruire, pas seulement de redéployer.
-- **Le chemin de santé est `/api/health`, non authentifié, pour les deux sondes.** La sonde de démarrage permet un budget d'échec généreux pour tolérer l'indexation de la bibliothèque au premier démarrage.
-- **Seul le répertoire d'état de Kavita est persisté par ce module.** Le contenu réel de la bibliothèque (bandes dessinées, mangas, livres électroniques) n'est pas provisionné ici — ajoutez votre propre `gcs_volumes` (ou NFS) pour le contenu et enregistrez-le comme bibliothèque dans l'interface utilisateur de Kavita après le déploiement.
+- **SQLite n'a d'autre choix que de résider sur GCS Fuse ici.** Cloud Run ne
+  propose pas d'option de volume persistant (PVC) de type bloc, de sorte que
+  `/kavita/config` (la base de données SQLite et les paramètres de Kavita) est toujours
+  monté via gcsfuse. C'est le seul endroit de ce module où la mise en garde
+  habituelle du dépôt (« gcsfuse corrompt SQLite ») est inévitable plutôt
+  qu'une erreur de configuration — la description du module elle-même
+  recommande [Kavita_GKE](Kavita_GKE.md) pour les bibliothèques de production,
+  où les mêmes données résident à la place sur un véritable PVC de type bloc.
+  Considérez `Kavita_CloudRun` comme étant le mieux adapté aux bibliothèques légères à
+  moyennes.
+- **`min_instance_count` a pour valeur par défaut `1`, et non `0`.** Contrairement à la
+  plupart des modules d'application Cloud Run (dont le comportement par défaut
+  est de passer à zéro), Kavita maintient une instance toujours chaude par
+  défaut, évitant ainsi les délais de démarrage à froid lorsqu'il recharge son
+  index de bibliothèque et remonte le volume gcsfuse.
+- **`max_instance_count` est figé à `1`.** Kavita ne dispose d'aucun mécanisme de
+  mise en cluster ou de coordination des écritures partagées ; une deuxième
+  instance écrivant dans le même fichier SQLite monté par gcsfuse risquerait de
+  corrompre l'index de la bibliothèque.
+- **Pas de base de données, pas de Redis.** `database_type` est fixé à `NONE`, et Redis
+  est désactivé de force : `main.tf` code en dur `enable_redis = false` indépendamment de la
+  valeur par défaut héritée du socle pour cette variable (`true`) — Kavita n'a
+  aucune utilité pour une file d'attente ou un cache.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau
+  site démarre avec l'administrateur `admin` et un mot de passe généré dans
+  Secret Manager (sortie `admin_password_secret`), de sorte qu'aucun visiteur ne peut se
+  l'approprier. Un site existant conserve ses comptes et mots de passe ; pour
+  lui, ce secret n'est pas utilisé.
+- **Image personnalisée, tag de version épinglé.** Le Dockerfile enveloppe
+  finement `jvmilazz0/kavita:${KAVITA_VERSION}`. `application_version = "latest"` se résout
+  par un argument de build épinglé `KAVITA_VERSION = 0.9.2` dans `Kavita_Common` (et non le
+  générique `APP_VERSION` injecté par le socle) — augmenter la version nécessite de
+  modifier cette valeur épinglée et de relancer un build, et non de simple
+  redéploiement.
+- **Le chemin de santé est `/api/health`, non authentifié, pour les deux sondes.**
+  La sonde de démarrage (startup) dispose d'un budget d'échecs généreux pour
+  tolérer l'indexation de la bibliothèque lors du tout premier démarrage.
+- **Seul le répertoire d'état de Kavita est persistant avec ce module.** Le
+  contenu réel de la bibliothèque (bandes dessinées, mangas, livres
+  numériques) n'est pas provisionné ici — ajoutez votre propre `gcs_volumes` (ou NFS)
+  pour le contenu et enregistrez-le en tant que bibliothèque dans l'interface
+  utilisateur de Kavita après le déploiement.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser en même temps. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est brièvement injoignable (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec un `max_instance_count` plus élevé. Si une mise à jour échoue, l'ancienne version continue de tourner ou récupère les données. La **première** mise à jour d'un site datant d'avant ce changement est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux étapes. Ne configurez pas manuellement la mise à l'échelle à plus d'un conteneur, ne répartissez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut mettre jusqu'à environ 4 minutes à répondre après une sortie de veille, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
 ---
 
@@ -138,15 +176,15 @@ Voir [App_CloudRun](App_CloudRun.md) pour les options de montage GCS Fuse et CME
 
 ### C. Secret Manager {#c-secret-manager}
 
-Kavita n'a **pas de secrets générés** — aucun mot de passe administrateur, clé API ou clé de signature n'est créé par ce module. La propre clé de signature JWT de Kavita (`TokenKey`) est auto-générée par l'application au premier démarrage et persistée sur le volume `/kavita/config` monté sur gcsfuse, pas dans Secret Manager. Tous les secrets que vous ajoutez vous-même via `secret_environment_variables` transitent par Secret Manager comme tout autre module d'application.
+Le mot de passe généré du premier administrateur (`admin`) est stocké dans Secret Manager ; la sortie `admin_password_secret` nomme le secret. Il n'est lu que tant que le site n'a pas d'administrateur : un mot de passe modifié dans Kavita n'est pas réécrit, et modifier le secret ne modifie pas Kavita. La propre clé de signature JWT de Kavita (`TokenKey`) est générée automatiquement par l'application au premier démarrage et persistée sur le volume `/kavita/config` monté via gcsfuse, et non dans Secret Manager. Tous les secrets que vous ajoutez vous-même via `secret_environment_variables` transitent par Secret Manager comme pour tout autre module d'application.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~kavita"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
+Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
 ### D. Réseau et ingress {#d-networking--ingress}
 
@@ -174,16 +212,18 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
 
 ---
 
-## 3. Comportement de l'application Kavita {#3-kavita-application-behaviour}
+## 3. Kavita Application Behaviour {#3-kavita-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Kavita n'a pas de job `db-init` — il n'y a pas de base de données externe à amorcer. `initialization_jobs` est par défaut une liste vide ; seuls les jobs personnalisés que vous fournissez sont exécutés.
-- **Pas d'étape de migration.** Kavita crée et migre son propre schéma SQLite interne au premier démarrage ; la mise à niveau de `application_version` (et la reconstruction) applique les modifications de schéma automatiquement sans job de migration séparé.
-- **Pas de secrets immuables et auto-générés.** Contrairement à la plupart des modules d'application, il n'y a pas de clé de chiffrement, de jeton administrateur ou de secret JWT frappé dans Secret Manager. Le propre `TokenKey` JWT de Kavita est généré en interne au premier démarrage et persisté sur le volume `/kavita/config` — rien à faire pivoter ou à perdre la trace au niveau Terraform.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux le point de terminaison public, non authentifié **`/api/health`**. La sonde de démarrage utilise un budget d'échec plus long (`initial_delay_seconds = 15`, `period_seconds = 10`, `failure_threshold = 10`) pour tolérer une indexation de bibliothèque plus lente au premier démarrage avant que la sonde de vivacité (`initial_delay_seconds = 30`, `period_seconds = 30`, `failure_threshold = 3`) ne prenne le relais.
-- **Comportement d'inscription / première exécution.** Il n'y a pas de compte administrateur pré-rempli ni de justificatif généré. Ouvrez l'URL du service — l'assistant de configuration de première exécution de Kavita vous guide pour créer le compte administrateur initial et ajouter votre première bibliothèque. Terminez cela rapidement après le déploiement : tant qu'il n'est pas exécuté, le service est accessible mais non revendiqué.
-- **Redis est désactivé de force.** `main.tf` définit `enable_redis = false` inconditionnellement lors de l'appel de `App_CloudRun`, annulant la valeur par défaut `enable_redis = true` de la fondation — aucun `REDIS_HOST`/`REDIS_PORT` n'est jamais injecté, et les variables `redis_host`/`redis_port`/`redis_auth` n'ont aucun effet.
-- **`enable_cloudsql_volume` est fixé à désactivé.** `main.tf` transmet `enable_cloudsql_volume = false` directement à la fondation quelle que soit la variable (dont la valeur par défaut est également `false`) — Kavita n'a pas de sidecar Cloud SQL Auth Proxy.
-- **Build d'image personnalisé.** Le conteneur est construit à partir d'un Dockerfile d'enveloppe mince (`FROM jvmilazz0/kavita:${KAVITA_VERSION}`) ; `application_version = "latest"` se résout en l'argument de build `KAVITA_VERSION = 0.8.7` épinglé (une mise à jour de version nécessite de modifier la valeur épinglée dans `Kavita_Common`, puis une reconstruction — voir la convention "images de base à tag le plus récent" du dépôt).
+> **La dernière minute peut manquer après un plantage.** La base de données en direct, avec sa bibliothèque, ses utilisateurs et leur progression de lecture, réside dans un bucket Cloud Storage, et ce bucket reçoit les modifications un peu plus tard que le moment où l'application les écrit. Mesuré sur PocketBase : une copie du bucket avait 53 secondes de retard, et 7 enregistrements sur 115 manquaient après une restauration depuis celui-ci. Cela n'a pas été mesuré sur cette application, dont la base de données rassemble d'abord les modifications dans un second fichier, comme le fait celle de PocketBase. La même règle s'applique à chaque sauvegarde nocturne, qui effectue une copie du bucket. Pour des travaux impossibles à refaire, utilisez [Kavita_GKE](Kavita_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+
+- **Pas de configuration de base de données au premier déploiement.** Kavita ne possède pas de job `db-init` — il n'y a pas de base de données externe à amorcer. `initialization_jobs` utilise par défaut une liste vide ; seuls les jobs personnalisés que vous fournissez sont exécutés.
+- **Pas d'étape de migration.** Kavita crée et migre son propre schéma SQLite interne au premier démarrage ; la mise à niveau de `application_version` (et la reconstruction) applique automatiquement les modifications de schéma sans nécessiter de job de migration séparé.
+- **Pas de secret immuable.** Contrairement à la plupart des modules applicatifs, aucune clé de chiffrement, aucun jeton d'administrateur et aucun secret JWT n'est généré dans Secret Manager. Le propre JWT `TokenKey` de Kavita est généré en interne au premier démarrage et conservé sur le volume `/kavita/config` — rien à faire pivoter ni à perdre de vue au niveau de Terraform.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux le point de terminaison public et non authentifié **`/api/health`**. La sonde de démarrage utilise un budget d'échec plus long (`initial_delay_seconds = 15`, `period_seconds = 10`, `failure_threshold = 55`) pour tolérer un indexement de bibliothèque plus lent au premier démarrage avant que la sonde de vivacité (`initial_delay_seconds = 30`, `period_seconds = 30`, `failure_threshold = 3`) ne prenne le relais.
+- **Première connexion.** Ouvrez l'URL du service et connectez-vous en tant que `admin` avec le mot de passe provenant du secret nommé par la sortie `admin_password_secret`, changez le mot de passe dans Kavita et ajoutez votre première bibliothèque. Si le conteneur ne peut pas déterminer s'il existe un administrateur, il s'arrête et redémarre au lieu d'ouvrir le site.
+- **Redis est désactivé de force.** `main.tf` définit `enable_redis = false` de manière inconditionnelle lors de l'appel de `App_CloudRun`, remplaçant la propre valeur par défaut `enable_redis = true` du socle — aucun `REDIS_HOST`/`REDIS_PORT` n'est jamais injecté, et les variables `redis_host`/`redis_port`/`redis_auth` n'ont aucun effet.
+- **`enable_cloudsql_volume` est définitivement désactivé.** `main.tf` transmet `enable_cloudsql_volume = false` directement au socle, indépendamment de la variable (dont la valeur par défaut est également `false`) — Kavita ne dispose d'aucun sidecar Cloud SQL Auth Proxy.
+- **Build d'image personnalisé.** Le conteneur est construit à partir d'un Dockerfile wrapper minimal (`FROM jvmilazz0/kavita:${KAVITA_VERSION}`) ; `application_version = "latest"` se résout à l'argument de build `KAVITA_VERSION = 0.9.2` épinglé (une mise à niveau de version nécessite de modifier la valeur épinglée dans `Kavita_Common`, puis d'effectuer un nouveau rebuild — voir la convention « images de base avec tag latest » du dépôt).
 - **Inspecter le service et son état monté :**
   ```bash
   gcloud run services describe <service-name> \
@@ -214,14 +254,20 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `kavita` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `kavita` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Kavita` | Nom lisible par l'homme affiché dans la console. |
 | `description` | `Kavita — self-hosted comics, manga and ebook server (.NET, SQLite)` | Description du service. |
-| `application_version` | `latest` | Tag d'image Kavita ; `latest` se résout en l'argument de build `KAVITA_VERSION = 0.8.7` épinglé dans `Kavita_Common`. |
+| `application_version` | `latest` | Tag d'image Kavita ; `latest` pointe vers l'argument de build `KAVITA_VERSION = 0.9.2` épinglé dans `Kavita_Common`. |
+
+> **Avant la mise à jour vers la version 0.9.2.** Avec `application_version = "latest"`, un site effectue cette étape lors de sa
+> prochaine mise à jour. Effectuez d'abord une sauvegarde : la nouvelle version modifie les données du
+> site, et la version 0.8.7 pourrait ne plus être en mesure de les lire ensuite. Pour revenir en arrière,
+> installez un nouveau site avec `application_version = "0.8.7"` et restaurez cette sauvegarde dedans. Ce chemin de retour en
+> arrière n'a pas été testé.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -260,25 +306,30 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager — ne concerne que les secrets que vous ajoutez vous-même ; Kavita n'en crée aucun. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer `/kavita/config` à partir d'une sauvegarde lors du déploiement — Kavita n'a pas de dump de base de données séparé ; son état est le répertoire de configuration lui-même. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Kavita ne dispose pas de dump de base de données distinct ; son état correspond au répertoire de configuration lui-même, situé dans le bucket `storage`, que le job de sauvegarde copie vers `files/storage/` du bucket de sauvegardes. Restauration lors du déploiement, uniquement sur un **nouveau** site : le job `SERVICE-files-import` recopie le bucket `storage` depuis `files/storage/` du bucket de sauvegardes, et ce uniquement vers un bucket ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre du fichier de sauvegarde peut donc conserver sa valeur par défaut ; commencez par copier le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu depuis le code ; non exécuté en direct.* |
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`.
 
-### Groupe 9 — Scripts SQL personnalisés et découverte d'instances NFS {#group-9--custom-sql-scripts--nfs-instance-discovery}
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-| Variable | Valeur par défaut | Description |
+### Group 9 — Custom SQL Scripts & NFS Instance Discovery {#group-9--custom-sql-scripts--nfs-instance-discovery}
+
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_sql_scripts` | `false` | Non applicable — Kavita n'a pas de base de données SQL. |
+| `enable_custom_sql_scripts` | `false` | Non applicable — Kavita n'utilise pas de base de données SQL. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | — | Non applicable. |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Pertinent uniquement si vous ajoutez un montage NFS pour un contenu de bibliothèque séparé ; inutilisé par défaut. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | Uniquement pertinent si vous ajoutez un montage NFS pour du contenu de bibliothèque distinct ; inutilisé par défaut. Parmi ceux-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 
 ### Groupe 10 — Cloud Armor, CDN et rétention d'images {#group-10--cloud-armor-cdn--image-retention}
 
@@ -318,15 +369,15 @@ Toutes les autres variables liées à la base de données dans ce groupe (`sql_i
 | `initialization_jobs` | `[]` | Laisser vide — Kavita n'a pas de job `db-init`/migration ; il gère son propre schéma SQLite au premier démarrage. |
 | `cron_jobs` | `[]` | Non utilisé par défaut ; ajouter des tâches planifiées personnalisées (par exemple, des instantanés de collection) si nécessaire. |
 
-### Groupe 14 — Observabilité et santé {#group-14--observability--health}
+### Group 14 — Observability & Health {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/health`, délai de 15s | Sonde de démarrage ; le budget d'échec de 10 tentatives tolère l'indexation de la bibliothèque au premier démarrage. |
-| `liveness_probe` | HTTP `/api/health`, délai de 30s | Sonde de vivacité. |
-| `startup_probe_config` / `health_check_config` | désactivé alt / HTTP `/api/health` | Sondes structurées alternatives (inactives par défaut ; `startup_probe`/`liveness_probe` prennent effet). |
+| `startup_probe` | HTTP `/api/health`, 15s delay | Sonde de démarrage (startup) ; budget d'échec de 55 tentatives pour tolérer l'indexation des bibliothèques au premier démarrage. |
+| `liveness_probe` | HTTP `/api/health`, 30s delay | Sonde de vivacité. |
+| `startup_probe_config` / `health_check_config` | disabled alt / HTTP `/api/health` | Sondes structurées alternatives (inactives par défaut ; `startup_probe`/`liveness_probe` s'appliquent). |
 | `uptime_check_config` | `{ enabled=false, path="/api/health" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut. |
-| `alert_policies` | `[]` | Stratégies d'alerte métrique. |
+| `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
 ### Groupe 15 — Réseau {#group-15--networking}
 
@@ -346,26 +397,27 @@ Toutes les autres variables liées à la base de données dans ce groupe (`sql_i
 
 ## 5. Sorties {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `kavita_url` | URL VPC interne pour le service Kavita (port 5000) ; accessible uniquement au sein du VPC lorsque `ingress_settings = "internal"`. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
-| `storage_buckets` | Buckets Cloud Storage créés, y compris le bucket `storage` monté à `/kavita/config`. |
+| `service_location` | Région où le service s'exécute. |
+| `stage_services` | URLs de service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
+| `storage_buckets` | Buckets Cloud Storage créés, incluant le bucket `storage` monté sur `/kavita/config`. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs d'initialisation personnalisés que vous avez fournis (aucun par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des éventuels jobs d'initialisation personnalisés que vous avez fournis (aucun par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (nom d'utilisateur `admin`). |
 
 Notez qu'il n'y a pas de sorties `database_*` — Kavita ne provisionne aucune instance Cloud SQL.
 
@@ -376,25 +428,25 @@ Notez qu'il n'y a pas de sorties `database_*` — Kavita ne provisionne aucune i
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un réplica en lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec un montage GCS Fuse, un `redis_port`/`backup_retention_days` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica de lecture sans sa primaire, IAP sans identités autorisées, un runtime `gen1` avec un montage GCS Fuse, un `redis_port`/`backup_retention_days` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `/kavita/config` sur GCS Fuse | Accepter uniquement pour les bibliothèques légères/moyennes | Critique | GCS Fuse est la seule option de persistance de Cloud Run ; les écritures concurrentes ou les analyses de métadonnées lourdes sur un fichier SQLite sauvegardé par gcsfuse risquent de corrompre l'index de la bibliothèque. Pour les grandes bibliothèques, utilisez le PVC de bloc de [Kavita_GKE](Kavita_GKE.md) à la place. |
-| `max_instance_count` | `1` | Critique | Kavita n'a pas de clustering ; une deuxième instance écrivant dans le même fichier SQLite monté sur gcsfuse corrompt l'index de la bibliothèque et les données administrateur/utilisateur. |
-| Stockage du contenu de la bibliothèque | Ajouter `gcs_volumes` (ou NFS) séparé de `/kavita/config` | Élevé | `Kavita_Common` ne persiste que le répertoire d'état de configuration/SQLite — sans un montage séparé pour les fichiers réels de bandes dessinées/mangas/livres électroniques, il n'y a nulle part où stocker durablement le contenu de la bibliothèque lui-même. |
-| `enable_iap` | `false` sauf si tous les clients le prennent en charge | Élevé | Le flux OPDS de Kavita et les clients d'applications de lecture mobiles ne peuvent généralement pas terminer le flux d'authentification de Google IAP, donc l'activation d'IAP bloque l'accès aux liseuses même si l'interface utilisateur du navigateur fonctionne toujours via un défi de navigateur. |
-| `ingress_settings` | `all` | Élevé | `internal` empêche l'interface utilisateur de lecture et les clients OPDS d'atteindre directement le service. |
-| Compte administrateur de première exécution | Terminer l'assistant de configuration immédiatement après le déploiement | Moyen | Tant que l'assistant n'est pas exécuté, le service est accessible mais non revendiqué — quiconque atteint l'URL en premier peut créer le compte administrateur initial. |
-| `application_version` / `KAVITA_VERSION` | Épingler explicitement pour la production | Moyen | `"latest"` se résout en `Kavita_Common`'s `KAVITA_VERSION = 0.8.7` épinglé ; la mise à jour nécessite de modifier cette valeur épinglée et de reconstruire, pas seulement de redéployer. |
-| `min_instance_count` | `1` (par défaut) | Moyen | La définition à `0` active la mise à l'échelle à zéro mais ajoute une latence de démarrage à froid pendant que gcsfuse remonte et que Kavita recharge son index de bibliothèque. |
-| `enable_redis` (inerte) | laisser tel quel | Faible | La définition de cette variable n'a aucun effet — `main.tf` code en dur `enable_redis = false` quelle que soit la valeur passée. |
-| `enable_cloudsql_volume` | `false` | Faible | Kavita n'utilise jamais Cloud SQL ; la valeur est codée en dur `false` dans `main.tf` quelle que soit cette valeur. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité ; l'état entier de Kavita est le répertoire `/kavita/config`, c'est donc le seul chemin de sauvegarde. |
+| `/kavita/config` sur GCS Fuse | À n'accepter que pour les bibliothèques légères/moyennes | Critique | GCS Fuse est la seule option de persistance de Cloud Run ; les écritures concurrentes ou les analyses de métadonnées lourdes sur un fichier SQLite géré par gcsfuse risquent de corrompre l'index de la bibliothèque. Pour les bibliothèques volumineuses, utilisez le PVC bloc de [Kavita_GKE](Kavita_GKE.md). |
+| `max_instance_count` | `1` | Critique | Kavita ne gère pas le clustering ; une seconde instance écrivant dans le même fichier SQLite monté par gcsfuse corrompt l'index de la bibliothèque et les données administrateur/utilisateur. |
+| Stockage du contenu de la bibliothèque | Ajouter `gcs_volumes` (ou NFS) séparément de `/kavita/config` | Élevé | `Kavita_Common` ne conserve que le répertoire d'état de configuration/SQLite — sans montage séparé pour les fichiers de bandes dessinées/mangas/e-books proprement dits, il n'y a nulle part où stocker durablement le contenu de la bibliothèque elle-même. |
+| `enable_iap` | `false` sauf si tous les clients le prennent en charge | Élevé | Le flux OPDS de Kavita et les applications clientes de lecture mobiles ne peuvent généralement pas terminer le flux d'authentification de Google IAP, donc activer IAP bloque l'accès aux liseuses bien que l'interface de navigation continue de fonctionner via un défi de navigateur. |
+| `ingress_settings` | `all` | Élevé | `internal` empêche l'interface de lecture et les clients OPDS d'atteindre directement le service. |
+| Premier administrateur | Se connecter en tant que `admin` et modifier le mot de passe généré | Moyen | Le mot de passe reste lisible dans Secret Manager pour toute personne ayant accès aux secrets du projet tant qu'il n'est pas modifié dans Kavita. |
+| `application_version` / `KAVITA_VERSION` | Épingler explicitement pour la production | Moyen | `"latest"` résout vers le `KAVITA_VERSION = 0.9.2` épinglé de `Kavita_Common` ; une mise à jour nécessite de modifier cette valeur épinglée et de relancer le build, pas seulement de redéployer. |
+| `min_instance_count` | `1` (par défaut) | Moyen | Définir sur `0` active la mise à l'échelle à zéro mais ajoute de la latence de démarrage à froid pendant que gcsfuse se remonte et que Kavita recharge son index de bibliothèque. |
+| `enable_redis` (inerte) | Laisser tel quel | Faible | Définir cette variable n'a aucun effet — `main.tf` force en dur `enable_redis = false` quelle que soit la valeur passée. |
+| `enable_cloudsql_volume` | `false` | Faible | Kavita n'utilise jamais Cloud SQL ; la valeur est forcée à `false` dans `main.tf` indépendamment de ce paramètre. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conformité de rétention ; l'intégralité de l'état de Kavita réside dans le répertoire `/kavita/config`, c'est donc le seul chemin de sauvegarde. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration spécifique à l'application de Kavita partagée avec la variante GKE — y compris pourquoi elle n'a pas de secrets générés, pas de base de données, et comment le répertoire d'état `/kavita/config` est monté différemment sur chaque plateforme (GCS Fuse ici vs. un PVC de bloc sur GKE) — est décrite dans **[Kavita_Common](Kavita_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration spécifique à l'application Kavita partagée avec la variante GKE — y compris la manière dont l'administrateur est créé, pourquoi elle n'a pas de base de données, et comment le répertoire d'état `/kavita/config` est monté différemment sur chaque plateforme (GCS Fuse ici par rapport à un PVC bloc sur GKE) — est décrite dans **[Kavita_Common](Kavita_Common.md)**.
 
 <!-- related-guides -->
 

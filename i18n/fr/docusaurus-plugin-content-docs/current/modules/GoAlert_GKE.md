@@ -1,30 +1,17 @@
 ---
 title: "GoAlert sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de GoAlert sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer GoAlert sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/GoAlert_GKE.md @ d8297b62 sha256:9ffcc12b911f -->
+<!-- translated-from: docs/modules/GoAlert_GKE.md @ 3ab7d334 sha256:f4c28450b69c -->
 
 # GoAlert sur GKE Autopilot {#goalert-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoAlert_GKE.png" alt="GoAlert sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-GoAlert est une plateforme open source, sous licence Apache 2.0, de planification
-d'astreintes et d'escalade d'alertes d'incidents, initialement conçue par Target
-et exécutée en production à grande échelle. Elle permet aux équipes de définir
-des politiques d'escalade, des rotations et des plannings d'astreinte, et
-d'envoyer des notifications sortantes par e-mail, webhook ou (optionnellement)
-SMS/voix Twilio. Ce module déploie GoAlert sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure
-partagée de Google Cloud et Kubernetes.
+GoAlert est une plateforme open-source de gestion d'astreintes et d'escalade d'incidents, sous licence Apache 2.0, initialement conçue par Target et exploitée en production à grande échelle. Elle permet aux équipes de définir des politiques d'escalade, des rotations d'astreinte et des planifications, ainsi que d'envoyer des notifications sortantes par e-mail, webhook ou (en option) par SMS/voix via Twilio. Ce module déploie GoAlert sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par GoAlert et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-—, reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de
-les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par GoAlert ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -62,17 +49,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Cloud SQL, Secret Manager et la surveillance gérés par RAD le font pour vous, ce qui est le véritable échange, et non le prix affiché.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si GoAlert est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la propre suppression logicielle récupérable de Google de 30 jours. Contrairement à la suppression du module GoAlert seul, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si GoAlert s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression isolée du module GoAlert, cela ne détruit pas Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : l'ensemble du projet s'arrête simplement, et plus aucun frais n'est facturé pendant cette période d'attente, puisque la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ni les ressources qu'il contient, seront fonctionnels après leur restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout a été rétabli. Comme aucune ressource n'a été détruite individuellement, cet Update détecte que les mêmes ressources sont déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les mises à jour (Updates) sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 100 crédits ne sont pas facturés une seconde fois.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Prérequis : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est assimilée à la création d'un nouveau projet. Par conséquent, le solde de vos crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox généralement utilisé pour les études et les démonstrations conviennent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé GoAlert et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une limite importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé GoAlert et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -177,28 +164,20 @@ GoAlert s'exécute sous la forme d'un seul pod toujours actif sur Autopilot
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot et du type de charge de
 travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL {#b-cloud-sql-for-postgresql}
+### B. Cloud SQL for PostgreSQL {#b-cloud-sql-for-postgresql}
 
-GoAlert stocke toutes les données de l'application — politiques d'escalade,
-plannings, rotations, alertes, historique des notifications et utilisateurs —
-dans une instance PostgreSQL Cloud SQL gérée. Les pods y accèdent en privé via
-le sidecar **Cloud SQL Auth Proxy** sur une connexion TCP en boucle locale
-(`127.0.0.1`) ; `entrypoint.sh` détecte cela et ignore la branche de socket Unix
-utilisée sur Cloud Run.
+GoAlert stocke toutes les données applicatives (politiques d'escalade, plannings, rotations, alertes, historique des notifications et utilisateurs) dans une instance Cloud SQL PostgreSQL gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur une connexion TCP de bouclage (loopback) (`127.0.0.1`) ; `entrypoint.sh` détecte ce comportement et ignore la branche de socket Unix utilisée sur Cloud Run.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe.
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour en savoir plus sur le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -321,16 +300,18 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application et de la base de données {#group-3--application--database-identity}
+### Group 3 — Application & Database Identity {#group-3--application--database-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `goalert` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `GoAlert` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image. `"latest"` correspond à un argument de build Dockerfile épinglé (`GOALERT_VERSION = v0.34.1`). |
+| `application_name` | `goalert` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_display_name` | `GoAlert` | Nom lisible affiché dans la console. |
+| `application_version` | `latest` | Tag d'image. `"latest"` correspond à un argument de build Dockerfile épinglé (`GOALERT_VERSION = v0.35.0`). |
 | `admin_username` | `admin` | Nom d'utilisateur créé par le job d'initialisation `admin-bootstrap`. |
-| `admin_email` | `admin@techequity.cloud` | E-mail pour le compte administrateur initial. |
-| `public_url` | `""` | Laissé vide, résolu au démarrage à partir de `GKE_SERVICE_URL` injecté par la plateforme. Définir explicitement uniquement si les utilisateurs atteignent GoAlert à une autre adresse (par exemple un domaine personnalisé). |
+| `admin_email` | `admin@example.com` | Adresse e-mail du compte administrateur initial. |
+| `public_url` | `""` | Laissé vide, résolu au démarrage à partir de la variable `GKE_SERVICE_URL` injectée par la plateforme. À définir explicitement uniquement si les utilisateurs accèdent à GoAlert à une autre adresse (par exemple, un domaine personnalisé). |
+
+> Un site initialement installé avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -383,33 +364,34 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `enable_redis` | `false` | Non requis par GoAlert ; présent pour la compatibilité de la plateforme. |
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés. |
+| `enable_custom_domain` | `true` | Provisionner un Ingress pour les noms d'hôte personnalisés. |
 | `reserve_static_ip` | `true` | Réserver une IP statique globale stable pour l'équilibreur de charge — recommandé pour que `public_url` n'ait pas besoin de changer après chaque redéploiement. |
 
-Toutes les autres entrées (Métadonnées du module, Variables d'environnement et
-Secrets, CI/CD et Intégration GitHub, SQL personnalisé, Stockage et Système de
-fichiers, IAP et Cloud Armor, Configuration StatefulSet, Contrôles de service
-VPC, Politiques de fiabilité) sont héritées de `App_GKE` avec son comportement
-standard — voir [App_GKE](App_GKE.md) pour la liste complète, organisée par
-groupe.
+Tous les autres inputs (Module Metadata, Environment Variables & Secrets, CI/CD &
+GitHub Integration, Custom SQL, Storage & Filesystem, IAP & Cloud Armor,
+StatefulSet Configuration, VPC Service Controls, Reliability Policies) sont
+hérités de `App_GKE` avec leur comportement standard — voir
+[App_GKE](App_GKE.md) pour la liste complète organisée par groupe.
+
+**Clés après un restore.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` la nomme) — `GOALERT_DATA_ENCRYPTION_KEY` : les clés et paramètres sensibles que GoAlert conserve chiffrés dans sa base de données (clés de signature, identifiants de ses intégrations). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en note une empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit et indique comment procéder. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { GOALERT_DATA_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Clés après un restore ».
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et
-d'explorer les ressources en cours d'exécution.
+Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
+ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` / `service_external_ip` | ClusterIP intra-cluster / IP externe du LoadBalancer. |
-| `service_url` | URL pour atteindre GoAlert. |
+| `service_cluster_ip` / `service_external_ip` | ClusterIP interne au cluster / IP externe du LoadBalancer. |
+| `service_url` | URL pour accéder à GoAlert. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
@@ -417,9 +399,10 @@ d'explorer les ressources en cours d'exécution.
 | `storage_buckets` | Toujours `[]` — GoAlert ne provisionne aucun bucket de stockage. |
 | `container_image` | Image déployée. |
 | `initialization_jobs` | Noms des jobs d'initialisation créés (`db-init`, `db-migrate`, `admin-bootstrap`). |
-| `kubernetes_ready` | Indique si le point de terminaison du cluster est disponible et si toutes les ressources de la charge de travail sont déployées. `false` lors du premier apply d'un nouveau cluster inline — une nouvelle exécution complète le déploiement. |
+| `kubernetes_ready` | Indique si le point de terminaison du cluster est disponible et si toutes les ressources de la charge de travail sont déployées. `false` lors du premier apply d'un nouveau cluster intégré — une nouvelle exécution finalise le déploiement. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, par défaut admin). |
 
 ---
 

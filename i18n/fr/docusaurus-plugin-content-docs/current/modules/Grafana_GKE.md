@@ -1,29 +1,17 @@
 ---
 title: "Grafana sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Grafana sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Grafana sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Grafana_GKE.md @ d8297b62 sha256:9e536ea098be -->
+<!-- translated-from: docs/modules/Grafana_GKE.md @ 3ab7d334 sha256:248177875eab -->
 
 # Grafana sur GKE Autopilot {#grafana-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Grafana_GKE.png" alt="Grafana sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Grafana est la première plateforme open source d'observabilité et d'analyse au
-monde, utilisée par plus de 10 millions d'utilisateurs dans des organisations
-telles que la NASA, le CERN et Goldman Sachs. Elle fournit des tableaux de bord
-unifiés, des alertes et des visualisations pour les métriques, les logs et les
-traces provenant de plus de 100 sources de données. Ce module déploie Grafana
-sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne
-et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Grafana est la plateforme open-source d'observabilité et d'analyse de référence, utilisée par plus de 10 millions d'utilisateurs au sein d'organisations telles que la NASA, le CERN et Goldman Sachs. Elle fournit des tableaux de bord unifiés, des alertes et de la visualisation pour les métriques, les logs et les traces provenant de plus de 100 sources de données. Ce module déploie Grafana sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud que Grafana utilise et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à toutes les applications GKE
-— Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-— veuillez vous référer au [guide du socle App_GKE](App_GKE.md) plutôt que de
-les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Grafana et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -60,34 +48,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le coût d'exécution du projet propre à RAD ici comprend les tableaux de bord plus une base de données Postgres dédiée pour l'état propre de Grafana, que les niveaux hébergés de Grafana Cloud intègrent dans leur tarification d'utilisation au lieu de les facturer comme une instance Cloud SQL distincte.
 - Une alternative VPS autogérée, dimensionnée à ce module : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — moins cher que le niveau Pro de Grafana Cloud ou la pile gérée de RAD en prix affiché, mais sans sauvegardes gérées ni correctifs inclus.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer
-le projet purement et simplement — la suppression logique récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
-cela ne démantèle **pas** Cloud SQL, aucune VM, ou la ressource de calcul une par une : l'ensemble
-du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà
-déliée.
+C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien lorsqu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+directement le projet — il s'agit de la suppression logique (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, une quelconque machine virtuelle ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; il ne faut donc pas compter sur la restauration comme méthode de récupération d'un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour
-confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve
-les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, dans un délai de 30 jours et réalisable uniquement par le propriétaire du projet, demande à Google de rétablir le projet et rattache son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update détecte que les mêmes ressources sont déjà présentes — il s'agit d'une vérification, non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
-le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non un projet pour lequel RAD gère seulement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est assimilée à la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Grafana et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Grafana et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -178,28 +151,20 @@ nombres minimum et maximum de réplicas.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
 (Déploiement vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Grafana stocke toutes les données de l'application (tableaux de bord, utilisateurs, organisations, règles d'alerte,
-état des plugins) dans une instance gérée de Cloud SQL pour PostgreSQL 15. Les pods l'atteignent
-privatement via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune
-IP publique n'est exposée. Grafana migre automatiquement son schéma au démarrage — aucun
-job d'initialisation séparé n'est requis.
+Grafana stocke toutes les données applicatives (tableaux de bord, utilisateurs, organisations, règles d'alerte, état des plugins) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune adresse IP publique n'est exposée. Grafana migre automatiquement son schéma au démarrage — aucun job d'initialisation distinct n'est requis.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et
-  les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
-mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe, voir
-[App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -217,53 +182,52 @@ dans les pods via `gcs_volumes`.
 
 Voir [App_GKE](App_GKE.md) pour GCS Fuse, les options CMEK et les politiques de cycle de vie.
 
-### D. Filestore (NFS) — optionnel {#d-filestore-nfs--optional}
+### D. Filestore (NFS) — optional {#d-filestore-nfs--optional}
 
-Lorsque `enable_nfs = true`, un partage NFS **Filestore** est provisionné et monté dans
-les pods. Ceci est utile lorsque plusieurs réplicas doivent partager des plugins Grafana ou des
-modèles de tableau de bord personnalisés sur un système de fichiers partagé. NFS est désactivé par défaut car
-l'état persistant de Grafana réside dans PostgreSQL, et non sur le système de fichiers local.
+Lorsque `enable_nfs = true`, un partage NFS **Filestore** est provisionné et monté dans les
+pods. Cela s'avère utile lorsque plusieurs réplicas doivent partager des plugins Grafana ou des
+modèles de tableau de bord personnalisés sur un système de fichiers partagé. Le NFS est désactivé par défaut car
+l'état persistant de Grafana réside dans PostgreSQL et non sur le système de fichiers local.
 
 - **Console :** Filestore → Instances.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   # Confirm the share is mounted inside a pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
 
 ### E. Secret Manager {#e-secret-manager}
 
-Le mot de passe de la base de données est stocké en tant que secret Secret Manager et injecté dans les pods au
-moment de l'exécution. Le mot de passe administrateur de Grafana n'est pas auto-généré par ce module — il doit être
-injecté via `secret_environment_variables` (voir §3 ci-dessous).
+Le mot de passe de la base de données est stocké sous forme de secret Secret Manager et injecté dans les pods au
+moment de l'exécution (runtime). Il en va de même pour le premier mot de passe administrateur de Grafana, que le module génère (voir la section 3 ci-dessous).
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Voir
-[App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
+Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez
+[App_GKE](App_GKE.md) pour en savoir plus sur l'intégration et la rotation de Secret Store CSI.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-La charge de travail est exposée via une IP externe de Cloud Load Balancing. `enable_custom_domain`
-par défaut à `true`, provisionnant un Ingress Kubernetes avec un certificat géré par Google pour
+La charge de travail est exposée via une adresse IP externe de Cloud Load Balancing. `enable_custom_domain`
+utilise par défaut `true`, ce qui provisionne un Ingress Kubernetes avec un certificat géré par Google pour
 les noms d'hôtes dans `application_domains` ; une IP statique est réservée par défaut afin que l'adresse
 survive aux redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et
-les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et
+les détails concernant les IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -280,42 +244,52 @@ démarrage et de vivacité, et optionnellement par un contrôle de disponibilit�
 
 ---
 
-## 3. Comportement de l'application Grafana {#3-grafana-application-behaviour}
+## 3. Grafana Application Behaviour {#3-grafana-application-behaviour}
 
 - **Migration de schéma au démarrage.** Grafana se connecte à PostgreSQL et applique toutes les
-  migrations de schéma en attente au premier démarrage. Aucun job d'initialisation de base de données séparé
-  n'est nécessaire. La sonde de démarrage autorise une tolérance totale d'environ 150 secondes pour les migrations au premier
-  démarrage (`initial_delay_seconds=30`, `failure_threshold=12`, `period_seconds=10`).
-- **Identifiants administrateur.** Grafana est livré avec des identifiants par défaut `admin`/`admin`. Le
-  module NE génère PAS et NE fait PAS tourner le mot de passe administrateur. Vous devez injecter un
-  mot de passe fort via `secret_environment_variables` :
+  migrations de schéma en attente au premier démarrage. Aucun job d'initialisation de base de données
+  séparé n'est nécessaire. La sonde de démarrage (startup) accorde une tolérance totale d'environ 150 secondes
+  pour les migrations du premier démarrage (`initial_delay_seconds=30`, `failure_threshold=12`, `period_seconds=10`).
+- **Identifiant administrateur.** Le module génère le mot de passe de l'utilisateur `admin`, le conserve dans Secret Manager et le
+  transmet à Grafana, qui ne l'utilise que lors de la première création de l'utilisateur. Une nouvelle version du secret ne modifie pas le
+  mot de passe d'un site existant : modifiez-le dans Grafana. Pour lire le premier mot de passe :
   ```bash
-  # Create a secret for the admin password:
-  gcloud secrets create grafana-admin-password \
-    --replication-policy="automatic" --project "$PROJECT"
-  printf 'yourStrongPassword' | gcloud secrets versions add grafana-admin-password \
-    --data-file=- --project "$PROJECT"
-  # Then set in your deployment config:
-  # secret_environment_variables = { GF_SECURITY_ADMIN_PASSWORD = "grafana-admin-password" }
+  gcloud secrets list --project "$PROJECT" --filter="name~admin-password"
+  gcloud secrets versions access latest --secret=<name from the list> --project "$PROJECT"
   ```
-  Récupérer le mot de passe actuel :
-  ```bash
-  gcloud secrets versions access latest --secret=grafana-admin-password --project "$PROJECT"
-  ```
+- **La clé pour les mots de passe enregistrés dans les sources de données.** Grafana les chiffre dans sa base de données.
+  - **Un nouveau site** utilise sa propre clé. Le module la génère et la conserve dans le secret nommé par la sortie
+    `data_key_secrets`. Elle ne figure pas dans une sauvegarde. Conservez sa valeur là où vous conservez des copies de vos sauvegardes, et fournissez-la
+    à un site que vous restaurez lors de son premier déploiement : `restore_data_keys = { GRAFANA_OWN_KEY = "..." }`. Avec une autre
+    clé, Grafana ne démarre pas et ses journaux indiquent quelle clé est manquante.
+  - **Un site créé avant cette version** conserve la clé intégrée à l'image publique de Grafana, identique sur chaque
+    installation, car ses mots de passe y étaient stockés. Quiconque peut lire sa base de données ou une sauvegarde de celle-ci peut y
+    accéder. Limitez donc les personnes autorisées à lire la base de données, le bucket de sauvegardes et chaque copie de sauvegarde, et attribuez
+    à chaque source de données un compte disposant uniquement de droits de lecture. Une sauvegarde d'un tel site peut être restaurée sur n'importe quel site.
+  - Les journaux du conteneur indiquent à chaque démarrage laquelle des deux est utilisée (`[grafana-key]`). Le choix est
+    enregistré une seule fois dans la base de données (table `rad_grafana_key`) : ne le modifiez pas manuellement.
+  - À partir de la version 12.4, Grafana dispose d'une seconde clé, pour les jetons tels que ceux de Git Sync, également dotée d'une valeur intégrée à
+    l'image publique. Un site disposant de sa propre clé utilise également celle-ci ici, sauf si un élément était déjà stocké sous la clé intégrée ;
+    les journaux l'indiquent alors. Un site qui a conservé la clé intégrée la conserve également ici : ne stockez pas de jeton Git Sync
+    sur un tel site.
+  - Ne définissez pas `GF_SECURITY_SECRET_KEY` sur un site qui possède déjà des sources de données : leurs mots de passe ne pourront alors plus être lus
+    et la page n'en indique pas la raison. Supprimer à nouveau ce paramètre rétablit la situation, **sauf** si quelqu'un a exécuté
+    `grafana cli admin secrets-migration re-encrypt` ou `re-encrypt-data-keys` entre-temps. Ces commandes n'utilisent
+    pas l'ancienne clé, les mots de passe sont alors perdus et doivent être saisis à nouveau.
 - **`GF_DATABASE_TYPE` est injecté automatiquement.** Le module force
-  `GF_DATABASE_TYPE=postgres` dans l'environnement. Ne pas le surcharger dans
+  `GF_DATABASE_TYPE=postgres` dans l'environnement. Ne surchargez pas cela dans
   `environment_variables`.
-- **PVC de StatefulSet.** Lorsque `stateful_pvc_enabled = true`, chaque pod obtient un
-  PVC dédié monté à `/var/lib/grafana`. `stateful_fs_group = 472` garantit
-  que Grafana (UID/GID 472) peut écrire sur ce chemin. Inspecter l'état du PVC :
+- **PVC StatefulSet.** Lorsque `stateful_pvc_enabled = true`, chaque pod obtient un
+  PVC dédié monté sur `/var/lib/grafana`. `stateful_fs_group = 472` garantit que
+  Grafana (UID/GID 472) peut écrire sur ce chemin. Inspecter l'état des PVC :
   ```bash
   kubectl get pvc -n "$NAMESPACE"
   kubectl describe pvc -n "$NAMESPACE"
   ```
 - **Point de terminaison de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `/api/health`, qui
-  renvoie HTTP 200 lorsque Grafana et sa connexion à la base de données sont sains.
+  renvoie HTTP 200 lorsque Grafana et sa connexion à la base de données sont opérationnels.
 - **Aucun job planifié requis.** Contrairement aux applications axées sur des campagnes, Grafana n'a
-  pas de CronJobs obligatoires. Des jobs cron optionnels (par exemple, exportation de snapshots, nettoyage) peuvent être
+  pas de CronJobs obligatoires. Des jobs cron optionnels (par ex. exportation d'instantanés, nettoyage) peuvent être
   ajoutés via `cron_jobs`.
 
 ---
@@ -341,14 +315,14 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `grafana` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `grafana` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Grafana Dashboards` | Nom convivial affiché dans la console. |
-| `application_description` | `Grafana observability platform on GKE Autopilot` | Annotation de description de la charge de travail. |
-| `application_version` | `11.4.0` | Tag de version de l'image Grafana ; incrémenter pour déployer une nouvelle version. |
+| `application_description` | `Grafana observability platform on GKE Autopilot` | Annotation décrivant la charge de travail. |
+| `application_version` | `13.4.1` | Tag de version de l'image Grafana ; incrémentez-le pour déployer une nouvelle version. Le premier démarrage d'une version plus récente migre la base de données (le passage de 11.4.0 à 13.4.1 est testé) ; le retour en arrière s'effectue via une sauvegarde réalisée au préalable. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -363,21 +337,21 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les requêtes de ressources. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Grafana dans Artifact Registry avant le déploiement. |
 
-### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
+### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres `GF_*` supplémentaires non secrets. `GF_DATABASE_TYPE=postgres` est injecté automatiquement — ne pas surcharger. |
-| `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. Utiliser pour injecter `GF_SECURITY_ADMIN_PASSWORD`. |
+| `environment_variables` | `{}` | Paramètres `GF_*` supplémentaires non secrets. `GF_DATABASE_TYPE=postgres` est injecté automatiquement — ne le surchargez pas. |
+| `secret_environment_variables` | `{}` | Correspondance variable d'env → nom du secret Secret Manager. Le mot de passe administrateur s'y trouve déjà. Ne définissez pas `GF_SECURITY_SECRET_KEY` sur un site doté de sources de données, voir la section 3. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le Service est exposé. |
-| `session_affinity` | `None` | Round-robin par défaut — Grafana est sans état avec PostgreSQL. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
+| `session_affinity` | `None` | Tourniquet (round-robin) par défaut — Grafana est sans état avec PostgreSQL. |
 | `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS si NFS est activé. |
+| `network_tags` | `['nfsserver']` | Balises de nœud/pod ; `nfsserver` est requis pour la connectivité NFS si le NFS est activé. Non affiché dans le formulaire : ce paramètre n'a aucun effet, le cluster détermine lui-même les balises de ses machines. |
 
 ### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
@@ -424,11 +398,12 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés optionnels (par exemple, exportation de snapshots). |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés aux côtés de Grafana. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
-[App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
+Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -467,13 +442,14 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `postgres_extensions` | `[]` | Liste des extensions à installer (par exemple `['pg_trgm']`). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisé (UTC). |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer une sauvegarde pendant le déploiement, uniquement dans une base de données vide. Remettez à `false` ensuite. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site vers lequel vous restaurez : la clé du site qui a effectué la sauvegarde, voir la section 3. |
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -489,14 +465,17 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Grafana. Fortement recommandé pour les déploiements internes. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `enable_iap` | `false` | Exiger une connexion Google devant Grafana. Fortement recommandé pour les déploiements internes. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP passe également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus d'informations dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -517,67 +496,63 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
-localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
 | `service_cluster_ip` | ClusterIP intra-cluster. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Grafana. |
+| `service_external_ip` | IP LoadBalancer externe (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à Grafana. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `grafana-data`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (optionnel). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
+| `initialization_jobs` / `db_import_job` | Noms du job de configuration et du job d'import (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut du VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation des audits et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `GF_SECURITY_ADMIN_PASSWORD` (via `secret_environment_variables`) | secret fort | Critique | Grafana est livré avec des identifiants par défaut `admin`/`admin`. Ne pas définir un mot de passe fort expose l'interface d'administration. |
-| `GF_AUTH_ANONYMOUS_ENABLED` (via `environment_variables`) | `false` (par défaut) | Critique | La définition à `"true"` expose tous les tableaux de bord sans authentification. |
-| `database_type` | `POSTGRES_15` | Critique | PostgreSQL est requis ; la surcharge vers SQLite entraîne une perte de données à chaque redémarrage de pod. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation. |
-| `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers nus sont des octets et bloquent toute planification. |
-| `GF_SERVER_ROOT_URL` (via `environment_variables`) | URL publique | Élevé | Sans cela, les redirections OAuth, les liens e-mail et les iframes pointent vers la mauvaise origine. |
-| `enable_iap` | `true` pour interne | Élevé | Sans IAP, la page de connexion Grafana est accessible publiquement depuis Internet. |
-| `stateful_fs_group` | `472` | Élevé | Toute autre valeur empêche Grafana d'écrire sur les montages PVC, provoquant des échecs de démarrage. |
-| `memory_limit` (dans `container_resources`) | `2Gi` | Élevé | En dessous de 512 Mio, Grafana subit des OOM au démarrage avec de grands ensembles de tableaux de bord. |
-| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro provoque des lacunes dans l'évaluation des alertes pendant les démarrages à froid. |
-| `max_instance_count` | `1`–`3` | Moyen | Plusieurs réplicas partagent PostgreSQL mais pas l'état d'alerte en mémoire — les alertes peuvent déclencher des doublons. |
-| `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peuvent bloquer les mises à niveau de nœuds (un seul pod ne peut pas être expulsé). |
-| `enable_redis` | `false` (par défaut) | Faible | L'activation sans `redis_host` valide déclenche une erreur de validation au moment de la planification. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| Admin password | généré par le module | Info | Dans Secret Manager ; lisez-le là-bas pour la première connexion, puis modifiez-le dans Grafana. |
+| `GF_AUTH_ANONYMOUS_ENABLED` (via `environment_variables`) | `false` (default) | Critique | Définir sur `"true"` expose tous les tableaux de bord sans authentification. |
+| `database_type` | `POSTGRES_15` | Critique | PostgreSQL est requis ; remplacer par SQLite entraîne une perte de données à chaque redémarrage de pod. |
+| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier apply ; le renommage recrée la base de données / l'utilisateur et détruit les données. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans un `backup_file` valide fait échouer le job d'import. |
+| `quota_memory_requests` / `_limits` | unités binaires | Critique | Des entiers bruts sont des octets et bloquent toute planification. |
+| `GF_SERVER_ROOT_URL` (via `environment_variables`) | laisser non défini | Moyen | Le module fournit à Grafana l'adresse du site pour les liens dans les alertes, les invitations et la connexion via un fournisseur, et marque le cookie de session Secure sur https. Ne la définissez que lorsque les utilisateurs accèdent au site à une autre adresse que la sortie `service_url`. Le journal indique laquelle est utilisée (`[grafana-address]`). |
+| `enable_iap` | `true` pour l'interne | Élevé | Sans IAP, la page de connexion de Grafana est accessible publiquement depuis Internet. |
+| `stateful_fs_group` | `472` | Élevé | Toute autre valeur empêche Grafana d'écrire dans les montages PVC, provoquant des échecs au démarrage. |
+| `memory_limit` (dans `container_resources`) | `2Gi` | Élevé | En dessous de 512Mi, Grafana subit une erreur OOM au démarrage avec de grands ensembles de tableaux de bord. |
+| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro (scale-to-zero) provoque des lacunes d'évaluation des alertes lors des démarrages à froid. |
+| `max_instance_count` | `1`–`3` | Moyen | Plusieurs réplicas partagent PostgreSQL mais pas l'état des alertes en mémoire — les alertes peuvent se déclencher en double. |
+| `pdb_min_available` vs `min_instance_count` | préserver une marge | Moyen | `1`/`1` peuvent bloquer les mises à niveau des nœuds (le pod unique ne peut pas être évincé). |
+| `enable_redis` | `false` (default) | Faible | L'activer sans un `redis_host` valide génère une erreur de validation au moment du plan. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la rétention de conformité. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Grafana partagée avec la
-variante Cloud Run est décrite dans **[Grafana_Common](Grafana_Common.md)**.
+Pour le comportement du socle référencé tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, trafic entrant et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Grafana partagée avec la variante Cloud Run est décrite dans **[Grafana_Common](Grafana_Common.md)**.
 
 <!-- related-guides -->
 

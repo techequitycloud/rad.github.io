@@ -3,7 +3,7 @@ title: "Medusa sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Medusa sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/Medusa_CloudRun.md @ d8297b62 sha256:6e1a395f31c1 -->
+<!-- translated-from: docs/labs/Medusa_CloudRun.md @ 3ab7d334 sha256:83d49346c349 -->
 
 # Medusa sur Cloud Run — Guide de lab {#medusa-on-cloud-run--lab-guide}
 
@@ -111,18 +111,15 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est sain :
+1. Confirmez que le service est sain :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
    ```
 
-2. Récupérez les identifiants administrateur créés automatiquement dans Secret Manager — contrairement à
-   de nombreuses applications de ce catalogue, le premier utilisateur administrateur de Medusa est initialisé
-   automatiquement par le job d'initialisation `medusa-admin-create`, et non créé
-   de manière interactive lors de la première visite :
+2. Récupérez les identifiants administrateur créés automatiquement dans Secret Manager — contrairement à de nombreuses applications de ce catalogue, le premier utilisateur administrateur de Medusa est initialisé automatiquement par le job d'initialisation `medusa-admin-create`, et non créé de manière interactive lors de la première visite :
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -131,21 +128,16 @@ export REGION="us-central1"          # the region you deploy into
      --secret="$ADMIN_SECRET" --project="$PROJECT")
    echo "Admin password: $ADMIN_PASSWORD"
    # Admin email is whatever admin_email was set to at deploy time
-   # (default: admin@techequity.cloud)
+   # (default: admin@example.com)
    ```
 
-3. Ouvrez `$SERVICE_URL/app` dans un navigateur — Medusa sert son interface d'administration intégrée
-   depuis le même processus et le même port que l'API. Connectez-vous avec l'e-mail et le
-   mot de passe récupérés.
+3. Ouvrez `$SERVICE_URL/app` dans un navigateur — Medusa sert son interface d'administration intégrée depuis le même processus et le même port que l'API. Connectez-vous avec l'e-mail et le mot de passe récupérés.
 
-4. Parcourez les données de démonstration préchargées. Sur une nouvelle installation, `medusa-migrate` précharge
-   des données d'exemple (boutique, région, produits, inventaire) dans le cadre du propre
-   processus de migration de Medusa — vous devriez voir un catalogue de produits de démonstration déjà
-   rempli dans l'interface d'administration (Products, Regions) sans aucune configuration manuelle.
+4. Parcourez les données de démonstration préremplies. Lors d'une nouvelle installation, `medusa-migrate` injecte des exemples de données de boutique, de région, de produit et de stock dans le cadre du propre processus de migration de Medusa. Vous devriez voir un catalogue de produits de démonstration déjà rempli dans l'interface d'administration (Products, Regions) sans configuration manuelle.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions :**
 
@@ -154,21 +146,9 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update**
-   sur la page de détails du déploiement. Notez l'implication propre à ce module en matière de mise à l'échelle :
-   `MEDUSA_WORKER_MODE = "shared"` signifie que **chaque** instance en cours d'exécution
-   traite à la fois les requêtes API et les jobs, abonnés et workflows en arrière-plan
-   de Medusa — il n'existe pas de niveau worker distinct à mettre à l'échelle
-   indépendamment. Augmenter le nombre d'instances ajoute une capacité redondante à la fois pour le traitement des requêtes
-   et pour le travail en arrière-plan, et non pour l'un ou l'autre.
+2. **Mettez à l'échelle** en modifiant les valeurs d'entrée des instances minimales/maximales et en cliquant sur **Update** sur la page des détails du déploiement. Notez l'implication en matière de mise à l'échelle propre à ce module : `MEDUSA_WORKER_MODE = "shared"` signifie que **chaque** instance en cours d'exécution gère à la fois les requêtes de l'API et les jobs d'arrière-plan, les abonnés et les workflows de Medusa — il n'y a pas de niveau de worker séparé à mettre à l'échelle indépendamment. La mise à l'échelle vers le haut ajoute une capacité redondante pour le traitement des requêtes et le travail en arrière-plan en même temps, et non l'un ou l'autre.
 
-3. **Mettez à jour la version de l'application.** Modifier le paramètre de version et
-   l'appliquer via **Update** ne se contente **pas** de remplacer un tag d'image — comme il
-   n'existe pas d'image amont, cela déclenche une reconstruction complète par Cloud Build
-   (~10 minutes pour l'étape de build) à partir du code source. `application_version` lui-même
-   ne sélectionne même pas ce qui est reconstruit (le Dockerfile n'a aucun `ARG`
-   qui le consomme) ; seul `MEDUSA_STARTER_REF` (fixé sur la branche `main` de
-   `dtc-starter`) détermine le code récupéré.
+3. **Mettez à jour la version de l'application.** Modifier la valeur d'entrée de la version et l'appliquer via **Update** ne se contente pas de remplacer un tag d'image : comme il n'y a pas d'image en amont, cela déclenche une reconstruction Cloud Build complète (environ 10 minutes pour l'étape de build) à partir du code source. `application_version` lui-même ne sélectionne même pas ce qui est reconstruit (le Dockerfile n'a pas de `ARG` pour le consommer) ; seul `MEDUSA_STARTER_REF` (un commit fixe de `dtc-starter`) détermine quel code est récupéré.
 
 4. **Gérez les secrets :**
 
@@ -180,11 +160,18 @@ export REGION="us-central1"          # the region you deploy into
 5. **Ouvrez une session de base de données** pour inspection ou maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. medusademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^medusa" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -260,19 +247,22 @@ pièges propres à chaque paramètre.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash**
-(**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du
-déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la
-plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en
-conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le
-déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD
-oublie le déploiement). La suppression retire tout ce que le module a créé —
-le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager et
-les images d'Artifact Registry (ainsi que tout bucket GCS, si `enable_gcs_storage` était
-activé). Les ressources appartenant à **Services_GCP** (le VPC, le Cloud SQL partagé,
-le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille
+(**Delete**). La suppression s'exécute `terraform destroy` et est irréversible (l'enregistrement du
+déploiement est conservé dans l'historique). Si un déploiement est bloqué et que
+la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles
+en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même
+boîte de dialogue **Delete**) — cela supprime le déploiement des registres de
+RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à
+RAD). Cette action supprime tout ce que le module a créé :
+le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager,
+les images Artifact Registry et le bucket de stockage contenant toutes les
+photos de produits qui y ont été téléchargées. Copiez d'abord les photos ailleurs si
+vous souhaitez les conserver. Les ressources détenues par **Services_GCP**
+(le VPC, le cluster Cloud SQL partagé, le registre) sont gérées séparément et ne
+sont pas supprimées ici.
 
 ---
 

@@ -1,57 +1,44 @@
 ---
-title: "OpenEMR sur GKE Autopilot — Guide de lab"
-description: "Lab pratique : déployer OpenEMR sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+title: "OpenEMR sur GKE Autopilot — Guide du lab"
+description: "Lab pratique : déployer OpenEMR sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/OpenEMR_GKE.md @ d8297b62 sha256:a78480f3de5a -->
+<!-- translated-from: docs/labs/OpenEMR_GKE.md @ 3ab7d334 sha256:b6db3c5591f5 -->
 
-# OpenEMR sur GKE Autopilot — Guide de lab {#openemr-on-gke-autopilot--lab-guide}
+# OpenEMR sur GKE Autopilot — Guide du lab {#openemr-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE)**
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Durée estimée :** 45 à 90 minutes
 
-OpenEMR est le système open source de dossiers médicaux électroniques (Electronic Health Records, EHR)
-et de gestion de cabinet le plus largement adopté au monde, utilisé par des prestataires de soins dans plus de 100 pays. Ce
-lab vous fait parcourir l'intégralité du cycle de vie opérationnel du module **OpenEMR on GKE Autopilot**
-sur Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer,
-diagnostiquer les problèmes courants et le démanteler.
+OpenEMR est le système de dossiers médicaux électroniques (EHR) et de gestion de cabinet open source le plus utilisé au monde, employé par des professionnels de santé dans plus de 100 pays. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **OpenEMR sur GKE Autopilot** sur Google Cloud : déploiement, accès et vérification, exploitation quotidienne, observabilité, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur
-les fonctionnalités du produit OpenEMR. Pour la liste complète des services provisionnés et de chaque
-paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) — ce lab
-ne reprend volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit OpenEMR. Pour la liste complète des services provisionnés et chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Vous connecter au cluster GKE et accéder à la charge de travail en cours d'exécution.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et le stockage.
+- Effectuer des opérations de jour 2 (day-2) — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et le stockage.
 - Observer la charge de travail avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin
-  de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il
-  existe déjà dans le projet cible et, sinon, le provisionne avant ce module
-  (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et
-  `gcloud auth application-default login` effectués.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne nécessite ni l'un ni l'autre.
-- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` terminés.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis cliquez sur **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de jour 2 — se modifie ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -60,124 +47,105 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **OpenEMR (GKE)** depuis la liste **Platform Modules** pour démarrer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), renseignez `project_id` et passez en revue les paramètres.
-   Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **OpenEMR (GKE)** dans la liste des **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres.
+   Configurez uniquement ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
-2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot, provisionne une
-   base de données Cloud SQL (MySQL 8.0) avec ses secrets Secret Manager, un partage NFS Filestore
-   pour le répertoire `sites/`, un Redis facultatif pour le stockage des sessions PHP, construit
-   l'image du conteneur et exécute trois jobs ponctuels d'initialisation à la suite : `nfs-init`
-   (préparation des répertoires NFS), `db-init` (création de l'utilisateur et de la base MySQL) et
-   `openemr-install` (installation du schéma via `auto_configure.php`). **Les premiers déploiements
-   prennent environ 20–40 minutes** (la création de Cloud SQL et l'installation du schéma OpenEMR
-   y contribuent toutes deux).
+2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot, provisionne une base de données Cloud SQL (MySQL 8.0) avec ses secrets Secret Manager, un dossier sur le disque partagé (NFS) pour le répertoire `sites/`, Redis pour le stockage des sessions PHP, compile l'image conteneur et exécute séquentiellement trois jobs uniques d'initialisation : `nfs-init` (configuration du répertoire NFS), `db-init` (création de l'utilisateur et de la base de données MySQL) et `openemr-install` (installation du schéma et création de l'administrateur `admin`). **Les premiers déploiements prennent environ 20 à 40 minutes** (la création de Cloud SQL et l'installation du schéma OpenEMR y contribuent toutes les deux).
 
-3. Connectez-vous au cluster et repérez l'espace de noms avec des filtres indépendants des noms :
+3. Connectez-vous au cluster et découvrez l'espace de noms à l'aide de filtres agnostiques :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
    gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --project="$PROJECT"
 
    NS=$(kubectl get ns -o name | grep openemr | head -1 | cut -d/ -f2)
-   echo "Cluster: $CLUSTER   Namespace: $NS"
+   PREFIX="${NS#openemr}"     # tenant prefix: tenant_id and an 8-character hash
+   echo "Cluster: $CLUSTER   Namespace: $NS   Prefix: $PREFIX"
    kubectl get all -n "$NS"
    ```
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accès et vérification [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que la charge de travail s'exécute et trouvez son adresse externe :
+1. Confirmez que la charge de travail est en cours d'exécution et trouvez son adresse. Par défaut (`enable_custom_domain = true`), OpenEMR se trouve derrière une passerelle (Gateway) disposant de sa propre adresse IP, d'un nom d'hôte `nip.io` et d'un certificat géré par Google :
 
    ```bash
-   kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   kubectl get pods,svc,gateway -n "$NS"
+   IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://${IP//./-}.nip.io"
+   echo "OpenEMR: $URL"
    ```
 
-   Chaque pod OpenEMR comporte deux conteneurs (l'application et le sidecar Cloud SQL Auth Proxy) ;
-   `READY` affiche donc `2/2` lorsqu'il est entièrement opérationnel.
+   Le certificat prend généralement entre 10 et 60 minutes sur un nouveau site.
 
-2. Vérifiez que le service est en bonne santé. La sonde de vivacité (liveness) d'OpenEMR vérifie la page de connexion ; un
-   code HTTP 200 sur ce chemin signifie donc qu'Apache, PHP-FPM et la connexion à la base de données sont tous
-   opérationnels :
+   Chaque pod OpenEMR comporte deux conteneurs (l'application et le sidecar Cloud SQL Auth Proxy), de sorte que `READY` indique `2/2` lorsqu'il est entièrement opérationnel.
+
+2. Confirmez que le service est sain. La sonde de vivacité d'OpenEMR vérifie la page de connexion, de sorte qu'un code HTTP 200 sur ce chemin signifie qu'Apache, PHP-FPM et la connexion à la base de données sont tous opérationnels :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}" \
-     "http://${EXTERNAL_IP}/interface/login/login.php"
+     "${URL}/interface/login/login.php"
    # expect: 200
    ```
 
-   Prévoyez jusqu'à **20 minutes** après le premier déploiement pour que le job `openemr-install` et
-   l'installateur du schéma se terminent avant que cette vérification réussisse.
+   Prévoyez jusqu'à **20 minutes** après le premier déploiement pour que le job `openemr-install` et l'installeur de schéma se terminent avant que cette vérification ne réussisse.
 
-3. Récupérez le mot de passe administrateur dans Secret Manager et connectez-vous sur
-   `http://${EXTERNAL_IP}/interface/login/login.php` (nom d'utilisateur : `admin`) :
+3. **Connectez-vous.** Le job `openemr-install` a déjà créé l'administrateur, il n'y a donc pas de page de configuration. Le nom d'utilisateur est `admin` ; le mot de passe généré se trouve dans le secret `secret-<PREFIX>-openemr-admin-password` (sortie `admin_password_secret_id`) :
 
    ```bash
-   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~openemr.*admin" --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   gcloud secrets versions access latest --secret="secret-${PREFIX}-openemr-admin-password" --project="$PROJECT"; echo
    ```
+
+   Ouvrez `$URL/interface/login/login.php`, connectez-vous et modifiez le mot de passe. Le secret conserve le premier mot de passe ; une modification effectuée au sein d'OpenEMR ne le met pas à jour.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploitation et maintien en conditions opérationnelles (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — le déploiement, les pods et (s'ils sont activés) l'autoscaler
-   horizontal et les volumes persistants :
+1. **Inspectez la charge de travail** — déploiement, pods et (si activés) l'autoscaler horizontal et les volumes persistants :
 
    ```bash
    kubectl get deploy,pods,hpa,pvc -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de nombre minimal/maximal d'instances puis en cliquant sur **Update** sur la page de détails du déploiement —
-   le module possède la spécification de la charge de travail, la mise à l'échelle est donc une modification de configuration, et non un
-   `kubectl scale` manuel (une modification manuelle serait annulée lors de la prochaine application). Notez
-   qu'augmenter le nombre de réplicas au-delà de 1 exige que le partage des sessions via Redis soit opérationnel ;
-   `session_affinity = ClientIP` fixe également chaque navigateur sur un même pod.
+2. **Mettez à l'échelle** en modifiant les paramètres du nombre minimal/maximal d'instances et en cliquant sur **Update** sur la page des détails du déploiement — le module détient la spécification de la charge de travail, la mise à l'échelle est donc une modification de configuration, pas une modification manuelle `kubectl scale` (une modification manuelle serait annulée lors du apply suivant). Notez que l'augmentation du nombre de réplicas au-delà de 1 nécessite que le partage de session Redis soit opérationnel ; `session_affinity = ClientIP` épingle également les navigateurs à un seul pod.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page de détails du déploiement ; une nouvelle image est construite et une mise à jour progressive remplace les pods.
+3. **Mettez à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page des détails du déploiement ; une nouvelle image est compilée, le job `openemr-install` met à niveau la base de données et de nouveaux pods remplacent les anciens. Une version plus ancienne que celle installée est refusée, et le passage d'OpenEMR 7 à 8 nécessite `allow_openemr_8_upgrade = true` et une sauvegarde préalable.
 
 4. **Gérez les secrets, le stockage et les jobs :**
 
    ```bash
    kubectl get secrets -n "$NS"
    gcloud secrets list --project="$PROJECT" --filter="name~openemr"
-   kubectl get jobs -n "$NS"          # nfs-init, db-init, openemr-install
+   kubectl get jobs -n "$NS"          # …-nfs-init, …-db-init, …-openemr-install
    ```
 
-   Le mot de passe de la base de données est toujours injecté sous `MYSQL_PASS` — le paramètre générique
-   `db_password_env_var_name` du module est un champ repris de Foundation que ce
-   module ne transmet pas ; le définir est donc sans effet. De même, plusieurs autres
-   paramètres repris de Foundation (`container_port`, `database_type`,
-   `application_database_name`/`application_database_user`, et le groupe
-   `db_host_env_var_name`/`db_user_env_var_name`/`db_name_env_var_name`/
-   `db_port_env_var_name`) sont inopérants pour ce module — consultez le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) pour
-   la liste complète et leurs équivalents propres à OpenEMR (`db_name`, `db_user`, etc.).
+   Le mot de passe de la base de données est toujours injecté sous la forme `MYSQL_PASS` — le paramètre générique du module `db_password_env_var_name` est un champ reflété par le module socle (Foundation) que ce module ne transmet pas, sa configuration n'a donc aucun effet. De même, plusieurs autres paramètres (`container_port`, `database_type`, `application_database_name`/`application_database_user`, `db_name`/`db_user`) ne modifient rien : la base de données et son utilisateur portent le nom du déploiement. Consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenEMR_GKE) pour obtenir la liste complète.
 
-5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
+5. **Ouvrez une session de base de données** à des fins d'inspection ou de maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. openemrdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^openemr" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
----
+## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
-
-1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
+1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" \
@@ -191,76 +159,56 @@ export REGION="us-central1"           # the region you deploy into
      -c cloud-sql-proxy --tail=20
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
 
-2. **Surveillance** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du CPU et de la mémoire
-   des pods, le nombre de redémarrages et les métriques de requêtes. Le module provisionne également un
-   **test de disponibilité** (uptime check) (lorsqu'il est activé) ; consultez Monitoring → Uptime checks et
-   Alerting → Policies.
+2. **Monitoring** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du processeur et de la mémoire des pods, les compteurs de redémarrage et les métriques de requêtes. Le module configure également un **test de disponibilité** (lorsqu'il est activé) ; consultez Surveillance (Monitoring) → Tests de disponibilité (Uptime checks) et Alertes (Alerting) → Règles (Policies).
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions d'OpenEMR.
+Techniques durables pour les modes de défaillance les plus probables. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions d'OpenEMR.
 
-- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux. Notez que la sonde de démarrage
-  est de type **TCP** sur le port 80 ; un échec à ce stade signifie que le port n'est pas encore ouvert — le
-  job `openemr-install` ou l'installateur du schéma est peut-être encore en cours d'exécution.
+- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux. Notez que la sonde de vivacité (liveness) est de type **TCP** sur le port 80 ; un échec ici signifie que le port n'est pas encore ouvert — le job `openemr-install` ou l'installateur de schéma est peut-être encore en cours d'exécution.
   ```bash
   kubectl describe pod -n "$NS" <pod>        # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> -c openemr --previous   # logs from the crashed container
   ```
-- **Le pod semble bloqué indéfiniment lors du premier démarrage, sans pour autant planter :** avant de
-  supposer que l'application est défectueuse, distinguez un démarrage réellement bloqué d'un démarrage
-  simplement très lent. Constaté sur OpenEMR : sa passe de durcissement des permissions au premier démarrage
-  exécute un balayage récursif `find`/`chmod` sur `vendor/`/`node_modules/` (des dizaines de
-  milliers de fichiers), qui peut ressembler trait pour trait à un blocage si l'on ne regarde que les journaux. Comme GKE
-  vous donne un shell en direct — contrairement à Cloud Run — vous pouvez vérifier directement l'état réel
-  des processus du pod :
+- **Le pod semble bloqué indéfiniment lors du premier démarrage, sans pour autant crasher :** avant de supposer que l'application est défectueuse, faites la distinction entre un démarrage réellement bloqué et un démarrage anormalement lent. Confirmé sur OpenEMR : sa passe de sécurisation des permissions au premier démarrage exécute un balayage récursif `find`/`chmod` sur `vendor/`/`node_modules/` (dizaines de milliers de fichiers), ce qui peut ressembler exactement à un blocage d'après les seuls journaux. Contrairement à Cloud Run, GKE vous offre un shell en direct, ce qui vous permet de vérifier directement l'état réel des processus du pod :
   ```bash
   kubectl exec -n "$NS" <pod> -- ps aux
   ```
-  Si le balayage (ou une autre étape de configuration) apparaît toujours comme un processus en cours, le démarrage est
-  simplement lent, et non bloqué — laissez-le se poursuivre. Si aucun processus de ce type ne s'exécute et que le pod
-  ne progresse pas, traitez-le comme un véritable blocage et examinez plutôt les journaux et les événements.
+  Si le balayage (ou une autre étape de configuration) apparaît toujours comme un processus en cours d'exécution, le démarrage est simplement lent et non bloqué ; laissez-le se poursuivre. Si aucun processus de ce type ne s'exécute et que le pod ne progresse pas, considérez qu'il s'agit d'un blocage réel et étudiez plutôt les journaux/événements.
 - **Échec des jobs d'initialisation :** inspectez chaque job et les journaux de son pod :
   ```bash
   kubectl get jobs -n "$NS"
-  kubectl logs -n "$NS" job/nfs-init
-  kubectl logs -n "$NS" job/db-init
-  kubectl logs -n "$NS" job/openemr-install
+  kubectl logs -n "$NS" "job/$NS-nfs-init"
+  kubectl logs -n "$NS" "job/$NS-db-init"
+  kubectl logs -n "$NS" "job/$NS-openemr-install"
   ```
-- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL est `RUNNABLE`, que le
-  secret du mot de passe de la base a été matérialisé dans l'espace de noms et que les trois jobs d'initialisation se sont terminés.
-- **Pod en attente / pas d'IP externe :** consultez les événements de `kubectl describe pod` pour repérer des problèmes de ressources
-  ou de quota, et vérifiez que le Service LoadBalancer dispose d'une IP attribuée.
-- **Erreurs de récupération d'image :** vérifiez que l'image existe dans Artifact Registry et que le compte
-  de service des nœuds peut la récupérer.
+- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données a bien été matérialisé dans l'espace de noms, et que les trois jobs d'initialisation sont terminés.
+- **Le pod s'arrête avec `[setup] STOPPED, nothing was changed` :** OpenEMR a trouvé des données dans la base de données ou sur le disque partagé, mais aucun site installé. Il ne s'installe jamais par-dessus des données existantes ; le message indique ce qu'il faut restaurer.
+- **Pod en attente (Pending) / pas d'adresse :** vérifiez les événements `kubectl describe pod` pour les problèmes de ressources ou de quotas, et `kubectl describe gateway -n "$NS"` pour l'adresse et le certificat.
+- **Erreurs de téléchargement d'image (image pull) :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la récupérer.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque
-paramètre.
+Consultez la section *Pièges de configuration* du guide de configuration pour connaître les spécificités à surveiller.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). Cela supprime tout ce que le module a créé — la charge de travail Kubernetes et
-son espace de noms, la base de données Cloud SQL, l'instance NFS Filestore, les secrets Secret Manager, les buckets
-GCS et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC,
-le cluster GKE, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail Kubernetes et l'espace de noms, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le cluster GKE, le stockage Cloud SQL partagé, le disque partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Summary {#summary}
 
-| Tâche | Type | Résultat |
+| Task | Type | Outcome |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie la charge de travail GKE, Cloud SQL MySQL, NFS, Redis, les secrets, et exécute les jobs nfs-init, db-init et openemr-install |
-| 2 — Accéder et vérifier | Manuel | Se connecter au cluster ; la page de connexion renvoie HTTP 200 ; connexion avec les identifiants administrateur issus de Secret Manager |
-| 3 — Exploiter | Manuel | Inspecter la charge de travail, mettre à l'échelle, mettre à jour la version, gérer les secrets/le stockage, accéder à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging (conteneurs de l'application et d'Auth Proxy) ; consulter les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de pod, de sonde de démarrage TCP, de base de données, de la séquence d'initialisation en trois étapes, de planification et de récupération d'image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Deploy | Automated | Le module déploie la charge de travail GKE, Cloud SQL MySQL, NFS, Redis, les secrets, et exécute les jobs nfs-init, db-init et openemr-install |
+| 2 — Access & verify | Manual | Connexion au cluster ; la page de connexion renvoie HTTP 200 ; connexion avec les identifiants administrateur provenant de Secret Manager |
+| 3 — Operate | Manual | Inspection de la charge de travail, mise à l'échelle, mise à jour de version, gestion des secrets/du stockage, accès à la base de données |
+| 4 — Observe | Manual | Interrogation de Cloud Logging (conteneurs de l'application et d'Auth Proxy) ; examen des métriques Cloud Monitoring et du test de disponibilité |
+| 5 — Troubleshoot | Manual | Diagnostic du pod, sonde de vivacité TCP, base de données, séquence de jobs d'initialisation en trois étapes, planification et problèmes de récupération d'image |
+| 6 — Tear down | Automated | La suppression (Trash) supprime toutes les ressources du module |

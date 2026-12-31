@@ -3,7 +3,7 @@ title: "Healthchecks Common — Configuration applicative partagée"
 description: "Référence de la configuration partagée du module Healthchecks — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Healthchecks_Common.md @ 3055034 sha256:49707f54c8ef -->
+<!-- translated-from: docs/modules/Healthchecks_Common.md @ 3ab7d334 sha256:9963131d5fd1 -->
 
 # Healthchecks Common — Configuration applicative partagée {#healthchecks-common--shared-application-configuration}
 
@@ -24,18 +24,18 @@ consultez les guides des plateformes ([Healthchecks_GKE](Healthchecks_GKE.md),
 
 ---
 
-## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
+## 1. What this layer provides {#1-what-this-layer-provides}
 
 | Domaine | Fourni par Healthchecks_Common | Où cela apparaît |
 |---|---|---|
-| Secret cryptographique | Génère la `SECRET_KEY` de Django (chaîne aléatoire de 50 caractères) et la stocke dans **Secret Manager** | Injectée automatiquement ; récupérable via Secret Manager (voir ci-dessous) |
-| Mot de passe administrateur initial | Génère un mot de passe aléatoire de 24 caractères, défini une seule fois par le job `admin-bootstrap` | Injecté automatiquement ; récupérable via Secret Manager |
-| Image de conteneur | Image officielle préconstruite `healthchecks/healthchecks` — aucun build personnalisé | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** et définit explicitement `DB = "postgres"` | §Base de données dans les guides des plateformes |
-| Amorçage de la base de données | Définit `db-init` (création de la base + du rôle) et `admin-bootstrap` (migration + création du superutilisateur) | Sortie `initialization_jobs` |
-| Stockage objet | Aucun — Healthchecks stocke tout son état dans PostgreSQL | Sortie `storage_buckets` (`[]`) |
-| Paramètres de base | Définit l'environnement de base de Healthchecks : `DB`, `DEBUG=False`, `SITE_ROOT`, `SITE_NAME`, `ALLOWED_HOSTS="*"`, `DEFAULT_FROM_EMAIL` | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit la sonde de démarrage/vivacité par défaut ciblant `/` | §Observabilité dans les guides des plateformes |
+| Secret cryptographique | Génère `SECRET_KEY` Django (chaîne aléatoire de 50 caractères) et le stocke dans **Secret Manager** | Injecté automatiquement ; récupérable via Secret Manager (voir ci-dessous) |
+| Mot de passe administrateur initial | Génère un mot de passe aléatoire de 24 caractères, initialisé une seule fois par le job `admin-bootstrap` | Injecté automatiquement ; récupérable via Secret Manager |
+| Image de conteneur | Image officielle préconstruite `healthchecks/healthchecks` — pas de build personnalisé | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** et définit explicitement `DB = "postgres"` | §Database dans les guides de la plateforme |
+| Amorçage de la base de données | Définit `db-init` (création de la base de données + rôle) et `admin-bootstrap` (migration + création du superutilisateur) | Sortie `initialization_jobs` |
+| Stockage d'objets | Aucun — Healthchecks stocke tout son état dans PostgreSQL | Sortie `storage_buckets` (`[]`) |
+| Paramètres principaux | Définit l'environnement Healthchecks de base : `DB`, `DEBUG=False`, `SITE_ROOT`, `SITE_NAME`, `ALLOWED_HOSTS="*"`, `DEFAULT_FROM_EMAIL`, `REGISTRATION_OPEN` | Comportement de l'application dans les guides de la plateforme |
+| Tests de santé | Fournit la sonde de démarrage/vivacité par défaut ciblant `/` | §Observability dans les guides de la plateforme |
 
 ---
 
@@ -71,43 +71,44 @@ partagé de secrets et de Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Database engine and bootstrap {#3-database-engine-and-bootstrap}
 
-Healthchecks exige **PostgreSQL 15** ; le moteur est fixé et la variable
-d'environnement `DB` est explicitement définie à `"postgres"`. Sinon, l'image
-amont se rabat silencieusement sur une base SQLite jetable, locale au conteneur,
-sans aucune erreur — la même catégorie de piège de mauvais moteur silencieux que
-celle déjà documentée dans ce catalogue pour Wallabag.
+Healthchecks nécessite **PostgreSQL 15** ; le moteur est figé et la variable
+d'environnement `DB` est explicitement définie sur `"postgres"`. Sinon, l'image amont
+revient silencieusement à une base de données SQLite jetable et locale au conteneur,
+sans erreur — le même type de piège de mauvais moteur silencieux déjà documenté
+dans ce catalogue pour Wallabag.
 
 Lors du premier déploiement, deux jobs d'initialisation s'exécutent :
 
-1. **`db-init`** (`postgres:15-alpine`) — crée de manière idempotente le rôle et la
-   base de données de l'application. Contrairement à certaines applications, le
-   provisionnement automatique de base de données propre au socle ne couvre pas ce
-   point pour Healthchecks ; chaque application Postgres de ce catalogue exécute
-   donc son propre `db-init.sh` éprouvé.
+1. **`db-init`** (`postgres:15-alpine`) — crée de manière idempotente le rôle et la base de
+   données de l'application. Contrairement à certaines applications, le
+   provisionnement automatique de base de données du module socle ne couvre pas
+   ce cas pour Healthchecks. C'est pourquoi chaque application Postgres de ce
+   catalogue exécute son propre script `db-init.sh` éprouvé.
 2. **`admin-bootstrap`** (l'image Healthchecks elle-même, `depends_on_jobs =
    ["db-init"]`) — exécute `manage.py migrate --noinput`, puis `manage.py
-   createsuperuser --noinput --username admin --email <admin_email>` avec le mot de
-   passe issu du secret `ADMIN_PASSWORD`, protégé par `|| true` afin qu'une
-   nouvelle exécution (qui échoue parce que l'utilisateur existe déjà) ne fasse
-   pas échouer le job. Il reproduit lui-même l'étape de migration parce que les
-   jobs d'initialisation Cloud Run/GKE invoquent directement la commande et les
-   arguments du conteneur, en contournant la chaîne de démarrage `uwsgi.ini` propre
-   à l'image du fournisseur (où `hook-pre-app = exec:./manage.py migrate`
-   s'exécute normalement automatiquement) — et sur Cloud Run, les jobs
-   d'initialisation se terminent strictement avant même la création du Service
-   principal, si bien que le schéma n'existerait pas encore sinon.
+   createsuperuser --noinput --username admin --email <admin_email>`
+   avec le mot de passe récupéré depuis le secret `ADMIN_PASSWORD`, protégé par `|| true` afin
+   qu'une réexécution (qui échoue car l'utilisateur existe déjà) ne fasse pas
+   échouer le job. Il reproduit lui-même l'étape de migration car les init jobs
+   de Cloud Run / GKE invoquent directement la commande ou les arguments du
+   conteneur, contournant ainsi la propre chaîne de démarrage `uwsgi.ini`
+   de l'image éditeur (où `hook-pre-app = exec:./manage.py migrate` s'exécute normalement
+   automatiquement) — et sur Cloud Run, les init jobs se terminent strictement
+   avant même que le Service principal ne soit créé, de sorte que le schéma
+   n'existerait pas encore autrement.
 
-Les deux jobs peuvent être relancés sans risque. Inspectez directement la base de
-données avec :
+Les deux jobs peuvent être relancés sans risque. Inspectez directement la base
+de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
 Les noms de l'instance, de la base de données et de l'utilisateur figurent dans
-les outputs du déploiement de la plateforme.
+les sorties de déploiement de la plateforme.
 
 ---
 
@@ -143,26 +144,29 @@ amont `docker/Dockerfile` et `docker/uwsgi.ini`
 
 ---
 
-## 5. Paramètres principaux de l'application {#5-core-application-settings}
+## 5. Core application settings {#5-core-application-settings}
 
-`Healthchecks_Common` établit l'environnement de base afin que l'application
-démarre correctement et en toute sécurité au premier démarrage :
+`Healthchecks_Common` établit l'environnement de base pour que l'application
+démarre correctement et en toute sécurité lors du premier lancement :
 
 - **`DB = "postgres"`** — sélectionne explicitement le moteur Postgres.
 - **`DEBUG = "False"`** — l'image amont utilise par défaut `DEBUG=True`, ce que sa
-  propre documentation déconseille en production.
-- **`SITE_ROOT`** — défini à partir de l'URL prévue/réelle du service ; sert à
-  construire les liens absolus dans les e-mails d'alerte.
-- **`ALLOWED_HOSTS = "*"`** — défini explicitement, car une validation d'hôte
-  dérivée de SITE_ROOT rejetterait sinon l'en-tête Host des sondes de santé
-  internes de la plateforme (les sondes atteignent le conteneur via une IP ou un
-  nom d'hôte internes, et non via l'URL publique) — la même catégorie de panne
-  que celle déjà documentée dans ce catalogue pour les trusted-hosts de
-  Nextcloud/OpenProject. Healthchecks n'a pas d'autre modèle de sécurité fondé
-  sur le Host ; c'est donc une valeur par défaut acceptable.
-- **`DEFAULT_FROM_EMAIL`** — une valeur provisoire (`healthchecks@example.org`)
-  jusqu'à ce que l'opérateur configure un vrai SMTP sortant (`EMAIL_HOST`/`EMAIL_HOST_USER`/
+  propre documentation déconseille d'exécuter en production.
+- **`SITE_ROOT`** — défini à partir de l'URL du service (prévue ou réelle) ; utilisé pour construire
+  des liens absolus dans les e-mails d'alerte.
+- **`ALLOWED_HOSTS = "*"`** — défini explicitement car la validation d'hôte dérivée de SITE_ROOT
+  rejeterait autrement l'en-tête Host de la sonde de santé interne de la plateforme
+  (les sondes atteignent le conteneur via une IP ou un nom d'hôte interne, et non via l'URL
+  publique) — le même type de défaillance déjà documenté dans ce catalogue
+  pour les hôtes de confiance Nextcloud/OpenProject. Healthchecks ne dispose pas d'autre
+  modèle de sécurité basé sur l'hôte, il s'agit donc d'une valeur par défaut acceptable.
+- **`DEFAULT_FROM_EMAIL`** — un espace réservé (`healthchecks@example.org`) jusqu'à
+  ce que l'opérateur configure un SMTP sortant réel (`EMAIL_HOST`/`EMAIL_HOST_USER`/
   `EMAIL_HOST_PASSWORD` via `environment_variables`/`secret_environment_variables`).
+- **`REGISTRATION_OPEN`** — `"False"` sauf `registration_open = true`. La
+  valeur par défaut amont est ouverte : toute personne accédant au site peut créer un compte.
+  Fermé, seul l'administrateur initialisé par `admin-bootstrap` peut se connecter. Une
+  entrée `REGISTRATION_OPEN` dans `environment_variables` surcharge ce comportement.
 
 ---
 

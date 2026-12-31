@@ -3,7 +3,7 @@ title: "Authentik Common — Configuration applicative partagée"
 description: "Référence de la configuration partagée du module Authentik — paramètres de la couche applicative utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Authentik_Common.md @ 3055034 sha256:5927a3d119d7 -->
+<!-- translated-from: docs/modules/Authentik_Common.md @ 3ab7d334 sha256:c4d03e0f69c2 -->
 
 # Authentik Common — Configuration applicative partagée {#authentik-common--shared-application-configuration}
 
@@ -38,21 +38,23 @@ et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 ---
 
-## 2. Secrets dans Secret Manager {#2-secrets-in-secret-manager}
+## 2. Secrets in Secret Manager {#2-secrets-in-secret-manager}
 
 Deux secrets sont générés automatiquement et stockés dans Secret Manager sous
 `secret-<tenant-prefix>-<application-name>-*` :
 
-- **`AUTHENTIK_SECRET_KEY`** (`...-secret-key`) — l'équivalent de la `SECRET_KEY` de Django.
-  authentik l'utilise pour signer les sessions et les cookies et en dérive son chiffrement interne.
-  Elle est générée une seule fois (64 caractères aléatoires) et doit rester **stable pendant toute
-  la durée de vie du déploiement** — la renouveler invalide toutes les sessions actives et rend
-  illisibles les champs chiffrés (identifiants stockés, jetons).
+- **`AUTHENTIK_SECRET_KEY`** (`...-secret-key`) — l'équivalent de la clé
+  Django `SECRET_KEY`. authentik l'utilise pour signer les
+  sessions et les cookies, et en dérive le chiffrement interne. Elle est générée une
+  seule fois (64 caractères aléatoires) et doit rester **stable pendant toute
+  la durée de vie du déploiement** — sa rotation invalide toutes les sessions
+  actives et rend illisibles les champs chiffrés (identifiants stockés, jetons).
 - **`AUTHENTIK_BOOTSTRAP_PASSWORD`** (`...-bootstrap-password`) — le mot de passe initial
-  de l'utilisateur administrateur intégré `akadmin`. authentik l'applique **uniquement au premier
-  démarrage** (avec `AUTHENTIK_BOOTSTRAP_EMAIL`, par défaut `admin@techequity.cloud`) ;
-  les changements de mot de passe ultérieurs se font dans l'application. Fournir une entrée
-  `bootstrap_password` explicite remplace la valeur générée automatiquement.
+  pour l'utilisateur admin `akadmin` intégré. authentik
+  l'applique **uniquement au premier démarrage** (conjointement avec `AUTHENTIK_BOOTSTRAP_EMAIL`,
+  par défaut `admin@example.com`) ; les modifications de mot de
+  passe ultérieures s'effectuent dans l'application. Fournir une saisie explicite
+  pour `bootstrap_password` remplace la valeur générée automatiquement.
 
 Récupérez les secrets après le déploiement :
 
@@ -69,100 +71,116 @@ gcloud secrets versions access latest \
   --secret=<secret-...-secret-key> --project "$PROJECT"
 ```
 
-Le mot de passe de la base de données est généré et géré séparément par le socle ; le nom
-de son secret figure dans les sorties du déploiement de plateforme
-(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle partagé de secrets
-et de Workload Identity.
+Le mot de passe de la base de données est généré et géré séparément par le socle ; le
+nom de son secret est indiqué dans les sorties de déploiement de la plateforme
+(`database_password_secret`). Consultez [App_Common](App_Common.md) pour le secret partagé
+et le modèle Workload Identity.
 
 ---
 
-## 3. Image personnalisée légère et mappage du point d'entrée {#3-thin-custom-image-and-entrypoint-mapping}
+## 3. Thin custom image and entrypoint mapping {#3-thin-custom-image-and-entrypoint-mapping}
 
-L'image est une enveloppe minimale autour de l'image officielle du serveur authentik — aucun
-code applicatif n'est modifié :
+L'image est un wrapper minimal autour de l'image officielle du serveur authentik — aucun
+code d'application n'est modifié :
 
-- **ARG de build `AUTHENTIK_VERSION` propre à l'application.** Le socle injecte `APP_VERSION`
-  dans `build_args` et l'emporte lors de la fusion ; le Dockerfile dérive donc son tag `FROM`
-  de l'ARG propre à l'application `AUTHENTIK_VERSION`. authentik ne publie que des tags de
-  version sur GHCR (pas de `latest`) ; `application_version = "latest"` est donc épinglé sur une
-  version éprouvée (`2026.5.4`) au moment du build.
-- **`cloud-entrypoint.sh` mappe `DB_*` → `AUTHENTIK_POSTGRESQL__*` à l'exécution.** La
-  plateforme injecte les variables standard `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` ;
-  le point d'entrée les reporte sur la convention d'authentik
-  `AUTHENTIK_POSTGRESQL__HOST/PORT/NAME/USER/PASSWORD`. Cela se fait dans le
-  point d'entrée (et non de manière déclarative) pour deux raisons liées à la plateforme : Cloud Run n'interpole pas
-  les références d'environnement `$(VAR)`, et une clé de secret synchronisé nommée
-  `AUTHENTIK_POSTGRESQL__PASSWORD` serait rejetée par la CRD SecretSync de GKE (`__`
-  enfreint son expression régulière `targetKey`). Les valeurs déjà définies explicitement ne sont jamais écrasées.
-- **Mode SSL selon le type de connexion.** Lorsque l'hôte de la base de données est un répertoire de socket Unix (le
-  Cloud SQL Auth Proxy sur Cloud Run) **ou l'interface loopback** (`127.0.0.1` / `localhost` — le
-  sidecar Auth Proxy sur GKE), `AUTHENTIK_POSTGRESQL__SSLMODE` vaut `disable` par défaut :
-  le proxy dessert ces deux formes, termine le TLS et ne parle pas SSL lui-même —
-  exiger SSL sur `127.0.0.1` échoue avec « server does not support SSL, but SSL was
-  required ». Seule une connexion TCP directe vers tout autre hôte vaut `require` par défaut (les connexions directes
-  par IP privée à Cloud SQL rejettent le trafic non chiffré).
-- **Worker co-localisé.** Dans docker-compose, authentik exécute `ak worker` dans un second
-  conteneur. Sur Cloud Run / GKE à pod unique, le point d'entrée le démarre en arrière-plan
-  avant d'exécuter (`exec`) le serveur (le même schéma que le worker Sidekiq co-localisé de
-  Chatwoot). Les deux processus partagent `AUTHENTIK_SECRET_KEY` et la file de tâches adossée à Postgres.
-  Le worker est démarré avec des **ports d'écoute loopback dédiés**
+- **ARG de build `AUTHENTIK_VERSION` spécifique à l'application.** Le socle injecte
+  `APP_VERSION` dans `build_args` et l'emporte lors de la fusion, si bien que le
+  Dockerfile dérive son tag `FROM` de l'ARG `AUTHENTIK_VERSION`
+  spécifique à l'application à la place. authentik ne publie que des tags de version sur
+  GHCR (pas de `latest`), donc `application_version = "latest"` est épinglé
+  à une release validée (`2026.5.4`) au moment du build.
+- **`cloud-entrypoint.sh` associe `DB_*` → `AUTHENTIK_POSTGRESQL__*` à l'exécution.** La
+  plateforme injecte les variables standard `DB_HOST`, `DB_PORT`,
+  `DB_NAME`, `DB_USER`, `DB_PASSWORD` ; l'entrypoint les fait
+  correspondre par alias à la convention authentik `AUTHENTIK_POSTGRESQL__HOST/PORT/NAME/USER/PASSWORD`.
+  Cela se produit dans l'entrypoint (et non de manière déclarative) pour deux
+  raisons liées à la plateforme : Cloud Run n'interpole pas les références de
+  variables d'environnement `$(VAR)`, et une clé de secret synchronisé
+  nommée `AUTHENTIK_POSTGRESQL__PASSWORD` serait rejetée par le CRD SecretSync de GKE
+  (`__` enfreint sa règle regex `targetKey`). Les valeurs déjà
+  définies explicitement ne sont jamais écrasées.
+- **Mode SSL par type de connexion.** Lorsque l'hôte de la base de données est un
+  répertoire de sockets Unix (le proxy Cloud SQL Auth sur Cloud Run) **ou une
+  boucle locale (loopback)** (`127.0.0.1` / `localhost` — le
+  sidecar Auth Proxy sur GKE), `AUTHENTIK_POSTGRESQL__SSLMODE` prend par défaut la valeur
+  `disable` : le proxy dessert les deux formes, gère la
+  terminaison TLS et ne prend pas lui-même en charge SSL — exiger SSL sur
+  `127.0.0.1` échoue avec l'erreur "server does not support SSL,
+  but SSL was required". Seule une connexion TCP directe vers tout autre hôte utilise
+  par défaut `require` (les connexions directes en IP privée vers Cloud
+  SQL rejettent le trafic non chiffré).
+- **Worker co-localisé.** Dans docker-compose, authentik exécute `ak worker`
+  comme un deuxième conteneur. Sur Cloud Run / GKE à pod unique, l'entrypoint le lance
+  en arrière-plan avant d'exécuter un `exec` sur le serveur (le
+  même modèle que le worker Sidekiq co-localisé de Chatwoot). Les deux processus
+  partagent `AUTHENTIK_SECRET_KEY` et la file d'attente de tâches basée sur
+  Postgres. Le worker est lancé avec des **ports d'écoute loopback dédiés**
   (`AUTHENTIK_LISTEN__HTTP=127.0.0.1:9001`, `AUTHENTIK_LISTEN__HTTPS=127.0.0.1:9444`,
-  `AUTHENTIK_LISTEN__METRICS=127.0.0.1:9301`) : le binaire du worker démarre lui aussi un écouteur
-  HTTP et hérite du `0.0.0.0:9000` par défaut du serveur ; co-localisé dans un même
-  conteneur, il peut remporter la course au bind et répondre à toutes les routes — y compris les points de terminaison
-  de santé — par des 200 vides (une interface vide avec des sondes faussement saines). Épingler le
-  worker sur des ports loopback garantit que le serveur détient `:9000`. C'est pourquoi la variante Cloud
-  Run utilise par défaut `cpu_always_allocated = true` et `min_instance_count = 1`
-  — le worker doit continuer à s'exécuter entre les requêtes.
-- **Aucune étape de migration dans le point d'entrée** — le serveur authentik exécute ses propres
-  migrations protégées par un verrou consultatif à chaque démarrage (voir ci-dessous).
+  `AUTHENTIK_LISTEN__METRICS=127.0.0.1:9301`) : le binaire du worker lance également un
+  serveur d'écoute HTTP et hérite du paramètre `0.0.0.0:9000`
+  par défaut du serveur, de sorte que co-localisé dans un seul conteneur, il peut
+  gagner la course à la liaison (bind race) et répondre à toutes les routes —
+  y compris les endpoints de santé — avec des 200 vides (une interface vide avec des
+  sondes faussement saines). Épingler le worker sur des ports loopback garantit que le
+  serveur possède bien `:9000`. C'est pourquoi la variante Cloud Run
+  utilise par défaut `cpu_always_allocated = true` et `min_instance_count = 1` — le worker doit
+  continuer à tourner entre les requêtes.
+- **Aucune étape de migration dans l'entrypoint** — le serveur authentik exécute ses
+  propres migrations protégées par un verrou d'avis (advisory lock) à chaque
+  démarrage (voir ci-dessous).
 
-Environnement de base défini par cette couche (modifiable via `environment_variables`) :
-`AUTHENTIK_BOOTSTRAP_EMAIL` (par défaut `admin@techequity.cloud`),
+Environnement de base défini par cette couche (substituable via `environment_variables`) :
+`AUTHENTIK_BOOTSTRAP_EMAIL` (par défaut `admin@example.com`),
 `AUTHENTIK_ERROR_REPORTING__ENABLED = "false"`,
-`AUTHENTIK_DISABLE_UPDATE_CHECK = "true"` et `AUTHENTIK_LOG_LEVEL = "info"`.
+`AUTHENTIK_DISABLE_UPDATE_CHECK = "true"`, et `AUTHENTIK_LOG_LEVEL = "info"`.
 Le conteneur écoute sur le **port 9000**.
 
-Notez que les modifications du point d'entrée et du Dockerfile sont intégrées à l'image personnalisée et nécessitent
-une reconstruction ; le script `db-init` est monté au moment de l'apply et ses modifications prennent effet au
-prochain apply sans reconstruction.
+Notez que les modifications de l'entrypoint et du Dockerfile sont intégrées dans l'image
+personnalisée et nécessitent un nouveau build ; le script `db-init` est monté
+au moment de l'apply et les modifications prennent effet dès l'apply suivant sans
+nécessiter de nouveau build.
 
 ---
 
-## 4. Moteur de base de données et amorçage {#4-database-engine-and-bootstrap}
+## 4. Database engine and bootstrap {#4-database-engine-and-bootstrap}
 
-authentik exige **PostgreSQL 15** (≥ 14) ; le moteur est fixe et MySQL n'est pas
-pris en charge. Lors du premier déploiement, un job ponctuel unique (`db-init`) s'exécute avec
-`postgres:15-alpine` et, de manière idempotente :
+authentik requiert **PostgreSQL 15** (≥ 14) ; le moteur est figé et MySQL n'est pas
+pris en charge. Lors du premier déploiement, un job unique à exécution unique
+(`db-init`) s'exécute en utilisant `postgres:15-alpine` et de
+manière idempotente :
 
-1. Attend que PostgreSQL soit joignable (répertoire de socket de l'Auth Proxy sur Cloud Run,
-   TCP du proxy sur GKE),
-2. Crée (ou met à jour) le rôle applicatif propre au locataire avec le mot de passe
+1. Attend que PostgreSQL soit joignable (répertoire de sockets Auth Proxy sur Cloud Run,
+   proxy TCP sur GKE),
+2. Crée (ou met à jour) le rôle applicatif cloisonné pour le tenant avec le mot de passe
    généré,
-3. Crée la base de données applicative si elle est absente — détenue par `postgres`, car le
-   compte `postgres` de Cloud SQL ne peut pas faire `SET ROLE` vers les rôles applicatifs — et accorde tous les
+3. Crée la base de données de l'application si elle est absente — propriété de
+   `postgres`, car la connexion `postgres` de Cloud SQL ne peut
+   pas `SET ROLE` vers les rôles applicatifs — et accorde tous les
    privilèges sur la base de données et le schéma `public`,
-4. Accorde `cloudsqlsuperuser` au rôle applicatif par précaution, afin que tout futur
-   `CREATE EXTENSION IF NOT EXISTS` dans les migrations amont soit sans effet plutôt qu'un
-   échec « must be superuser »,
-5. Signale au sidecar Cloud SQL Auth Proxy de s'arrêter pour que le job se termine.
+4. Accorde `cloudsqlsuperuser` au rôle applicatif par précaution, afin que
+   toute future instruction `CREATE EXTENSION IF NOT EXISTS` dans les migrations en amont
+   soit une opération sans effet (no-op) plutôt qu'un échec de type "must be
+   superuser",
+5. Signalise au sidecar Cloud SQL Auth Proxy de s'arrêter pour que le job se termine.
 
-Il n'existe **aucun job distinct de schéma ou de migration** : le serveur authentik applique ses propres
-migrations Django à chaque démarrage, protégées par un verrou consultatif PostgreSQL afin que
-des instances concurrentes n'entrent pas en collision. Les montées de version ne nécessitent donc aucune étape de
-migration supplémentaire — la première instance de la nouvelle révision migre le schéma pendant que
-le seuil généreux de la sonde de démarrage fait patienter le déploiement progressif.
+Il n'y a **aucun schéma ni job de migration séparé** : le serveur authentik applique
+ses propres migrations Django à chaque démarrage, protégées par un verrou d'avis
+PostgreSQL (advisory lock) afin que des instances concurrentes ne se
+concurrencent pas. Les mises à niveau de version ne nécessitent donc aucune étape de
+migration supplémentaire — la première instance de la nouvelle révision migre le
+schéma tandis que le seuil généreux de la sonde de démarrage maintient le déploiement en
+attente.
 
 Inspectez directement la base de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les sorties du déploiement de plateforme
-(notez que les noms de la base de données et de l'utilisateur sont préfixés par le locataire).
-
----
+L'instance, la base de données et les noms d'utilisateurs figurent dans les sorties de
+déploiement de la plateforme (notez que la base de données et les noms d'utilisateurs
+sont préfixés par le tenant).
 
 ## 5. Volume de médias GCS {#5-gcs-media-volume}
 

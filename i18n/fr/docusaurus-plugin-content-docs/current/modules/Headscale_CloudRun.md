@@ -1,35 +1,35 @@
 ---
-title: "Headscale sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Headscale sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+title: "Headscale on Google Cloud Run"
+description: "Référence de configuration pour déployer Headscale sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Headscale_CloudRun.md @ d8297b62 sha256:b02b8588221a -->
+<!-- translated-from: docs/modules/Headscale_CloudRun.md @ 3ab7d334 sha256:982bbf451bc9 -->
 
 # Headscale sur Google Cloud Run {#headscale-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Headscale_CloudRun.png" alt="Headscale sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Headscale est une implémentation open-source et auto-hébergée du serveur de
+Headscale est une implémentation open source et auto-hébergée du serveur de
 coordination Tailscale — un plan de contrôle pour un VPN maillé WireGuard
-privé, compatible avec les clients Tailscale officiels. Headscale n'est
-**pas** une passerelle ou un relais VPN en soi : il authentifie les nœuds,
-distribue la clé publique et l'allocation IP de chaque pair, et maintient la
-carte réseau du maillage synchronisée. Le trafic chiffré réel entre les
-appareils circule directement, de pair à pair, via WireGuard (ou via
+privé, compatible avec les clients Tailscale officiels. Headscale n'est **pas**
+lui-même une passerelle ou un relais VPN : il authentifie les nœuds, distribue
+la clé publique et l'attribution IP de chaque pair, et maintient la
+synchronisation de la carte réseau du maillage. Le trafic chiffré réel entre les
+appareils circule directement, en pair à pair, via WireGuard (ou via
 l'infrastructure de relais DERP publique de Tailscale lorsqu'une connexion
 directe n'est pas possible) — il ne passe jamais par Headscale. Ce module
-déploie Headscale sur **Cloud Run v2** sur la base de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+déploie Headscale sur **Cloud Run v2** au-dessus du socle
+[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google
+Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Headscale et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application Cloud
-Run — identité de service, ingress et équilibrage de charge, mise à l'échelle
-et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
-Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Headscale ainsi que
+sur la manière de les explorer et de les exploiter depuis la Google Cloud
+Console et la ligne de commande. Pour les mécanismes communs à toutes les
+applications Cloud Run — identité du service, trafic entrant et équilibrage de
+charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
+— reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de
+les répéter ici.
 
 ---
 
@@ -63,35 +63,20 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Headscale n'a pas besoin de sa propre base de données dans ce déploiement (il utilise SQLite en interne), donc la majeure partie de son coût d'exécution en projet propre ci-dessus est le petit serveur de fichiers NFS, et non une instance Postgres gérée.
 - Le compromis administratif est de la même forme que chaque entrée ici : un VPS moins cher, auto-patché, contre le serveur de fichiers géré de RAD, Secret Manager et la surveillance.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer
-le projet purement et simplement — la suppression logique récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
-cela ne détruit **pas** Cloud SQL, aucune VM, ou la ressource de calcul une par une : l'ensemble
-du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà
-déliée.
+C'est l'avantage majeur d'un projet géré par RAD, et cela ne coûte rien pendant qu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+le projet purement et simplement (il s'agit de la suppression logique récupérable de 30 jours propre à Google).
+Contrairement à la suppression d'un seul module, cela ne détruit **pas** Cloud SQL, une machine virtuelle ou une ressource de calcul une par une : l'ensemble du projet s'arrête simplement et rien n'est facturé pendant cette période, car la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après leur restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour
-confirmer que tout est revenu. Parce que rien n'a été détruit individuellement, cette mise à jour trouve
-les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous invite à lancer une mise à jour (Update) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour (Update) ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet que RAD gère uniquement pour la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
-le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart
-des services sont entièrement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet pour lequel RAD gère uniquement la facturation), vous devez effectuer la restauration vous-même dans les 30 jours — passé ce délai, Google supprime définitivement le projet — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le plancher du palier (100 crédits pour le palier bac à sable [sandbox] utilisé pour la plupart des études et démonstrations conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Headscale et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une lacune importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Headscale et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -123,50 +108,28 @@ par carte, virement bancaire ou argent mobile.
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Headscale s'exécute comme un seul binaire Go sur Cloud Run v2, construit à partir d'une image
-amont personnalisée basée sur `ko`. Le déploiement relie un ensemble ciblé de
-services Google Cloud :
+Headscale s'exécute sous forme d'un unique binaire Go sur Cloud Run v2, construit à partir d'une image amont personnalisée basée sur `ko`. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Go, 1 vCPU / 1 GiB par défaut ; épinglé à une seule instance |
+| Calcul | Cloud Run v2 | Service Go, 1 vCPU / 1 GiB par défaut ; épinglé strictement à une seule instance |
 | Base de données | SQLite intégré | Pas d'instance Cloud SQL — `database_type = "NONE"` |
-| Persistance | Cloud Filestore (NFS) | Le fichier SQLite et les clés WireGuard/Noise se trouvent à `/var/lib/headscale`, sur le partage NFS par défaut |
-| Secrets | Secret Manager | Aucun — Headscale n'a pas de secrets au niveau de l'application dans ce module |
-| Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL par défaut `run.app` ; doit rester publique pour que les clients Tailscale réels puissent s'enregistrer |
+| Persistance | Cloud Filestore (NFS) | Le fichier SQLite et les clés WireGuard/Noise résident dans `/var/lib/headscale`, sur le partage NFS par défaut |
+| Secrets | Secret Manager | Aucun — Headscale ne possède pas de secrets au niveau de l'application dans ce module |
+| Trafic entrant (Ingress) | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; doit rester publique pour que de vrais clients Tailscale puissent s'enregistrer |
 
-**Valeurs par défaut judicieuses à connaître à l'avance :**
+**Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **SQLite est la seule base de données prise en charge.** Il n'y a pas d'instance
-  Cloud SQL externe ; tout l'état (registre de nœuds, clés de pré-authentification,
-  clé privée du protocole Noise) réside dans un seul fichier SQLite sous `/var/lib/headscale`.
-- **`max_instance_count` est codé en dur à `1` en aval, pas seulement par défaut.**
-  `Headscale_Common` définit `config.max_instance_count = 1` comme une valeur littérale —
-  la variable `max_instance_count` du module d'application n'est jamais réellement
-  lue. Headscale n'a pas de support actif-actif, et deux rédacteurs sur le
-  même fichier SQLite le corrompraient.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`). Contrairement
-  aux applications avec une base de données ou un index de recherche à réchauffer, le fichier
-  SQLite de Headscale et la clé WireGuard accélèrent les démarrages à froid.
-- **Le stockage est sur NFS, et WAL est désactivé.** Cloud Run n'a pas de périphérique
-  de bloc, et GCS Fuse ne peut pas héberger SQLite (pas de verrouillage POSIX ou de mémoire
-  partagée), donc `/var/lib/headscale` est le chemin de montage NFS (`enable_nfs = true` par défaut)
-  et le bucket GCS Fuse n'y est monté que si NFS est désactivé. NFS fournit le verrouillage
-  POSIX mais pas le mappage de mémoire partagée dont WAL a besoin, donc cette variante exécute
-  SQLite avec `write_ahead_log` désactivé. Voir [Pièges](#7-pitfalls--gotchas) ci-dessous.
-- **L'ingress public est requis pour que les clients Tailscale puissent s'enregistrer.**
-  `ingress_settings = "all"` est la valeur par défaut afin que les appareils partout sur
-  Internet puissent atteindre le serveur de coordination et s'enregistrer. L'activation
-  d'IAP bloquerait entièrement l'enregistrement des clients — la CLI `tailscale`
-  ne peut pas présenter une identité Google.
-- **MagicDNS est désactivé par défaut.** Il nécessite que `dns.base_domain` soit défini
-  et réellement différent du domaine de `server_url` — une contrainte qu'une seule
-  valeur par défaut ne peut pas satisfaire de manière fiable par déploiement.
-- **Pas de job d'initialisation par défaut.** Contrairement aux applications
-  soutenues par une base de données externe, le fichier SQLite de Headscale est
-  créé automatiquement au premier démarrage.
+- **SQLite est la seule base de données prise en charge.** Il n'y a pas d'instance Cloud SQL externe ; tout l'état (registre des nœuds, clés de pré-authentification, clé privée du protocole Noise) réside dans un unique fichier SQLite sous `/var/lib/headscale`.
+- **`max_instance_count` est codé en dur à `1` en aval, ce n'est pas seulement une valeur par défaut.** `Headscale_Common` définit `config.max_instance_count = 1` comme une valeur littérale — la variable `max_instance_count` du module d'application n'est en fait jamais lue. Headscale ne prend pas en charge le mode actif-actif, et deux écritures concurrentes sur le même fichier SQLite le corrompreaient.
+- **La mise à l'échelle à zéro (scale-to-zero) est activée par défaut** (`min_instance_count = 0`). Contrairement aux applications dotées d'une base de données ou d'un index de recherche à réchauffer, le fichier SQLite de Headscale et la clé WireGuard permettent des démarrages à froid rapides.
+- **Le stockage est sur NFS, et le WAL est désactivé.** Cloud Run ne dispose pas de périphérique de bloc et GCS Fuse ne peut pas héberger SQLite (absence de verrouillage POSIX ou en mémoire partagée). Par conséquent, `/var/lib/headscale` est le chemin de montage NFS (`enable_nfs = true` par défaut) et le bucket GCS Fuse n'y est monté que si NFS est désactivé. NFS fournit un verrouillage POSIX mais pas le mappage en mémoire partagée dont le WAL a besoin, de sorte que cette variante exécute SQLite avec `write_ahead_log` désactivé. Consultez la section [Pièges et subtilités](#7-pitfalls--gotchas) ci-dessous.
+- **Un trafic entrant public est requis pour que les clients Tailscale s'enregistrent.** `ingress_settings = "all"` est la valeur par défaut afin que les appareils situés n'importe où sur Internet puissent joindre le serveur de coordination. Activer l'IAP bloquerait totalement l'enregistrement des clients — la CLI `tailscale` ne peut pas présenter d'identité Google.
+- **MagicDNS est désactivé par défaut.** Cela nécessite que `dns.base_domain` soit défini et véritablement différent du domaine de `server_url` — une contrainte qu'une valeur par défaut unique injectée ne peut pas satisfaire de manière fiable pour chaque déploiement.
+- **Aucun job d'initialisation par défaut.** Contrairement aux applications adossées à une base de données externe, le fichier SQLite de Headscale est créé automatiquement au premier démarrage.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit terminé, de sorte que le site est injoignable pendant un court instant (environ 20 à 45 secondes sur les applications mesurées). Au plus un conteneur s'exécute, avec également une valeur de `max_instance_count` plus élevée. En cas d'échec d'une mise à jour, l'ancienne version continue de s'exécuter ou récupère les données. La **première** mise à jour d'un site antérieur à ce changement est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur, ne répartissez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut mettre jusqu'à environ 4 minutes pour répondre après un réveil, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
 ---
 
@@ -243,52 +206,55 @@ avec des tests de disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Comportement de l'application Headscale {#3-headscale-application-behaviour}
+## 3. Headscale Application Behaviour {#3-headscale-application-behaviour}
 
-- **SQLite s'initialise automatiquement au démarrage.** Il n'y a pas de job de
-  configuration de base de données séparé — au premier démarrage, Headscale crée
-  `db.sqlite` sous `/var/lib/headscale` et applique ses propres
-  migrations de schéma internes automatiquement.
-- **Génération automatique de clé privée.** Au premier démarrage, Headscale génère
-  sa clé privée de protocole Noise à `noise_private.key` (le chemin configuré via
-  `noise.private_key_path` dans la configuration intégrée) si elle n'existe pas déjà.
-  La perte de cette clé (ou du volume de stockage) force chaque nœud client
-  précédemment enregistré à se réenregistrer.
+- **SQLite s'initialise automatiquement au démarrage.** Il n'y a pas de job
+  de configuration de base de données distinct : au premier démarrage, Headscale
+  crée `db.sqlite` sous `/var/lib/headscale` et applique
+  automatiquement ses propres migrations de schéma internes.
+- **Génération automatique de la clé privée.** Au premier démarrage, Headscale
+  génère sa clé privée du protocole Noise sur `noise_private.key` (le chemin
+  configuré via `noise.private_key_path` dans la configuration intégrée) si elle
+  n'existe pas déjà. La perte de cette clé (ou du volume de stockage) oblige
+  chaque nœud client précédemment enregistré à s'enregistrer à nouveau.
 - **Point de terminaison de santé.** `/health` est un véritable point de
-  terminaison non authentifié — confirmé en direct renvoyant HTTP 200 avec
-  "écoute et sert HTTP" dans les journaux de l'application. Les sondes de
-  démarrage et de vivacité le ciblent par défaut.
-- **La configuration initiale est une étape manuelle post-déploiement.** Headscale
-  n'est pas livré avec un flux d'inscription basé sur le web. La création du
-  premier "utilisateur" (espace de noms) et l'émission d'une clé de pré-authentification
-  pour l'enregistrement des nœuds clients se font via la CLI `headscale`,
-  exécutée contre le même binaire `/ko-app/headscale` que le service utilise. Sur
-  Cloud Run, la manière pratique d'exécuter ces commandes ponctuelles est une
-  exécution de job Cloud Run contre l'image déployée :
+  terminaison non authentifié, confirmé actif par le retour d'un code HTTP 200
+  ainsi que du message « listening and serving HTTP » dans les logs de
+  l'application. Les sondes de démarrage et de vivacité le ciblent toutes les
+  deux par défaut.
+- **La configuration initiale est une étape manuelle post-déploiement.**
+  Headscale ne propose aucun parcours d'inscription basé sur le web. La création
+  du premier « utilisateur » (espace de noms) et l'émission d'une clé de
+  pré-authentification pour l'enregistrement des nœuds clients s'effectuent via
+  la CLI `headscale`. Celle-ci communique avec le serveur en cours d'exécution
+  via un socket situé à l'intérieur du conteneur, ce qu'un job Cloud Run ne
+  peut donc pas faire. Ouvrez plutôt un shell dans le conteneur en cours
+  d'exécution :
   ```bash
-  # Create the first user/namespace:
-  gcloud run jobs execute <job-name> --project "$PROJECT" --region "$REGION" \
-    --container <service-name> --command="/ko-app/headscale" \
-    --args="users,create,myuser" --wait
+  # Allow a shell in the running container (once; creates no new version):
+  gcloud beta run services update <service-name> --project "$PROJECT" --region "$REGION" --ssh
 
-  # Issue a pre-auth key for that user (valid 1 hour, reusable):
-  gcloud run jobs execute <job-name> --project "$PROJECT" --region "$REGION" \
-    --container <service-name> --command="/ko-app/headscale" \
-    --args="preauthkeys,create,--user,myuser,--reusable,--expiration,1h" --wait
+  # Open the shell:
+  gcloud beta run services ssh <service-name> --project "$PROJECT" --region "$REGION"
   ```
-  Voir le [lab pratique](../labs/Headscale_CloudRun.md) pour la procédure
-  complète et concrète — les mécanismes exacts de job/exécution dépendent de la
-  façon dont la plateforme nomme ses ressources d'exécution ponctuelles.
-- **Connexion d'un client Tailscale réel.** Une fois qu'une clé de
+  Dans ce shell :
+  ```bash
+  /ko-app/headscale users create myuser
+  /ko-app/headscale users list          # shows the ID of the user
+  /ko-app/headscale preauthkeys create --user 1 --reusable --expiration 1h   # 1 = the ID
+  ```
+  Consultez le [lab pratique](../labs/Headscale_CloudRun.md) pour la procédure
+  complète.
+- **Connexion d'un véritable client Tailscale.** Une fois qu'une clé de
   pré-authentification existe :
   ```bash
   tailscale up --login-server=<server_url> --authkey=<preauthkey>
   ```
-  L'appareil apparaît alors comme un nœud dans le registre de Headscale.
+  L'appareil apparaît ensuite comme un nœud dans le registre de Headscale.
 - **Inspection des nœuds enregistrés :**
   ```bash
-  # Run against the deployed binary the same way as user/key creation above:
-  # headscale nodes list
+  # In a shell in the running container, as above:
+  /ko-app/headscale nodes list
   ```
 
 ---
@@ -312,18 +278,19 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | `"latest"` se résout en la build amont épinglée `HEADSCALE_VERSION=0.26.1` — un ARG de build Dockerfile, pas un passe-partout de version générique. |
 | `server_url` | `""` | URL publique du plan de contrôle, intégrée à l'enregistrement de chaque client. Par défaut, l'URL Cloud Run déterministe de ce service lorsqu'elle est laissée vide. La modifier ultérieurement nécessite de réenregistrer chaque nœud. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Limites de ressources par instance. |
-| `min_instance_count` | `0` | Mise à l'échelle à zéro ; les démarrages à froid sont rapides (pas de base de données/index à réchauffer). |
-| `max_instance_count` | `1` | **Codé en dur à `1` en aval quelle que soit cette valeur** — voir [Pièges](#7-pitfalls--gotchas). |
+| `deploy_application` | `true` | Définissez `false` sur pour provisionner uniquement l'infrastructure. |
+| `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Limites de ressources par réplica. |
+| `min_instance_count` | `0` | Mise à l'échelle à zéro (scale-to-zero) ; les démarrages à froid sont rapides (pas de base de données ni d'index à charger). |
+| `cpu_always_allocated` | `false` | Conserve le processeur entre les requêtes (facturation basée sur les réplicas). Nécessaire pour les tâches que l'application effectue sans requête : planificateurs, workers de file d'attente, jobs planifiés. Valeur par défaut `false` : processeur uniquement pendant le traitement d'une requête, ce qui coûte moins cher. |
+| `max_instance_count` | `1` | **Codé en dur sur `1` en aval, quelle que soit cette valeur** — voir [Pièges et subtilités](#7-pitfalls--gotchas). |
 | `container_port` | `8080` | Port d'écoute natif de Headscale. |
 | `execution_environment` | `gen2` | Requis pour les montages de stockage NFS (et GCS Fuse). |
 | `enable_cloudsql_volume` | `false` | Non applicable — pas de Cloud SQL. |
-| `enable_image_mirroring` | `true` | Mettre en miroir l'image construite dans Artifact Registry. |
+| `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. |
 
 ### Groupe 5 — Accès et réseau {#group-5--access--networking}
 

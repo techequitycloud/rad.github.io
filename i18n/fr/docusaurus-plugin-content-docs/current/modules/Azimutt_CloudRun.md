@@ -1,29 +1,17 @@
 ---
 title: "Azimutt sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement d'Azimutt sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Azimutt sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Azimutt_CloudRun.md @ d8297b62 sha256:1adc4e9c345e -->
+<!-- translated-from: docs/modules/Azimutt_CloudRun.md @ 3ab7d334 sha256:a70f4015ff65 -->
 
 # Azimutt sur Google Cloud Run {#azimutt-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Azimutt_CloudRun.png" alt="Azimutt sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Azimutt est un explorateur de schémas de base de données et un outil ERD (diagramme
-entité-relation) open source de nouvelle génération pour les bases de données réelles,
-construit avec Elixir/Phoenix. Il permet aux équipes d'explorer, de documenter et de
-concevoir de grands schémas (des milliers de tables), de rechercher des colonnes et des
-relations, et de partager des diagrammes. Ce module déploie Azimutt sur **Cloud Run v2**
-sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+Azimutt est un outil open source de nouvelle génération d'exploration de schémas de bases de données et de diagrammes relationnels (ERD) pour les bases de données réelles, développé avec Elixir/Phoenix. Il permet aux équipes d'explorer, de documenter et de concevoir de grands schémas (des milliers de tables), de rechercher dans les colonnes et les relations, et de partager des diagrammes. Ce module déploie Azimutt sur **Cloud Run v2** au-dessus du module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud qu'Azimutt utilise et sur la façon de les
-explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour
-les mécanismes communs à toutes les applications Cloud Run — identité de service,
-ingestion et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor,
-IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md)
-plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Azimutt et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -64,16 +52,16 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - **RAD n'est pas moins cher qu'un VPS nu en termes d'argent, et n'essaie pas de l'être.** Ce que RAD ajoute pour un prix similaire, c'est une base de données gérée, Secret Manager pour les identifiants, et une surveillance qui serait autrement votre propre travail à configurer, patcher et sauvegarder.
 - **Le temps de l'administrateur est le coût réel qu'un VPS ne montre pas.** Les correctifs de sécurité, les sauvegardes et les mises à niveau de version sur un serveur nu sont un travail que quelqu'un doit continuer à faire ; les services gérés de RAD absorbent cela.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Azimutt s'exécute dans **un projet géré par RAD pour vous**, vous avez une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à une utilisation occasionnelle — étudier pour une certification, une démo, un besoin saisonnier — que de faire fonctionner Azimutt en continu.
+Si Azimutt s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cela convient beaucoup mieux à un usage occasionnel — préparation d'une certification, démo, besoin saisonnier — que de faire tourner Azimutt en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode de récupération d'un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne détruit pas la base de données, aucune VM ou la ressource de calcul une par une — l'ensemble du projet s'arrête simplement, et rien n'est facturé entre-temps.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes ne survivent pas.** Tout ce qu'Azimutt écrit dans un bucket de sauvegarde à l'intérieur du projet est très probablement perdu dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — la suppression logicielle de Cloud Storage est explicitement désactivée pour ce bucket. Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de la supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD commence par dissocier sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet, récupérable, pendant 30 jours, et comme la facture est déjà dissociée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas la base de données, ni aucune machine virtuelle, ni la ressource de calcul une par une — tout le projet s'arrête simplement, et rien n'est facturé entre-temps.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné que rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et un Update ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non pas d'un projet dont RAD gère seulement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours couvrir le plancher du palier (100 crédits pour le palier sandbox que la plupart des études et démos utilisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une réelle lacune : les sauvegardes ne survivent pas.** Tout ce qu'Azimutt écrit dans un bucket de sauvegarde à l'intérieur du projet ne doit pas être considéré comme acquis une fois que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique de Cloud Storage, telle que configurée par le module). Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -95,45 +83,27 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Azimutt s'exécute comme un conteneur Elixir/Phoenix unique sur Cloud Run v2, écoutant sur le port **4000**. Le déploiement connecte un ensemble ciblé de services Google Cloud :
+Azimutt s'exécute sous la forme d'un conteneur unique Elixir/Phoenix sur Cloud Run v2, à l'écoute sur le port
+**4000**. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur Phoenix, 2 vCPU / 4 Gio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro activée |
+| Calcul | Cloud Run v2 | Conteneur Phoenix, 2 vCPU / 4 GiB par défaut, autoscaling sans serveur (serverless) ; scale-to-zero activé |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Azimutt ne prend pas en charge MySQL ou d'autres moteurs |
-| Stockage d'objets | Cloud Storage | Un bucket est provisionné ; les téléchargements sont par défaut sur le disque éphémère local (`FILE_STORAGE_ADAPTER = local`) |
-| Secrets | Secret Manager | `SECRET_KEY_BASE` Phoenix auto-généré ; mot de passe de la base de données |
-| Build d'image | Cloud Build + Artifact Registry | Wrapper léger FROM `ghcr.io/azimuttapp/azimutt`, mis en miroir dans Artifact Registry |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Stockage objet | Cloud Storage | Le bucket `gcs-<application_name><prefix>-storage` est monté sur `/app/uploads` par défaut ; il héberge le contenu des projets « stockés dans Azimutt » |
+| Secrets | Secret Manager | Clé secrète Phoenix `SECRET_KEY_BASE` générée automatiquement ; mot de passe de base de données |
+| Build d'image | Cloud Build + Artifact Registry | Fin wrapper FROM `ghcr.io/azimuttapp/azimutt`, mis en miroir dans Artifact Registry |
+| Trafic entrant (Ingress) | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
-  d'application partagée ; la sélection de tout autre moteur interrompt le démarrage.
-  Toutes les données de projet Azimutt (schémas, diagrammes, mises en page, utilisateurs)
-  résident dans Postgres.
-- **Azimutt se connecte à Postgres via TCP IP privée avec SSL, pas le socket.**
-  Ecto/postgrex ne peut pas analyser le DSN du socket Unix de Cloud SQL, donc le point
-  d'entrée cloud construit `DATABASE_URL` contre `DB_IP` et définit
-  `DATABASE_ENABLE_SSL=true`. Le socket Cloud SQL est toujours monté (`enable_cloudsql_volume = true`)
-  purement pour que le job `db-init` puisse créer le rôle/la base de données sans SSL.
-- **`SECRET_KEY_BASE` est généré automatiquement** et stocké dans Secret Manager.
-  Le faire pivoter après le premier démarrage déconnecte chaque session active ; ne le
-  faites pivoter que pendant une fenêtre de maintenance.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`,
-  `cpu_always_allocated = false`). Azimutt est une application requête/réponse et un démarrage à froid
-  se reconnecte proprement à Postgres. Les démarrages à froid ajoutent quelques secondes
-  de latence après l'inactivité ; définissez `min_instance_count = 1` pour les éviter.
-- **Les migrations s'exécutent automatiquement à chaque démarrage.** La commande du
-  conteneur est `/app/bin/migrate && /app/bin/server`, donc une mise à niveau de version applique ses
-  modifications de schéma au démarrage — prévoyez un temps supplémentaire au premier
-  démarrage.
-- **`application_version = "latest"` correspond au tag `main` d'Azimutt.** Azimutt ne
-  publie pas de tag `:latest` ; épinglez à une version spécifique en production.
-- **L'inscription est ouverte par défaut.** Azimutt permet à toute personne ayant l'URL
-  de créer un compte. Restreignez l'accès après avoir créé votre premier compte (domaine
-  personnalisé + IAP, ou les propres paramètres d'authentification d'Azimutt via
-  `environment_variables`).
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche applicative partagée ; la sélection de tout autre moteur provoque un échec au démarrage. Postgres stocke les utilisateurs et une ligne pour chaque projet. Le contenu d'un projet « stocké dans Azimutt » réside dans un fichier du bucket de stockage, et non dans Postgres (voir [Cloud Storage](#c-cloud-storage)).
+- **Azimutt se connecte à Postgres en TCP sur IP privée avec SSL, et non via le socket.** Ecto/postgrex ne peut pas analyser le DSN de socket Unix Cloud SQL, c'est pourquoi le point d'entrée cloud construit `DATABASE_URL` avec `DB_IP` et définit `DATABASE_ENABLE_SSL=true`. Le socket Cloud SQL reste monté (`enable_cloudsql_volume = true`) uniquement pour permettre au job `db-init` de créer le rôle et la base de données sans SSL.
+- **`SECRET_KEY_BASE` est générée automatiquement** et stockée dans Secret Manager. Sa rotation après le premier démarrage déconnecte toutes les sessions actives ; effectuez cette opération uniquement pendant une fenêtre de maintenance.
+- **Le passage à zéro (scale-to-zero) est activé par défaut** (`min_instance_count = 0`, `cpu_always_allocated = false`). Azimutt est une application de type requête/réponse et un démarrage à froid (cold start) se reconnecte proprement à Postgres. Les démarrages à froid ajoutent quelques secondes de latence après une période d'inactivité ; définissez `min_instance_count = 1` pour les éviter.
+- **Les migrations s'exécutent automatiquement à chaque démarrage.** La commande du conteneur est `/app/bin/migrate && /app/bin/server`, de sorte qu'une mise à niveau de version applique ses modifications de schéma au démarrage — prévoyez un délai supplémentaire lors du premier démarrage.
+- **`application_version = "latest"` correspond au build testé du tag `main` d'Azimutt**, figé par empreinte (digest). Azimutt ne publie aucune version numérotée ; le site ne change pas de version de lui-même.
+- **Les inscriptions sont ouvertes par défaut.** Azimutt permet à toute personne disposant de l'URL de créer un compte. Restreignez l'accès après la création de votre premier compte (domaine personnalisé + IAP, ou paramètres d'authentification propres à Azimutt via `environment_variables`).
 
 ---
 
@@ -158,23 +128,30 @@ Azimutt s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement à
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Azimutt stocke toutes les données de l'application (schémas, diagrammes, mises en page, utilisateurs, sources) dans une instance gérée de Cloud SQL pour PostgreSQL 15. Sur Cloud Run, le service se connecte via l'**IP privée** de l'instance avec SSL (`DATABASE_ENABLE_SSL=true`) — Ecto ne peut pas analyser le DSN du socket. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Azimutt exécute ensuite ses propres migrations Ecto au démarrage.
+Azimutt stocke toutes les données de l'application (schémas, diagrammes, mises en page, utilisateurs, sources) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Sur Cloud Run, le service se connecte via **l'IP privée** de l'instance avec SSL (`DATABASE_ENABLE_SSL=true`) — Ecto ne peut pas analyser le DSN de socket. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Azimutt exécute ensuite ses propres migrations Ecto au démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans la section [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un bucket **Cloud Storage** est provisionné pour Azimutt. Avec la valeur par défaut `FILE_STORAGE_ADAPTER = "local"`, Azimutt écrit les fichiers téléchargés sur le disque éphémère local du conteneur plutôt que dans ce bucket ; le bucket existe pour les opérateurs qui basculent Azimutt vers un adaptateur de fichiers compatible S3. Les données du projet elles-mêmes résident dans Postgres.
+Un bucket **Cloud Storage**, `gcs-<application_name><prefix>-storage`, est provisionné pour Azimutt et monté par défaut dans le conteneur sur `/app/uploads` (GCS Fuse). Azimutt conserve le contenu de chaque projet « stocké dans Azimutt » sous forme de fichier dans `./uploads` (`FILE_STORAGE_ADAPTER = "local"`) ; le point d'entrée lie également `/app/bin/uploads` au point de montage. Postgres conserve uniquement la ligne du projet, et non son contenu.
+
+- **Les projets stockés survivent à un redémarrage.** Testé sur un site Cloud Run réel le 25 décembre 2026 : un nouveau projet était toujours présent, identique, après un redémarrage et après un nouvel apply. Avec le code précédent, le fichier se trouvait à l'intérieur du conteneur et un projet stocké ne pouvait pas être ouvert après un redémarrage.
+- **Vos propres `gcs_volumes` sont ajoutés à ce point de montage.** Le montage n'est omis que si un autre élément occupe déjà `/app/uploads` : une entrée `gcs_volumes` avec ce `mount_path`, ou le disque partagé (`enable_nfs` avec `nfs_mount_path = "/app/uploads"`). Les fichiers du projet résident alors sur ce montage à la place. Vérifié dans un plan, pas sur un site en cours d'exécution.
+- **`create_cloud_storage = false` :** le module ne crée aucun bucket mais en monte tout de même un. Créez d'abord un bucket nommé `gcs-<application_name><prefix>-storage`, sous peine de voir le site ne pas démarrer (d'après le code, non testé).
+- **Le montage nécessite `execution_environment = "gen2"`**, ce qui correspond à la valeur par défaut (d'après le code, non testé).
+- **Sites existants :** les fichiers de projet enregistrés avant cette mise à jour se trouvent à l'intérieur du conteneur. Ils sont perdus lorsque la mise à jour remplace le conteneur. Aucune copie n'est effectuée. Téléchargez chaque projet stocké depuis Azimutt avant d'appliquer la mise à jour.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -183,7 +160,7 @@ Un bucket **Cloud Storage** est provisionné pour Azimutt. Avec la valeur par d�
   gcloud storage ls gs://<bucket-name>/          # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur GCS Fuse et les options CMEK.
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -198,11 +175,14 @@ Le **`SECRET_KEY_BASE`** de Phoenix est généré automatiquement et stocké dan
 
 Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### E. Cloud Build et Artifact Registry {#e-cloud-build--artifact-registry}
+### E. Cloud Build & Artifact Registry {#e-cloud-build--artifact-registry}
 
-L'image d'Azimutt est un wrapper léger construit à partir de `ghcr.io/azimuttapp/azimutt` ; Cloud Build produit l'image wrappée et elle est mise en miroir dans Artifact Registry (`enable_image_mirroring = true`). Le tag de base provient de l'argument de build `AZIMUTT_VERSION` (avec `latest` mappé à `main`).
+L'image d'Azimutt est un conteneur léger construit À PARTIR DE `ghcr.io/azimuttapp/azimutt` ; Cloud Build
+produit l'image emballée qui est mise en miroir dans Artifact Registry
+(`enable_image_mirroring = true`). Le tag de base provient de l'argument de build `AZIMUTT_VERSION`
+(avec `latest` mappé au build testé de `main`, figé par condensé/digest).
 
-- **Console :** Cloud Build → Historique ; Artifact Registry → Dépôts.
+- **Console :** Cloud Build → History ; Artifact Registry → Repositories.
 - **CLI :**
   ```bash
   gcloud builds list --project "$PROJECT" --limit 5
@@ -273,15 +253,15 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `azimutt` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `Azimutt` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
-| `application_version` | `latest` | Tag de l'image Azimutt ; `latest` correspond au tag `main`. Épinglez à une version en production. |
+| `application_name` | `azimutt` | Nom de base des ressources. Ne modifiez pas cette valeur après le premier déploiement. |
+| `display_name` | `Azimutt` | Nom explicite affiché dans l'interface utilisateur de la plateforme. |
+| `application_version` | `latest` | Build d'Azimutt à exécuter. Azimutt ne publie pas de versions numérotées, mais uniquement le tag dynamique `main`. `latest` désigne le build testé de `main`, figé par son condensé (digest), afin qu'un site ne se modifie pas de lui-même. Pour passer à un build plus récent, effectuez une sauvegarde, définissez `main@sha256:<digest of that build>` et lancez un apply. Le tag simple `main` suit chaque nouveau build sans test préalable et n'est pas recommandé. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -316,23 +296,23 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
+### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Provisionne et monte un partage NFS Filestore à `nfs_mount_path` (`/opt/azimutt/storage`). Avec la valeur par défaut `FILE_STORAGE_ADAPTER = local`, Azimutt écrit toujours les téléchargements dans son propre répertoire de travail éphémère plutôt que sur ce montage. |
-| `gcs_volumes` | `[]` | Montages de volume GCS Fuse optionnels (nécessite gen2). |
+| `enable_nfs` | `false` | Provisionne et monte un partage NFS Filestore sur `nfs_mount_path` (`/opt/azimutt/storage`). Cela n'a aucun effet sur Azimutt : les fichiers du projet vont dans `/app/uploads` (le bucket de stockage), jamais sur ce point de montage. |
+| `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite la gen2). Le module monte toujours le bucket de stockage sur `/app/uploads` ; vos entrées sont ajoutées. Le montage par défaut n'est omis que lorsqu'une entrée possède le même `mount_path`. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Toutes les autres entrées suivent le comportement standard de App_CloudRun.
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `azimutt` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `azimutt` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `azimutt` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `azimutt` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Toutes les autres entrées suivent le comportement standard de App_CloudRun.
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -396,29 +376,29 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de la fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un réplica en lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au plan.** Ce module transmet sa configuration au moteur socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan) — un réplica de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée. Ainsi, la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment d'un apply ou à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erreur |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `SECRET_KEY_BASE` (auto-généré) | Ne jamais faire pivoter en dehors d'une fenêtre de maintenance | Critique | Le faire pivoter invalide chaque cookie de session actif — tous les utilisateurs sont déconnectés. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et orpheline toutes les données Azimutt. |
-| `container_port` | `4000` | Critique | Phoenix se lie au port 4000 ; un port non concordant fait que chaque sonde atteint un port mort et la révision ne devient jamais prête. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le montage du socket est ce qui permet à `db-init` de créer le rôle/la base de données sans SSL ; le désactiver interrompt le démarrage du premier déploiement. |
-| `application_version` | Épingler une version | Élevé | `latest` correspond au tag `main` roulant ; un changement inattendu en amont peut casser un redéploiement. |
-| `memory_limit` | `4Gi` | Élevé | Sous-dimensionner la VM Elixir BEAM risque des arrêts OOM lors du rendu de grands schémas. |
-| `ingress_settings` / `enable_iap` | Restreindre après le premier compte | Élevé | L'inscription est ouverte par défaut ; laisser le service publiquement accessible permet à quiconque de créer un compte. |
-| `FILE_STORAGE_ADAPTER` (auto `local`) | Laisser `local` sauf si vous utilisez S3 | Moyen | `local` écrit les téléchargements sur un disque éphémère — ils sont perdus lors du redéploiement/de la mise à l'échelle à zéro. Les données du projet dans Postgres sont sûres. |
-| `min_instance_count` | `0` (ou `1` pour les jobs en arrière-plan) | Moyen | La mise à l'échelle à zéro ajoute une latence de démarrage à froid ; les jobs Oban en arrière-plan nécessitent `min ≥ 1` + `cpu_always_allocated = true`. |
+| `SECRET_KEY_BASE` (généré automatiquement) | Ne jamais effectuer de rotation hors d'une fenêtre de maintenance | Critique | Sa rotation invalide tous les cookies de session actifs — tous les utilisateurs sont déconnectés. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `container_port` | `4000` | Critique | Phoenix écoute sur le port 4000 ; un port inadapté fait échouer toutes les sondes sur un port mort et la révision n'atteint jamais l'état Ready. |
+| `enable_cloudsql_volume` | `true` | Élevé | Le montage de socket permet à `db-init` de créer le rôle/la base de données sans SSL ; le désactiver empêche le bootstrap du premier déploiement. |
+| `application_version` | `latest` (le build testé) | Élevé | Build d'Azimutt à exécuter. Azimutt ne publie aucune version numérotée, seulement le tag mobile `main`. `latest` désigne le build testé de `main`, figé par son condensé (digest), afin qu'un site ne change pas de lui-même. Pour passer à un build plus récent, effectuez une sauvegarde, configurez `main@sha256:<digest of that build>` et lancez un apply. Un simple `main` suit chaque nouveau build sans test et est déconseillé. |
+| `memory_limit` | `4Gi` | Élevé | Sous-dimensionner la machine virtuelle Elixir BEAM risque de provoquer des arrêts OOM (OOM kills) lors du rendu de grands schémas. |
+| `ingress_settings` / `enable_iap` | Restreindre après le premier compte | Élevé | L'inscription est ouverte par défaut ; laisser le service accessible publiquement permet à n'importe qui de créer un compte. |
+| `FILE_STORAGE_ADAPTER` (auto `local`) | Laisser `local` sauf en cas d'utilisation de S3 | Moyen | `local` écrit les fichiers de projet dans `/app/uploads`, où le bucket de stockage est monté, afin qu'ils survivent à un redémarrage. Vos propres `gcs_volumes` sont ajoutés sans supprimer ce montage. |
+| `min_instance_count` | `0` (ou `1` pour les jobs d'arrière-plan) | Moyen | La mise à l'échelle à zéro (scale-to-zero) ajoute de la latence de démarrage à froid (cold-start) ; les jobs Oban en arrière-plan nécessitent `min ≥ 1` + `cpu_always_allocated = true`. |
 | `enable_redis` | `false` | Faible | Azimutt utilise Postgres/Oban, pas Redis — l'activer n'a aucun effet sur Azimutt lui-même. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Azimutt partagée avec la variante GKE est décrite dans **[Azimutt_Common](Azimutt_Common.md)**.
+Pour en savoir plus sur les comportements du socle mentionnés ici — identité du service, mise à l'échelle et concurrence, trafic entrant et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Azimutt partagée avec la variante GKE est décrite dans **[Azimutt_Common](Azimutt_Common.md)**.
 
 <!-- related-guides -->
 

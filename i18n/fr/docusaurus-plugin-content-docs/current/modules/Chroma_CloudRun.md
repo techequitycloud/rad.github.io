@@ -1,28 +1,17 @@
 ---
 title: "Chroma sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Chroma sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Chroma sur Google Cloud Run avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Chroma_CloudRun.md @ d8297b62 sha256:5bd212ee2a66 -->
+<!-- translated-from: docs/modules/Chroma_CloudRun.md @ 3ab7d334 sha256:23673544d4a6 -->
 
 # Chroma sur Google Cloud Run {#chroma-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chroma_CloudRun.png" alt="Chroma sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chroma_CloudRun.png" alt="Chroma on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Chroma est une base de données vectorielle open source native de l'IA, conçue
-spécifiquement pour les embeddings et la recherche de similarité. Elle alimente les
-pipelines RAG, la recherche sémantique et les workflows LangChain/LlamaIndex. Ce
-module déploie Chroma sur **Cloud Run v2** au-dessus de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google
-Cloud partagée.
+Chroma est une base de données vectorielle open source native pour l'IA, conçue spécifiquement pour les embeddings et la recherche par similarité. Elle alimente les pipelines RAG, la recherche sémantique et les flux de travail LangChain/LlamaIndex. Ce module déploie Chroma sur **Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Chroma et sur la manière de
-les explorer et de les opérer depuis la console Google Cloud et la ligne de commande.
-Pour les mécanismes communs à chaque application Cloud Run — identité de service,
-ingestion et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud
-Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie
-du déploiement — veuillez vous référer au [guide de la fondation
-App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Chroma ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -60,17 +49,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un petit VPS exécutant le propre processus serveur de Chroma coûte moins cher en espèces : un Hetzner CPX22 ou un DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou un GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Chroma en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Chroma s'exécute dans **un projet que RAD gère pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Chroma dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Chroma s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet, et restaurez-le dans les 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à un usage occasionnel de Chroma que son exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne supprime pas les ressources Cloud Run une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 51 $ US par mois pour le maintenir en fonctionnement.** Déployez Chroma, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Chroma et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette attente. Contrairement à la suppression d'un seul module, cela ne supprime pas les ressources Cloud Run une par une — l'ensemble du projet et tout ce qu'il contient s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour constate que les ressources sont déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture jamais de nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 51 $ par mois nécessaires pour le maintenir en marche.** Déployez Chroma, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce que cela implique.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et des démos). Google indique que la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas sur lui une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Chroma et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -89,39 +78,47 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle ; [Chroma Cloud](https://www.trychroma.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Chroma s'exécute en tant que service de base de données vectorielle conteneurisée sur
-Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
+Chroma s'exécute en tant que service de base de données vectorielle conteneurisé sur Cloud Run v2. Le déploiement
+associe un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 (Gen2) | 1 vCPU / 1 Gio par défaut ; `min_instance_count = 1` pour éviter les démarrages à froid de rechargement d'index |
-| Persistance des données | Cloud Storage (GCS FUSE) | Bucket `<prefix>-data` auto-provisionné monté à `/data` ; backend de stockage principal |
-| Jeton d'authentification | Secret Manager | Jeton API optionnel — `CHROMA_SERVER_AUTHN_CREDENTIALS` injecté à l'exécution |
-| Ingress | URL interne Cloud Run | `ingress_settings = "internal"` par défaut ; équilibreur de charge HTTPS optionnel + domaine personnalisé |
+| Calcul | Cloud Run v2 (Gen2) | 1 vCPU / 1 Gio par défaut ; `min_instance_count = 1` pour éviter les démarrages à froid liés au rechargement de l'index |
+| Persistance des données | Cloud Storage (GCS FUSE) | Bucket `<prefix>-data` provisionné automatiquement et monté sur `/data` ; backend de stockage principal |
+| Jeton d'authentification | Secret Manager | Jeton d'API optionnel — `CHROMA_SERVER_AUTHN_CREDENTIALS` injecté au moment de l'exécution |
+| Trafic entrant | URL interne Cloud Run | `ingress_settings = "internal"` par défaut ; équilibreur de charge HTTPS optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données SQL et pas de Redis.** Chroma gère son propre stockage
-  embarqué. Aucune instance Cloud SQL n'est créée et aucune connexion Redis n'est
-  configurée.
+- **Pas de base de données SQL ni de Redis.** Chroma gère son propre stockage intégré. Aucune instance Cloud SQL
+  n'est créée et aucune connexion Redis n'est configurée.
 - **`ingress_settings = "internal"` par défaut.** La sortie `chroma_api_url` n'est pas
-  accessible depuis l'internet public avec ce paramètre. Le passage à `"all"`
-  nécessite `enable_auth_token = true` (appliqué au moment de la planification).
-- **Instance unique requise.** `max_instance_count = 1` est la valeur par défaut. Plusieurs
-  instances Cloud Run sur le même montage GCS FUSE ne peuvent pas coordonner les
-  écritures et corrompront les collections.
-- **GCS FUSE est le backend de persistance.** Un bucket `<prefix>-data` est
-  automatiquement provisionné et monté à `/data`. L'environnement
-  d'exécution Gen2 est requis.
-- **Le jeton d'authentification est facultatif mais recommandé** pour tout
-  déploiement accessible en dehors du VPC. Lorsqu'il est activé, le jeton est stocké
-  dans Secret Manager et doit être passé comme `Authorization: Bearer <token>` dans chaque appel API.
-- **Les sondes de santé sont fixées à `/api/v2/heartbeat`.** C'est le seul point
-  d'accès de santé exposé par Chroma ; le chemin de la sonde ne peut pas être modifié.
-- **La télémétrie anonymisée est toujours désactivée.** `ANONYMIZED_TELEMETRY=false` est
-  injecté automatiquement.
+  accessible depuis l'internet public avec ce paramètre. Le passage à `"all"` nécessite
+  `enable_auth_token = true` (imposé au moment du plan).
+- **Instance unique obligatoire.** `max_instance_count = 1` est la valeur par défaut. Plusieurs instances Cloud
+  Run pointant vers le même montage GCS FUSE ne peuvent pas coordonner les écritures et corrompront
+  les collections.
+- **Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version alors
+  que l'ancienne s'exécute encore, et toutes deux écriraient les mêmes fichiers dans le bucket. Un petit conteneur supplémentaire
+  (`rad-one-owner`) évite cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site
+  n'est pas accessible pendant un bref instant lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un
+  conteneur s'exécute, également avec un `max_instance_count` plus élevé. La **première** mise à jour d'un site antérieur à
+  cette modification prend plus de temps (environ 5 minutes mesurées). Ne définissez pas manuellement la mise à l'échelle à plus d'un
+  conteneur et ne répartissez pas les visiteurs entre deux versions ; consultez le guide App_CloudRun.
+- **GCS FUSE est le backend de persistance.** Un bucket `<prefix>-data` est automatiquement
+  provisionné et monté sur `/data`. L'environnement d'exécution Gen2 est requis.
+- **Le jeton d'authentification est optionnel mais recommandé** pour tout déploiement accessible en dehors du VPC.
+  Lorsqu'il est activé, le jeton est stocké dans Secret Manager et doit être transmis en tant que
+  `Authorization: Bearer <token>` dans chaque appel d'API.
+  La vérification est effectuée par un petit proxy dans le conteneur (`scripts/start.sh` dans `Chroma_Common`) :
+  Chroma 1.x ne dispose d'aucune vérification de jeton propre. `X-Chroma-Token: <token>` fonctionne également. Seul
+  `/api/v2/heartbeat` répond sans le jeton, pour les sondes de santé.
+- **Les sondes de santé sont fixées sur `/api/v2/heartbeat`.** C'est le seul point de terminaison de santé
+  exposé par Chroma ; le chemin de la sonde ne peut pas être modifié.
+- **La télémétrie anonymisée est toujours désactivée.** `ANONYMIZED_TELEMETRY=false` est injecté
+  automatiquement.
 
 ---
 
@@ -224,24 +221,14 @@ contre `/api/v2/heartbeat` et des politiques d'alerte.
 
 ---
 
-## 3. Comportement de l'application Chroma {#3-chroma-application-behaviour}
+## 3. Chroma Application Behaviour {#3-chroma-application-behaviour}
 
-- **Pas de bootstrap de base de données.** Chroma gère son propre stockage embarqué et
-  ne nécessite aucun job d'initialisation de base de données. Aucun job `db-init`
-  n'est injecté. Si vous fournissez des `initialization_jobs` personnalisés, ils
-  s'exécutent en tant que jobs Cloud Run avant la mise à jour du service.
-- **Chargement de l'index au démarrage à froid.** Lorsqu'une nouvelle instance démarre
-  (après une mise à l'échelle à zéro ou une nouvelle révision), elle charge les index
-  HNSW depuis le bucket GCS. Pour les grandes collections, cela peut prendre des
-  dizaines de secondes ; la sonde de démarrage à `/api/v2/heartbeat` attend que Chroma
-  signale sa disponibilité. Gardez `min_instance_count = 1` pour éviter cela à chaque requête.
-- **Contrainte d'instance unique.** Chroma est un stockage à écrivain unique. Plusieurs
-  instances Cloud Run sur le même montage GCS FUSE corrompront les collections car il
-  n'y a pas de verrou d'écriture distribué. Gardez toujours `max_instance_count = 1`. Mettez à
-  l'échelle verticalement (augmentez le CPU et la mémoire) plutôt qu'horizontalement.
-- **Utilisation du jeton d'authentification.** Lorsque `enable_auth_token = true`, tous les appels
-  API doivent inclure `Authorization: Bearer <token>`. Récupérez le jeton de Secret Manager, puis
-  utilisez-le :
+> **La base de données active réside dans un bucket.** La base de données active, avec ses collections, réside dans un bucket Cloud Storage. Lors de notre test, 109 enregistrements ont été écrits un par un, et huit copies du bucket, prises pendant et après cette opération, n'en ont manqué aucun et ont réussi la vérification propre de la base de données. Une interruption soudaine du conteneur n'a pas été testée. La sauvegarde nocturne récupère toutes les parties de la base de données telles qu'elles étaient à un moment donné, puis ouvre et vérifie cette copie (jusqu'à 1 Go de bases de données). Pour des travaux que vous ne pouvez pas vous permettre de répéter, utilisez [Chroma_GKE](Chroma_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+
+- **Pas d'initialisation de base de données.** Chroma gère son propre stockage intégré et ne nécessite aucun job d'initialisation de base de données. Aucun `db-init` job n'est injecté. Si vous fournissez des `initialization_jobs` personnalisés, ils s'exécutent en tant que Cloud Run Jobs avant que le service ne soit mis à jour.
+- **Chargement de l'index lors du démarrage à froid.** Lorsqu'une nouvelle instance démarre (après une mise à l'échelle à zéro ou une nouvelle révision), elle charge les index HNSW depuis le bucket GCS. Pour les grandes collections, cela peut prendre dizaines de secondes ; la sonde de démarrage à `/api/v2/heartbeat` attend que Chroma signale sa disponibilité (readiness). Conservez `min_instance_count = 1` pour éviter cela à chaque requête.
+- **Contrainte d'instance unique.** Chroma est un magasin à écriture unique. Plusieurs instances Cloud Run pointant vers le même point de montage GCS FUSE corrompront les collections car il n'existe pas de verrou d'écriture distribué. Conservez toujours `max_instance_count = 1`. Mettez à l'échelle verticalement (en augmentant le processeur et la mémoire) plutôt qu'horizontalement.
+- **Utilisation du jeton d'authentification.** Lorsque `enable_auth_token = true`, tous les appels API doivent inclure `Authorization: Bearer <token>`. Récupérez le jeton depuis Secret Manager, puis utilisez-le :
   ```bash
   TOKEN=$(gcloud secrets versions access latest \
     --secret=<prefix>-auth-token --project "$PROJECT")
@@ -255,13 +242,8 @@ contre `/api/v2/heartbeat` et des politiques d'alerte.
       headers={"Authorization": f"Bearer {TOKEN}"}
   )
   ```
-- **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux
-  `/api/v2/heartbeat` via HTTP. Le chemin de la sonde est fixé par Chroma_Common et ne peut
-  pas être modifié. La sonde de démarrage permet un délai initial de 15 secondes pour
-  accommoder le montage GCS FUSE et le chargement de l'index.
-- **Tâches planifiées.** Chroma n'a pas de commandes planifiées intégrées. Utilisez
-  `cron_jobs` si vous avez besoin de captures instantanées de collection
-  périodiques ou de tâches de maintenance, déclenchées par Cloud Scheduler.
+- **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `/api/v2/heartbeat` via HTTP. Le chemin de la sonde est fixé par Chroma_Common et ne peut pas être modifié. La sonde de démarrage autorise un délai initial de 15 secondes pour accommoder le montage GCS FUSE et le chargement des index.
+- **Tâches planifiées.** Chroma ne dispose d'aucune commande planifiée intégrée. Utilisez `cron_jobs` si vous avez besoin de instantanés de collection périodiques ou de tâches de maintenance, déclenchées par Cloud Scheduler.
 
 ---
 
@@ -333,21 +315,23 @@ comportement standard.
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Période de rappel de rotation des secrets (30 jours). |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Laissez vide pour désactiver. |
-| `backup_retention_days` | `7` | Rétention en jours. Augmentez pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Expression cron pour les sauvegardes automatiques (UTC). Comme il n'y a pas de base de données, le job `SERVICE-files-export` copie le bucket de données dans `files/data/` du bucket de sauvegardes. Laissez vide pour désactiver. |
+| `backup_retention_days` | `7` | Rétention en jours. Augmentez cette valeur pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restauration lors du déploiement, uniquement sur un **nouveau** site : le job `SERVICE-files-import` recupère le bucket de données depuis `files/data/` du bucket de sauvegardes, et ce uniquement dans un bucket ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre du fichier de sauvegarde peut donc conserver sa valeur par défaut ; copiez d'abord le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu depuis le code ; non exécuté en direct.* |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`,
 `additional_cloudrun_sa_roles`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses buckets et de ses fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
