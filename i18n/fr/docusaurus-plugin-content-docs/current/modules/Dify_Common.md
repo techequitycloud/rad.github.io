@@ -3,7 +3,7 @@ title: "Dify Common — Configuration d'application partagée"
 description: "Référence de configuration partagée pour le module Dify — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Dify_Common.md @ 2ea88681 sha256:afda877c1cca -->
+<!-- translated-from: docs/modules/Dify_Common.md @ 3499d464 sha256:dc54bd3b4080 -->
 
 # Dify Common — Configuration d'application partagée {#dify-common--shared-application-configuration}
 
@@ -94,9 +94,9 @@ le point d'entrée applique plusieurs correctifs avant de passer le relais à su
    rememplacé par `DB_IP` (l'IP TCP privée Cloud SQL) et `sslmode=require` est ajouté à
    `DB_EXTRAS`, de sorte que pgvector et SQLAlchemy accèdent à la base de données via TCP avec TLS plutôt que via un
    socket.
-2. **Résolution des espaces réservés `$(VAR)`.** `DB_USERNAME`, `DB_DATABASE`, `REDIS_HOST`,
-   `CELERY_BROKER_URL`/`CELERY_BACKEND`, `EVENT_BUS_REDIS_URL` et `PGVECTOR_PASSWORD` sont tous
-   réexportés explicitement à partir de l'environnement de conteneur désormais entièrement résolu (voir la section 5) au lieu de
+2. **Ré-évaluation des espaces réservés `$(VAR)`.** `DB_USERNAME`, `DB_DATABASE`, `REDIS_HOST`,
+   `CELERY_BROKER_URL`/`CELERY_BACKEND`, `EVENT_BUS_REDIS_URL` et les valeurs de connexion `PGVECTOR_*` sont tous
+   ré-exportés explicitement à partir de l'environnement conteneurisé désormais pleinement résolu (voir la section §5) au lieu de
    reposer sur leurs valeurs littérales `$(...)`.
 3. **Remplacement de l'URL Web.** Si `DIFY_WEB_URL` est présent (injecté par la variante CloudRun/GKE lorsqu'un
    service `web` séparé est déployé), `CONSOLE_WEB_URL`/`APP_WEB_URL` sont remplacés par cette
@@ -141,11 +141,12 @@ correctement lors du premier lancement :
 - **Stockage** — `STORAGE_TYPE=google-storage`, `GOOGLE_STORAGE_BUCKET_NAME=<prefix>-storage`.
   L'identité du service de la charge de travail (via Workload Identity / ADC) accorde l'accès ; aucun fichier de clé JSON
   n'est utilisé.
-- **Magasin de vecteurs** — `VECTOR_STORE=pgvector`, `PGVECTOR_HOST=$(DB_IP)`, toutes les autres
-  variables de connexion pgvector étant définies à partir d'espaces réservés injectés par la plateforme. `PGVECTOR_PASSWORD`
-  est de même réexporté par `entrypoint.sh` à partir du secret résolu `DB_PASSWORD`, puisque l'espace réservé
-  statique `$(DB_PASSWORD)` est déclaré avant le bloc de secret d'environnement et n'est jamais
-  substitué par Cloud Run.
+- **Vector store** — `VECTOR_STORE=pgvector`, `PGVECTOR_HOST=$(DB_IP)`, toutes les autres
+  variables de connexion pgvector étant configurées à partir d'espaces réservés injectés par la plateforme. `PGVECTOR_PASSWORD`
+  est de même ré-exporté par `entrypoint.sh` à partir du secret résolu `DB_PASSWORD`, étant donné que
+  l'espace réservé statique `$(DB_PASSWORD)` est déclaré avant le bloc de variables d'environnement de secret et n'est jamais
+  substitué par Cloud Run. L'hôte, l'utilisateur et la base de données sont renseignés de la même manière lorsqu'ils
+  contiennent encore une valeur littérale `$(...)` ; une base de données vectorielle configurée manuellement n'est pas modifiée, son mot de passe inclus.
 - **URLs de service** — `CONSOLE_API_URL`, `CONSOLE_WEB_URL`, `SERVICE_API_URL`, `APP_API_URL`,
   `APP_WEB_URL` et `FILES_URL` ont toutes pour valeur par défaut `var.service_url` (l'URL transmise par le
   module wrapper). `entrypoint.sh` remplace `CONSOLE_WEB_URL`/`APP_WEB_URL` par `DIFY_WEB_URL`

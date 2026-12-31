@@ -3,7 +3,7 @@ title: "Services GCP — Module Socle de Plateforme"
 description: "Référence de configuration pour le module RAD Services GCP sur Google Cloud — variables, architecture, réseau et opérations J+2."
 ---
 
-<!-- translated-from: docs/modules/Services_GCP.md @ cd6b5825 sha256:dadf106ed6d7 -->
+<!-- translated-from: docs/modules/Services_GCP.md @ 3499d464 sha256:3132f4dbe4f0 -->
 
 # Services GCP — Module Socle de Plateforme {#services-gcp--platform-foundation-module}
 
@@ -319,6 +319,8 @@ Implémente une stratégie IAM de moindre privilège en utilisant des comptes de
 -   **Compte de service VM NFS/Redis** — identité pour la VM NFS/Redis autogérée.
 
 Ces comptes sont limités au locataire et partagés. Un déploiement compatible GKE gère également `gke-sa`, que `App GKE` crée sous le même nom. `Services GCP` n'est pas le seul créateur de quatre d'entre eux (`cloudbuild-sa`, `cloudrun-sa`, `nfs-sa`, `gke-sa`) — une application déployée avant `Services GCP` provisionne `cloudbuild-sa` et `cloudrun-sa` (`App CloudRun`), `cloudbuild-sa` (`App GKE`), et `nfs-sa` sur le chemin NFS intégré, et ne les supprime jamais. `clouddeploy-sa` est créé ici seul. Un compte qui existe déjà est importé dans l'état et géré normalement, il est donc également supprimé lorsque ce module est détruit. Chaque compte est donc sondé avant l'apply ; un compte qui existe déjà est importé dans l'état et géré comme n'importe quel autre, de sorte que le déploiement de `Services GCP` dans un projet qu'un module d'application a atteint en premier n'échoue pas avec `already exists`. Les liaisons IAM sont appliquées de toute façon.
+
+**Un projet contient un nombre limité de comptes de service** (estimé à environ 107). Les comptes d'un tenant supprimé subsistent intentionnellement, si bien qu'un projet dans lequel de nombreux tenants ont été créés puis supprimés peut saturer. Chaque nouvelle installation s'interrompt alors en affichant un message explicite. Supprimez les comptes des tenants qui n'existent plus ou demandez à Google d'augmenter la limite (**IAM et administration → Quotas**), puis relancez la mise à jour.
 
 **L'accès à Secret Manager est par secret.** Aucun compte de plateforme ne détient un rôle Secret Manager au niveau du projet : ni `cloudrun-sa`, `gke-sa`, `cloudbuild-sa`, ni le compte Cloud Build par défaut du projet (`PROJECT_NUMBER@cloudbuild.gserviceaccount.com`). Une charge de travail ne peut lire que les secrets que sa propre application lui confie :
 

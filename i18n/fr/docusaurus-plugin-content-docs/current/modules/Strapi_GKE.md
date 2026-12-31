@@ -3,7 +3,7 @@ title: "Strapi sur GKE Autopilot"
 description: "Référence de configuration pour déployer Strapi sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Strapi_GKE.md @ cd6b5825 sha256:7d9addaf289a -->
+<!-- translated-from: docs/modules/Strapi_GKE.md @ 3499d464 sha256:916013fedf96 -->
 
 # Strapi sur GKE Autopilot {#strapi-on-gke-autopilot}
 
@@ -246,10 +246,11 @@ d'alerte facultatifs sont disponibles.
   En attendant une correction, définissez explicitement `GCS_BUCKET_NAME`/`GCS_BASE_URL` dans `environment_variables` en utilisant le vrai nom de bucket provenant de la sortie `storage_buckets` de ce module.
 - **Envoi d'e-mails (facultatif).** Si `SMTP_HOST` est défini dans `environment_variables`, `config/plugins.js` active automatiquement le fournisseur d'e-mails `nodemailer` pour les notifications Strapi (invitations d'utilisateurs, réinitialisations de mot de passe, événements de workflow). Définissez `SMTP_PASSWORD` via `secret_environment_variables`.
 - **La mise à jour vers Strapi 5 nécessite votre accord.** Les versions antérieures de ce module installaient Strapi 4.24.2, bien que le paramètre de version indique `5.0.0`. Le passage à Strapi 5 modifie définitivement la base de données. Le job `db-init` interrompt donc la mise à jour, avant le remplacement du site en cours d'exécution, tant que vous n'avez pas défini `allow_strapi_4_upgrade = true`. Effectuez d'abord une sauvegarde de la base de données : c'est le seul moyen de revenir à Strapi 4. Strapi 5 modifie également le format des réponses de l'API, veuillez donc vérifier tout front-end qui lit l'API.
-- **Les fichiers importés sont privés par défaut.** Les liens vers les fichiers importés renvoient 403 aux
-  visiteurs. Configurez `public_uploads = true` pour permettre à toute personne disposant d'un lien d'ouvrir un fichier.
-  Le listage du bucket reste refusé. Une fois que vous désactivez cette option, un fichier
-  récemment ouvert peut rester accessible pendant une heure au maximum en raison du cache de Google.
+- **Les fichiers importés sont privés par défaut.** Les liens vers les fichiers importés renvoient une erreur 403 aux
+  visiteurs. Définissez `public_uploads = true` pour permettre à toute personne disposant d'un lien d'ouvrir un fichier.
+  Avec Cloud Deploy, cela s'applique également au bucket de chaque stage, y compris les stages de test.
+  Le listing du bucket reste refusé. Après avoir désactivé cette option, un fichier récemment ouvert
+  peut rester accessible jusqu'à une heure en raison du cache de Google.
 - **Health probe.** La sonde de démarrage (startup) utilise `/_health` et dispose d'environ 5 minutes. La sonde de vivacité, la sonde de disponibilité (readiness) et le test de santé du répartiteur de charge utilisent `/admin`, car le répartiteur de charge n'accepte qu'un code 200 : Strapi 5 répond à `/` par 302 et à `/_health` par 204. Un `/` ou un `/_health` enregistré est remplacé par `/admin` automatiquement.
 - **Affinité de session.** Valeur par défaut : `ClientIP` — recommandée car le panneau d'administration de Strapi utilise des connexions WebSocket persistantes pour les mises à jour de contenu en temps réel.
 - **Les secrets cryptographiques sont immuables après le premier apply.** Les six secrets

@@ -3,7 +3,7 @@ title: "PeerTube sur Google Cloud Run"
 description: "Référence de configuration pour déployer PeerTube sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PeerTube_CloudRun.md @ cd6b5825 sha256:53cc17b93748 -->
+<!-- translated-from: docs/modules/PeerTube_CloudRun.md @ 3499d464 sha256:1d3b320d06ca -->
 
 # PeerTube sur Google Cloud Run {#peertube-on-google-cloud-run}
 
@@ -196,12 +196,13 @@ Redis soutient la file d'attente de jobs de transcodage, de livraison de fédér
 
 Deux buckets GCS sont provisionnés :
 
-- **`videos`** — dossiers publics pour ce que les navigateurs récupèrent (en lecture
-  seule, sans listage), le reste étant privé ; compatibles CORS, accessibles via
-  le client natif S3 de PeerTube (SDK AWS) pointant vers l'endpoint XML
-  d'interopérabilité S3 de GCS à l'aide d'identifiants HMAC provenant d'un compte
-  de service dédié. Contient chaque type de fichier que PeerTube 9 conserve dans
-  le stockage d'objets, chacun dans son propre dossier.
+- **`videos`** — dossiers publics pour les ressources récupérées par les navigateurs (en lecture seule, sans
+  listing), le reste étant privé ; compatible CORS, accessible via le client natif
+  compatible S3 de PeerTube (SDK AWS) pointant vers l'infrastructure S3-interop XML de GCS, à l'aide
+  d'identifiants HMAC provenant d'un compte de service dédié. Contient tous les types de
+  fichiers que PeerTube 9 conserve dans le stockage objet, chacun dans son propre dossier.
+  Avec Cloud Deploy, chaque stage dispose de son propre bucket doté des mêmes dossiers
+  publics, si bien que quiconque connaît l'adresse d'un fichier dans un stage de test peut l'ouvrir.
 - **`data`** — privé, monté via GCS FUSE à `/data`. Contient l'état local
   de PeerTube (hors stockage d'objets) : plugins, journaux, tmp/cache, et les paramètres qu'un administrateur modifie
   sur le site web (`/data/config`) — toujours sur un disque local/monté

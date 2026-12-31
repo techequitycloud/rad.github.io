@@ -3,7 +3,7 @@ title: "Strapi sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Strapi sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Strapi_CloudRun.md @ cd6b5825 sha256:ad4b3b896e00 -->
+<!-- translated-from: docs/modules/Strapi_CloudRun.md @ 3499d464 sha256:dfe371397038 -->
 
 # Strapi sur Google Cloud Run {#strapi-on-google-cloud-run}
 
@@ -273,10 +273,11 @@ des politiques d'alerte optionnels.
   `config/plugins.js` active automatiquement le fournisseur d'e-mails `nodemailer` pour
   les notifications Strapi. Définissez `SMTP_PASSWORD` via `secret_environment_variables`.
 - **La mise à jour vers Strapi 5 nécessite votre accord.** Les versions antérieures de ce module installaient Strapi 4.24.2, bien que le paramètre de version indique `5.0.0`. Le passage à Strapi 5 modifie définitivement la base de données. Le job `db-init` interrompt donc la mise à jour, avant le remplacement du site en cours d'exécution, tant que vous n'avez pas défini `allow_strapi_4_upgrade = true`. Effectuez d'abord une sauvegarde de la base de données : c'est le seul moyen de revenir à Strapi 4. Strapi 5 modifie également le format des réponses de l'API, veuillez donc vérifier tout front-end qui lit l'API.
-- **Les fichiers importés sont privés par défaut.** Les liens vers les fichiers importés renvoient 403 aux
-  visiteurs. Configurez `public_uploads = true` pour permettre à toute personne disposant d'un lien d'ouvrir un fichier.
-  Le listage du bucket reste refusé. Une fois que vous désactivez cette option, un fichier
-  récemment ouvert peut rester accessible pendant une heure au maximum en raison du cache de Google.
+- **Les fichiers importés sont privés par défaut.** Les liens vers les fichiers importés renvoient une erreur 403 aux
+  visiteurs. Définissez `public_uploads = true` pour permettre à toute personne disposant d'un lien d'ouvrir un fichier.
+  Avec Cloud Deploy, cela s'applique également au bucket de chaque stage, y compris les stages de test.
+  Le listing du bucket reste refusé. Après avoir désactivé cette option, un fichier récemment ouvert
+  peut rester accessible jusqu'à une heure en raison du cache de Google.
 - **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `/_health` via HTTP —
   l'endpoint de santé natif de Strapi, qui répond 204 une fois que Strapi a démarré. La sonde
   de démarrage (`startup_probe` ; `startup_probe_config` est un paramètre distinct sans effet)
