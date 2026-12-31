@@ -11,7 +11,7 @@ description: "Guide de support de la plateforme RAD — gestion de la file d'att
 
 Destiné au personnel du helpdesk qui traite les demandes de support et aide les utilisateurs sur RAD. Vous débutez sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 
-## What you can do {#what-you-can-do}
+## Ce que vous pouvez faire {#what-you-can-do}
 
 - Traiter les tickets de support sur l'onglet **Support Tickets** de la page **Help** — afficher les tickets créés via le formulaire d'aide, mettre à jour leur statut, ajouter des notes et vous les assigner.
 - Afficher les déploiements des clients dont les tickets ouverts vous sont assignés, sur la page **Deployments**.
@@ -52,7 +52,7 @@ Les utilisateurs peuvent suivre leurs propres tickets : l'onglet **Help** > **My
 
 Un utilisateur peut également **retirer** (**withdraw**) un ticket qui n'est pas fermé, pour indiquer qu'aucune intervention supplémentaire n'est nécessaire. Il se ferme immédiatement, et dans **Support Tickets**, le ticket développé affiche **Withdrawn by the customer** ainsi que la date. Sa fermeture met fin à l'accès de l'agent assigné aux déploiements de ce client, comme le fait toute fermeture.
 
-## Your ticket history is recorded {#your-ticket-history-is-recorded}
+## Votre historique de tickets est enregistré {#your-ticket-history-is-recorded}
 
 Chaque assignation, libération, réassignation et modification de statut que vous effectuez sur un ticket est désormais enregistrée, avec l'horodatage et l'auteur de l'action. Les administrateurs utilisent cet historique pour établir un rapport par agent : tickets qui vous sont assignés, résolus et fermés, rouverts, libérés, et temps écoulé entre la prise en charge d'un ticket et sa résolution, par rapport à un temps cible pour chaque priorité. Le chronomètre démarre lorsque le ticket vous est assigné, et non lorsque le client l'a créé, et repart à zéro si le ticket est transféré à un autre agent. Un ticket que le client retire pendant que vous le détenez est comptabilisé séparément — il ne vous est jamais imputé comme non résolu, ni compté comme une résolution. La simple modification de notes n'enregistre rien.
 

@@ -5,7 +5,7 @@ description: "Prepare for the PSE exam Section 2 — securing communications and
 
 <!-- translated-from: docs/certification/PSE_Section_2_Exploration_Guide.md @ 2ea88681 sha256:f4d1f6d0ffa2 -->
 
-# PSE Certification Preparation Guide: Section 2 — Securing communications and establishing boundary protection (~22% of the exam) {#pse-certification-preparation-guide-section-2--securing-communications-and-establishing-boundary-protection-22-of-the-exam}
+# Guide de préparation à la certification PSE : Section 2 — Sécurisation des communications et mise en place de la protection des frontières (Securing communications and establishing boundary protection) (~22 % de l'examen) {#pse-certification-preparation-guide-section-2--securing-communications-and-establishing-boundary-protection-22-of-the-exam}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section2.png" alt="PSE Certification Preparation Guide: Section 2 — Securing communications and establishing boundary protection (~22% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
