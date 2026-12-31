@@ -307,6 +307,7 @@ Monitoring. Optional uptime checks and alert policies are available.
   front end that reads the API.
 - **Uploaded files are private by default.** Links to uploaded files return 403 to
   visitors. Set `public_uploads = true` to let anyone with a link open a file.
+  With Cloud Deploy this holds for the bucket of every stage too, test stages included.
   Listing the bucket stays denied. After you turn it off again, a recently opened file
   can stay available for up to an hour from Google's cache.
 - **Health probe.** The startup probe uses `/_health` and allows about 5 minutes. The

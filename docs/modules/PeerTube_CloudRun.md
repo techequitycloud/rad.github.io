@@ -279,6 +279,8 @@ Two GCS buckets are provisioned:
   S3-compatible client (AWS SDK) against GCS's S3-interop XML endpoint using
   HMAC credentials from a dedicated service account. Holds every kind of
   file PeerTube 9 keeps in object storage, each in a folder of its own.
+  With Cloud Deploy each stage has a bucket of its own with the same public
+  folders, so anyone who knows the address of a file in a test stage can open it.
 - **`data`** — private, GCS FUSE-mounted at `/data`. Holds PeerTube's local
   (non-object-storage) state: plugins, logs, tmp/cache, and the settings an administrator changes
   on the website (`/data/config`) — always on local/mounted disk

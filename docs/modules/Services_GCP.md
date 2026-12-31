@@ -323,6 +323,8 @@ Implements a least-privilege IAM strategy using dedicated platform service accou
 
 These accounts are tenant-scoped and shared. A GKE-enabled deployment also manages `gke-sa`, which `App GKE` creates under the same name. `Services GCP` is not the only creator of four of them (`cloudbuild-sa`, `cloudrun-sa`, `nfs-sa`, `gke-sa`) — an application deployed before `Services GCP` provisions `cloudbuild-sa` and `cloudrun-sa` (`App CloudRun`), `cloudbuild-sa` (`App GKE`), and `nfs-sa` on the inline-NFS path, and never deletes them. `clouddeploy-sa` is created here alone. An account that already exists is imported into state and managed normally, so it is also removed when this module is destroyed. Each account is therefore probed before the apply; one that already exists is imported into state and managed like any other, so deploying `Services GCP` into a project an application module reached first does not fail with `already exists`. IAM bindings are applied either way.
 
+**A project holds a limited number of service accounts** (seen at about 107). The accounts of a removed tenant stay on purpose, so a project in which many tenants were made and removed can fill up. Every new installation then stops and says so. Delete the accounts of tenants that no longer exist, or ask Google for a higher limit (**IAM & Admin → Quotas**), and update again.
+
 **Secret Manager access is per secret.** No platform account holds a project-level Secret Manager role: not `cloudrun-sa`, `gke-sa`, `cloudbuild-sa`, nor the project's default Cloud Build account (`PROJECT_NUMBER@cloudbuild.gserviceaccount.com`). A workload can read only the secrets its own application hands it:
 
 | Secret | Who grants `secretAccessor`, to whom |
