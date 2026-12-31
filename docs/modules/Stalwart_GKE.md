@@ -446,7 +446,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~stalwart"
 | `application_version` | An exact release tag | **Medium** | A rebuild under an unchanged tag creates no new pod template; `kubectl rollout restart` pulls the rebuilt image (pull policy `Always`). |
 | `enable_custom_domain` / `enable_cloud_armor` / `enable_cdn` | `false` | **Medium** | Each creates a Gateway that carries HTTP only and consumes another external IP; mail ports are unaffected. |
 | `reserve_static_ip` | `true` | **Medium** | With `false` the LoadBalancer gets an ephemeral IP that changes whenever the Service is recreated — MX records would go stale. |
-| `stateful_pvc_storage_class` / `stateful_pvc_size` | Decide before first deploy | **Medium** | StatefulSet PVC templates are immutable; later changes do not apply to the existing PVC. |
+| `stateful_pvc_storage_class` | Decide before first deploy | **Medium** | An existing disk keeps its class; a later change does not reach it. `stateful_pvc_size` can grow with an update, but not shrink. |
 | `application_display_name` | `"Stalwart Mail Server"` | **Low** | The shipped default shows `Wiki.js` in the Console and dashboards. |
 | `enable_nfs` | `false` if nothing else needs it | **Low** | Defaults `true` and mounts an NFS share Stalwart never uses. |
 

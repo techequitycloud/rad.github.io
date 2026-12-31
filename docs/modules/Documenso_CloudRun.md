@@ -498,7 +498,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 | Variable | Default | Description |
 |---|---|---|

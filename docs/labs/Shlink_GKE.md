@@ -635,7 +635,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 | `workload_type` | `null` | **No** | Kubernetes workload controller. Use 'Deployment' for stateless or 'StatefulSet' for stateful. |
 | `termination_grace_period_seconds` | `30` | Yes | Seconds Kubernetes waits after SIGTERM before forcibly terminating. Valid range: 0–3600. (e.g., 60) |
 | `enable_network_segmentation` | `false` | **No** | Creates Kubernetes NetworkPolicy resources to restrict traffic between pods. |
-| `namespace_name` | `""` | **No** | Kubernetes namespace for the application. Leave empty to auto-generate from application_name. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace for the application. Leave empty to auto-generate from application_name. An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `session_affinity` | `"ClientIP"` | Yes | Session affinity for the Kubernetes Service. Use 'ClientIP' or 'None'. |
 | `deployment_strategy` | `null` | **No** | Kubernetes Deployment update strategy: 'RollingUpdate' (zero-downtime, two Pods briefly overlap) or 'Recreate' (stop the old Pod fully before starting the new one). Leave null to infer: Recreate for NFS-backed apps, RollingUpdate otherwise. The description on the form says it is not referenced; it is — `main.tf` forwards it to the foundation, so a value here does set the strategy. |
 
@@ -1087,7 +1087,7 @@ additional_services = []
 | `github_app_installation_id` | `""` | Yes | Installation ID of the Cloud Build GitHub App. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Advanced configuration for the Cloud Build trigger. |
 | `enable_cloud_deploy` | `false` | **No** | Switches CI/CD to a managed Cloud Deploy pipeline. Requires enable_cicd_trigger = true. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

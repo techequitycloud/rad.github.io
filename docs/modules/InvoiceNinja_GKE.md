@@ -289,7 +289,7 @@ secret_environment_variables = {
 
 Identical to `App_GKE`. Available variables: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 **Typical use case:** `container_image_source = "prebuilt"` is the default, so CI/CD triggers are most useful when switching to `"custom"` to build an Invoice Ninja image with company-specific configuration, branding assets, or extended plugins embedded in the image.
 

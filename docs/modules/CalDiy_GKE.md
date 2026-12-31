@@ -144,9 +144,10 @@ focused set of Google Cloud services:
 - **Session affinity is `None` by default.** Cal.diy stores sessions in PostgreSQL
   (NextAuth.js), so sticky routing is not required — but enabling Redis is recommended
   for multi-replica production.
-- **Three initialization jobs run on first deploy:** `db-init` (PostgreSQL setup),
-  `db-migrate` (Prisma schema migrations), and `seed-app-store` (seeds the Cal.diy app
-  store table). All are idempotent and run sequentially.
+- **Four initialization jobs run on first deploy:** `db-init` (PostgreSQL setup),
+  `db-migrate` (Prisma schema migrations), `seed-app-store` (seeds the Cal.diy app
+  store table), and `cal-prepare` (creates the first administrator before the site is
+  public; it does nothing on a site that has users). All are idempotent and run sequentially.
 - **`NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`** are generated automatically and
   stored in Secret Manager; you never set them in plain text.
 - **`NEXT_PUBLIC_WEBAPP_URL` and `NEXTAUTH_URL`** are set to the `$(GKE_SERVICE_URL)`
@@ -443,7 +444,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

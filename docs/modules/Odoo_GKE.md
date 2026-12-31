@@ -437,14 +437,14 @@ specific to or notable for Odoo are listed; every other input is inherited from
 | `application_name` | `odoo` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Odoo ERP` | Friendly name shown in the Console. |
 | `application_description` | `Odoo ERP on GKE Autopilot` | Workload description annotation. |
-| `application_version` | `18.0` | Odoo nightly channel to install (`"18.0"`, `"17.0"`, `"16.0"`). Choose it at first install; changing the major version needs a database migration first. |
+| `application_version` | `20.0` | Odoo version for a new installation (for example `20.0`, `19.0`, `18.0`); selects the official `odoo:<version>` image. An existing database stays on the version that created it: if this names another major version, the update stops before the app is replaced and nothing is changed. Migrate the database first. |
 
 ### Group 4 — Runtime & Scaling
 
 | Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `custom` | `"custom"` builds from the Odoo nightly Dockerfile; `"prebuilt"` deploys an existing image. |
+| `container_image_source` | `custom` | `"custom"` builds on the official `odoo:<version>` image; `"prebuilt"` deploys an existing image. |
 | `container_image` | `""` | Override image URI (used with `"prebuilt"`). |
 | `container_resources` | `{ cpu_limit = "1000m", memory_limit = "512Mi" }` | Resource limits per pod. **Raise to ≥ 2 vCPU / 4 GiB for production.** |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 to preserve the Odoo cron scheduler. |
@@ -519,7 +519,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 
@@ -660,7 +660,7 @@ explore the running resources.
 | `explicit_secret_values` (ODOO_MASTER_PASS) | strong, unique | Critical | The database manager at `/web/database/manager` is protected only by this password; a weak value exposes drop-database to anyone who can reach the URL. |
 | `enable_redis` | `true` when `max_instance_count > 1` | High | Without Redis and `session_affinity = ClientIP`, users are logged out when routed to a different pod. |
 | `redis_host` | explicit endpoint | High | Required when `enable_redis = true`; empty causes session backend failures at startup. |
-| `application_version` | valid LTS (`18.0`, `17.0`) | High | Invalid version tag fails the Cloud Build step during image build. |
+| `application_version` | a published version (`20.0`, `19.0`, `18.0`) | High | Invalid version tag fails the Cloud Build step during image build. |
 | `container_image_source` | `custom` | High | Odoo requires a custom image to wire the PostgreSQL socket and filestore paths; an upstream image not configured for Cloud SQL Unix sockets will fail to connect. |
 | `min_instance_count` | `1` | High | `0` stops the Odoo background scheduler (cron) and adds 30–60 second cold starts. |
 | `session_affinity` | `ClientIP` | High | Without stickiness and without Redis, multi-replica deployments continuously lose session state. |

@@ -626,7 +626,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 | `enable_network_segmentation` | `false` | **No** | Creates Kubernetes NetworkPolicy resources to restrict ingress and egress traffic. |
 | `gke_cluster_name` | `""` | **No** | Name of the GKE cluster. Leave empty to auto-discover from Services_GCP. |
 | `gke_cluster_selection_mode` | `"primary"` | Yes | `primary`, `round-robin`, or `explicit` (requires `gke_cluster_name`; plan-time check). Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
-| `namespace_name` | `""` | **No** | Kubernetes namespace for Temporal. Leave empty to auto-generate. (e.g., 'temporal'). Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace for Temporal. Leave empty to auto-generate. (e.g., 'temporal'). An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `session_affinity` | `"None"` | Yes | Session affinity mode for the Kubernetes Service. |
 | `deployment_timeout` | `1800` | Yes | Maximum seconds Terraform waits for the Temporal server Deployment rollout to complete. (e.g., 600) |
 | `prereq_subnet_cidr_override` | `""` | **No** | Inline VPC subnet override. Inline only. |
@@ -1062,7 +1062,7 @@ additional_services = []           # the UI stays: the module adds it itself
 | `github_app_installation_id` | `""` | Yes | Installation ID of the Cloud Build GitHub App. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Advanced Trigger Config. |
 | `enable_cloud_deploy` | `false` | **No** | Switches CI/CD to a managed Google Cloud Deploy pipeline. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Cloud Deploy pipeline stages. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Cloud Deploy pipeline stages. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

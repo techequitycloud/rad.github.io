@@ -142,9 +142,10 @@ together a focused set of Google Cloud services:
   `image_source = "custom"` and provides a Dockerfile. The entrypoint assembles
   `DATABASE_URL` from the `DB_*` environment variables injected by the platform,
   making the connection robust regardless of which image version is deployed.
-- **Three initialization jobs run on first deploy:** `db-init` (PostgreSQL setup),
-  `db-migrate` (Prisma schema migrations), and `seed-app-store` (seeds the Cal.diy
-  app store table). All are idempotent.
+- **Four initialization jobs run on first deploy:** `db-init` (PostgreSQL setup),
+  `db-migrate` (Prisma schema migrations), `seed-app-store` (seeds the Cal.diy app
+  store table), and `cal-prepare` (creates the first administrator before the site is
+  public; it does nothing on a site that has users). All are idempotent.
 - **`NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`** are generated automatically and
   stored in Secret Manager; you never set them in plain text.
 - **`NEXT_PUBLIC_WEBAPP_URL` and `NEXTAUTH_URL`** are auto-computed from the predicted
@@ -413,7 +414,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts
 

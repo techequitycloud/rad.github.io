@@ -114,7 +114,7 @@ Variables are configured in the module configuration form in the RAD platform. T
 | `create_filestore_nfs` | `false` | Provision Cloud Filestore NFS (managed alternative; set `create_network_filesystem = false`) |
 | `create_google_kubernetes_engine` | `false` | Provision one or more GKE Autopilot/Standard clusters |
 | `enable_vulnerability_scanning` | `false` | Scan-on-push CVE scanning for Artifact Registry images (low cost, high value) |
-| `enable_cmek` | `false` | Encrypt resources with Customer-Managed Encryption Keys via Cloud KMS (decide at first deploy) |
+| `enable_cmek` | `false` | Encrypt the Cloud SQL and AlloyDB databases and the shared image repository with your own Cloud KMS keys. Not covered: the shared disk, Redis and GKE, which stay on Google's own encryption; the storage buckets of an application have a setting of their own, `manage_storage_kms_iam`. Decide at the first deployment |
 | `enable_binary_authorization` | `false` | Prepare Binary Authorization: attestor, signing key and the image check on the GKE clusters. The default policy (`ALWAYS_ALLOW`) blocks nothing |
 | `enable_vpc_sc` | `false` | Create a VPC Service Controls perimeter around the project (start in `vpc_sc_dry_run = true`) |
 | `enable_security_command_center` | `false` | Enable Security Command Center for centralised security findings |
@@ -211,7 +211,7 @@ After deployment completes, the following outputs are available on the deploymen
 | `alloydb_primary_ip` | Private IP of the AlloyDB primary instance (if `enable_alloydb = true`) |
 | `gke_cluster_name` | Primary GKE cluster name (if `create_google_kubernetes_engine = true`) |
 | `binauthz_attestor_name` | Binary Authorization attestor name (if `enable_binary_authorization = true`) |
-| `storage_kms_key_name` | KMS key resource name for Cloud Storage (if `enable_cmek = true`) |
+| `storage_kms_key_name` | KMS key made for Cloud Storage (if `enable_cmek = true`). No bucket uses it by itself |
 
 Set shell variables for use in later steps:
 

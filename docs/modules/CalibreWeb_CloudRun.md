@@ -222,8 +222,6 @@ controlled by the `enable_gcs_storage_volume` module variable, which defaults to
 the bucket is still provisioned but left unmounted, and `/config` is served by NFS instead (see `enable_nfs`). Additional buckets/volumes
 can be declared via `storage_buckets` / `gcs_volumes`.
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash
@@ -401,7 +399,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — NFS Instance & Custom SQL Scripts
 
@@ -429,7 +427,7 @@ Do not switch `enable_cloud_deploy` on for a site with data yet: in many applica
 | `storage_buckets` | `[]` | Additional GCS buckets beyond the auto-provisioned one. |
 | `enable_nfs` | `true` | NFS **is** how Calibre-Web persists on Cloud Run: `/config` holds a SQLite `app.db` in rollback-journal mode, which GCS FUSE cannot sustain (`BufferedWriteHandler.OutOfOrderError for object: app.db-journal`). NFS supplies the POSIX rename/fsync/locking semantics FUSE does not. Set `false` only if you accept the corruption risk. |
 | `nfs_mount_path` | `/config` | Where the NFS volume is mounted — Calibre-Web keeps all of its state (`app.db`, `metadata.db`, config, cache, logs) there. Must stay in step with `enable_gcs_storage_volume`: mounting both NFS and the GCS FUSE volume at `/config` is a double-mount conflict. |
-| `gcs_volumes` | `[]` | Additional GCS Fuse volumes. The automatic `storage`→`/config` volume is only merged in when `enable_gcs_storage_volume = true`, which defaults to `false` on Cloud Run. |
+| `gcs_volumes` | `[]` | Additional GCS Fuse volumes. The automatic `storage`→`/config` volume is only merged in when `enable_gcs_storage_volume = true`, which defaults to `false` on Cloud Run, or when `enable_nfs = false`. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `enable_redis` | `true` (declared) | **Inert** — `main.tf` hardcodes `enable_redis = false` on the Foundation call regardless of this variable. Calibre-Web has no Redis dependency. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Declared for foundation-variable mirroring but **not forwarded** to App_CloudRun at all. |

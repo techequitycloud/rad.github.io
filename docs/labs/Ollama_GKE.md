@@ -887,7 +887,7 @@ Nothing to revert. Delete the archive copy when you no longer need it (Task 6).
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation ID. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Advanced Cloud Build trigger configuration. |
 | `enable_cloud_deploy` | `false` | **No** | Switch CI/CD to a managed Cloud Deploy pipeline. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 | `quota_cpu_requests` | `"4"` | Yes | Total CPU requests across all pods (empty = no limit). |
 | `quota_cpu_limits` | `"4"` | Yes | Total CPU limits; ≥ requests. |
@@ -1405,7 +1405,7 @@ Service Mesh on the cluster and is not available in RAD-managed projects.
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `gke_cluster_name` | `""` | **No** | Name of an existing GKE Autopilot cluster. Leave empty to use the Services_GCP-managed cluster. |
-| `namespace_name` | `""` | **No** | Kubernetes namespace for the Ollama deployment. Leave empty to auto-generate from the application name. (e.g., 'ai-services'). Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace for the Ollama deployment. Leave empty to auto-generate from the application name. (e.g., 'ai-services'). An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `enable_pod_disruption_budget` | `true` | Yes | Create a PodDisruptionBudget to maintain availability during node upgrades. |
 | `pdb_min_available` | `1` | Yes | Minimum pods that must remain available during voluntary disruptions. (e.g., 1) |
 | `enable_network_segmentation` | `false` | **No** | Apply Kubernetes NetworkPolicies to restrict pod-to-pod traffic. |

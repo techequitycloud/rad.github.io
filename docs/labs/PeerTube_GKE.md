@@ -700,7 +700,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 | `termination_grace_period_seconds` | `30` | Yes | SIGTERM → SIGKILL grace period (0–3600). |
 | `enable_network_segmentation` | `false` | **No** | Enable Kubernetes NetworkPolicies for micro-segmentation, restricting pod-to-pod traffic to within the same namespace. (e.g., false) |
 | `gke_cluster_name` | `""` | Yes | Target cluster; empty = discover the Services_GCP cluster. |
-| `namespace_name` | `""` | Yes | Explicit namespace; empty = `SERVICE`. Changing it on a running app moves every Kubernetes object to a new namespace — treat it as create-time. |
+| `namespace_name` | `""` | Yes | Explicit namespace; empty = `SERVICE`. |
 | `session_affinity` | `"ClientIP"` | Yes | `ClientIP` (sticky per client IP) or `None`. |
 | `deployment_timeout` | `1800` | Yes | How long the apply waits for the rollout to finish. |
 | `deployment_strategy` | `null` | **No** | Kubernetes Deployment update strategy: 'RollingUpdate' (zero-downtime, two Pods briefly overlap) or 'Recreate' (stop the old Pod fully before starting the new one). Leave null to infer: Recreate for NFS-backed apps, RollingUpdate otherwise. Not referenced — setting this variable has no effect on deployment in this application module. |

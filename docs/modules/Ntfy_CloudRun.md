@@ -368,8 +368,6 @@ from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `nfs_mount_path` | `/var/cache/ntfy` | NFS mount path; point `NTFY_CACHE_FILE` at it for persistence. |
 | `storage_buckets` | `[]` | Not required — ntfy uses no object storage. |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group 12 — Database Backend
 
 | Variable | Default | Description |
