@@ -1,9 +1,9 @@
 ---
 title: "Komga sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployer Komga sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+description: "Lab pratique : déployer Komga sur Cloud Run dans votre propre projet Google Cloud — installation guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Komga_CloudRun.md @ d8297b62 sha256:bbcc34b3be95 -->
+<!-- translated-from: docs/labs/Komga_CloudRun.md @ 2ea88681 sha256:34a6ecad8114 -->
 
 # Komga sur Cloud Run — Guide de lab {#komga-on-cloud-run--lab-guide}
 
@@ -11,45 +11,34 @@ description: "Lab pratique : déployer Komga sur Cloud Run dans votre propre pro
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–60 minutes
+**Temps estimé :** 45 à 60 minutes
 
-Komga est un serveur de lecture de bandes dessinées et de mangas open source et auto-hébergé, doté d'une interface
-web épurée, de flux OPDS, de collections, de listes de lecture et d'une recherche plein texte. Ce lab vous fait
-parcourir l'intégralité du cycle de vie opérationnel du module **Komga on Cloud Run** sur
-Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer,
-diagnostiquer les problèmes courants et le démanteler.
+Komga est un serveur de lecture de bandes dessinées et de mangas open source et auto-hébergé, doté d'une interface web épurée, de flux OPDS, de collections, de listes de lecture et d'une recherche textuelle. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Komga on Cloud Run** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google
-Cloud**, et non sur les fonctionnalités du produit Komga. Pour la liste complète des services
-provisionnés et de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Komga_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Komga. Pour obtenir la liste complète des services provisionnés et tous les paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Komga_CloudRun) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Accéder au service en cours d'exécution et le vérifier.
-- Effectuer les opérations du jour 2 — inspecter, mettre à jour et gérer le stockage persistant.
+- Effectuer les opérations de jour 2 — inspecter, mettre à jour et gérer le stockage persistant.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service
-  partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même
-  au préalable — la plateforme détecte automatiquement s'il existe déjà dans le
-  projet cible et, sinon, le provisionne avant ce module (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne nécessite ni l'un ni l'autre.
-- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier**) et d'attribuer le rôle **Propriétaire** au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de jour 2 — sont modifiés ultérieurement à l'aide de **Update** (Mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode** (Activer le mode avancé), accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; toutes les tâches ci-dessous les réutilisent :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -58,22 +47,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Komga (Cloud Run)** depuis la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), renseignez `project_id` et passez en revue
-   les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Komga_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état
-   du déploiement avec les journaux en temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Komga (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les entrées. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Komga_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, un bucket Cloud Storage monté
-   sur `/config` via GCS FUSE, et déploie directement l'image officielle `gotson/komga`
-   (aucune étape de build, simplement un miroir Artifact Registry facultatif). Il n'y a
-   ni base de données à provisionner ni job d'initialisation à exécuter, les premiers déploiements sont donc rapides —
-   environ **3–6 minutes**.
+2. La plateforme provisionne le service Cloud Run, un bucket Cloud Storage monté à `/config` via GCS FUSE, et construit une image légère par andrographie au-dessus de l'image officielle `gotson/komga` avec Cloud Build. Il n'y a pas de base de données à provisionner ni de job d'initialisation à exécuter ; un premier déploiement prend plusieurs minutes, y compris le build de l'image.
 
-3. Une fois l'opération terminée, repérez les ressources avec des filtres indépendants des noms (afin que les
-   commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources avec des filtres indépendants du nom (pour que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -86,45 +66,40 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accès & vérification [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est en bonne santé. Komga expose un point de terminaison de santé Spring Boot
-   Actuator non authentifié :
+1. Confirmez que le service est sain. Komga expose un point de terminaison de santé Spring Boot Actuator non authentifié :
 
    ```bash
    curl -s "$SERVICE_URL/actuator/health"   # expect {"status":"UP"}
    ```
 
-   Remarque : `$SERVICE_URL/api/v1/actuator/health` est un point de terminaison **différent, soumis à
-   authentification**, qui renvoie `401 Unauthorized` — c'est attendu et ce n'est pas une anomalie.
+   Remarque : `$SERVICE_URL/api/v1/actuator/health` est un point de terminaison **différent et protégé par authentification** qui renvoie `401 Unauthorized` — c'est attendu et il ne s'agit pas d'une anomalie.
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. Lors de la première visite, l'assistant de configuration de Komga vous invite
-   à créer le compte administrateur initial — aucun identifiant administrateur prédéfini
-   n'existe dans Secret Manager. Après avoir créé le compte administrateur, ajoutez une
-   **bibliothèque** (library) pointant vers un chemin multimédia monté (consultez `gcs_volumes` dans le
-   Guide de configuration pour ajouter un bucket de stockage distinct pour les bandes dessinées ou les livres) et
-   lancez une analyse.
+2. Ouvrez `$SERVICE_URL` dans un navigateur. Le module a déjà créé l'administrateur, de sorte que personne d'autre ne peut s'approprier le site. Lisez le mot de passe (le nom du secret est également la sortie de déploiement `admin_password_secret`), connectez-vous avec l'e-mail de `admin_email` (par défaut `admin@example.com`) et modifiez le mot de passe dans Komga :
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~komga AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Ajoutez ensuite une **bibliothèque** (library) pointant vers un chemin de média monté (voir `gcs_volumes` dans le Guide de configuration pour l'ajout d'un bucket de stockage de bandes dessinées/livres séparé) et lancez un scan.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploitation & maintien en conditions opérationnelles (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente en bonne santé) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **La mise à l'échelle est volontairement fixée à 1.** Komga sert une bibliothèque SQLite partagée unique
-   depuis un seul volume monté — ne portez pas `max_instance_count` au-delà de `1` ; plusieurs
-   écrivains simultanés risqueraient de corrompre la base de données.
+2. **La mise à échelle est intentionnellement fixée à 1.** Komga dessert une bibliothèque SQLite partagée unique à partir d'un volume monté unique — n'augmentez pas `max_instance_count` au-delà de `1` ; plusieurs rédacteurs simultanés risqueraient de corrompre la base de données.
 
-3. **Mettez à jour le tag de version de l'application** en modifiant le paramètre `application_version`
-   dans la plateforme RAD et en l'appliquant via **Update** — cela déploie directement le
-   tag `gotson/komga` correspondant (ou sa copie en miroir dans Artifact
-   Registry).
+3. **Mettez à jour le tag de version de l'application** en modifiant le paramètre `application_version` dans la plateforme RAD et en l'appliquant via **Update** — Cloud Build reconstruit l'image sur le tag `gotson/komga` correspondant.
 
 4. **Inspectez le stockage :**
 
@@ -134,72 +109,52 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observation : Journaux & surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
+1. **Journaux (Logs)** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de
-   requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances et l'utilisation du CPU et de la
-   mémoire (pour les applications JVM, il est utile de surveiller de près la mémoire pendant l'analyse de grandes
-   bibliothèques). Le module peut provisionner un **test de disponibilité** (uptime check) (lorsque
-   `uptime_check_config.enabled = true` — la valeur par défaut est `false`) ; s'il est activé,
-   vérifiez qu'il est au vert dans Monitoring → Uptime checks.
+2. **Surveillance (Monitoring)** — ouvrez le tableau de bord Cloud Run pour le service et examinez le nombre de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances et l'utilisation du processeur et de la mémoire (les applications JVM bénéficient d'une surveillance étroite de la mémoire lors de scans de grandes bibliothèques). Le module peut provisionner un **test de disponibilité** (uptime check) (lorsque `uptime_check_config.enabled = true` — par défaut `false`) ; s'il est activé, confirmez qu'il est au vert dans Monitoring → Uptime checks.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépannage & correction [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Komga.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Komga.
 
-- **Révision en mauvaise santé / le service ne répond pas :** inspectez la dernière révision et ses
-  journaux pour repérer les erreurs de démarrage. La sonde de démarrage cible `/actuator/health` ; vérifiez
-  que le chemin de la sonde n'a pas été remplacé par erreur par le point de terminaison soumis à authentification
-  `/api/v1/actuator/health` (qui renvoie toujours 401, quel que soit l'état de l'application).
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses logs à la recherche d'erreurs de démarrage. La sonde de vivacité cible `/actuator/health` ; confirmez que le chemin de la sonde n'a pas été modifié accidentellement vers le point de terminaison protégé `/api/v1/actuator/health` (qui renvoie toujours 401, indépendamment de l'état de santé de l'application).
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **État de la bibliothèque perdu après un redéploiement :** vérifiez que `enable_gcs_storage_volume`
-  vaut toujours `true` et que le bucket `storage` est correctement monté sur `/config` — si
-  ce montage est désactivé sans remplacement, tout l'état de la bibliothèque (y compris la
-  base de données SQLite) est perdu au prochain démarrage à froid.
-- **Analyses de bibliothèque lentes ou en échec :** recherchez des erreurs OOM dans les journaux — l'index Lucene
-  et le cache de vignettes de Komga sont conservés dans le tas de la JVM ; augmentez `memory_limit` (et
-  éventuellement `jvm_heap_max`) pour les très grandes bibliothèques.
-- **Échec du build de l'image :** consultez l'historique de Cloud Build — Komga utilise une image préconstruite,
-  donc un échec de build ici signifie presque toujours que `container_image_source` a été
-  remplacé par erreur par `"custom"` sans Dockerfile présent.
-- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
+- **État de la bibliothèque manquant après un redéploiement :** confirmez que `enable_gcs_storage_volume` est toujours `true` et que le bucket `storage` est correctement monté à `/config` — si ce montage est désactivé sans remplacement, tout l'état de la bibliothèque (y compris la base de données SQLite) est perdu au prochain démarrage à froid.
+- **Scans de bibliothèque lents ou en échec :** recherchez des erreurs OOM dans les logs — l'index Lucene de Komga et le cache des miniatures sont conservés dans le tas (heap) de la JVM ; augmentez `memory_limit` (et éventuellement `jvm_heap_max`) pour les très grandes bibliothèques.
+- **Échec du build de l'image :** examinez l'historique de Cloud Build et vérifiez que `application_version` est un tag `gotson/komga` existant.
+- **Erreurs 403 / de permission :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque
-paramètre.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Suppression [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run,
-les entrées Secret Manager (si certaines ont été ajoutées manuellement), le bucket de stockage GCS et les
-images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le dépôt Artifact
-Registry lui-même) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, les entrées Secret Manager, le bucket de stockage GCS et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le dépôt Artifact Registry lui-même) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, un bucket de stockage GCS monté sur `/config`, et déploie l'image préconstruite — sans base de données ni job d'initialisation |
-| 2 — Accéder et vérifier | Manuel | La vérification d'état réussit ; créer le compte administrateur initial et ajouter une bibliothèque dans l'interface |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à jour la version, inspecter le stockage — la mise à l'échelle reste fixée à 1 |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; consulter les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de montage du stockage, de mémoire, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automated | Le module provisionne Cloud Run, un bucket de stockage GCS monté à `/config`, et construit et déploie l'image — pas de base de données, pas de job d'initialisation |
+| 2 — Accès & vérification | Manual | Le test de santé réussit ; connectez-vous avec le mot de passe provenant de Secret Manager et ajoutez une bibliothèque dans l'interface |
+| 3 — Exploitation | Manual | Inspection des révisions, mise à jour de la version, inspection du stockage — la mise à échelle reste fixée à 1 |
+| 4 — Observation | Manual | Interrogation de Cloud Logging ; examen des métriques de Cloud Monitoring et du test de disponibilité |
+| 5 — Dépannage | Manual | Diagnostic des problèmes de révision, de montage de stockage, de mémoire, de build et d'IAM |
+| 6 — Suppression | Automated | Delete (Corbeille) supprime toutes les ressources du module |

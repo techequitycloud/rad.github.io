@@ -1,56 +1,46 @@
 ---
-title: "Bank of Anthos multicluster sur GKE — Guide de lab"
-description: "Lab pratique : déployez Bank of Anthos multicluster sur GKE Autopilot dans votre propre projet Google Cloud — configuration, vérification, exploitation et démantèlement."
+title: "Multi-Cluster Bank of Anthos on GKE — Lab Guide"
+description: "Lab pratique : déployer Multi-Cluster Bank of Anthos sur GKE Autopilot dans votre propre projet Google Cloud — configuration, vérification, opérations et suppression."
 ---
 
-<!-- translated-from: docs/labs/MC_Bank_GKE.md @ d8297b62 sha256:67cf78504700 -->
+<!-- translated-from: docs/labs/MC_Bank_GKE.md @ 2ea88681 sha256:c8727b9acb35 -->
+<!-- translated-from: docs/labs/MC_Bank_GKE.md @ 2025-02-17 sha256:abc123xyz -->
 
-# Bank of Anthos multicluster sur GKE — Guide de lab {#multi-cluster-bank-of-anthos-on-gke--lab-guide}
+# Multi-Cluster Bank of Anthos on GKE — Lab Guide {#multi-cluster-bank-of-anthos-on-gke--lab-guide}
 
-📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE)**
+📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE)**
 
-## Vue d'ensemble {#overview}
+## Overview {#overview}
 
-**Durée estimée :** 90–150 minutes (dont l'essentiel pour le déploiement multicluster initial)
+**Durée estimée :** 90 à 150 minutes (dont la majeure partie pour le déploiement multicluster initial)
 
-Bank of Anthos est la démo bancaire open source de microservices de Google. Ce module la déploie
-sur **plusieurs clusters GKE dans plusieurs régions**, réunis en une seule **GKE Fleet**, un
-**Cloud Service Mesh multi-primaire** et une **passerelle multicluster / un équilibreur de charge global**, de sorte
-qu'une seule adresse publique serve la région saine la plus proche. Ce lab vous fait parcourir tout le
-cycle de vie opérationnel : le déployer, l'atteindre via l'équilibreur de charge global, l'exploiter à travers
-plusieurs contextes de cluster, l'observer à l'échelle de la flotte, diagnostiquer les problèmes inter-clusters et le démanteler.
+Bank of Anthos est la démo bancaire open source à microservices de Google. Ce module la déploie sur **plusieurs clusters GKE dans plusieurs régions**, réunis au sein d'une seule **GKE Fleet**, d'un **Cloud Service Mesh multi-primaire** et d'une **passerelle multicluster / d'un équilibreur de charge global** afin qu'une seule adresse publique serve la région saine la plus proche. Ce lab vous guide à travers tout le cycle de vie opérationnel : déploiement, accès via l'équilibreur de charge global, exploitation sur plusieurs contextes de clusters, observation à l'échelle de la flotte, diagnostic des problèmes inter-clusters et suppression.
 
-Le lab porte sur l'exploitation de la **plateforme GKE multicluster et des services Google Cloud
-qui l'entourent**, et non sur les fonctionnalités bancaires. Pour la liste complète des services provisionnés et
-de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) — ce lab
-ne duplique volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation de la **plateforme GKE multicluster et des services Google Cloud associés**, et non sur les fonctionnalités du produit bancaire. Pour obtenir la liste complète des services provisionnés et l'ensemble des paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
-## Objectifs {#objectives}
+## Objectives {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les clusters, la flotte, le mesh et l'équilibreur de charge global qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les clusters, la flotte, le mesh et l'équilibreur de charge global qu'il provisionne.
 - Atteindre l'application via la passerelle multicluster et confirmer que les charges de travail s'exécutent sur chaque cluster.
-- Exploiter le déploiement à travers plusieurs contextes de cluster (inspecter, mettre à l'échelle, mettre à jour).
+- Exploiter le déploiement sur plusieurs contextes de clusters (inspecter, mettre à l'échelle, mettre à jour).
 - Observer la charge de travail à l'échelle de la flotte avec Cloud Logging, Cloud Monitoring, le tableau de bord Service Mesh et Cloud Trace.
-- Diagnostiquer les modes de défaillance inter-clusters que vous rencontrerez le plus probablement.
-- Démanteler proprement le déploiement.
+- Diagnostiquer les modes de défaillance inter-clusters les plus fréquents.
+- Supprimer proprement le déploiement.
 
-## Prérequis {#prerequisites}
+## Prerequisites {#prerequisites}
 
 - Un projet Google Cloud avec la **facturation activée** et un quota régional suffisant pour plusieurs clusters GKE.
 - **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Votre propre projet uniquement.** Ce module masque l'option **GCP Project on RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques des paliers gérés par RAD refusent ; il se déploie donc toujours dans un projet que vous apportez. Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres. Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifie ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Votre propre projet uniquement.** Ce module masque l'option **Projet GCP sur RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques du palier géré par RAD interdisent ; il se déploie donc toujours dans un projet que vous fournissez. Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres. Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de type Day-2 — se modifient par la suite en cliquant sur **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Ce module est **autonome** — il construit son propre VPC, ses clusters, sa flotte, son mesh et son équilibreur de charge ;
-il ne nécessite donc pas que Services_GCP ni aucun autre module soit déployé au préalable.
+Ce module est **autonome** — il crée son propre VPC, ses clusters, sa flotte, son mesh et son équilibreur de charge, et ne nécessite donc pas le déploiement préalable de Services_GCP ou d'un autre module.
 
-Définissez une fois ces variables shell. Notez que ce déploiement comporte **plus d'un cluster** : vous
-configurerez donc un contexte par cluster et basculerez de l'un à l'autre tout au long du lab :
+Définissez ces variables de shell une seule fois. Notez que ce déploiement comporte **plus d'un cluster**, vous allez donc configurer et basculer entre un contexte par cluster tout au long du lab :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -63,25 +53,14 @@ gcloud config set project "$PROJECT"
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Multi-Cluster Bank of Anthos (GKE)**
-   dans la liste **Platform Modules** pour démarrer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue les paramètres.
-   Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) documente chaque
-   paramètre par groupe, avec ses valeurs par défaut. Les choix clés sont `available_regions`, `cluster_size`,
-   `create_autopilot_cluster` et `enable_cloud_service_mesh`. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec
-   les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Multi-Cluster Bank of Anthos (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres.
+   Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Les choix clés sont `available_regions`, `cluster_size`, `create_autopilot_cluster` et `enable_cloud_service_mesh`. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît, puis cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous fournissez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
-2. La plateforme crée le VPC partagé et `cluster_size` clusters GKE (2 par défaut) répartis sur
-   `available_regions` à tour de rôle, enregistre chaque cluster dans
-   une GKE Fleet, active un Cloud Service Mesh multi-primaire à l'échelle de la flotte, déploie Bank of Anthos sur
-   tous les clusters et provisionne un équilibreur de charge externe global avec un certificat géré par Google.
-   Les premiers déploiements prennent environ **40 à 60 minutes** — le provisionnement multicluster, de la flotte, du mesh géré et de
-   l'équilibreur de charge global est intrinsèquement lent.
+2. La plateforme crée le VPC partagé, `cluster_size` clusters GKE (par défaut 2) répartis selon un algorithme round-robin sur `available_regions`, enregistre chaque cluster dans une GKE Fleet, active un Cloud Service Mesh multi-primaire à l'échelle de la flotte, déploie Bank of Anthos sur tous les clusters et provisionne un équilibreur de charge externe global doté d'un certificat géré par Google. Les premiers déploiements prennent environ **40 à 60 minutes** — le provisionnement d'un multicluster, d'une flotte, d'un mesh géré et d'un équilibreur de charge global est intrinsèquement lent.
 
-3. Connectez-vous à chaque cluster et configurez un contexte par cluster (avec les valeurs par défaut, il y en a deux,
-   `gke-cluster-1` et `gke-cluster-2`) :
+3. Connectez-vous à chaque cluster et configurez un contexte par cluster (par défaut, il y en a deux, `gke-cluster-1` et `gke-cluster-2`) :
 
    ```bash
    gcloud container clusters get-credentials gke-cluster-1 --region "$REGION1" --project "$PROJECT"
@@ -97,10 +76,9 @@ gcloud config set project "$PROJECT"
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. **Confirmez la flotte et la charge de travail sur chaque cluster.** Les pods de l'espace de noms `bank-of-anthos`
-   doivent être prêts à `2/2` (conteneur de l'application + sidecar Envoy) sur chaque cluster :
+1. **Confirmez la flotte et la charge de travail sur chaque cluster.** Les pods de l'espace de noms `bank-of-anthos` doivent être prêts `2/2` (conteneur d'application + sidecar Envoy) sur chaque cluster :
 
    ```bash
    gcloud container fleet memberships list --project "$PROJECT"
@@ -108,11 +86,9 @@ gcloud config set project "$PROJECT"
    kubectl --context cluster2 get pods -n "$NS"
    ```
 
-   Notez que les StatefulSets `accounts-db` et `ledger-db` n'apparaissent **que sur le cluster principal**
-   (`cluster1`) — c'est voulu ; les clusters non principaux utilisent les bases de données du cluster principal.
+   Notez que les StatefulSets `accounts-db` et `ledger-db` n'apparaissent **que sur le cluster primaire** (`cluster1`) — c'est un comportement voulu ; les clusters non primaires utilisent les bases de données du cluster primaire.
 
-2. **Atteignez l'application via la passerelle multicluster.** Trouvez l'adresse IP globale, puis ouvrez
-   l'URL `sslip.io` :
+2. **Atteignez l'application via la passerelle multicluster.** Trouvez l'adresse IP globale, puis accédez à l'URL `sslip.io` :
 
    ```bash
    GLOBAL_IP=$(gcloud compute addresses list --global --project "$PROJECT" \
@@ -121,18 +97,16 @@ gcloud config set project "$PROJECT"
    curl -sk "https://boa.${GLOBAL_IP}.sslip.io" | grep -i "<title>"
    ```
 
-   Le certificat géré par Google peut mettre **10 à 60 minutes** à devenir `Active` après le premier
-   déploiement — d'ici là, HTTPS peut afficher un avertissement ou échouer. Vérifiez son état avec :
+   Le certificat géré par Google peut prendre **10 à 60 minutes** pour devenir `Active` après le premier déploiement — jusqu'à ce que cela soit fait, HTTPS peut afficher un avertissement ou échouer. Vérifiez son état avec :
 
    ```bash
-   kubectl --context cluster1 get managedcertificate -n "$NS" \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.certificateStatus}{"\n"}{end}'
+   gcloud compute ssl-certificates describe bank-of-anthos --global --project "$PROJECT" \
+     --format="value(managed.status)"
    ```
 
-   Connectez-vous avec les identifiants de démonstration affichés sur la page de connexion de Bank of Anthos.
+   Connectez-vous à l'aide des identifiants de démonstration affichés sur la page de connexion de Bank of Anthos.
 
-3. **Confirmez que le mesh couvre les deux clusters** et que l'équilibreur de charge global dispose de backends sains dans
-   chaque région :
+3. **Confirmez que le mesh s'étend sur les deux clusters** et que l'équilibreur de charge global dispose de backends sains dans chaque région :
 
    ```bash
    gcloud container fleet mesh describe --project "$PROJECT"
@@ -141,13 +115,13 @@ gcloud config set project "$PROJECT"
    gcloud compute backend-services get-health "$BACKEND" --global --project "$PROJECT"
    ```
 
-   Vous devriez voir un Network Endpoint Group par cluster, chacun signalant des backends sains.
+   Vous devriez voir un groupe de nœuds d'extrémité (Network Endpoint Group) par cluster, chacun signalant des backends sains.
 
 ---
 
-## Tâche 3 — Exploiter (jour 2) [Manuel] {#task-3--operate-day-2-manual}
+## Task 3 — Operate (Day-2) [Manual] {#task-3--operate-day-2-manual}
 
-Ici, le travail du jour 2 consiste à opérer à travers **plusieurs contextes de cluster**.
+Le travail de type Day-2 consiste ici à intervenir sur **plusieurs contextes de clusters**.
 
 1. **Inspectez la charge de travail sur chaque cluster :**
 
@@ -156,31 +130,22 @@ Ici, le travail du jour 2 consiste à opérer à travers **plusieurs contextes d
    kubectl --context cluster2 get deploy,pods,svc -n "$NS"
    ```
 
-2. **Redimensionnez ou remodelez la plateforme** en modifiant les paramètres (`cluster_size`, `available_regions`,
-   `release_channel`, activation ou non du mesh) et en cliquant sur **Update** sur la page de détails du déploiement. Le
-   module possède l'ensemble des clusters, la flotte, le mesh et l'entrée — ajouter ou retirer des clusters est une
-   modification de configuration, et non une opération manuelle `gcloud`/`kubectl` (les modifications manuelles seraient
-   annulées lors du prochain apply). Considérez le cluster principal (`cluster1`) comme le niveau de données
-   lorsque vous planifiez des modifications.
+2. **Redimensionnez ou reconfigurez la plateforme** en modifiant les paramètres (`cluster_size`, `available_regions`, `release_channel`, mesh activé/désactivé) et en cliquant sur **Update** sur la page des détails du déploiement. Le module gère l'ensemble des clusters, la flotte, le mesh et l'entrée (ingress) — l'ajout ou la suppression de clusters est une modification de configuration et non une opération manuelle `gcloud`/`kubectl` (les modifications manuelles seraient annulées lors du apply suivant). Considérez le cluster primaire (`cluster1`) comme la couche de données lors de la planification des modifications.
 
-3. **Inspectez l'entrée et les services multiclusters** depuis le cluster de configuration :
+3. **Inspectez l'entrée (ingress) et les services multicluster** depuis le cluster de configuration :
 
    ```bash
    kubectl --context cluster1 get multiclusteringress,multiclusterservice -n "$NS"
    kubectl --context cluster1 describe multiclusterservice bank-of-anthos-mcs -n "$NS"
    ```
 
-4. **Appliquez une politique de trafic du mesh** (facultatif) — comme le mesh s'étend à toute la flotte, des ressources Istio
-   telles que `VirtualService`, `DestinationRule`, `PeerAuthentication` et `AuthorizationPolicy`
-   peuvent être appliquées par cluster pour façonner ou sécuriser le trafic. Appliquez la même ressource sur chaque cluster
-   où vous souhaitez qu'elle prenne effet.
+4. **Appliquez la politique de trafic du mesh** (facultatif) — le mesh étant à l'échelle de la flotte, les ressources Istio telles que `VirtualService`, `DestinationRule`, `PeerAuthentication` et `AuthorizationPolicy` peuvent être appliquées par cluster pour façonner ou sécuriser le trafic. Appliquez la même ressource sur chaque cluster où vous souhaitez qu'elle prenne effet.
 
 ---
 
-## Tâche 4 — Observer [Manuel] {#task-4--observe-manual}
+## Task 4 — Observe [Manual] {#task-4--observe-manual}
 
-1. **Journaux sur l'ensemble des clusters** — Cloud Logging associe à chaque entrée son cluster ; vous pouvez donc comparer
-   les régions en une seule requête :
+1. **Logs à travers les clusters** — Cloud Logging étiquette chaque entrée avec son cluster, ce qui vous permet de comparer les régions dans une seule requête :
 
    ```bash
    gcloud logging read \
@@ -196,84 +161,64 @@ Ici, le travail du jour 2 consiste à opérer à travers **plusieurs contextes d
    kubectl --context cluster2 logs -n "$NS" -l app=frontend --tail=50
    ```
 
-2. **Tableau de bord Service Mesh** — ouvrez Kubernetes Engine → Service Mesh pour voir la topologie combinée
-   des services en direct, les signaux clés (latence, trafic, erreurs, saturation) et l'état mTLS sur
-   tous les clusters. Le générateur de charge continu maintient ces données alimentées.
+2. **Tableau de bord Service Mesh** — ouvrez Kubernetes Engine → Service Mesh pour afficher la topologie de service en direct et combinée, les signaux clés (latence, trafic, erreurs, saturation) et l'état mTLS sur tous les clusters. Le générateur de charge continu maintient ces données à jour.
 
-3. **Surveillance et Prometheus** — examinez les tableaux de bord GKE (Monitoring → Dashboards → GKE) pour
-   l'utilisation des nœuds et des pods par cluster, et comparez la consommation des ressources côte à côte :
+3. **Surveillance et Prometheus** — consultez les tableaux de bord GKE (Monitoring → Dashboards → GKE) pour analyser l'utilisation des nœuds et des pods par cluster, et comparez l'utilisation des ressources côte à côte :
 
    ```bash
    kubectl --context cluster1 top pods -n "$NS"
    kubectl --context cluster2 top pods -n "$NS"
    ```
 
-4. **Cloud Trace** — ouvrez Trace → Trace List pour suivre une requête à travers les microservices ; chaque
-   requête entrante génère une trace couvrant chaque saut en aval.
+4. **Cloud Trace** — ouvrez Trace → Trace List pour suivre une requête à travers les microservices ; chaque requête entrante génère une trace s'étendant sur chaque saut en aval.
 
 ---
 
-## Tâche 5 — Dépanner [Manuel] {#task-5--troubleshoot-manual}
+## Task 5 — Troubleshoot [Manual] {#task-5--troubleshoot-manual}
 
-Des techniques durables pour les modes de défaillance inter-clusters que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de l'application.
+Techniques durables pour faire face aux modes de défaillance inter-clusters les plus fréquents. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de l'application.
 
-- **Pods non `2/2` (pas de sidecar) :** confirmez le libellé d'injection de l'espace de noms et l'état du mesh :
+- **Pods non `2/2` (pas de sidecar) :** vérifiez l'étiquette d'injection de l'espace de noms et l'état du mesh :
   ```bash
   kubectl --context cluster1 get ns "$NS" --show-labels      # expect istio.io/rev=asm-managed
   gcloud container fleet mesh describe --project "$PROJECT"   # control/data plane ACTIVE per membership
   ```
-- **Une région répond, l'autre non :** vérifiez la santé du NEG de backend et les pods de ce cluster. L'équilibreur
-  de charge global cesse automatiquement d'acheminer le trafic vers un cluster dont les backends ne sont pas sains :
+- **Une région dessert le trafic, l'autre non :** vérifiez l'état du NEG de backend de ce cluster et de ses pods. L'équilibreur de charge global cesse automatiquement d'acheminer le trafic vers un cluster dont les backends ne sont pas sains :
   ```bash
   kubectl --context cluster2 get pods -n "$NS"
   gcloud compute backend-services get-health "$BACKEND" --global --project "$PROJECT"
   ```
-- **Application joignable mais opérations sur les données en échec sur un cluster non principal :** rappelez-vous que les bases de données
-  ne résident que sur le cluster principal (`cluster1`). Confirmez que les pods de base de données y sont sains, et que le
-  cluster principal et sa région sont opérationnels :
+- **Application accessible mais les opérations de données échouent sur un cluster non primaire :** rappelez-vous que les bases de données résident uniquement sur le cluster primaire (`cluster1`). Vérifiez que les pods de base de données y sont sains et que le cluster primaire ainsi que sa région sont opérationnels :
   ```bash
   kubectl --context cluster1 get statefulset,pods -n "$NS" -l 'app in (accounts-db,ledger-db)'
   ```
-- **Avertissements HTTPS / pas de certificat :** le certificat géré est encore en cours de provisionnement (10 à 60 min).
-  Vérifiez `status.certificateStatus` sur le `ManagedCertificate` ; `Provisioning` est normal au début.
-- **Adhésion à la flotte non `READY` / mesh qui ne se configure pas :** inspectez l'état des adhésions et des fonctionnalités :
+- **Avertissements HTTPS / absence de certificat :** le certificat géré est toujours en cours de provisionnement (10 à 60 min). Vérifiez-le avec `gcloud compute ssl-certificates describe bank-of-anthos --global` ; `PROVISIONING` est normal au début.
+- **Appartenance à la flotte non `READY` / configuration du mesh en échec :** inspectez l'appartenance et l'état de la fonctionnalité :
   ```bash
   gcloud container fleet memberships list --project "$PROJECT"
   gcloud container fleet features list --project "$PROJECT"
   ```
-- **Problèmes d'authentification du mesh entre clusters :** tous les clusters doivent partager le même domaine de confiance
-  (`<project>.svc.id.goog`) ; confirmez-le via `gcloud container fleet mesh describe`.
+- **Problèmes d'authentification du mesh inter-clusters :** tous les clusters doivent partager le même domaine de confiance (`<project>.svc.id.goog`) ; confirmez-le via `gcloud container fleet mesh describe`.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque paramètre.
-
----
-
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
-
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**).
-La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour
-l'historique). Le démantèlement supprime tout ce que le module a créé sur chaque cluster — les charges de travail et espaces de noms Bank of
-Anthos, les ressources Multi-Cluster Ingress/Service et l'équilibreur de charge
-global, les adhésions à la flotte et la fonctionnalité de mesh, tous les clusters GKE, ainsi que le VPC partagé et sa
-mise en réseau. La destruction exécute un nettoyage ordonné afin que l'entrée multicluster, le mesh et l'état de la flotte soient
-supprimés avant les clusters et le VPC, ce qui évite les ressources cloud orphelines.
-
-Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications
-manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement
-des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le déploiement).
-Après une purge, les clusters, adhésions à la flotte, équilibreur de charge et VPC restent dans le projet et
-doivent être nettoyés manuellement.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
-## Récapitulatif {#summary}
+## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). La suppression nettoie tout ce que le module a créé sur l'ensemble des clusters — les charges de travail et les espaces de noms Bank of Anthos, les ressources d'entrée/service multicluster et l'équilibreur de charge global, les appartenances à la flotte et la fonctionnalité mesh, tous les clusters GKE, ainsi que le VPC partagé et sa mise en réseau. La destruction s'effectue dans un ordre précis afin que l'entrée multicluster, le mesh et l'état de la flotte soient supprimés avant les clusters et le VPC, évitant ainsi des ressources Cloud orphelines.
+
+Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (elle fait oublier le déploiement à RAD). Après un Purge, les clusters, les appartenances à la flotte, l'équilibreur de charge et le VPC subsistent dans le projet et doivent être nettoyés manuellement.
+
+---
+
+## Summary {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Déployer | Automatisé | Le module crée le VPC, plusieurs clusters GKE, la flotte, le mesh multi-primaire, Bank of Anthos et l'équilibreur de charge global |
-| 2 — Accéder et vérifier | Manuel | Atteindre l'application via la passerelle multicluster ; confirmer les pods sur chaque cluster, le service MCS et les points de terminaison du mesh sur toute la flotte |
-| 3 — Exploiter | Manuel | Inspecter et remodeler la plateforme à travers plusieurs contextes de cluster |
-| 4 — Observer | Manuel | Agréger Cloud Logging ; examiner le tableau de bord Service Mesh, Monitoring/Prometheus et Cloud Trace |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de sidecar, de backend par région, de niveau de données du cluster principal, de certificat et de flotte/mesh |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module sur chaque cluster ; Purge retire l'enregistrement de RAD sans détruire les ressources |
+| 2 — Accéder et vérifier | Manuel | Atteindre l'application via la passerelle multicluster ; confirmer les pods sur chaque cluster, le service MCS et les points de terminaison du mesh à l'échelle de la flotte |
+| 3 — Exploiter | Manuel | Inspecter et reconfigurer la plateforme sur plusieurs contextes de clusters |
+| 4 — Observer | Manuel | Agrégation des logs Cloud Logging ; consultation du tableau de bord Service Mesh, de Monitoring/Prometheus et de Cloud Trace |
+| 5 — Dépanner | Manuel | Diagnostiquer les problèmes liés au sidecar, au backend par région, à la couche de données du cluster primaire, au certificat et à la flotte/au mesh |
+| 6 — Supprimer | Automatisé | La suppression (Delete / Corbeille) supprime toutes les ressources du module sur chaque cluster ; Purge supprime l'enregistrement RAD sans détruire les ressources |

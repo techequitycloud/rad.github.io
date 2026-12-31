@@ -1,9 +1,9 @@
 ---
 title: "Nextcloud sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployez Nextcloud sur Cloud Run dans votre propre projet Google Cloud — mise en place guidée, vérification, exploitation, observabilité et suppression."
+description: "Lab pratique : déployer Nextcloud sur Cloud Run dans votre propre projet Google Cloud — installation guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Nextcloud_CloudRun.md @ d8297b62 sha256:dcf59acdc25d -->
+<!-- translated-from: docs/labs/Nextcloud_CloudRun.md @ 2ea88681 sha256:bef35b51846e -->
 
 # Nextcloud sur Cloud Run — Guide de lab {#nextcloud-on-cloud-run--lab-guide}
 
@@ -11,45 +11,34 @@ description: "Lab pratique : déployez Nextcloud sur Cloud Run dans votre propre
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Durée estimée :** 45 à 90 minutes
 
-Nextcloud est une plateforme open source auto-hébergée de synchronisation de fichiers et de collaboration. Ce lab
-vous fait parcourir le cycle de vie opérationnel complet du module **Nextcloud on Cloud Run**
-sur Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer,
-diagnostiquer les problèmes courants et le supprimer.
+Nextcloud est une plateforme open source d'hébergement de fichiers, de synchronisation et de collaboration. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Nextcloud sur Cloud Run** sur Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants et le supprimer.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non
-sur les fonctionnalités du produit Nextcloud. Pour la liste complète des services provisionnés et de chaque
-paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Nextcloud. Pour obtenir la liste complète des services provisionnés et tous les paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Accéder au service en cours d'exécution et le vérifier.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et les sauvegardes.
+- Effectuer des opérations de type Day-2 — inspecter, mettre à l'échelle, mettre à jour et gérer les secrets et les sauvegardes.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Cloud SQL, le NFS Filestore, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin
-  de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il
-  existe déjà dans le projet cible et, sinon, le provisionne avant ce module
-  (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, Cloud SQL, le partage NFS Filestore, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifie ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches Day-2 — se modifie ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables d'environnement une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -58,23 +47,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la barre de navigation supérieure de la plateforme RAD, ouvrez **Nextcloud (Cloud Run)** dans la liste **Platform Modules** pour commencer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue les
-   paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Nextcloud (Cloud Run)** dans la liste des **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous détenez des crédits achetés ou êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (MySQL 8.0)
-   avec ses secrets Secret Manager, un partage NFS Filestore pour les fichiers des utilisateurs, un
-   point de terminaison Redis facultatif, construit l'image de conteneur et exécute un job ponctuel
-   d'initialisation de la base de données. Les premiers déploiements prennent environ **20 à 35 minutes** (la création
-   de Cloud SQL domine). Notez que Nextcloud exécute également `occ maintenance:install`
-   de manière synchrone au tout premier démarrage du conteneur — la sonde de démarrage accorde jusqu'à
-   10 minutes pour que cette opération se termine avant que le trafic ne soit acheminé.
+2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (MySQL 8.0) avec ses secrets Secret Manager, un partage NFS Filestore pour les données de fichiers des utilisateurs, un point de terminaison Redis facultatif, construit l'image de conteneur et exécute un job unique d'initialisation de la base de données. Les premiers déploiements prennent environ **20 à 35 minutes** (la création de Cloud SQL domine). Notez également que Nextcloud exécute `occ maintenance:install` de manière synchrone dès le tout premier démarrage du conteneur — la sonde de vivacité (liveness probe) laisse jusqu'à 10 minutes pour que cela se termine avant qu'le trafic ne soit acheminé.
 
-3. Une fois l'opération terminée, repérez les ressources avec des filtres indépendants des noms (afin que les
-   commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agnostiques quant aux noms (afin que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -87,7 +66,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Confirmez que le service est sain et que Nextcloud est installé :
 
@@ -95,8 +74,7 @@ export REGION="us-central1"          # the region you deploy into
    curl -s "$SERVICE_URL/status.php"   # expect {"installed":true,"maintenance":false,...}
    ```
 
-   Si `"installed": false`, Nextcloud exécute encore sa configuration de premier démarrage — attendez
-   60 secondes et réessayez.
+   Si `"installed": false`, Nextcloud effectue toujours sa configuration de premier démarrage — attendez 60 secondes et réessayez.
 
 2. Récupérez le mot de passe administrateur dans Secret Manager et connectez-vous sur `${SERVICE_URL}` :
 
@@ -106,51 +84,52 @@ export REGION="us-central1"          # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-   Le nom d'utilisateur administrateur est `admin` par défaut (configurable via `nextcloud_admin_user` au
-   moment du déploiement). La documentation produit de Nextcloud couvre Files, Calendar,
-   Contacts et l'API OCS.
+   Le nom d'utilisateur administrateur est par défaut `admin` (configurable via `nextcloud_admin_user` au moment du déploiement). La documentation produit propre à Nextcloud couvre Fichiers, Agenda, Contacts et l'API OCS.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente qui est saine) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de nombre minimal/maximal d'instances et en cliquant sur **Update** sur la page de détails du déploiement —
-   le module possède la spécification du service ; la mise à l'échelle est donc une modification de configuration, et non une
-   modification manuelle via `gcloud` (une modification manuelle serait annulée lors du prochain apply). Notez que
-   Nextcloud exige Redis et NFS lorsque `max_instance_count > 1`, afin d'éviter
-   les erreurs de verrouillage de fichiers entre instances concurrentes.
+2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module possède la spécification du service, la mise à l'échelle est donc une modification de configuration, pas une modification manuelle `gcloud` (une modification manuelle serait annulée lors du apply suivant). Notez que Nextcloud nécessite Redis et NFS lorsque `max_instance_count > 1` afin d'éviter les erreurs de verrouillage de fichiers entre instances simultanées.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre `application_version` dans
-   la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est construite et une nouvelle révision est déployée.
+3. **Mettez à jour la version de l'application** en modifiant le paramètre `application_version` dans la plateforme RAD et en l'appliquant via **Update**. Nextcloud progresse d'une version majeure à la fois et ne peut pas revenir en arrière, et les visiteurs voient une page de maintenance entre-temps. Effectuez d'abord une sauvegarde ; consultez la section *Upgrading Nextcloud* dans le [guide du module](https://docs.radmodules.dev/docs/modules/Nextcloud_CloudRun).
 
 4. **Gérez les secrets et les sauvegardes :**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~nextcloud"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init + scheduled backup jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, nextcloud-upgrade, nextcloud-cron + scheduled backup jobs
+   # nextcloud-cron runs Nextcloud's background jobs (cron.php) every 15 minutes (scheduler_schedule)
+   gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --filter="name~nextcloud-cron"
    ```
 
 5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. nextclouddemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^nextcloud" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -158,69 +137,51 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre
-   de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances (comportement de mise à l'échelle) et
-   l'utilisation du CPU et de la mémoire. Le module provisionne également un **test de disponibilité** ; confirmez
-   qu'il est au vert sous Monitoring → Uptime checks, et examinez Alerting → Policies.
+2. **Surveillance** — ouvrez le tableau de bord Cloud Run pour le service et examinez le nombre de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances (comportement de mise à l'échelle) et l'utilisation du processeur / de la mémoire. Le module provisionne également un **test de disponibilité** (uptime check) ; confirmez qu'il est au vert sous Monitoring → Uptime checks, et examinez Alerting → Policies.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Nextcloud.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Nextcloud.
 
-- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses
-  journaux à la recherche d'erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont été résolus.
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses journaux pour détecter les erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont bien été résolus.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Délai dépassé au premier démarrage / `occ maintenance:install` toujours en cours :** la sonde de démarrage
-  accorde jusqu'à 10 minutes ; suivez la progression dans les journaux de la révision. Si l'instance Cloud SQL
-  vient d'être créée, la première installation peut prendre plusieurs minutes sur une instance
-  froide — attendez et réessayez plutôt que d'appliquer immédiatement une modification via **Update**.
-- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le
-  secret du mot de passe de la base de données existe et a été injecté, et que le job db-init s'est terminé
-  avec succès.
+- **Délai d'attente au premier démarrage / `occ maintenance:install` toujours en cours :** la sonde de vivacité (liveness probe) permet d'attendre jusqu'à 10 minutes ; consultez les journaux de révision pour suivre la progression. Si l'instance Cloud SQL vient d'être créée, la première installation peut prendre plusieurs minutes sur une instance froide — attendez et réessayez plutôt de l'appliquer immédiatement via **Update**.
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données existe et a été injecté, et que le job d'initialisation de la base de données s'est terminé avec succès.
 - **Échec du job d'initialisation :** listez les exécutions et lisez les journaux de celle qui a échoué :
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **Erreurs HTTP 503 « File is locked » :** elles surviennent lorsque plusieurs instances partagent
-  des écritures sans backend de verrouillage Redis. Confirmez que `enable_redis = true` et que
-  l'hôte Redis est joignable.
-- **Erreur « Access through untrusted domain » :** le nom d'hôte utilisé pour atteindre Nextcloud
-  ne figure pas dans `NEXTCLOUD_TRUSTED_DOMAINS`. Ajoutez-le à `application_domains` et
-  appliquez via **Update**.
-- **Échec du build de l'image :** consultez l'historique de Cloud Build pour lire le journal du build en échec.
+- **Erreurs HTTP 503 "File is locked" :** cela se produit lorsque plusieurs instances partagent des écritures sans backend de verrouillage Redis. Confirmez `enable_redis = true` et que l'hôte Redis est joignable.
+- **Erreur "Access through untrusted domain" :** le nom d'hôte utilisé pour accéder à Nextcloud ne figure pas dans `NEXTCLOUD_TRUSTED_DOMAINS`. Ajoutez-le à `application_domains` et appliquez la modification via **Update**.
+- **Échec de la construction de l'image :** consultez l'historique de Cloud Build pour voir le journal du build en échec.
 - **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres
-à chaque paramètre.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run,
-la base de données Cloud SQL, le partage NFS Filestore, les secrets Secret Manager, les buckets GCS et les
-images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le Cloud
-SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, le partage NFS Filestore, les secrets Secret Manager, les buckets GCS et les images Artifact Registry. Les ressources possédées par **Services_GCP** (le VPC, la base de données Cloud SQL partagée, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (MySQL 8.0), le NFS Filestore, les secrets, et exécute l'initialisation de la base |
-| 2 — Accéder et vérifier | Manuel | Le contrôle de santé sur `/status.php` réussit ; se connecter avec les identifiants administrateur issus de Secret Manager |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer les secrets et les sauvegardes, accéder à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de premier démarrage, de base de données, de verrouillage de fichiers, de job d'initialisation, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automated | Le module provisionne Cloud Run, Cloud SQL (MySQL 8.0), NFS Filestore, les secrets, et exécute l'initialisation de la base de données |
+| 2 — Accéder et vérifier | Manual | Le test de santé sur `/status.php` réussit ; connexion avec les identifiants administrateur de Secret Manager |
+| 3 — Exploiter | Manual | Inspection des révisions, mise à l'échelle, mise à jour de version, gestion des secrets/sau sauvegardes, accès à la base de données |
+| 4 — Observer | Manual | Interrogation de Cloud Logging ; examen des métriques de Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manual | Diagnostic des révisions, du premier démarrage, de la base de données, du verrouillage de fichiers, du job d'init, du build et des problèmes IAM |
+| 6 — Supprimer | Automated | La suppression (Delete / Corbeille) supprime toutes les ressources du module |

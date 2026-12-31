@@ -1,9 +1,9 @@
 ---
 title: "Kestra sur GKE Autopilot — Guide de lab"
-description: "Lab pratique : déployez Kestra sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
+description: "Lab pratique : déployez Kestra sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Kestra_GKE.md @ d8297b62 sha256:0a7d1411763e -->
+<!-- translated-from: docs/labs/Kestra_GKE.md @ 2ea88681 sha256:4f50d7150954 -->
 
 # Kestra sur GKE Autopilot — Guide de lab {#kestra-on-gke-autopilot--lab-guide}
 
@@ -11,49 +11,34 @@ description: "Lab pratique : déployez Kestra sur GKE Autopilot dans votre propr
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Temps estimé :** 45 à 90 minutes
 
-Kestra est une plateforme open source d'orchestration de données et de planification
-de workflows qui s'appuie sur des définitions de flux déclaratives en YAML et sur un
-riche écosystème de plugins pour les pipelines ETL/ELT, les traitements par lots et
-l'automatisation d'API. Ce lab vous fait parcourir tout le cycle de vie opérationnel
-du module **Kestra on GKE Autopilot** sur Google Cloud : le déployer, y accéder et le
-vérifier, l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants
-et le supprimer.
+Kestra est une plateforme open-source d'orchestration de données et de planification de workflows qui utilise des définitions de flux déclaratives basées sur YAML et un riche écosystème de plugins pour les pipelines ETL/ELT, les jobs par lots et l'automatisation d'API. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Kestra on GKE Autopilot** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et
-non sur les fonctionnalités du produit Kestra. Pour la liste complète des services
-provisionnés et de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Kestra_GKE) — ce lab
-ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Kestra. Pour obtenir la liste complète des services provisionnés et chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Kestra_GKE) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
-À la fin de ce lab, vous saurez :
+À la fin de ce lab, vous serez capable de :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Vous connecter au cluster GKE et accéder à la charge de travail en cours d'exécution.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, gérer les secrets et le stockage.
+- Effectuer des opérations de jour 2 (day-2) — inspecter, mettre à l'échelle, mettre à jour et gérer les secrets et le stockage.
 - Observer la charge de travail avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas
-  besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement
-  s'il existe déjà dans le projet cible et, sinon, le provisionne avant ce module (voir
-  la tâche 1).
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et
-  `gcloud auth application-default login` effectués.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez en tant que propriétaire (Owner) du projet les commandes affichées, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement, après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- **Un accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` terminés.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD, guère plus que le nom du locataire et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de dimensionnement et de version dans les tâches de jour 2 — se modifient ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables d'environnement une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -62,22 +47,14 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la barre de navigation supérieure de la plateforme RAD, ouvrez **Kestra (GKE)** dans la liste **Platform Modules** pour commencer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue les paramètres.
-   Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Kestra_GKE)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Kestra (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres.
+   Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Kestra_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot, provisionne
-   une base de données Cloud SQL (PostgreSQL 15) avec ses secrets Secret Manager, un
-   bucket de stockage GCS dédié, construit l'image de conteneur et exécute un job
-   ponctuel d'initialisation de la base de données. Un premier déploiement prend
-   environ **20–35 minutes** (la création de Cloud SQL en représente l'essentiel ; le
-   démarrage de la JVM de Kestra ajoute du temps au premier lancement pendant
-   l'application des migrations de la base de données).
+2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot, provisionne une base de données Cloud SQL (PostgreSQL 15) avec ses secrets Secret Manager, un bucket de stockage GCS dédié, construit l'image de conteneur et exécute un job unique d'initialisation de la base de données. Les premiers déploiements prennent environ **20 à 35 minutes** (la création de Cloud SQL domine ; le démarrage de la JVM de Kestra ajoute du temps supplémentaire au premier démarrage pendant l'application des migrations de base de données).
 
-3. Connectez-vous au cluster et repérez l'espace de noms à l'aide de filtres indépendants des noms :
+3. Connectez-vous au cluster et découvrez l'espace de noms à l'aide de filtres agnostiques :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
@@ -90,25 +67,23 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que la charge de travail est en cours d'exécution et trouvez son adresse externe :
+1. Confirmez que la charge de travail est en cours d'exécution et trouvez son adresse :
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
-   curl -s "http://${EXTERNAL_IP}:8080/health"   # expect {"status":"UP"}
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
+   curl -s "$URL/health"   # expect {"status":"UP"}
    ```
 
-   > Kestra utilise une JVM Java dont le premier démarrage est lent. Si le pod n'est pas
-   > encore `Running`, il est peut-être encore en train d'effectuer la migration de sa
-   > base de données. La sonde de démarrage (startup probe) accorde jusqu'à ~14 minutes —
-   > patientez quelques minutes et réessayez.
+   Un nouveau certificat peut prendre jusqu'à une heure. D'ici là, `https` ne répond pas ; utilisez `kubectl port-forward` vers le Service si vous ne souhaitez pas attendre.
 
-2. Récupérez le mot de passe administrateur dans Secret Manager et connectez-vous à
-   l'interface de Kestra sur `http://${EXTERNAL_IP}:8080` :
+   > Kestra utilise une JVM Java avec un premier démarrage lent. Si le pod n'est pas encore `Running`, il est peut-être encore en train de terminer sa migration de base de données. La sonde de démarrage (startup probe) autorise jusqu'à ~14 minutes — patientez quelques minutes et réessayez.
+
+2. Récupérez le mot de passe administrateur depuis Secret Manager et connectez-vous à l'interface utilisateur de Kestra à l'adresse `$URL` :
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -116,32 +91,24 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-   Le nom d'utilisateur administrateur est `admin`. La documentation produit de Kestra
-   couvre l'interface, l'éditeur de flux et l'écosystème de plugins.
+   Le nom de connexion est l'adresse indiquée dans `admin_email` (par défaut `admin@techequity.cloud`). La documentation produit de Kestra couvre l'interface utilisateur, l'éditeur de flux et l'écosystème de plugins.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — le Deployment, les pods et (s'ils sont activés)
-   l'autoscaler horizontal et les volumes persistants :
+1. **Inspecter la charge de travail** — déploiement, pods et (si activé) l'autoscaler horizontal et les volumes persistants :
 
    ```bash
    kubectl get deploy,pods,hpa,pvc -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page de détails du déploiement — le
-   module gère la spécification de la charge de travail ; la mise à l'échelle est donc
-   une modification de configuration, et non une modification manuelle via
-   `kubectl scale` (une modification manuelle serait annulée lors de l'application
-   suivante). Notez que le mode autonome (standalone) de Kestra exige
-   `max_instance_count = 1` pour éviter les conflits de verrouillage de la file d'attente.
+2. **Mettre à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module gère la spécification de la charge de travail, la mise à l'échelle est donc une modification de configuration, pas une action manuelle `kubectl scale` (une modification manuelle serait annulée lors du prochain apply). Notez que le mode autonome (standalone) de Kestra nécessite `max_instance_count = 1` pour éviter les conflits de verrouillage de file d'attente.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page de détails du déploiement ; une nouvelle image est construite et une mise à jour progressive remplace les pods, les migrations
-   de schéma étant appliquées automatiquement.
+3. **Mettre à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page des détails du déploiement ; une nouvelle image est construite et une mise à jour propagée (rolling update) remplace les pods avec application automatique des migrations de schéma.
 
-4. **Gérez les secrets, le stockage et les jobs :**
+4. **Gérer les secrets, le stockage et les jobs :**
 
    ```bash
    kubectl get secrets -n "$NS"
@@ -149,88 +116,76 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs -n "$NS"          # db-init and any scheduled jobs
    ```
 
-5. **Ouvrez une session sur la base de données** pour l'inspection ou la maintenance :
+5. **Ouvrir une session de base de données** pour inspection ou maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. kestrademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^kestra" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
+1. **Journaux (Logs)** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" --tail=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
 
-2. **Surveillance** — ouvrez les tableaux de bord GKE / Kubernetes et examinez
-   l'utilisation du CPU et de la mémoire des pods, le nombre de redémarrages et l'état du
-   HPA. Le module peut provisionner un **test de disponibilité** (uptime check)
-   facultatif ciblant le point de terminaison `/health` ; s'il est activé, examinez
-   Monitoring → Uptime checks et Alerting → Policies.
+2. **Surveillance (Monitoring)** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du processeur et de la mémoire des pods, les compteurs de redémarrage et l'état du HPA. Le module peut provisionner un **test de disponibilité** (uptime check) optionnel ciblant l'endpoint `/health` ; consultez Monitoring → Uptime checks et Alerting → Policies si cette option est activée.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus
-probablement. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas
-d'une version de Kestra à l'autre.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Kestra.
 
-- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux :
+- **Pod not Ready / CrashLoopBackOff :** inspectez les événements et les journaux :
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Démarrage lent / pod non Ready au premier lancement :** Kestra effectue des
-  migrations de base de données Flyway au démarrage. La sonde de démarrage accorde
-  jusqu'à ~14 minutes. Consultez les journaux pour suivre la progression de la migration
-  avant de conclure à une panne.
-- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL est
-  `RUNNABLE`, que le secret du mot de passe de la base de données a bien été matérialisé
-  dans l'espace de noms et que le job `db-init` s'est terminé.
+- **Démarrage lent / pod not Ready au premier démarrage :** Kestra exécute des migrations de base de données Flyway au démarrage. La sonde de démarrage (startup probe) autorise jusqu'à ~14 minutes. Vérifiez la progression de la migration dans les journaux avant de conclure à une anomalie.
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données a bien été matérialisé dans l'espace de noms, et que le job `db-init` s'est terminé.
 - **Échec du job d'initialisation :** inspectez le job et les journaux de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<job-name>
   ```
-- **Pod en attente / pas d'adresse IP externe :** consultez les événements de
-  `kubectl describe pod` à la recherche de problèmes de ressources ou de quotas, et
-  vérifiez que le Service LoadBalancer dispose d'une adresse IP attribuée.
-- **Erreurs de récupération d'image :** vérifiez que l'image existe dans Artifact
-  Registry et que le compte de service des nœuds peut la récupérer.
+- **Pod en attente (Pending) / pas d'adresse :** vérifiez les événements `kubectl describe pod` pour identifier les problèmes de ressources ou de quotas, et confirmez que la passerelle (Gateway) dispose d'une adresse (`kubectl get gateway -n "$NS"`).
+- **Erreurs de téléchargement d'image (Image pull) :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la télécharger.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le déploiement). La suppression retire tout ce que le module a créé — la charge de travail Kubernetes et
-son espace de noms, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS
-et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le
-cluster GKE, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas
-supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » le déploiement). Cette action supprime tout ce que le module a créé : la charge de travail et l'espace de noms Kubernetes, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS et les images Artifact Registry. Les ressources possédées par **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 15), le bucket GCS, les secrets, et exécute l'initialisation de la base |
-| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; le contrôle de santé réussit (`{"status":"UP"}`) ; connexion à l'interface de Kestra |
-| 3 — Exploiter | Manuel | Inspecter la charge de travail, mettre à l'échelle, mettre à jour la version, gérer les secrets/le stockage, accéder à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de pod, de démarrage de la JVM, de base de données, de job d'initialisation, de planification et de récupération d'image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automated | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 15), le bucket GCS, les secrets et exécute l'initialisation de la base de données |
+| 2 — Accéder et vérifier | Manual | Connexion au cluster ; la vérification de santé réussit (`{"status":"UP"}`) ; connexion à l'interface utilisateur de Kestra |
+| 3 — Exploiter | Manual | Inspection de la charge de travail, mise à l'échelle, mise à jour de version, gestion des secrets et du stockage, accès à la base de données |
+| 4 — Observer | Manual | Interrogation de Cloud Logging ; examen des métriques de Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manual | Diagnostic du pod, du démarrage de la JVM, de la base de données, du job d'initialisation, de la planification et des problèmes de téléchargement d'image |
+| 6 — Supprimer | Automated | La suppression (Delete / Corbeille) supprime toutes les ressources du module |

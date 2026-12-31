@@ -1,9 +1,8 @@
 ---
 title: "Grocy sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployez Grocy sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+description: "Lab pratique : déployer Grocy sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
-
-<!-- translated-from: docs/labs/Grocy_CloudRun.md @ d8297b62 sha256:696e068314ca -->
+<!-- translated-from: docs/labs/Grocy_CloudRun.md @ 2ea88681 sha256:7c88d8b6bd7d -->
 
 # Grocy sur Cloud Run — Guide de lab {#grocy-on-cloud-run--lab-guide}
 
@@ -11,48 +10,34 @@ description: "Lab pratique : déployez Grocy sur Cloud Run dans votre propre pro
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–60 minutes
+**Temps estimé :** 45 à 60 minutes
 
-Grocy est un ERP auto-hébergé pour les courses et le foyer — suivi des stocks avec lecture
-de codes-barres, gestion des corvées et des tâches, listes de courses et planification des repas. Ce lab vous guide
-à travers le cycle de vie opérationnel complet du module **Grocy on Cloud Run** sur
-Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer,
-diagnostiquer les problèmes courants et le démanteler.
+Grocy est un ERP d'épicerie et de gestion domestique auto-hébergé — suivi des stocks avec lecture de codes-barres, gestion des corvées/tâches, listes de courses et planification des repas. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Grocy sur Cloud Run** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**,
-et non sur les fonctionnalités du produit Grocy. Pour la liste complète des services provisionnés et
-de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Grocy_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Grocy. Pour la liste complète des services provisionnés et chaque paramètre de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Grocy_CloudRun) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
-À la fin de ce lab, vous saurez :
+À la fin de ce lab, vous serez capable de :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
-- Accéder au service en cours d'exécution et le vérifier, notamment en vous connectant avec les identifiants
-  par défaut et en les modifiant.
-- Effectuer les opérations du jour 2 — inspecter, mettre à jour, et gérer le volume persistant `/config`.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
+- Accéder au service en cours d'exécution et le vérifier, notamment en vous connectant avec les identifiants par défaut et en les modifiant.
+- Effectuer des opérations de jour 2 — inspecter, mettre à jour et gérer le volume persistant `/config`.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
-- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, notamment le
-  piège du backend de stockage que la configuration par défaut de ce module vise à éviter.
-- Démanteler proprement le déploiement.
+- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, y compris le piège du stockage backend que la configuration par défaut de ce module évite.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Filestore/NFS, Artifact Registry et les
-  comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer
-  vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà
-  dans le projet cible et, sinon, le provisionne avant ce module (voir
-  la tâche 1).
+- **Services_GCP** (fournit le VPC, Filestore/NFS, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le projet cible en dispose déjà et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne nécessite ni l'un ni l'autre.
-- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier**) et d'attribuer le rôle de **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 — se modifient ensuite à l'aide du bouton **Update** (Mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode** (Activer le mode avancé), accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -63,21 +48,11 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Grocy (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue les
-   paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Grocy_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement
-   avec les journaux en temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Grocy (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** (Formulaire de configuration) sous *How would you like to configure this deployment?* (Le formulaire s'ouvre sur l'**Assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Grocy_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module** (Déployer le module), examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (Confirmation du déploiement) lorsqu'elle apparaît et cliquez sur **Submit** (Soumettre) (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec des journaux en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, réplique l'image de conteneur Grocy
-   dans Artifact Registry et monte un volume Cloud Filestore (NFS) sur `/config` —
-   **et non** un bucket GCS ; voir la tâche 5 pour comprendre pourquoi. Il n'y a aucune base de données à provisionner (Grocy
-   utilise une base de données SQLite intégrée) ni de job d'initialisation par défaut. Un premier
-   déploiement prend environ **10–20 minutes**, dominées par la création de l'instance Filestore
-   si aucun serveur NFS partagé n'existe déjà dans le projet.
+2. La plateforme provisionne le service Cloud Run, met en miroir l'image conteneur de Grocy dans Artifact Registry et monte un dossier réseau partagé (NFS) sur `/config` — **et non** un compartiment GCS ; voir la tâche 5 pour en comprendre la raison. Il n'y a pas de base de données à provisionner (Grocy utilise une base de données SQLite intégrée) ni de job d'initialisation par défaut. Un premier déploiement prend environ **10 à 20 minutes**, principalement en raison de la création de l'instance Filestore si aucun serveur NFS partagé n'existe déjà dans le projet.
 
-3. Une fois terminé, repérez les ressources avec des filtres indépendants du nom (afin que les
-   commandes fonctionnent quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agnostiques par rapport aux noms (de sorte que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -92,8 +67,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service répond. Grocy n'a pas de point de terminaison de santé dédié — la
-   page de connexion elle-même (`200`, non authentifiée) sert de cible aux sondes :
+1. Confirmez que le service répond. Grocy ne dispose pas de point de terminaison de santé dédié — la page de connexion elle-même (`200`, non authentifiée) constitue la cible de la sonde :
 
    ```bash
    curl -s -o /dev/null -w '%{http_code} %{size_download}\n' "$SERVICE_URL/"
@@ -102,58 +76,47 @@ export REGION="us-central1"          # the region you deploy into
    # expect: <title>Login | Grocy</title>
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. Connectez-vous avec les identifiants par défaut intégrés
-   à Grocy — **`admin` / `admin`** — il n'y a aucun identifiant pré-initialisé à rechercher dans Secret
-   Manager ; l'image amont est livrée directement avec cette valeur par défaut.
+2. Lisez le mot de passe administrateur. L'utilisateur intégré de Grocy est `admin` ; son mot de passe public est remplacé par un mot de passe généré avant le démarrage du serveur web. Les **Sorties** (Outputs) du déploiement affichent `admin_password_secret`, le nom du secret Secret Manager qui le contient :
 
-3. **Changez immédiatement le mot de passe administrateur.** Allez dans le menu utilisateur → **Manage
-   users** → modifiez `admin` → définissez un nouveau mot de passe. Comme `ingress_settings = "all"`
-   est la valeur par défaut du module (accès public depuis Internet), laisser les identifiants par défaut
-   en place sur un déploiement en production constitue une véritable exposition.
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
 
-4. Ajoutez un élément réel — par exemple un produit sous **Master data → Products**, ou une corvée
-   sous **Chores** — et vérifiez qu'il apparaît dans la vue de liste correspondante. Il s'agit de
-   l'écriture avec état qui prouve que le volume `/config` (qui contient la base de données SQLite
-   intégrée) est réellement accessible en écriture et durable, et pas seulement que la page de connexion
-   s'est affichée.
+3. Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous en tant que `admin` avec ce mot de passe. Pour utiliser votre propre mot de passe, allez dans le menu utilisateur → **Manage users** (Gérer les utilisateurs) → modifiez `admin`.
+
+4. Ajoutez un véritable élément — par exemple un produit sous **Master data → Products**, ou une corvée sous **Chores** — et confirmez qu'il apparaît dans la vue de liste correspondante. Il s'agit de l'écriture avec état qui prouve que le volume `/config` (qui contient la base de données SQLite intégrée) est véritablement accessible en écriture et durable, et non pas seulement que la page de connexion s'est affichée.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une
-   révision immuable ; le trafic bascule vers la plus récente en bonne santé) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **La mise à l'échelle est volontairement verrouillée à une instance.** Contrairement à la plupart des modules de ce
-   catalogue, n'augmentez pas `max_instance_count` au-delà de `1` — la base de données SQLite intégrée
-   de Grocy n'accepte qu'un seul rédacteur et ne prend pas en charge le clustering. Il n'existe ni Redis ni
-   équivalent à activer qui rendrait la mise à l'échelle horizontale sûre ici.
+2. **La mise à l'échelle est intentionnellement verrouillée à une seule instance.** Contrairement à la plupart des modules de ce catalogue, n'augmentez pas `max_instance_count` au-delà de `1` — la base de données SQLite intégrée de Grocy n'accepte qu'un seul écrivain et ne prend pas en charge le clustering. Aucun Redis ou équivalent n'est disponible pour rendre la mise à l'échelle horizontale sûre ici.
 
-3. **Mettez à jour le tag de version de l'application** en modifiant `application_version` dans la
-   plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est construite (fixée via l'ARG de build
-   `GROCY_VERSION`, et non via le générique `APP_VERSION`) et une nouvelle révision est
-   déployée. Le volume persistant `/config` n'est pas affecté par une mise à jour de l'image.
+3. **Mettez à jour le tag de version de l'application** en modifiant `application_version` dans la plateforme RAD et en l'appliquant via **Update** (Mettre à jour) ; une nouvelle image est compilée (épinglée via l'ARG de build `GROCY_VERSION`, et non le générique `APP_VERSION`) et une nouvelle révision est déployée. Le volume persistant `/config` n'est pas affecté par une mise à jour d'image.
 
-4. **Inspectez le volume persistant `/config`** (Filestore/NFS) qui contient la
-   base de données SQLite intégrée, la configuration, les téléversements et les sauvegardes :
+4. **Inspectez le volume persistant `/config`** (Filestore/NFS) qui contient la base de données SQLite intégrée, la configuration, les fichiers téléchargés et les sauvegardes :
 
    ```bash
    gcloud filestore instances list --project="$PROJECT" --zone="${REGION}-a"
    ```
 
-5. **Sauvegardez `/config` manuellement si nécessaire** — ce module ne comporte aucun job de sauvegarde automatisé
-   propre à Grocy ; utilisez les paramètres génériques de la plateforme `backup_schedule` /
-   `enable_backup_import`, ou créez directement un instantané de l'instance Filestore via
-   la Console.
+5. **`/config` fait l'objet d'une sauvegarde chaque nuit** — Grocy n'ayant pas de base de données SQL, le module crée le job `$SERVICE-files-export`, démarré par le planificateur `$SERVICE-backup-schedule` (`backup_schedule`). Il écrit `backups/backup-<time>.tar.gz` dans le compartiment de sauvegardes : chaque fichier de `/config` et une copie vérifiée de la base de données SQLite. Une restauration (`enable_backup_import`) s'effectue dans un **nouveau** site, consultez le [guide App_CloudRun](https://docs.radmodules.dev/docs/modules/App_CloudRun). Testé en direct sur Grocy : une sauvegarde effectuée pendant que des enregistrements étaient écrits, restaurée dans un nouveau site, a restitué chaque enregistrement accepté avant le début de la sauvegarde. Vous pouvez également effectuer un instantané de l'instance Filestore directement via la console.
+
+   ```bash
+   gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"
+   gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" | grep "$SERVICE"
+   ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -161,84 +124,51 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-   Pour vérifier spécifiquement la santé du stockage, assurez-vous de l'absence de ces
-   chaînes (leur présence indique la défaillance liée au schéma d'écriture de GCS-FUSE que la valeur
-   NFS par défaut de ce module vise à éviter — voir la tâche 5) :
+   Lors de la vérification spécifique de la santé du stockage, recherchez l'absence de ces chaînes (leur présence indique l'échec du modèle d'écriture GCS-FUSE que la valeur par défaut NFS de ce module permet d'éviter — voir la tâche 5) :
    `OutOfOrderError`, `429`, `stale file`, `database is locked`, `disk I/O error`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de
-   requêtes, la latence des requêtes, le nombre d'instances (qui doit rester exactement à `1`) et l'utilisation du CPU et
-   de la mémoire. Le module peut provisionner un **test de disponibilité** (lorsque
-   `uptime_check_config.enabled = true` — la valeur par défaut est `false`) ; s'il est activé,
-   vérifiez qu'il est au vert dans Monitoring → Uptime checks.
+2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de requêtes, la latence des requêtes, le nombre d'instances (doit rester exactement à `1`) et l'utilisation du processeur et de la mémoire. Le module peut provisionner un **test de disponibilité** (uptime check) (lorsque `uptime_check_config.enabled = true` — sa valeur par défaut est `false`) ; si cette option est activée, confirmez qu'elle est au vert sous Monitoring → Uptime checks.
 
 ---
 
 ## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus
-probablement. Ce sont des diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Grocy.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Grocy.
 
-- **Le piège du backend de stockage que les valeurs par défaut de ce module visent à éviter.** Si vous
-  voyez des `BufferedWriteHandler.OutOfOrderError` répétés, des réponses HTTP `429` ou
-  des erreurs de descripteur de fichier obsolète (stale file handle) dans les journaux, accompagnés d'une boucle de plantage et de redémarrage, la cause la plus
-  probable est que `/config` a été rebasculé (volontairement ou à la suite d'une
-  erreur de configuration) sur GCS FUSE au lieu de NFS. La base de données SQLite intégrée de Grocy
-  écrit un fichier journal toutes les 1 à 2 secondes — une fréquence d'écriture que la couche de traduction
-  vers le stockage objet de GCS FUSE ne peut pas soutenir. Vérifiez que `enable_nfs = true` et
-  `nfs_mount_path = "/config"` sont tous deux définis, et que `enable_gcs_storage_volume` sur
-  le module Common sous-jacent vaut `false`.
+- **Le piège du stockage backend que les paramètres par défaut de ce module visent à prévenir.** Si vous observez un jour des messages `BufferedWriteHandler.OutOfOrderError` répétés, des réponses HTTP `429` ou des erreurs de descripteur de fichier obsolète (stale-file-handle) dans les journaux accompagnés d'une boucle de plantage/redémarrage (crash-restart loop), la cause la plus probable est que `/config` a été basculé (intentionnellement ou par une mauvaise configuration) sur GCS FUSE au lieu de NFS. La base de données SQLite intégrée de Grocy écrit un fichier journal toutes les 1 à 2 secondes — une fréquence d'écriture que la couche de traduction de stockage d'objets de GCS FUSE ne peut pas supporter. Confirmez que `enable_nfs = true` et `nfs_mount_path = "/config"` sont tous deux définis, et que `enable_gcs_storage_volume` sur le module Common sous-jacent est `false`.
   ```bash
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" \
     --limit=200 | grep -E 'OutOfOrderError|429|stale file|database is locked'
   ```
-- **Révision en mauvaise santé / le service ne répond pas :** inspectez la dernière révision et ses
-  journaux à la recherche d'erreurs de démarrage, et vérifiez que le montage NFS s'est correctement attaché.
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses journaux à la recherche d'erreurs de démarrage, et confirmez que le montage NFS s'est attaché avec succès.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **La page de connexion se charge, mais les données ne persistent pas après le redémarrage d'une révision :** cela
-  indique que `/config` n'est pas réellement monté sur un stockage durable — revérifiez le câblage NFS
-  ci-dessus plutôt que de supposer un bogue de l'application.
-- **Échecs de build lors du déploiement ou de la mise à jour de version :** consultez l'historique Cloud Build pour
-  le journal du build en échec. Un remplacement `container_image_source = "prebuilt"` égaré dans
-  `deploy.tfvars` est un piège connu qui ignore silencieusement tout le build du Dockerfile
-  personnalisé — vérifiez que la variable n'est pas définie ou vaut `"custom"`.
-- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution,
-  y compris l'accès à l'instance Filestore.
+- **La page de connexion se charge mais les données ne persistent pas après un redémarrage de révision :** cela indique que `/config` n'est pas réellement monté sur un stockage durable — revérifiez le câblage NFS ci-dessus plutôt que de supposer un bug applicatif.
+- **Échecs de build lors d'un déploiement ou d'une mise à jour de version :** consultez l'historique de Cloud Build pour voir le journal du build ayant échoué. Une surcharge de `container_image_source = "prebuilt"` parasite dans `deploy.tfvars` est une erreur courante (footgun) qui ignore silencieusement la construction du Dockerfile personnalisé — vérifiez que la variable n'est pas définie ou qu'elle est à `"custom"`.
+- **Erreurs 403 / de permission :** vérifiez les rôles IAM du compte de service d'exécution, y compris l'accès à l'instance Filestore.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres
-à chaque paramètre.
+Consultez la section *Configuration Pitfalls* (Pièges de configuration) du Guide de configuration pour connaître les pièges spécifiques à chaque paramètre.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash**
-(**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement du
-déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne
-peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état
-Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des
-enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le
-déploiement). La suppression retire tout ce que le module a créé — le service Cloud Run,
-le bucket Cloud Storage `storage` et les images Artifact Registry. Une instance Filestore (NFS)
-partagée avec d'autres applications du même tenant n'est **pas** supprimée ici ;
-les ressources détenues par **Services_GCP** (le VPC, le Filestore partagé, le registre) sont
-gérées séparément.
+Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). La suppression retire tout ce que le module a créé — le service Cloud Run, le compartiment Cloud Storage `storage` et les images Artifact Registry. Une instance Filestore (NFS) partagée avec d'autres applications du même tenant n'est **pas** supprimée ici ; les ressources appartenant à **Services_GCP** (le VPC, le Filestore partagé, le registre) sont gérées séparément.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, réplique l'image du conteneur, monte `/config` via NFS |
-| 2 — Accéder et vérifier | Manuel | Le test de santé réussit ; se connecter avec `admin`/`admin`, changer le mot de passe, écrire un élément réel |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à jour la version, vérifier que la mise à l'échelle reste à 1, inspecter/sauvegarder le volume NFS |
-| 4 — Observer | Manuel | Interroger Cloud Logging (y compris la vérification de la signature de défaillance du stockage) ; examiner Cloud Monitoring |
-| 5 — Dépanner | Manuel | Diagnostiquer le piège de stockage GCS-FUSE contre NFS, ainsi que les problèmes de révision, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module, sauf l'instance Filestore partagée |
+| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, met en miroir l'image conteneur et monte `/config` via NFS |
+| 2 — Accéder et vérifier | Manuel | Le test de santé réussit ; connectez-vous en tant qu'`admin` avec le mot de passe généré, écrivez un véritable élément |
+| 3 — Exploiter | Manuel | Inspectez les révisions, mettez à jour la version, confirmez que la mise à l'échelle reste à 1, inspectez/sauvegardez le volume NFS |
+| 4 — Observer | Manuel | Interrogez Cloud Logging (y compris la vérification de la signature d'échec de stockage) ; examinez Cloud Monitoring |
+| 5 — Dépanner | Manuel | Diagnosez le piège de stockage GCS-FUSE vs NFS, ainsi que les problèmes de révision, de build et d'IAM |
+| 6 — Supprimer | Automatisé | La suppression (Delete / Corbeille) retire toutes les ressources du module à l'exception de l'instance Filestore partagée |
