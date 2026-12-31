@@ -3,7 +3,7 @@ title: "Keycloak sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Keycloak sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Keycloak_GKE.md @ d8297b62 sha256:7186f2c6635d -->
+<!-- translated-from: docs/labs/Keycloak_GKE.md @ 12d6f1a9 sha256:2366440921c7 -->
 
 # Keycloak sur GKE Autopilot — Guide de lab {#keycloak-on-gke-autopilot--lab-guide}
 
@@ -86,36 +86,30 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que la charge de travail est en cours d'exécution et trouvez son adresse externe :
+1. Confirmez que la charge de travail est en cours d'exécution et trouvez son adresse :
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-2. Vérifiez que le service est sain. Le document de découverte OIDC du realm intégré
-   `master` est public et prouve que Keycloak est opérationnel **et** qu'il communique
-   avec sa base de données :
+   Un nouveau certificat peut prendre jusqu'à une heure. D'ici là, `https` ne répond pas ; utilisez `kubectl port-forward` vers le Service si vous ne souhaitez pas attendre.
+
+2. Confirmez que le service est sain. Le document de découverte OIDC du realm intégré `master` est public et prouve que Keycloak est opérationnel **et** communique avec sa base de données :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" \
-     "http://${EXTERNAL_IP}/realms/master/.well-known/openid-configuration"   # expect 200
-   curl -s "http://${EXTERNAL_IP}/realms/master/.well-known/openid-configuration" | head -c 300
+     "$URL/realms/master/.well-known/openid-configuration"   # expect 200
+   curl -s "$URL/realms/master/.well-known/openid-configuration" | head -c 300
    ```
 
-   Remarque : le point de terminaison `/health` de Keycloak se trouve sur le port de
-   gestion distinct 9000, qui n'est pas exposé par le Service Kubernetes — les sondes
-   de disponibilité et de vivacité (readiness/liveness) qu'utilise réellement la
-   plateforme sont de simples **vérifications TCP sur le port 8080**, et le document de
-   découverte OIDC ci-dessus est la bonne vérification externe à exécuter.
+   Remarque : l'endpoint `/health` de Keycloak se trouve sur le port de gestion distinct 9000, qui n'est pas exposé par le Service Kubernetes — les sondes de vivacité et de disponibilité (readiness) réellement utilisées par la plateforme sont de simples **vérifications TCP sur le port 8080**, et le document de découverte OIDC ci-dessus est la vérification externe correcte à exécuter.
 
-3. Ouvrez `http://${EXTERNAL_IP}/admin` dans un navigateur pour accéder à la console
-   d'administration. Connectez-vous avec l'**administrateur d'amorçage** — nom
-   d'utilisateur `admin`, mot de passe issu de Secret Manager :
+3. Ouvrez `$URL/admin` dans un navigateur pour accéder à la console d'administration. Connectez-vous avec l'**administrateur bootstrap** (nom d'utilisateur `admin`, mot de passe récupéré dans Secret Manager) :
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -123,42 +117,22 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-4. **Durcissement immédiat :** l'administrateur d'amorçage est temporaire par
-   conception. Dans la console d'administration, créez un administrateur permanent
-   (Users → Add user, attribuez le rôle `admin`), connectez-vous avec cet utilisateur,
-   puis supprimez ou désactivez l'utilisateur d'amorçage `admin`.
+4. **Durcissement immédiat :** l'administrateur bootstrap est temporaire par conception. Dans la console d'administration, créez un administrateur permanent (Users → Add user, attribuez le rôle `admin`), connectez-vous avec cet utilisateur, puis supprimez ou désactivez l'utilisateur bootstrap `admin`.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — le Deployment, les pods et les événements :
+1. **Inspectez la charge de travail** — déploiement, pods et événements :
 
    ```bash
    kubectl get deploy,pods,pvc -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max et en
-   cliquant sur **Update** sur la page de détails du déploiement — le module gère la
-   spécification de la charge de travail ; la mise à l'échelle est donc une
-   modification de configuration, et non une modification manuelle via `kubectl scale`
-   (une modification manuelle serait annulée lors du prochain apply). Notez
-   que le `main.tf` de `Keycloak_GKE` code en dur les bornes effectives de réplicas à
-   `min_instance_count = 1` / `max_instance_count = 5` pour cette charge de travail,
-   quelles que soient les valeurs que vous définissez pour les deux paramètres de
-   premier niveau — consultez la section Pitfalls du Guide de configuration avant de
-   compter sur ces variables pour maîtriser les coûts. Vérifiez également la
-   réplication des sessions et du cache avant de compter sur `max_instance_count > 1`
-   pour la continuité des sessions — il n'a pas été confirmé que la pile de cache
-   Infinispan de l'image déployée réplique l'état des sessions entre les pods (point
-   documenté comme TODO ouvert dans le Guide de configuration). `session_affinity` vaut
-   `ClientIP` par défaut afin de maintenir un client sur le même pod.
+2. **Mettez à l'échelle (scale)** en modifiant les entrées d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement. Le module gère la spécification de la charge de travail, la mise à l'échelle relève donc d'une modification de configuration et non d'un `kubectl scale` manuel (une modification manuelle serait annulée lors du prochain apply). Notez que le `main.tf` de `Keycloak_GKE` impose en dur des limites effectives de réplicas à `min_instance_count = 1` / `max_instance_count = 5` pour cette charge de travail, indépendamment des valeurs définies sur les deux entrées de premier niveau (consultez la section Pièges du guide de configuration avant de vous fier à ces variables pour le contrôle des coûts). Vérifiez également la réplication de session/cache avant de vous fier à `max_instance_count > 1` pour la continuité des sessions : la pile de cache Infinispan de l'image déployée n'a pas été confirmée pour répliquer l'état des sessions entre les pods (documenté comme un TODO en suspens dans le guide de configuration). `session_affinity` est `ClientIP` par défaut pour maintenir un client sur le même pod.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version
-   dans la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est
-   construite et une mise à jour progressive remplace les pods. **Ne revenez jamais à
-   une version antérieure** — les migrations de schéma de Keycloak sont à sens unique.
+3. **Mettez à jour la version de l'application** en modifiant l'entrée de version dans la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est construite et une mise à jour propagée (rolling update) remplace les pods. **Ne rétrogradez jamais (never downgrade)** — les migrations de schémas Keycloak sont à sens unique.
 
 4. **Gérez les secrets et les jobs :**
 
@@ -168,14 +142,20 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs -n "$NS"          # db-init job
    ```
 
-5. **Ouvrez une session sur la base de données** pour l'inspection ou la maintenance
-   (Keycloak conserve tous les realms, clients et utilisateurs dans PostgreSQL) :
+5. **Ouvrez une session de base de données** pour inspection ou maintenance (Keycloak conserve tous les realms, clients et utilisateurs dans PostgreSQL) :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~keycloak" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -203,55 +183,39 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus
-probablement. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas
-d'une version de Keycloak à l'autre.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Keycloak.
 
-- **Pod non Ready / CrashLoopBackOff :** la sonde de démarrage (startup probe) est une
-  sonde **TCP sur le port 8080** avec une marge généreuse (délai initial de 30s,
-  30 échecs ≈ jusqu'à ~330s) pour le démarrage de la JVM et la migration de schéma du
-  premier lancement ; la sonde de vivacité (liveness probe) est également TCP (délai
-  initial de 60s, 3 échecs). Inspectez les événements et les journaux avant de conclure
-  que la charge de travail a échoué :
+- **Pod not Ready / CrashLoopBackOff :** la sonde de disponibilité (readiness) est **TCP sur le port 8080** avec une marge généreuse (délai initial de 30 s, 30 échecs ≈ jusqu'à ~330 s) pour le démarrage de la JVM et la migration du schéma au premier démarrage ; la sonde de vivacité est également en TCP (délai initial de 60 s, 3 échecs). Inspectez les événements et les logs avant de conclure à un échec de la charge de travail :
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL
-  (PostgreSQL 15) est `RUNNABLE`, que le Job `db-init` s'est terminé et que les journaux
-  du pod affichent un `KC_DB_URL` pointant vers `127.0.0.1:5432`. Sur GKE,
-  `enable_cloudsql_volume` doit rester à `true` — il provisionne le sidecar Cloud SQL
-  Auth Proxy qui fournit au pilote JDBC un véritable port d'écoute TCP en boucle
-  locale ; sans lui, il n'existe aucun chemin vers la base de données.
-- **Échec du job d'initialisation :** inspectez le job et les journaux de son pod :
+- **Database connection errors :** confirmez que l'instance Cloud SQL (PostgreSQL 15) est `RUNNABLE`, que le job `db-init` est terminé, et que les logs du pod affichent un `KC_DB_URL`
+  pointant vers `127.0.0.1:5432`. Sur GKE, `enable_cloudsql_volume` doit rester
+  `true` — il provisionne le sidecar Cloud SQL Auth Proxy qui fournit au pilote JDBC un véritable écouteur de bouclage TCP ; sans lui, aucun chemin vers la base de données n'est possible.
+- **Initialisation job failed :** inspectez le job et les logs de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-init-job-name>
   ```
-- **Pod en attente / pas d'adresse IP externe :** consultez les événements de
-  `kubectl describe pod` à la recherche de problèmes de ressources ou de quotas, et
-  vérifiez que le Service LoadBalancer dispose d'une adresse IP attribuée.
-- **Erreurs de récupération d'image :** vérifiez que l'image existe dans Artifact
-  Registry et que le compte de service des nœuds peut la récupérer.
-  `imagePullPolicy=Always` est défini pour les images construites sur mesure : un
-  redéploiement après reconstruction récupère donc toujours les dernières couches.
-- **Spécifique à l'application — les redirections OIDC pointent vers le mauvais hôte :**
-  `entrypoint.sh` détecte automatiquement l'URL publique comme `KC_HOSTNAME` via le
-  serveur de métadonnées GCP, avec repli sur le `SERVICE_URL` injecté par la
-  foundation. Si vous placez Keycloak derrière un domaine personnalisé, définissez
-  explicitement `KC_HOSTNAME` dans `environment_variables` afin que les URL d'émetteur
-  (issuer) et les redirections de connexion correspondent au nom d'hôte réellement
-  visité par les utilisateurs. (Une erreur 404 sur `/health` au port 8080 n'est **pas**
-  une défaillance — la santé et les métriques sont exposées sur le port de gestion
-  distinct 9000, non publié.)
+- **Pending pod / no address :** vérifiez les événements `kubectl describe pod` pour
+  détecter des problèmes de ressources ou de quotas, et confirmez que la Gateway dispose d'une adresse
+  (`kubectl get gateway -n "$NS"`).
+- **Image pull errors :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la récupérer. `imagePullPolicy=Always` est défini pour
+  les images personnalisées, de sorte qu'un nouveau build suivi d'un nouveau déploiement récupère toujours les dernières couches.
+- **App-specific — OIDC redirects go to the wrong host :** `entrypoint.sh`
+  détecte automatiquement l'URL publique comme étant `KC_HOSTNAME` via le serveur de métadonnées GCP,
+  en se repliant sur `SERVICE_URL` injecté par le socle. Si vous placez Keycloak
+  derrière un domaine personnalisé, définissez explicitement `KC_HOSTNAME` dans `environment_variables`
+  afin que les URL d'émetteur et les redirections de connexion correspondent au nom d'hôte réellement visité par les utilisateurs. (Une
+  404 sur `/health` au port 8080 n'est **pas** un échec — les points de terminaison de santé/métriques se trouvent sur le port de gestion distinct et non exposé 9000.)
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre — en particulier les bornes de réplicas `1`/`5` codées en
-dur, le masquage de `application_database_name`/`application_database_user` par
-`db_name`/`db_user`, et celui de `container_resources` par `cpu_limit`/`memory_limit`,
-qui peuvent tous rendre silencieusement sans effet la modification d'un paramètre.
+Consultez la section *Configuration Pitfalls* du guide de configuration pour connaître les pièges spécifiques à certains paramètres — en particulier les limites de réplicas en dur `1`/`5`,
+le masquage `db_name`/`db_user` vs. `application_database_name`/`application_database_user`,
+ainsi que le masquage `cpu_limit`/`memory_limit` vs. `container_resources`,
+qui peuvent tous rendre silencieusement une modification d'entrée sans effet.
 
 ---
 

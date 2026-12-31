@@ -1,16 +1,17 @@
 ---
-title: "Préparation PCNE, section 1 : conception et planification du réseau VPC"
-description: "Préparez la section 1 de l'examen PCNE — conception et planification d'un réseau VPC Google Cloud — avec des labs pratiques de déploiement RAD sur Google Cloud."
+title: "Préparation PCNE Section 1 : Conception et planification de réseaux VPC"
+description: "Préparez la section 1 de l'examen PCNE — conception et planification d'un réseau VPC Google Cloud — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCNE_Section_1_Exploration_Guide.md @ cb682e8 sha256:578363abe171 -->
 
-# Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (Designing and planning a Google Cloud VPC network) (~21 % de l'examen) {#pcne-certification-preparation-guide-section-1--designing-and-planning-a-google-cloud-vpc-network-21-of-the-exam}
+<!-- translated-from: docs/certification/PCNE_Section_1_Exploration_Guide.md @ 12d6f1a9 sha256:28c2f38807d5 -->
+
+# Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen) {#pcne-certification-preparation-guide-section-1--designing-and-planning-a-google-cloud-vpc-network-21-of-the-exam}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section1.png" alt="Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-> 📚 **Guide officiel de l'examen :** [Professional Cloud Network Engineer certification](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud Network Engineer](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours les pondérations des sections par rapport au guide d'examen Google Cloud actuel.
 
-Cette section évalue les *décisions de conception* réseau : comment dimensionner et segmenter l'espace d'adressage IP, quand choisir le VPC partagé plutôt que l'appairage ou Private Service Connect, et comment planifier le réseau GKE avant que le premier cluster n'existe. Déployez d'abord le profil **VPC Foundation** ; ajoutez le profil **GKE Network Lab** avant d'aborder la partie 1.4. Les modules mis en pratique sont `Services_GCP` (le réseau lui-même) et `App_Common` (la manière dont les modules en aval le découvrent).
+Cette section évalue les *décisions de conception* réseau : comment dimensionner et segmenter l'espace IP, quand choisir entre VPC partagé, appairage (peering) et Private Service Connect, et comment planifier la mise en réseau GKE avant même la création du premier cluster. Déployez d'abord le profil **VPC Foundation**, puis ajoutez le profil **GKE Network Lab** avant d'aborder la section 1.4. Les modules utilisés sont `Services_GCP` (le réseau lui-même) et `App_Common` (la manière dont les modules en aval le découvrent).
 
 ---
 

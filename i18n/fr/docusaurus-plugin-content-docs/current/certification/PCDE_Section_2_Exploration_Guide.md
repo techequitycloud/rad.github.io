@@ -1,16 +1,17 @@
 ---
-title: "Préparation PCDE, section 2 : gestion de bases de données multitechnologies"
-description: "Préparez la section 2 de l'examen PCDE — gérer une solution pouvant couvrir plusieurs technologies de bases de données — avec des labs pratiques de déploiement RAD sur Google Cloud."
+title: "Préparation PCDE Section 2 : Gestion de bases de données multi-technologies"
+description: "Préparez la section 2 de l'examen PCDE — gérer une solution pouvant couvrir plusieurs technologies de bases de données — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCDE_Section_2_Exploration_Guide.md @ cb682e8 sha256:b36341c91887 -->
 
-# Guide de préparation à la certification PCDE : Section 2 — Gérer une solution pouvant couvrir plusieurs technologies de bases de données (Manage a solution that can span multiple database technologies) (~25 % de l'examen) {#pcde-certification-preparation-guide-section-2--manage-a-solution-that-can-span-multiple-database-technologies-25-of-the-exam}
+<!-- translated-from: docs/certification/PCDE_Section_2_Exploration_Guide.md @ 12d6f1a9 sha256:319182a8c16a -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section2.png" alt="Guide de préparation à la certification PCDE : section 2 — Gérer une solution pouvant couvrir plusieurs technologies de bases de données (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Guide de préparation à la certification PCDE : Section 2 — Gérer une solution pouvant couvrir plusieurs technologies de bases de données (~25 % de l'examen) {#pcde-certification-preparation-guide-section-2--manage-a-solution-that-can-span-multiple-database-technologies-25-of-the-exam}
 
-> 📚 **Guide officiel de l'examen :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section2.png" alt="PCDE Certification Preparation Guide: Section 2 — Manage a solution that can span multiple database technologies (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Ce guide couvre la section 2 de l'examen Professional Cloud Database Engineer (PCDE) : la gestion du « jour 2 » — contrôle des accès, surveillance, sauvegarde/restauration, optimisation du coût et des performances, et automatisation des tâches. Il fait travailler les quatre modules de base : `Services_GCP` (instances, authentification IAM, règles d'alerte), `App_CloudRun` et `App_GKE` (utilisateurs de base de données, planificateurs d'export, jobs de rotation), ainsi que les sous-modules et scripts d'`App_Common` qui les mettent en œuvre. Déployez les profils **relational-baseline** et **app-dataops** décrits dans la [carte des labs PCDE](PCDE_Certification_Guide.md) avant de commencer ; la sous-section 2.2 tire aussi parti des paramètres de notification du profil **ha-production**.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
+
+Ce guide couvre la section 2 de l'examen Professional Cloud Database Engineer (PCDE) : la gestion de jour 2 (day-2 management) — contrôle d'accès, surveillance, sauvegarde/restauration, optimisation des coûts et des performances, et automatisation des tâches. Il met en pratique les quatre modules socles : `Services_GCP` (instances, authentification IAM, stratégies d'alerte), `App_CloudRun` et `App_GKE` (utilisateurs de bases de données, planificateurs d'exportation, jobs de rotation), ainsi que les sous-modules et scripts `App_Common` qui les implémentent. Déployez les profils **relational-baseline** et **app-dataops** depuis la [carte des labs PCDE](PCDE_Certification_Guide.md) avant de commencer ; la section 2.2 bénéficie également des paramètres de notification du profil **ha-production**.
 
 ---
 

@@ -1,16 +1,17 @@
 ---
-title: "Préparation PDE, section 2 : pipelines CI/CD"
-description: "Préparez la section 2 de l'examen Professional Cloud DevOps Engineer (PDE) — concevoir et mettre en œuvre des pipelines CI/CD — avec des labs RAD pratiques sur Google Cloud."
+title: "Préparation à la section 2 du PDE : pipelines CI/CD"
+description: "Préparez la section 2 de l'examen Professional Cloud DevOps Engineer (PDE) — conception et mise en œuvre de pipelines CI/CD — avec les labs pratiques RAD sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PDE_Section_2_Exploration_Guide.md @ cb682e8 sha256:12155c5031fc -->
 
-# Guide de préparation à la certification PDE : Section 2 — Concevoir et mettre en œuvre des pipelines CI/CD, y compris les tests continus, pour les charges de travail applicatives, d'infrastructure et de machine learning (Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads) (~25 % de l'examen) {#pde-certification-preparation-guide-section-2--building-and-implementing-cicd-pipelines-including-continuous-testing-for-application-infrastructure-and-machine-learning-workloads-25-of-the-exam}
+<!-- translated-from: docs/certification/PDE_Section_2_Exploration_Guide.md @ 12d6f1a9 sha256:b503c7b31469 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section2.png" alt="Guide de préparation à la certification PDE : section 2 — Concevoir et mettre en œuvre des pipelines CI/CD, y compris les tests continus, pour les charges de travail applicatives, d'infrastructure et de machine learning (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# PDE Certification Preparation Guide: Section 2 — Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads (~25% of the exam) {#pde-certification-preparation-guide-section-2--building-and-implementing-cicd-pipelines-including-continuous-testing-for-application-infrastructure-and-machine-learning-workloads-25-of-the-exam}
 
-> 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section2.png" alt="PDE Certification Preparation Guide: Section 2 — Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cette section partage avec la section 4 la plus forte pondération de l'examen et constitue le lab le plus solide de la plateforme RAD. Le pipeline est implémenté dans `App_CloudRun` et `App_GKE` (une définition Cloud Build inline : build Kaniko → attestation Binary Authorization facultative → déploiement), les briques partagées `App_Common` fournissant le pipeline Cloud Deploy et la connexion GitHub. Déployez le profil **Pipeline engineer** (ingénieur pipeline) de la [carte des labs](PDE_Certification_Guide.md) avant de commencer ; la sous-section 2.2 utilise aussi le profil **GKE release engineer** (ingénieur de release GKE) pour le chemin Kubernetes.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
+
+Cette section partage la plus forte pondération de l'examen avec la section 4 et constitue le lab le plus solide de la plateforme RAD. Le pipeline est mis en œuvre dans `App_CloudRun` et `App_GKE` (une définition Cloud Build intégrée (inline) : build Kaniko → attestation Binary Authorization optionnelle → déploiement), tandis que les briques de base partagées `App_Common` fournissent le pipeline Cloud Deploy et la connexion GitHub. Déployez le profil **Pipeline engineer** depuis la [Carte des labs](PDE_Certification_Guide.md) avant de commencer ; la sous-section 2.2 utilise également le profil **GKE release engineer** pour le parcours Kubernetes.
 
 ---
 

@@ -3,7 +3,7 @@ title: "App CloudRun — Guide de lab"
 description: "Labs pratiques : déployez un socle de référence, puis choisissez des labs de fonctionnalités pour chaque groupe de configuration — chacun avec un objectif, des paramètres testés, une vérification, des pièges et des étapes de retour arrière — ainsi que les opérations, l'observabilité et le démantèlement."
 ---
 
-<!-- translated-from: docs/labs/App_CloudRun.md @ 2be24ed1 sha256:96f9818f669a -->
+<!-- translated-from: docs/labs/App_CloudRun.md @ 12d6f1a9 sha256:243f1a54ec13 -->
 
 # App CloudRun — Guide de lab {#app-cloudrun--lab-guide}
 
@@ -38,30 +38,30 @@ Ce lab traite du fonctionnement du **module Cloud Run et de la plateforme Google
 - **Partie 2 — Labs de fonctionnalités.** Un lab par groupe de variables du formulaire de déploiement (Lab 2 = Groupe 2, Lab 3 = Groupe 3, …, Lab 18 = Groupe 18), plus le **Lab I** pour les paramètres d'isolation sans groupe associé. Après le socle de référence, ils sont indépendants les uns des autres : exécutez-les dans l'ordre de votre choix, et sélectionnez uniquement ceux qui vous intéressent dans le menu ci-dessous. Chaque lab indique son objectif, sa durée, son coût et ses prérequis, et se termine par une étape de **Retour arrière**.
 - **Partie 3 — Exploiter, observer, dépanner, démanteler (Tâches 3–6).**
 
-### Menu des labs {#lab-menu}
+### Lab menu {#lab-menu}
 
-| Lab | Groupe | Objectif (ce que vous serez capable de faire) | Durée | Coût supplémentaire ? | Configuration externe |
+| Lab | Groupe | Objectif (ce que vous saurez faire) | Durée | Ajoute des coûts ? | Configuration externe |
 |---|---|---|---|---|---|
-| [Lab 2](#lab-2--support-users--resource-labels-group-2) | 2 | Router les alertes Cloud Monitoring vers votre équipe et étiqueter chaque ressource pour l'imputation des coûts, puis vérifier les deux configurations | 10–15 min | Non | Aucune |
-| [Lab 3](#lab-3--application-identity-group-3) | 3 | Renommer le nom d'affichage/la description de l'application, incrémenter `application_version` et tracer la nouvelle image et révision produite | 15 min | Non | Aucune |
-| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Dimensionner et mettre à l'échelle le service (instances min/max, CPU/mémoire, mode de facturation, délai d'expiration), changer la source d'image et répartir le trafic entre révisions | 30–40 min | Oui, tant que `min_instance_count ≥ 1` | Aucune |
-| [Lab 5](#lab-5--environment-variables--secrets-group-5) | 5 | Injecter des variables d'environnement brutes et Secret Manager, observer une variable nommée comme un identifiant être déplacée automatiquement dans Secret Manager, et étiqueter/annoter le service | 20–30 min | Non | Créer un secret (démontré) |
-| [Lab 6](#lab-6--initialization-jobs--health-checks-group-6) | 6 | Ajuster les sondes de démarrage/vivacité, créer un test de disponibilité fonctionnel sur Cloud Run, ajouter une alerte de latence et étendre la chaîne de jobs d'initialisation sans perdre `db-init` | 30–40 min | Faible (le test de disponibilité nécessite une instance toujours active) | Aucune |
-| [Lab 7](#lab-7--cron-jobs-additional-services--sidecars-group-7) | 7 | Ajouter un job Cloud Run planifié, un service Cloud Run frère et un sidecar dans la révision, et prouver que le frère n'est accessible que via le VPC | 30–40 min | Faible | Aucune |
-| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Activer Binary Authorization et vérifier son application ; parcourir (ou exécuter) le pipeline GitHub → Cloud Build → Cloud Deploy | 20 min (BinAuthz) / 40+ min (CI/CD) | Non | **[Configuration externe requise]** pour CI/CD : dépôt GitHub + jeton ou installation de l'application |
-| [Lab 9](#lab-9--storage--filesystem--nfs-group-9) | 9 | Déplacer le point de montage NFS, puis prouver que les fichiers présents survivent à un conteneur neuf via un test écriture-redémarrage-lecture | 20–30 min | Non | Aucune |
-| [Lab 10](#lab-10--storage-filesystem--image-registry-group-10) | 10 | Créer un bucket GCS versionné, le monter avec GCS Fuse et prouver que les écritures via le montage atterrissent bien dans le bucket | 20–30 min | Faible (stockage du bucket) | Aucune (AR CMEK modifie l'état KMS du projet) |
-| [Lab 11](#lab-11--redis-cache-group-11) | 11 | Voir précisément quelles variables Redis le module injecte, et comment la définition de `redis_auth` les modifie | 15 min | Non | Aucune |
-| [Lab 12](#lab-12--database-backend-group-12) | 12 | Trouver la base de données et les identifiants de l'application, leur ajouter des alias de variables d'environnement et exécuter une rotation automatique de mot de passe de bout en bout | 30–40 min | Faible | Aucune |
-| [Lab 13](#lab-13--backup--maintenance-group-13) | 13 | Replanifier la sauvegarde de base de données, en déclencher une à la demande et restaurer le dump de validation fourni dans la base de données | 20–30 min | Faible | Aucune pour le dump d'exemple fourni |
-| [Lab 14](#lab-14--custom-initialisation--sql-group-14) | 14 | Déposer des scripts SQL ordonnés dans un bucket et demander au module de les exécuter sur la base de données applicative | 20–30 min | Non | Téléverser deux fichiers `.sql` (démontré) |
-| [Lab 15](#lab-15--access--networking-group-15) | 15 | Restreindre le trafic entrant (ingress), router tout le trafic sortant (egress) via le VPC et distinguer les trois types d'erreurs 404 Cloud Run | 20–30 min | Non | Aucune |
-| [Lab 16](#lab-16--identity-aware-proxy-group-16) | 16 | Placer l'authentification Google devant le service et vérifier qui peut y accéder | 20–30 min | Non | **[Configuration externe requise]** : un écran de consentement OAuth (impossible à supprimer une fois créé) |
-| [Lab 17](#lab-17--cloud-armor--cdn-group-17) | 17 | Protéger le service avec un Global HTTPS Load Balancer, le WAF Cloud Armor et CDN, et observer le blocage d'une sonde XSS | 30–40 min | **Oui** (équilibreur de charge, stratégie) | Aucune (domaine personnalisé facultatif : requiert un DNS) |
-| [Lab 18](#lab-18--vpc-service-controls--audit-logging-group-18) | 18 | Activer la journalisation d'audit détaillée et tenter de créer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20–30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
-| [Lab I](#lab-i--isolation-in-a-shared-project-no-group) | — | Exécuter l'application sous son propre compte de service, lui accorder des rôles supplémentaires et isoler ses secrets, buckets, service et jobs de toute autre application du projet | 30–40 min | Non | Barrière d'isolation uniquement : `roles/iam.denyAdmin` au niveau de l'**organisation** |
+| [Lab 2](#lab-2--support-users--resource-labels-group-2) | 2 | Acheminer les alertes Cloud Monitoring vers votre équipe et étiqueter chaque ressource pour l'imputation des coûts, puis relire les deux | 10-15 min | Non | Aucun |
+| [Lab 3](#lab-3--application-identity-group-3) | 3 | Renommer le nom d'affichage et la description de l'application, incrémenter `application_version` et tracer la nouvelle image et révision produites | 15 min | Non | Aucun |
+| [Lab 4](#lab-4--runtime--scaling-group-4) | 4 | Dimensionner et mettre à l'échelle le service (instances min/max, CPU/mémoire, mode de facturation, délai d'attente), changer la source de l'image et répartir le trafic entre les révisions | 30-40 min | Oui, pendant `min_instance_count ≥ 1` | Aucun |
+| [Lab 5](#lab-5--environment-variables--secrets-group-5) | 5 | Injecter des variables d'environnement en clair et issues de Secret Manager, observer le déplacement automatique d'une variable nommée d'après un secret vers Secret Manager, et étiqueter/annoter le service | 20-30 min | Non | Créer un secret (illustré) |
+| [Lab 6](#lab-6--initialization-jobs--health-checks-group-6) | 6 | Ajuster les sondes de démarrage et de vivacité, créer un test de disponibilité réellement fonctionnel sur Cloud Run, ajouter une alerte de latence et étendre la chaîne de jobs d'initialisation sans perdre `db-init` | 30-40 min | Faible (le test de disponibilité requiert une instance toujours active) | Aucun |
+| [Lab 7](#lab-7--cron-jobs-additional-services--sidecars-group-7) | 7 | Ajouter un job Cloud Run planifié, un service Cloud Run compagnon et un sidecar intégré à la révision, et prouver que le service compagnon n'est joignable que via le VPC | 30-40 min | Faible | Aucun |
+| [Lab 8](#lab-8--cicd--github-integration-group-8) | 8 | Activer Binary Authorization et relire la politique ; parcourir (ou exécuter) le pipeline GitHub → Cloud Build → Cloud Deploy | 20 min (BinAuthz) / 40+ min (CI/CD) | Non | **[Configuration externe requise]** pour la CI/CD : dépôt GitHub + jeton ou installation d'App |
+| [Lab 9](#lab-9--storage--filesystem--nfs-group-9) | 9 | Déplacer le montage NFS, puis prouver que les fichiers qu'il contient survivent à un conteneur neuf grâce à un test d'écriture, redémarrage et lecture | 20-30 min | Non | Aucun |
+| [Lab 10](#lab-10--storage-filesystem--image-registry-group-10) | 10 | Créer un bucket GCS versionné, le monter avec GCS Fuse et prouver que les écritures via le point de montage arrivent dans le bucket | 20-30 min | Faible (stockage du bucket) | Aucun (les modifications AR CMEK affectent l'état KMS du projet) |
+| [Lab 11](#lab-11--redis-cache-group-11) | 11 | Voir exactement quelles variables Redis le module injecte et comment le paramétrage de `redis_auth` les modifie | 15 min | Non | Aucun |
+| [Lab 12](#lab-12--database-backend-group-12) | 12 | Trouver la base de données et les identifiants de l'application, leur ajouter des alias de variables d'environnement et exécuter de bout en bout une rotation automatique de mot de passe | 30-40 min | Faible | Aucun |
+| [Lab 13](#lab-13--backup--maintenance-group-13) | 13 | Replanifier la sauvegarde de la base de données, en effectuer une à la demande et observer le fonctionnement d'une restauration | 20-30 min | Faible | Aucun |
+| [Lab 14](#lab-14--custom-initialisation--sql-group-14) | 14 | Préparer des scripts SQL ordonnés dans un bucket et demander au module de les exécuter sur la base de données de l'application | 20-30 min | Non | Importer deux fichiers `.sql` (illustré) |
+| [Lab 15](#lab-15--access--networking-group-15) | 15 | Restreindre le trafic entrant (ingress), acheminer tout le trafic sortant (egress) par le VPC et distinguer les trois types d'erreurs 404 de Cloud Run | 20-30 min | Non | Aucun |
+| [Lab 16](#lab-16--identity-aware-proxy-group-16) | 16 | Protéger le service par une authentification Google et vérifier qui peut y accéder | 20-30 min | Non | **[Configuration externe requise]** : un écran de consentement OAuth (ne peut pas être supprimé une fois créé) |
+| [Lab 17](#lab-17--cloud-armor--cdn-group-17) | 17 | Placer un équilibreur de charge HTTPS global, le WAF Cloud Armor et un CDN devant le service, et observer le blocage d'une sonde XSS | 30-40 min | **Oui** (équilibreur de charge, politique) | Aucun (domaine personnalisé optionnel : nécessite un DNS) |
+| [Lab 18](#lab-18--vpc-service-controls--audit-logging-group-18) | 18 | Activer la journalisation d'audit détaillée, tenter de configurer un périmètre VPC-SC et vérifier s'il a réellement été créé | 20-30 min | Oui (volume de logs) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
+| [Lab I](#lab-i--isolation-in-a-shared-project-no-group) | — | Exécuter l'application sous son propre compte de service, lui accorder des rôles supplémentaires et isoler ses secrets, ses buckets, son service et ses jobs de toutes les autres applications du projet | 30-40 min | Non | Isolation seule : `roles/iam.denyAdmin` au niveau de l'**organisation** |
 
-> **Les numéros de groupe correspondent au formulaire de déploiement.** Le groupe de chaque lab correspond à l'en-tête de groupe que vous voyez sur le formulaire de configuration RAD. Le [Guide de configuration](https://docs.radmodules.dev/docs/modules/App_CloudRun) numérote actuellement les groupes de ce module avec un cran de décalage inférieur (son Groupe 2 est le Groupe 3 du formulaire, et ainsi de suite), et classe `support_users` et `resource_labels` sous son Groupe 1.
+> **Les numéros de groupe correspondent au formulaire de déploiement.** Le groupe de chaque lab correspond à l'en-tête de groupe affiché dans le formulaire de configuration de RAD. Le [guide de configuration](https://docs.radmodules.dev/docs/modules/App_CloudRun) numérote actuellement les groupes de ce module avec un décalage d'une unité vers le bas (son groupe 2 correspond au groupe 3 du formulaire, et ainsi de suite), et classe les fichiers `support_users` et `resource_labels` sous son groupe 1.
 
 ## Objectifs {#objectives}
 
@@ -110,28 +110,28 @@ echo "Service: $SERVICE"; echo "URL: $SERVICE_URL"; echo "Tenant prefix: $TENANT
 
 Presque tout ce que le module crée est nommé d'après `$SERVICE` : les jobs sont `$SERVICE-<job>`, les buckets `gcs-$SERVICE-<suffix>`, le bucket de sauvegarde `gcs-$SERVICE-backups`, la base de données et son utilisateur `$SERVICE` (les tirets deviennent des underscores), le secret du mot de passe de base de données `secret-<sql-instance>-$SERVICE`. Le compte de service partagé par le tenant sous lequel tourne l'application est `cloudrun-sa-$TENANT_PREFIX`.
 
-## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
+## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
 
-- **Mettre à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et soumettez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec les journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms des variables.
-- **Update-safe vs non update-safe.** Les champs signalés comme update-safe (la colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. Modifier un champ **non signalé** déclenche un avertissement indiquant que la modification peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de base de données ou l'équilibreur de charge. Lisez l'étape *Étape 2 — Appliquer* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
-- **Le rejet au moment du plan est attendu et formateur.** Plusieurs labs vous demandent volontairement de soumettre une combinaison non valide (CDN sans Cloud Armor, IAP sans utilisateurs). La mise à jour échoue dès l'étape de *plan* avec une erreur mentionnant la variable et rien n'est modifié — c'est le garde-fou qui joue son rôle.
-- **Un lab à la fois.** Appliquez, vérifiez, puis effectuez un **Retour arrière** avant de commencer le lab suivant — sauf si un lab précise qu'un lab ultérieur s'appuie sur lui. Transmettre une liste telle que `cron_jobs`, `initialization_jobs`, `storage_buckets` ou `gcs_volumes` **remplace** toute la liste, donc redéclarez tous les éléments que vous souhaitez conserver.
-- **Vérifiez en interrogeant directement l'objet déployé.** Un apply vert prouve uniquement que Terraform s'est terminé sans erreur. Chaque étape de *Vérification* lit le service, le job, le bucket, le secret ou la stratégie actifs, ou sollicite le point de terminaison. Les tests de groupe sur ce module ont révélé plusieurs paramètres qui s'appliquaient sans encombre sans rien faire ; la relecture directe est le seul signal fiable.
-- **Les variables du Groupe 0 ne sont jamais affichées sur le formulaire** — elles sont définies par la plateforme ou par un module englobant (wrapper). Consultez l'[Annexe](#appendix--group-0-platform-wiring-variables).
+- **Mise à jour en mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les champs indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
+- **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
+- **Le rejet au moment du plan est attendu et instructif.** Plusieurs labs vous demandent de soumettre intentionnellement une combinaison invalide (CDN sans Cloud Armor, IAP sans utilisateurs). La mise à jour échoue au stade du *plan* avec une erreur nommant la variable et rien n'est modifié — c'est le garde-fou en action.
+- **Un lab à la fois.** Appliquez, vérifiez, puis faites un **Revert** avant de commencer le lab suivant, sauf si un lab indique qu'un autre s'appuie dessus. Une liste que vous transmettez (jobs, buckets, volumes) remplace celle du formulaire ; veillez donc à répéter vos saisies précédentes ainsi que celles par défaut du formulaire. Les jobs et volumes intégrés du module demeurent, sauf si vous donnez à une entrée le même nom.
+- **Vérification par la lecture de l'objet déployé.** Un apply réussi au vert prouve seulement que Terraform a terminé. Chaque étape de *vérification* lit le service, le job, le bucket, le secret ou la stratégie en direct, ou teste l'endpoint. Les tests par groupe sur ce module ont révélé plusieurs paramètres qui s'appliquaient sans erreur tout en ne faisant rien ; la relecture est le seul signal fiable.
+- **Les variables du groupe 0 ne s'affichent jamais dans le formulaire** — elles sont définies par la plateforme ou par un module conteneur. Consultez l'[annexe](#appendix--group-0-platform-wiring-variables).
 
 ---
 
 ## Tâche 1 — Déployer le socle de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
-### Étape 1.0 — Choisir les paramètres de base {#step-10--choose-the-baseline-settings}
+### Step 1.0 — Choose the baseline settings {#step-10--choose-the-baseline-settings}
 
-Le socle de référence est volontairement minimal : les valeurs par défaut du module plus les entrées du Groupe 1. Le Groupe 1 (*Project & Identity*) n'a pas de lab dédié — vous le définissez ici. Tout le reste conserve sa valeur par défaut ; les contacts de support et les étiquettes (Groupe 2) font l'objet du Lab 2.
+La configuration de référence est délibérément minimale : les valeurs par défaut du module et les entrées du Groupe 1. Le Groupe 1 (*Project & Identity*) ne dispose pas de lab distinct ; vous le configurez ici. Tout le reste conserve sa valeur par défaut ; les contacts de support et les libellés (Groupe 2) font l'objet du Lab 2.
 
-| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+| Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `project_id` | *(requis)* | Non | Le projet dans lequel tout est créé. |
-| `tenant_id` | `"demo"` | Non | 1–7 lettres minuscules/chiffres ; intégré dans chaque nom de ressource et partagé par tous les modules du tenant. **Doit correspondre à votre tenant `Services_GCP`.** |
-| `region` | `"us-central1"` | Non | Utilisé uniquement lorsque la région ne peut pas être découverte depuis le sous-réseau `Services_GCP`. |
+| `tenant_id` | `"demo"` | Non | 1 à 7 lettres minuscules ou chiffres ; intégré à chaque nom de ressource et partagé par chaque module du tenant. **Doit correspondre à votre tenant `Services_GCP`.** |
+| `region` | `"us-central1"` | Non | Utilisé uniquement lorsque la région ne peut pas être déterminée à partir du sous-réseau `Services_GCP`. |
 
 ```hcl
 project_id = "<your-project-id>"
@@ -139,13 +139,13 @@ tenant_id  = "demo"                # MUST match your Services_GCP deployment
 region     = "us-central1"
 ```
 
-Ce que vous apportent les valeurs par défaut :
+Ce que les valeurs par défaut vous apportent :
 
-- **Un build personnalisé** de l'application Flask d'exemple (`container_image_source = "custom"`), poussé vers l'Artifact Registry partagé et déployé sous forme de service Cloud Run `$SERVICE` sur `gen2`, 1 vCPU / 512Mi, `min_instance_count = 0`, `max_instance_count = 1`, facturation CPU basée sur les requêtes, trafic entrant (ingress) `all`.
-- **Une base de données et un utilisateur PostgreSQL** au sein de l'instance Cloud SQL partagée (pas de nouvelle instance), le mot de passe dans Secret Manager, le socket monté sur `/cloudsql` et le job `db-init` exécuté à chaque apply.
-- **NFS** depuis le serveur NFS partagé monté sur `/mnt/nfs`, et le câblage **Redis** pointant vers la même VM NFS (qui héberge également Redis).
+- **Un build personnalisé** de l'application Flask d'exemple (`container_image_source = "custom"`), poussé vers le registre partagé Artifact Registry et déployé en tant que service Cloud Run `$SERVICE` sur `gen2`, 1 vCPU / 512Mi, `min_instance_count = 0`, `max_instance_count = 1`, facturation du CPU basée sur les requêtes, trafic entrant (ingress) `all`.
+- **Une base de données et un utilisateur PostgreSQL** au sein de l'instance Cloud SQL partagée (pas de nouvelle instance), le mot de passe dans Secret Manager, la socket montée sur `/cloudsql`, et le job `db-init`, qui ne s'exécute à nouveau que lorsqu'un job ou son image change.
+- **NFS** à partir du serveur NFS partagé monté sur `/mnt/nfs`, et **Redis** configuré pour pointer vers la même VM NFS (qui héberge également Redis).
 - **Un bucket de sauvegarde** `gcs-$SERVICE-backups`, un job de sauvegarde quotidien et son déclencheur Cloud Scheduler (02:00 UTC).
-- Des sondes de démarrage et de vivacité sur `/healthz` ; **aucun** test de disponibilité (désactivé par défaut et créé uniquement pour un service toujours actif).
+- Des sondes de démarrage et de vivacité sur `/healthz` ; **pas** de test de disponibilité (il est désactivé par défaut et n'est créé que pour un service actif en permanence).
 
 ### Étape 1.1 — Déployer {#step-11--deploy}
 
@@ -772,38 +772,37 @@ Le service frère, le job et le déclencheur sont supprimés, et la révision pr
 
 ---
 
-### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
 
-> **Objectif :** appliquer Binary Authorization sur le service et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
+> **Objectif :** activer Binary Authorization sur le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
-**Vous allez :** activer Binary Authorization et vérifier son application sur le service et ses frères · observer un garde-fou au moment du plan sur les options Cloud Deploy · *(externe)* connecter un dépôt GitHub et compiler à chaque push · *(externe)* promouvoir une version à travers dev → staging → prod.
-**Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les étapes Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (scopes `repo`, `admin:repo_hook`) soit un identifiant d'installation de la Cloud Build GitHub App. Binary Authorization ne nécessite rien d'externe.
+**Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances · voir une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev à staging puis prod.
+**Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Paramètres de ce groupe {#settings-in-this-group-6}
+#### Settings in this group {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
-| `enable_cicd_trigger` | `false` | Oui | Crée une connexion Cloud Build v2 GitHub et un déclencheur au push. Nécessite `github_repository_url` (contrôle au plan) et un jeton ou un jeton stocké existant. |
+| `enable_cicd_trigger` | `false` | Oui | Crée une connexion Cloud Build v2 à GitHub et un déclencheur de push (trigger). Nécessite `github_repository_url` (vérification au moment du plan) et un jeton ou un jeton stocké existant. |
 | `github_repository_url` | `""` | Oui | `https://github.com/ORG/REPO`. |
-| `github_token` | `""` | Oui | PAT utilisé pour créer la connexion ; stocké sous `secret-$SERVICE-github-token` et réutilisé ensuite. Sensible. |
-| `github_app_installation_id` | `""` | Oui | Installation de la Cloud Build GitHub App (recommandé pour les organisations). |
+| `github_token` | `""` | Oui | PAT utilisé pour créer la connexion ; stocké en tant que `secret-$SERVICE-github-token` et réutilisé par la suite. Sensible. |
+| `github_app_installation_id` | `""` | Oui | Installation de l'application GitHub Cloud Build (recommandé pour les organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Oui | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
-| `enable_cloud_deploy` | `false` | Oui | Crée un pipeline Cloud Deploy et un service par étape. Requiert `enable_cicd_trigger` (contrôle au plan). |
-| `cicd_enable_cloud_deploy` | `false` | Oui | Le déclencheur crée des releases Cloud Deploy au lieu de mettre à jour le service. Requiert `enable_cloud_deploy` (contrôle au plan). |
-| `cloud_deploy_stages` | dev, staging, prod (prod requiert approbation) | Oui | Étapes ordonnées : `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. |
-| `enable_binary_authorization` | `false` | Non | Définit Binary Authorization sur le service **et** chaque frère `additional_services` ; crée l'attestateur, la clé KMS et la stratégie si absents et atteste l'image compilée. |
-| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY` (uniquement quand `Services_GCP` n'a pas configuré la stratégie). |
+| `enable_cloud_deploy` | `false` | **Non** | Crée un pipeline Cloud Deploy et un service par étape. Nécessite `enable_cicd_trigger` (vérification au moment du plan). |
+| `cicd_enable_cloud_deploy` | `false` | Oui | Le déclencheur crée des releases Cloud Deploy au lieu de mettre à jour le service. Nécessite `enable_cloud_deploy` (vérification au moment du plan). |
+| `cloud_deploy_stages` | dev, staging, prod (la prod nécessite une approbation) | **Non** | Étapes ordonnées : `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
+| `enable_binary_authorization` | `false` | Non | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
+| `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | `ALWAYS_ALLOW` (chaque image s'exécute), `REQUIRE_ATTESTATION` (seules les images signées s'exécutent) ou `ALWAYS_DENY`. La politique compte pour l'ensemble du projet ; une politique stricte déjà existante est conservée. |
 
-#### Étape 1 — Configurer {#step-1--configure-6}
+#### Step 1 — Configure {#step-1--configure-6}
 
-Binary Authorization (sans configuration externe) :
+Binary Authorization (aucune configuration externe) :
 
 ```hcl
 enable_binary_authorization = true
-binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # observe first; REQUIRE_ATTESTATION / ALWAYS_DENY block by design
 ```
 
-CI/CD (externe — uniquement si vous disposez d'un dépôt et des identifiants) :
+CI/CD (externe — uniquement si vous possédez un dépôt et des identifiants) :
 
 ```hcl
 enable_cicd_trigger   = true
@@ -812,11 +811,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Étape 2 — Appliquer {#step-2--apply-6}
+#### Step 2 — Apply {#step-2--apply-6}
 
-**Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de stratégie Binary Authorization et l'image est signée (~5 min). Le CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
+**Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Étape 3 — Vérifier {#step-3--verify-6}
+#### Step 3 — Verify {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -828,7 +827,7 @@ gcloud container binauthz policy export --project="$PROJECT"
 gcloud container binauthz attestors list --project="$PROJECT"
 ```
 
-Si vous avez configuré le CI/CD :
+Si vous avez configuré CI/CD :
 
 ```bash
 gcloud builds triggers list --project="$PROJECT" --region="$REGION" --format="table(name,disabled)"
@@ -836,45 +835,45 @@ gcloud builds triggers list --project="$PROJECT" --region="$REGION" --format="ta
 gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="table(id,status,createTime)"
 ```
 
-Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de l'application, ainsi qu'à un nouveau build (et une nouvelle révision) à chaque push sur la branche.
+Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'un nouveau build (et révision) pour chaque push sur la branche.
 
-#### Explorer davantage {#explore-further-6}
+#### Explore further {#explore-further-6}
 
-- **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent dès le plan avec un message explicite.
-- **Cloud Deploy** *(externe)* : avec le déclencheur fonctionnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` reste en attente d'approbation (`require_approval = true`).
+- **Règles de protection (guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
+- **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Pièges à éviter {#watch-out-for-6}
+#### Watch out for {#watch-out-for-6}
 
-- `REQUIRE_ATTESTATION` sans un pipeline attestant chaque image bloque toute nouvelle révision, y compris les retours arrière ; `ALWAYS_DENY` bloque tout.
-- Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement précompilé Cloud Deploy met son image en miroir tout comme le chemin direct.
-- Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
+- **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
+- Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa base de données et ses jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image comme le chemin direct.
+- Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Retour arrière {#revert-6}
+#### Revert {#revert-6}
 
-Définissez `enable_binary_authorization = false` (et `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service retire sa référence à la stratégie ; le déclencheur et le pipeline sont supprimés. L'attestateur et la stratégie au niveau du projet créés par le module s'ils étaient absents sont des ressources partagées et ne sont pas supprimés.
+Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Stockage et système de fichiers — NFS (Groupe 9) {#lab-9--storage--filesystem--nfs-group-9}
+### Lab 9 — Storage & Filesystem — NFS (Group 9) {#lab-9--storage--filesystem--nfs-group-9}
 
-> **Objectif :** monter un stockage partagé NFS à l'emplacement souhaité et prouver que les données qui y sont écrites survivent au renouvellement d'un conteneur.
+> **Objectif :** monter un stockage NFS partagé là où vous le souhaitez et prouver que les données qui y sont écrites survivent à un conteneur neuf.
 
-**Vous allez :** déplacer le chemin de montage NFS et le nom de volume · exécuter un test écriture-redémarrage-lecture avec un job montant le même partage · localiser le serveur NFS découvert par le module.
+**Vous allez :** déplacer le chemin de montage NFS et le nom du volume · exécuter un test écriture-redémarrage-lecture avec un job qui monte le même partage · localiser le serveur NFS découvert par le module.
 **Durée :** 20–30 min · **Coût :** aucun (utilise le serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Paramètres de ce groupe {#settings-in-this-group-7}
+#### Settings in this group {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
-| `enable_nfs` | `true` | Non | Monte le serveur NFS `Services_GCP` découvert (une VM intégrée seulement si aucun `Services_GCP` n'existe). Nécessite `gen2`. |
-| `nfs_mount_path` | `"/mnt/nfs"` | Oui | Chemin de montage dans le conteneur principal et dans les jobs avec `mount_nfs = true`. |
-| `nfs_volume_name` | `"nfs-data-volume"` | Oui | Nom de volume utilisé sur la révision. |
-| `nfs_instance_name` | `""` | Oui | Cibler une VM NFS spécifique au lieu de la découverte automatique. |
-| `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une VM NFS intégrée (inline) (mode autonome uniquement). |
+| `enable_nfs` | `true` | Non | Monte le serveur NFS `Services_GCP` découvert (une VM intégrée (inline) uniquement lorsqu'aucun `Services_GCP` n'existe). Nécessite `gen2`. |
+| `nfs_mount_path` | `"/mnt/nfs"` | **Non** | Chemin de montage dans le conteneur principal et dans les jobs avec `mount_nfs = true`. |
+| `nfs_volume_name` | `"nfs-data-volume"` | Oui | Nom du volume utilisé sur la révision. |
+| `nfs_instance_name` | `""` | **Non** | Cible une VM NFS spécifique au lieu de l'auto-découverte. |
+| `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une VM NFS intégrée (mode autonome (standalone) uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
 Chaque application obtient sa propre sous-arborescence sur le serveur : `/share/$SERVICE`.
 
-#### Étape 1 — Configurer {#step-1--configure-7}
+#### Step 1 — Configure {#step-1--configure-7}
 
 ```hcl
 enable_nfs      = true
@@ -891,11 +890,11 @@ cron_jobs = [{                            # a paused job used only as a probe; r
 }]
 ```
 
-#### Étape 2 — Appliquer {#step-2--apply-7}
+#### Step 2 — Apply {#step-2--apply-7}
 
-**Update**. Nouvelle révision avec le montage déplacé, plus le job de test (~3 min). Rien sur le partage n'est supprimé.
+**Update**. Nouvelle révision avec le montage déplacé, plus le job de sonde (~3 min). Rien n'est supprimé sur le partage.
 
-#### Étape 3 — Vérifier {#step-3--verify-7}
+#### Step 3 — Verify {#step-3--verify-7}
 
 ```bash
 # The mount moved
@@ -914,21 +913,21 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
   --project="$PROJECT" --limit=10 --format="value(timestamp,textPayload)"
 ```
 
-La seconde exécution affiche **deux** horodatages après `CONTENTS:` — le premier a été écrit par un conteneur qui n'existe plus. C'est cela, et non la simple présence d'un point de montage, qui prouve la persistance des données.
+La deuxième exécution affiche **deux** horodatages après `CONTENTS:` — le premier a été écrit par un conteneur qui n'existe plus. C'est cela, et non la présence d'un point de montage, qui constitue la preuve de la persistance.
 
-#### Explorer davantage {#explore-further-7}
+#### Explore further {#explore-further-7}
 
-- Définissez `enable_nfs = false` alors que le job de test contient toujours `mount_nfs = true` : le plan échoue, car un job tenterait de monter un volume qui n'existe pas.
-- Définissez `enable_nfs = false` et `execution_environment = "gen1"` ensemble — accepté — puis réactivez `enable_nfs` : rejeté (gen1 ne peut pas monter NFS).
+- Définissez `enable_nfs = false` alors que le job de sonde possède toujours `mount_nfs = true` : le plan échoue, car un job monterait un volume qui n'existe pas.
+- Définissez `enable_nfs = false` et `execution_environment = "gen1"` ensemble — accepté — puis réactivez `enable_nfs` : rejeté (gen1 ne peut pas monter de NFS).
 
-#### Pièges à éviter {#watch-out-for-7}
+#### Watch out for {#watch-out-for-7}
 
-- Montez là où l'application **écrit** réellement. Un montage au mauvais endroit constitue un partage sain mais vide tandis que les données restent sur le disque éphémère ; seul un test écriture-redémarrage-lecture permet de le déceler.
-- Ne placez pas sur NFS des bases de données dépendant du verrouillage de fichiers (SQLite WAL, LevelDB, bbolt, LMDB).
-- Avec `enable_redis = true` et aucun `redis_host`, Redis correspond à la VM NFS — désactiver NFS peut également supprimer l'instance Redis de l'application (Lab 11).
-- `enable_nfs` n'est pas update-safe : le désactiver supprime le volume du service.
+- Montez là où l'application **écrit** réellement. Un montage sur le mauvais chemin donne un partage sain et vide tandis que les données restent sur le disque éphémère ; seul un test écriture-redémarrage-lecture permet de le détecter.
+- Ne placez pas sur NFS des bases de données qui reposent sur le verrouillage de fichiers (SQLite WAL, LevelDB, bbolt, LMDB).
+- Avec `enable_redis = true` et sans `redis_host`, Redis est la VM NFS — désactiver NFS peut également supprimer le Redis de l'application (Lab 11).
+- `enable_nfs` n'est pas update-safe : sa désactivation retire le volume du service.
 
-#### Retour arrière {#revert-7}
+#### Revert {#revert-7}
 
 ```hcl
 nfs_mount_path  = "/mnt/nfs"
@@ -936,31 +935,31 @@ nfs_volume_name = "nfs-data-volume"
 cron_jobs       = []
 ```
 
-Le fichier de test reste sur le partage sous `/share/$SERVICE` jusqu'au démantèlement, qui exécute un job de nettoyage NFS pour la sous-arborescence de l'application.
+Le fichier de sonde reste sur le partage sous `/share/$SERVICE` jusqu'au nettoyage (teardown), qui exécute un job de nettoyage NFS pour la sous-arborescence de l'application.
 
 ---
 
-### Lab 10 — Stockage, système de fichiers et registre d'images (Groupe 10) {#lab-10--storage-filesystem--image-registry-group-10}
+### Lab 10 — Storage, Filesystem & Image Registry (Group 10) {#lab-10--storage-filesystem--image-registry-group-10}
 
-> **Objectif :** provisionner un bucket applicatif, le monter dans le conteneur avec GCS Fuse et prouver que les écritures via le point de montage parviennent bien dans le bucket.
+> **Objectif :** provisionner un bucket d'application, le monter dans le conteneur avec GCS Fuse et prouver que les écritures à travers le point de montage atterrissent bien dans le bucket.
 
-**Vous allez :** créer un bucket versionné · le monter sur un chemin · écrire via le montage depuis un job et lire l'objet avec `gcloud` · observer quels paramètres de registre s'appliquent sur un socle.
-**Durée :** 20–30 min · **Coût :** faible (stockage du bucket) · **Prérequis / configuration externe :** aucun.
+**You will:** créer un bucket versionné · le monter sur un chemin · écrire à travers le point de montage depuis un job et lire l'objet avec `gcloud` · voir quels paramètres de registre s'appliquent sur un socle.
+**Durée :** 20–30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Paramètres de ce groupe {#settings-in-this-group-8}
+#### Settings in this group {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `create_cloud_storage` | `true` | Non | Interrupteur principal pour `storage_buckets`. |
-| `storage_buckets` | `[]` | **Non** | Buckets nommés `gcs-$SERVICE-<name_suffix>` : `location`, `storage_class`, `force_destroy` (true), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention` (enforced), `uniform_bucket_level_access` (true), `cors`. **Supprimer une entrée détruit ce bucket.** |
-| `gcs_volumes` | `[]` | Oui | Montages GCS Fuse : `name`, `bucket_name`, `mount_path`, `readonly`, `mount_options`. Un `bucket_name` vide correspond à l'entrée `storage_buckets` dont le `name_suffix` égale le volume `name`. Requiert `gen2`. |
-| `manage_storage_kms_iam` | `false` | Non | Crée le trousseau de clés/`storage-key` CMEK du projet si absent et accorde au compte de service les droits encrypt/decrypt dessus. |
-| `enable_artifact_registry_cmek` | `false` | Non | Crée une clé KMS Artifact Registry et l'accorde à l'identité de service du registre. **[Externe]** au sens où cela modifie l'état KMS du projet. |
-| `max_images_to_retain` | `7` | Oui | Règle KEEP de nettoyage du registre. |
-| `delete_untagged_images` | `true` | Oui | Règle DELETE de nettoyage du registre pour les images non taguées. |
-| `image_retention_days` | `30` | Oui | Règle DELETE de nettoyage du registre basée sur l'âge. |
+| `storage_buckets` | `[]` | **Non** | Buckets nommés `gcs-$SERVICE-<name_suffix>` : `location`, `storage_class`, `force_destroy` (vrai), `versioning_enabled`, `lifecycle_rules`, `public_access_prevention` (appliqué), `uniform_bucket_level_access` (vrai), `cors`. **La suppression d'une entrée détruit ce bucket.** |
+| `gcs_volumes` | `[]` | **Non** | Montages GCS Fuse : `name`, `bucket_name`, `mount_path`, `readonly`, `mount_options`. Un `bucket_name` vide correspond à l'entrée `storage_buckets` dont le `name_suffix` est égal au `name` du volume. Nécessite `gen2`. |
+| `manage_storage_kms_iam` | `false` | Non | Crée le trousseau de clés CMEK/`storage-key` du projet s'il est absent et accorde au compte de service les droits de chiffrement/déchiffrement dessus. |
+| `enable_artifact_registry_cmek` | `false` | Non | Crée une clé KMS Artifact Registry et l'accorde à l'identité de service du registre. **[Externe]** dans le sens où cela modifie l'état KMS du projet. |
+| `max_images_to_retain` | `7` | Oui | Politique de nettoyage KEEP pour le registre. |
+| `delete_untagged_images` | `true` | Oui | Politique de nettoyage DELETE pour les images sans tag (untagged) du registre. |
+| `image_retention_days` | `30` | Oui | Politique de nettoyage DELETE basée sur l'âge pour le registre. |
 
-#### Étape 1 — Configurer {#step-1--configure-8}
+#### Step 1 — Configure {#step-1--configure-8}
 
 ```hcl
 create_cloud_storage = true
@@ -983,11 +982,11 @@ cron_jobs = [{                             # a paused probe job that writes thro
 }]
 ```
 
-#### Étape 2 — Appliquer {#step-2--apply-8}
+#### Step 2 — Apply {#step-2--apply-8}
 
-**Update**. Crée le bucket et ses autorisations IAM, une nouvelle révision avec le montage Fuse et le job de test (~3 min).
+**Update**. Crée le bucket et ses attributions IAM, une nouvelle révision avec le montage Fuse et le job de sonde (~3 min).
 
-#### Étape 3 — Vérifier {#step-3--verify-8}
+#### Step 3 — Verify {#step-3--verify-8}
 
 ```bash
 # The bucket exists with the derived app-scoped name and versioning on
@@ -1002,42 +1001,42 @@ gcloud run jobs execute "$SERVICE-gcs-probe" --project="$PROJECT" --region="$REG
 gcloud storage cat "gs://gcs-$SERVICE-assets/written-by-job.txt"     # expect the job's timestamp
 ```
 
-#### Explorer davantage {#explore-further-8}
+#### Explore further {#explore-further-8}
 
-- Téléversez un fichier avec `gcloud storage cp` et réexécutez le job : il apparaît dans la sortie `ls` du job — le montage voit bien les objets écrits par d'autres clients.
-- Définissez `readonly = true` sur le volume et réexécutez le job : l'écriture échoue.
+- Téléchargez un fichier avec `gcloud storage cp` et relancez le job : il apparaît dans la sortie `ls` du job — le point de montage voit les objets écrits par d'autres clients.
+- Définissez `readonly = true` sur le volume et relancez le job : l'écriture échoue.
 - Ajoutez `manage_storage_kms_iam = true` et vérifiez le trousseau de clés : `gcloud kms keys list --keyring="$PROJECT-cmek-keyring" --location="$REGION" --project="$PROJECT"`.
 
-#### Pièges à éviter {#watch-out-for-8}
+#### Watch out for {#watch-out-for-8}
 
-- **`storage_buckets` n'est pas update-safe.** Supprimer ou renommer une entrée détruit ce bucket, et avec `force_destroy = true` (par défaut), son contenu disparaît avec lui. Définissez `force_destroy = false` pour les données que vous devez impérativement conserver.
-- Une entrée `gcs_volumes` dont le `name` ne correspond à aucun `name_suffix` et ne comporte pas de `bucket_name` ne monte rien d'utile. Ne construisez jamais un nom de bucket à la main à partir du préfixe de tenant — les buckets ont une portée propre à chaque application (`gcs-$SERVICE-…`).
-- GCS Fuse ne propose aucun verrouillage POSIX et introduit une latence plus élevée ; il convient aux éléments statiques (assets) et aux journaux, pas aux bases de données.
-- Sur un socle `Services_GCP`, l'image est poussée vers le registre **partagé**, qui n'est pas géré par ce module ; par conséquent, `max_images_to_retain`, `delete_untagged_images` et `image_retention_days` n'y ont aucun effet. Ils ne s'appliquent qu'au registre créé par le module en mode autonome.
+- **`storage_buckets` n'est pas update-safe.** Supprimer ou renommer une entrée détruit ce bucket et, avec `force_destroy = true` (la valeur par défaut), son contenu disparaît également. Définissez `force_destroy = false` pour les données que vous devez impérativement conserver.
+- Une entrée `gcs_volumes` dont le `name` ne correspond à aucun `name_suffix` et ne possède aucun `bucket_name` ne monte rien d'utile. Ne construisez jamais manuellement un nom de bucket à partir du préfixe du tenant — les buckets sont scopés à l'application (`gcs-$SERVICE-…`).
+- GCS Fuse ne gère pas le verrouillage POSIX et présente une latence plus élevée ; il convient aux fichiers statiques (assets) et aux journaux (logs), pas aux bases de données.
+- Sur un socle `Services_GCP`, l'image est poussée vers le registre **partagé**, que ce module ne gère pas ; par conséquent, `max_images_to_retain`, `delete_untagged_images` et `image_retention_days` n'y ont aucun effet. Ils s'appliquent uniquement au registre que le module crée en mode autonome (standalone).
 
-#### Retour arrière {#revert-8}
+#### Revert {#revert-8}
 
-Définissez d'abord `gcs_volumes = []` et `cron_jobs = []` et appliquez ; puis définissez `storage_buckets = []` et appliquez — le formulaire vous avertit que cette action détruit `gcs-$SERVICE-assets` et son contenu, ce qui est attendu ici.
+Définissez d'abord `gcs_volumes = []` et `cron_jobs = []` puis appliquez ; définissez ensuite `storage_buckets = []` et appliquez — le formulaire prévient que cela détruit `gcs-$SERVICE-assets` et son contenu, ce qui est attendu ici.
 
 ---
 
-### Lab 11 — Cache Redis (Groupe 11) {#lab-11--redis-cache-group-11}
+### Lab 11 — Redis Cache (Group 11) {#lab-11--redis-cache-group-11}
 
-> **Objectif :** observer précisément ce que le module transmet à l'application concernant Redis, et comment la définition d'un mot de passe modifie cette configuration.
+> **Objectif :** voir exactement ce que le module indique à l'application concernant Redis, et comment la définition d'un mot de passe modifie ce comportement.
 
-**Vous allez :** lire les variables Redis injectées · changer le port · définir `redis_auth` et observer ce qui est ajouté et retiré.
+**Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la VM NFS partagée héberge également Redis).
 
-#### Paramètres de ce groupe {#settings-in-this-group-9}
+#### Settings in this group {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
-| `enable_redis` | `true` | Non | Injecte `REDIS_HOST`, `REDIS_PORT` et (sans authentification) `REDIS_URL`. Sans `redis_host`, l'hôte est la VM NFS (qui exécute Redis). |
-| `redis_host` | `""` | Oui | Hôte Redis explicite (ex. une adresse IP Memorystore). Memorystore n'est jamais découvert automatiquement. |
-| `redis_port` | `"6379"` | Oui | Injecté sous `REDIS_PORT`. |
-| `redis_auth` | `""` | Oui | Stocké sous forme de secret `secret-$SERVICE-redis-auth` et injecté sous `REDIS_AUTH`. **Le définir empêche le module d'injecter `REDIS_URL`.** |
+| `enable_redis` | `true` | Non | Injecte `REDIS_HOST`, `REDIS_PORT` et (sans authentification) `REDIS_URL`. En l'absence de `redis_host`, l'hôte est la VM NFS (qui exécute Redis). |
+| `redis_host` | `""` | Oui | Hôte Redis explicite (par exemple une IP Memorystore). Memorystore n'est jamais auto-découvert. |
+| `redis_port` | `"6379"` | Oui | Injecté en tant que `REDIS_PORT`. |
+| `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification (AUTH) activée, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux (logs), mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hôte:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement en clair et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Étape 1 — Configurer {#step-1--configure-9}
+#### Step 1 — Configure {#step-1--configure-9}
 
 ```hcl
 enable_redis = true
@@ -1045,11 +1044,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Étape 2 — Appliquer {#step-2--apply-9}
+#### Step 2 — Apply {#step-2--apply-9}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Étape 3 — Vérifier {#step-3--verify-9}
+#### Step 3 — Verify {#step-3--verify-9}
 
 Lisez les variables avant et après :
 
@@ -1063,19 +1062,19 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 | `""` (référence) | `REDIS_HOST` = IP de la VM NFS, `REDIS_PORT` = 6379, `REDIS_URL` = `redis://<ip>:6379` |
 | défini | `REDIS_HOST`, `REDIS_PORT` = 6380, `REDIS_AUTH` en tant que référence de secret — **pas de `REDIS_URL`** |
 
-`REDIS_HOST` est égal à `NFS_SERVER_IP` quand `redis_host` est vide — vérifiez les deux dans la même sortie.
+`REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explorer davantage {#explore-further-9}
+#### Explore further {#explore-further-9}
 
-- Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS découvrable : le plan échoue, car il n'y a aucun hôte de repli disponible.
+- Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS découvrable : le plan échoue, car il n'y a pas d'hôte de repli.
 
-#### Pièges à éviter {#watch-out-for-9}
+#### Watch out for {#watch-out-for-9}
 
-- Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire elle-même l'URL à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
-- `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Une mauvaise configuration produira une application incapable de se connecter alors même que le déploiement réussit.
-- Définissez `enable_redis = false` pour les applications qui n'utilisent pas Redis.
+- Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
+- `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application incapable de se connecter tandis que le déploiement réussit.
+- Définissez `enable_redis = false` pour les applications n'utilisant pas Redis.
 
-#### Retour arrière {#revert-9}
+#### Revert {#revert-9}
 
 ```hcl
 redis_port = "6379"
@@ -1086,37 +1085,37 @@ redis_auth = ""
 
 ---
 
-### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
 
-> **Objectif :** trouver et exploiter l'identité de base de données de l'application, l'exposer sous les noms attendus par l'application et effectuer une rotation automatique de mot de passe sans interrompre le service.
+> **Objectif :** trouver et utiliser l'identité de la base de données de l'application, l'exposer sous les noms attendus par une application, et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
-**Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique de mot de passe et l'exécuter de bout en bout.
-**Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service répartiteur) · **Prérequis / configuration externe :** aucun.
+**Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
+**Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de dispatch) · **Prérequis / configuration externe :** aucun.
 
-#### Paramètres de ce groupe {#settings-in-this-group-10}
+#### Settings in this group {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
-| `database_type` | `"POSTGRES"` | Oui (indicateur) — voir *Pièges à éviter* | `POSTGRES`, `MYSQL` (et variantes épinglées) ou `NONE`. Avec `Services_GCP`, seuls une base de données et un utilisateur sont créés au sein de l'instance partagée de ce moteur. |
-| `sql_instance_name` | `""` | Oui | Cibler une instance spécifique au lieu de la découverte automatique. |
-| `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (inline) (mode autonome uniquement). |
-| `application_database_name` | `"crappdb"` | Oui | **Inerte.** La base de données est toujours nommée d'après `$SERVICE` (tirets → underscores). |
+| `database_type` | `"POSTGRES"` | **Non** — voir *Watch out for* | `POSTGRES`, `MYSQL` (ainsi que les variantes épinglées) ou `NONE`. Avec `Services_GCP`, seuls une base de données et un utilisateur sont créés au sein de l'instance partagée de ce moteur. |
+| `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu de l'auto-découverte. |
+| `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome (standalone) uniquement). |
+| `application_database_name` | `"crappdb"` | Oui | **Inerte.** La base de données est toujours nommée d'après `$SERVICE` (tirets convertis en underscores). |
 | `application_database_user` | `"crappuser"` | Oui | **Inerte.** L'utilisateur est toujours nommé d'après `$SERVICE`. |
-| `database_password_length` | `32` | **Non** | Longueur du mot de passe généré (16–64). Le modifier sur un déploiement actif casse la connexion à la base de données — voir *Pièges à éviter*. |
-| `db_password_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le mot de passe (même secret que `DB_PASSWORD`). |
-| `db_host_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'hôte — sur Cloud Run, il s'agit de l'**IP privée** de l'instance, pas du chemin du socket. |
+| `database_password_length` | `32` | **Non** | Longueur du mot de passe généré (16–64). La modifier sur un déploiement en cours rompt la connexion à la base de données — voir *Watch out for*. |
+| `db_password_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire contenant le mot de passe (même secret que `DB_PASSWORD`). |
+| `db_host_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'hôte — sur Cloud Run, il s'agit de l'**IP privée** de l'instance, et non du chemin de socket. |
 | `db_user_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'utilisateur. |
-| `db_name_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le nom de base de données. |
+| `db_name_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le nom de la base de données. |
 | `db_port_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour le port. |
 | `service_url_env_var_name` | `""` | Oui | Variable d'environnement supplémentaire pour l'URL du service (`CLOUDRUN_SERVICE_URL`). |
-| `enable_postgres_extensions` | `false` | Oui | Validation uniquement lors du déploiement direct de `App_CloudRun` — les extensions ne sont installées que lorsqu'un module englobant (wrapper) les fournit. |
-| `enable_mysql_plugins` | `false` | Oui | Identique au point précédent pour les plugins MySQL. |
-| `enable_auto_password_rotation` | `false` | Oui | Déploie un job de rotation (`$SERVICE-pw-rotator`), un service répartiteur et un déclencheur Eventarc activé par la planification de rotation du secret (`secret_rotation_period`, Lab 5). |
-| `rotation_propagation_delay_sec` | `90` | Oui | Délai d'attente entre l'écriture de la nouvelle version du secret et la désactivation de l'ancienne. |
+| `enable_postgres_extensions` | `false` | Oui | Validation uniquement lors du déploiement direct de `App_CloudRun` — les extensions ne sont installées que lorsqu'un module wrapper les fournit. |
+| `enable_mysql_plugins` | `false` | Oui | Identique à ci-dessus pour les plugins MySQL. |
+| `enable_auto_password_rotation` | `false` | Oui | Déploie un job de rotation (`$SERVICE-pw-rotator`), un service de dispatch et un déclencheur Eventarc activé par le calendrier de rotation du secret (`secret_rotation_period`, Lab 5). |
+| `rotation_propagation_delay_sec` | `90` | Oui | Délai d'attente entre l'écriture de la nouvelle version de secret et la désactivation de l'ancienne. |
 
-(`postgres_extensions` et `mysql_plugins` relèvent du Groupe 0 — définis par les modules wrappers, pas sur le formulaire.)
+(`postgres_extensions` et `mysql_plugins` appartiennent au Groupe 0 — définis par les modules wrappers, et non dans le formulaire.)
 
-#### Étape 1 — Configurer {#step-1--configure-10}
+#### Step 1 — Configure {#step-1--configure-10}
 
 ```hcl
 db_host_env_var_name     = "MYAPP_DB_HOST"
@@ -1129,11 +1128,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Étape 2 — Appliquer {#step-2--apply-10}
+#### Step 2 — Apply {#step-2--apply-10}
 
-**Update**. Ajoute les alias (nouvelle révision) ainsi que le job de rotation, le service répartiteur, le déclencheur Eventarc et un compte de service dédié à la rotation (~4 min).
+**Update**. Ajoute les alias (nouvelle révision) ainsi que le job de rotation, le service de dispatch, le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Étape 3 — Vérifier {#step-3--verify-10}
+#### Step 3 — Verify {#step-3--verify-10}
 
 ```bash
 # Aliases next to the canonical variables
@@ -1141,9 +1140,9 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
   --format="yaml(spec.template.spec.containers[0].env)" | grep -A2 -E "DB_HOST|DB_IP|MYAPP_|APP_PUBLIC_URL"
 ```
 
-Attendez-vous à voir `DB_HOST = /cloudsql/<project>:<region>:<instance>` mais `MYAPP_DB_HOST = <private IP>` (égal à `DB_IP`). **Ils diffèrent intentionnellement** : une application reliée à l'alias se connecte en TCP sur l'IP privée et a besoin de `sslmode=require` ; une application lisant `DB_HOST` utilise le socket. `MYAPP_DB_PASSWORD` est une référence vers le secret.
+Attendez-vous à `DB_HOST = /cloudsql/<project>:<region>:<instance>` mais `MYAPP_DB_HOST = <private IP>` (égal à `DB_IP`). **Elles sont en désaccord intentionnel** : une application connectée à l'alias se connecte en TCP sur l'IP privée et a besoin de `sslmode=require` ; celle qui lit `DB_HOST` utilise le socket. `MYAPP_DB_PASSWORD` est une référence de secret.
 
-À présent, effectuez la rotation du mot de passe de bout en bout :
+Effectuez à présent la rotation du mot de passe de bout en bout :
 
 ```bash
 gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(name,state,createTime)"   # before
@@ -1154,100 +1153,129 @@ gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(n
 curl -s "$SERVICE_URL/db"
 ```
 
-Attendez-vous à voir `=== Rotation complete. New=… Old=… ===`, une nouvelle version `ENABLED` avec la précédente marquée `DISABLED` (conservée en cas de retour arrière), et `/db` toujours à `connected`. Les instances lisent le mot de passe au démarrage ; pour prouver qu'une instance *neuve* utilise bien le nouveau mot de passe, forcez-en une : appliquez un **Update** avec un changement anodin (par exemple `environment_variables = { ROTATION_CHECK = "1" }`) et interrogez à nouveau `/db`.
+Attendez-vous à `=== Rotation complete. New=… Old=… ===`, une nouvelle version `ENABLED` avec la précédente `DISABLED` (conservée pour le retour arrière), et `/db` toujours `connected`. Les instances lisent le mot de passe au démarrage, donc pour prouver qu'une instance *neuve* utilise le nouveau mot de passe, forcez-en une : appliquez un **Update** avec une modification sans conséquence (par exemple `environment_variables = { ROTATION_CHECK = "1" }`) et appelez à nouveau `/db`.
 
 La rotation s'exécute également selon son propre calendrier : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explorer davantage {#explore-further-10}
+#### Explore further {#explore-further-10}
 
-- Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé. Un bloc de validation sur une variable ne prouve pas qu'elle soit effectivement consommée.
-- `database_type = "NONE"` : soumettez-le avec `enable_cloudsql_volume` toujours à `true` et lisez l'erreur au plan ; définissez ensuite les deux (`database_type = "NONE"`, `enable_cloudsql_volume = false`). L'exemple `db-init` se termine immédiatement avec `No database configured`, et `/` répond par `(DB unavailable: …)`. Ne faites cela que si vous prévoyez de revenir en arrière aussitôt — voir ci-après.
+- Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé. Un bloc de validation sur une variable ne prouve en rien qu'un élément la consomme.
+- `database_type = "NONE"` : soumettez-le alors que `enable_cloudsql_volume` est toujours à `true` et lisez l'erreur du plan ; définissez ensuite les deux (`database_type = "NONE"`, `enable_cloudsql_volume = false`). L'exemple `db-init` se termine immédiatement avec `No database configured`, et `/` répond avec `(DB unavailable: …)`. Ne faites cela que si vous comptez faire un retour arrière immédiat — voir ci-dessous.
 
-#### Pièges à éviter {#watch-out-for-10}
+#### Watch out for {#watch-out-for-10}
 
-- **`database_password_length` casse la connexion s'il est modifié sur un déploiement actif.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données attend toujours l'ancien mot de passe. Rétablissez la situation en réexécutant le job idempotent de base de données : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour changer les mots de passe.
-- **Ne modifiez pas `database_type` sur un déploiement actif.** Le formulaire l'autorise, mais cela bascule l'application vers un autre moteur (ou aucun), et l'application d'exemple ne supporte que PostgreSQL. Sur un socle `Services_GCP`, `MYSQL` requiert également que le socle fournisse une instance MySQL — sinon le plan échoue.
-- Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la tentative sans SSL de psql, et non à un problème TLS — corrigez l'identifiant.
+- **`database_password_length` rompt la connexion en cas de modification sur un déploiement en cours.** Cela écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données possède encore l'ancien mot de passe. Pour récupérer la situation, relancez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
+- **Ne modifiez pas `database_type` sur un déploiement en cours.** Le formulaire l'autorise, mais cela déplace l'application vers un autre moteur (ou aucun), et l'application d'exemple ne prend en charge que PostgreSQL. Sur un socle `Services_GCP`, `MYSQL` exige également que le socle fournisse une instance MySQL — sinon le plan échoue.
+- Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à un défaut TLS — corrigez l'identifiant.
 
-#### Retour arrière {#revert-10}
+#### Revert {#revert-10}
 
-Rétablissez les six champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte dédié sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret. Si vous avez testé `database_type = "NONE"`, définissez `database_type = "POSTGRES"` et `enable_cloudsql_volume = true` puis appliquez ; `db-init` recrée l'utilisateur et le schéma si nécessaire.
+Remettez les six champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le dispatcher, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret. Si vous avez testé `database_type = "NONE"`, définissez `database_type = "POSTGRES"` et `enable_cloudsql_volume = true` puis appliquez ; `db-init` recrée l'utilisateur et le schéma si nécessaire.
 
----
+### Lab 13 — Backup & Maintenance (Group 13) {#lab-13--backup--maintenance-group-13}
 
-### Lab 13 — Sauvegarde et maintenance (Groupe 13) {#lab-13--backup--maintenance-group-13}
+> **Objectif :** planifier les sauvegardes de base de données, en effectuer une à la demande et savoir comment en restaurer une.
 
-> **Objectif :** planifier des sauvegardes de base de données, en déclencher une à la demande et restaurer un dump dans la base de données.
+**Vous allez :** modifier le planning de sauvegarde et la rétention · lancer une sauvegarde à la demande et retrouver le fichier · voir comment fonctionne une restauration.
+**Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun. Une restauration (Étape 4) nécessite un second déploiement.
 
-**Vous allez :** modifier la planification et la rétention des sauvegardes · exécuter une sauvegarde à la demande et localiser le fichier · restaurer le dump de validation fourni avec le module et vérifier les données créées.
-**Durée :** 20–30 min · **Coût :** faible (stockage du bucket) · **Prérequis / configuration externe :** aucun pour le dump d'exemple fourni, que le module téléverse lui-même sur `gs://gcs-$SERVICE-backups/backup.sql`. Pour restaurer votre propre dump, téléversez-le préalablement à cet endroit.
+#### Settings in this group {#settings-in-this-group-11}
 
-#### Paramètres de ce groupe {#settings-in-this-group-11}
-
-| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+| Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
-| `backup_schedule` | `"0 2 * * *"` | Oui | Cron (UTC) pour le job planifié `$SERVICE-backup-schedule`, qui lance le job d'export `$SERVICE-db-export`. |
-| `backup_retention_days` | `7` | Oui | Âge de suppression par cycle de vie sur `gcs-$SERVICE-backups`. |
-| `enable_backup_import` | `false` | Non | Exécute `$SERVICE-backup-import` pendant l'apply pour restaurer `backup_file`. Rejeté au plan avec `database_type = "NONE"`. |
+| `backup_schedule` | `"0 2 * * *"` | Oui | Cron (UTC) pour le job scheduler `$SERVICE-backup-schedule`, qui exécute le job d'export `$SERVICE-db-export`. |
+| `backup_retention_days` | `7` | Oui | Jours pendant lesquels le job de sauvegarde conserve ses archives dans `gcs-$SERVICE-backups` : une fois qu'une nouvelle sauvegarde est terminée, il supprime les plus anciennes et conserve les trois plus récentes. Il ne s'agit pas d'une règle de cycle de vie du bucket. |
+| `enable_backup_import` | `false` | Non | Exécute le job `$SERVICE-backup-import` lors de l'apply, en restaurant `backup_file` dans une base de données **vide**. Il refuse une base de données qui contient déjà des tables. Avec `database_type = "NONE"`, il exécute `$SERVICE-files-import` à la place, ce qui restaure les fichiers d'un site disposant d'un dossier sur le disque partagé ou d'un bucket propre, et est rejeté au plan lorsque le site ne possède ni l'un ni l'autre. |
 | `backup_source` | `"gcs"` | Non | `gcs` (le bucket de sauvegarde) ou `gdrive`. |
-| `backup_file` | `"backup.sql"` | Non | Un simple **nom de fichier** — le module construit `gs://gcs-$SERVICE-backups/<file>` lui-même. |
+| `backup_file` | `"backup.sql"` | Non | Un **nom de fichier** brut — le module construit `gs://gcs-$SERVICE-backups/<file>` lui-même. |
 | `backup_format` | `"sql"` | Oui | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto` (`auto` pas avec `gdrive`). |
 
-#### Étape 1 — Configurer {#step-1--configure-11}
+#### Step 1 — Configure {#step-1--configure-11}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
-enable_backup_import  = true            # restore once during this apply
-backup_source         = "gcs"
-backup_file           = "backup.sql"    # bare filename; the shipped validation dump
-backup_format         = "sql"
 ```
 
-Le fichier `backup.sql` fourni est non destructif : il crée une table `platform_validation` et y insère une ligne.
+#### Step 2 — Apply {#step-2--apply-11}
 
-#### Étape 2 — Appliquer {#step-2--apply-11}
+**Mise à jour**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-**Update**. Met à jour le planificateur ainsi que le cycle de vie du bucket et exécute le job d'importation ; l'apply échoue de manière explicite si l'importation se termine avec un code non nul (~3–5 min).
-
-#### Étape 3 — Vérifier {#step-3--verify-11}
+#### Step 3 — Verify {#step-3--verify-11}
 
 ```bash
 # Schedule and retention
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
-gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle    # expect age: 21
-
-# The restore ran and created data (not merely "succeeded")
-gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-backup-import\"" \
-  --project="$PROJECT" --limit=30 --format="value(textPayload)" | grep -E "CREATE TABLE|INSERT|validation table"
+gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep -A6 -i lifecycle    # one rule: Delete, age 2, prefix unfinished-backups/ (not backup_retention_days)
 
 # Take a backup now and find the file
 gcloud run jobs execute "$SERVICE-db-export" --project="$PROJECT" --region="$REGION" --wait
-gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
+gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"
 ```
 
-Attendez-vous à voir `CREATE TABLE`, `INSERT 0 1` et `Platform validation table is ready.` dans les journaux d'importation, ainsi qu'un nouveau fichier de dump à côté de `backup.sql`. Pour visualiser la ligne elle-même, ouvrez **Cloud SQL → your instance → Cloud SQL Studio**, connectez-vous à la base `$SERVICE` en tant qu'utilisateur `$SERVICE` avec le mot de passe issu de `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`, et exécutez `SELECT * FROM platform_validation;`.
+Attendez-vous au nouveau planning, à une seule règle de cycle de vie qui supprime uniquement `unfinished-backups/` après 2 jours
+(les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime dans `backups/`
+les archives plus anciennes et conserve les trois plus récentes), ainsi qu'à un nouveau `backup-<time>.tar.gz`.
+Pour interroger directement la base de données, ouvrez **Cloud SQL → votre instance → Cloud SQL Studio** et connectez-vous
+à la base de données `$SERVICE` (les tirets deviennent des underscores) en tant qu'utilisateur `$SERVICE` avec le mot de passe issu de
+`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`.
 
-#### Explorer davantage {#explore-further-11}
+#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
 
+Une sauvegarde effectuée par ce module contient la base de données **et** les fichiers du disque partagé. Le job de sauvegarde copie également les fichiers des buckets de l'application dans le dossier `files/` du bucket de sauvegardes. Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site qui contient déjà des données, l'import s'arrête et ne modifie rien. Restaurez donc dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
+
+1. Recherchez le fichier de sauvegarde le plus récent : `gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"`.
+2. Créez un second déploiement avec **un autre `application_name`**, le `application_version` de l'ancien
+   site et `deploy_application = false`. Cela crée la base de données vide et le bucket de sauvegardes, mais ne
+   lance pas l'application.
+3. Copiez le fichier d'un bucket à l'autre. `<NEW_SERVICE>` est le nom de service du nouveau
+   déploiement :
+
+   ```bash
+   gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>.tar.gz" "gs://gcs-<NEW_SERVICE>-backups/"
+   gcloud storage rsync -r "gs://gcs-$SERVICE-backups/files" "gs://gcs-<NEW_SERVICE>-backups/files"   # the files from the buckets; leave this out if there is no folder files/
+   ```
+
+4. Mettez à jour le nouveau déploiement. Le job `<NEW_SERVICE>-backup-import` restaure la sauvegarde avant le démarrage de l'application :
+
+   ```hcl
+   deploy_application   = true
+   enable_backup_import = true
+   backup_source        = "gcs"
+   backup_file          = "<file>.tar.gz"   # the file name only
+   backup_format        = "auto"            # taken from the file name
+   ```
+
+5. Lisez les logs du job d'import : ils se terminent par `Import Complete`. Vérifiez ensuite vos données dans le nouveau site.
+   Si votre application possède des comptes, ce sont ceux de l'ancien site, avec leurs anciens mots de passe.
+6. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour. Les données restaurées sont conservées.
+
+**L'exemple `backup.sql`.** Le module place un petit fichier d'exemple dans chaque bucket de sauvegardes. Il crée une
+table `platform_validation` avec une seule ligne. Sur ce site, il est refusé comme n'importe quelle autre sauvegarde, car le
+job `db-init` a déjà créé la table `visitors`. Pour tester un import sans disposer de votre propre sauvegarde, omettez
+les étapes 1 et 3 et utilisez `backup_file = "backup.sql"` avec `backup_format = "sql"` dans le nouveau
+déploiement : les logs indiquent alors `Platform validation table is ready.`.
+
+*Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée pour ce lab.*
+
+#### Explore further {#explore-further-11}
+
+- Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que les fichiers du disque partagé sous `nfs_files/`.
 - Déclenchez le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
-- Restaurez l'un de vos propres exports : téléchargez-le, renommez-le, téléversez-le sur le bucket de sauvegarde, puis attribuez ce nom à `backup_file`.
 
-#### Pièges à éviter {#watch-out-for-11}
+#### Watch out for {#watch-out-for-11}
 
-- **Une restauration s'exécute sur la base de données active.** Laisser `enable_backup_import = true` réimportera le dump lors des apply ultérieurs ; désactivez-le dès qu'une restauration a réussi.
-- `backup_file` est un nom de fichier, pas une URI. Un mauvais nom fait échouer le job d'importation, et l'apply avec lui.
-- Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de base de données et le secret ont divergé (voir Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
+- Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"*, et l'apply échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
+- `backup_file` est un nom de fichier, pas un URI. Un nom incorrect fait échouer le job d'import, et l'apply avec lui.
+- Un import qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Retour arrière {#revert-11}
+#### Revert {#revert-11}
 
 ```hcl
 enable_backup_import  = false
 backup_schedule       = "0 2 * * *"
 backup_retention_days = 7
 ```
-
-La table `platform_validation` reste dans la base de données ; elle est sans danger.
 
 ---
 
@@ -1386,25 +1414,25 @@ network_name       = ""
 
 ---
 
-### Lab 16 — Identity-Aware Proxy (Groupe 16) {#lab-16--identity-aware-proxy-group-16}
+### Lab 16 — Identity-Aware Proxy (Group 16) {#lab-16--identity-aware-proxy-group-16}
 
-> **Objectif :** exiger une authentification Google devant le service et contrôler précisément qui y accède.
+> **Objectif :** exiger une connexion Google en amont du service et contrôler précisément qui y accède.
 
-**Vous allez :** observer le déclenchement des deux garde-fous au moment du plan · configurer l'écran de consentement OAuth · activer IAP pour vous-même et un groupe · vérifier que l'accès anonyme est refusé.
-**Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** **[Configuration externe requise]** — le projet nécessite une marque OAuth IAP (écran de consentement). Sur les projets récents, elle ne peut être créée que dans la Console, et **une marque ne peut plus être supprimée une fois créée**. Vous pouvez vous contenter de lire ce lab sans exécuter cette démarche.
+**Vous allez :** voir les deux vérifications de sécurité du plan se déclencher · configurer l'écran de consentement OAuth · activer IAP pour vous-même et pour un groupe · vérifier que l'accès anonyme est refusé.
+**Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** **[Configuration externe requise]** — le projet a besoin d'une marque OAuth IAP (écran de consentement). Sur les projets récents, elle ne peut être créée que dans la console, et **une marque ne peut pas être supprimée une fois créée**. Vous pouvez lire ce lab sans effectuer cette étape.
 
-#### Paramètres de ce groupe {#settings-in-this-group-14}
+#### Settings in this group {#settings-in-this-group-14}
 
-| Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
+| Variable | Valeur par défaut | Modifiable sans recréation | Ce qu'elle fait |
 |---|---|---|---|
-| `enable_iap` | `false` | Non | Active l'IAP intégré de Cloud Run et retire l'autorisation publique d'appel `allUsers`. |
-| `iap_authorized_users` | `[]` | Oui | Utilisateurs/comptes de service autorisés à traverser (préfixe `user:` ajouté si absent). L'auteur du déploiement est ajouté automatiquement. |
-| `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à traverser (`group:…`). |
+| `enable_iap` | `false` | Non | Active l'IAP intégré à Cloud Run et supprime la liaison d'invocateur public `allUsers`. |
+| `iap_authorized_users` | `[]` | Oui | Utilisateurs et comptes de service autorisés à passer (le préfixe `user:` est ajouté s'il est absent). Le déployeur est ajouté automatiquement. |
+| `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés à passer (`group:…`). |
 
-#### Étape 1 — Configurer {#step-1--configure-14}
+#### Step 1 — Configure {#step-1--configure-14}
 
-1. *(Test de garde-fou — facultatif.)* Soumettez `enable_iap = true` avec les deux listes vides. Le plan échoue sur **deux** conditions préalables : aucune identité autorisée, et (si le projet n'en possède pas) aucune marque OAuth. Rien n'est créé — cela est délibéré, car activer IAP révoque l'accès public dans le même apply, et un échec plus tard dans cet apply laisserait le service inaccessible à quiconque.
-2. Créez la marque : **Google Auth Platform / APIs & Services → OAuth consent screen**, choisissez *Internal* (ou *External*), saisissez un nom d'application et un e-mail de support, puis enregistrez. (`gcloud iap oauth-brands create` est signalé comme indisponible pour les nouveaux projets.)
+1. *(Vérification de sécurité — optionnel.)* Soumettez `enable_iap = true` avec les deux listes vides. Le plan échoue sur **deux** préconditions : aucune identité autorisée et (si le projet n'en a aucune) aucune marque OAuth. Rien n'est créé — c'est intentionnel, car l'activation d'IAP révoque l'accès public lors du même apply, et un échec ultérieur dans cet apply laisserait le service injoignable par quiconque.
+2. Créez la marque : **Google Auth Platform / APIs & Services → OAuth consent screen** (Écran de consentement OAuth), choisissez *Internal* (Interne) ou *External* (Externe), saisissez un nom d'application et un e-mail de support, puis enregistrez. (`gcloud iap oauth-brands create` est signalé comme désactivé pour les nouveaux projets.)
 3. Définissez :
 
 ```hcl
@@ -1413,37 +1441,37 @@ iap_authorized_users  = ["<your-email>"]                 # "user:" is added auto
 iap_authorized_groups = ["group:<team>@<your-domain>"]   # optional
 ```
 
-Ne combinez **pas** IAP avec `enable_cdn` (Lab 17) — ils sont mutuellement exclusifs.
+Ne combinez **pas** IAP avec `enable_cdn` (Lab 17) — ils s'excluent mutuellement.
 
-#### Étape 2 — Appliquer {#step-2--apply-14}
+#### Step 2 — Apply {#step-2--apply-14}
 
-**Update**. Active IAP sur le service, accorde à l'agent de service IAP le rôle `run.invoker`, accorde à chaque compte `run.invoker` et `iap.httpsResourceAccessor`, et retire `allUsers` (~2 min).
+**Update** (Mise à jour). Active IAP sur le service, accorde à l'agent de service IAP le rôle `run.invoker`, accorde à chaque mandant `run.invoker` et `iap.httpsResourceAccessor`, et supprime `allUsers` (~2 min).
 
-#### Étape 3 — Vérifier {#step-3--verify-14}
+#### Step 3 — Verify {#step-3--verify-14}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i "iap"
 gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION" \
   --format="table(bindings.role,bindings.members)"              # no allUsers; gcp-sa-iap and your principals present
-gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
-  --filter="bindings.role=roles/iap.httpsResourceAccessor" --format="value(bindings.members)"
+gcloud iap web get-iam-policy --project="$PROJECT" --resource-type=cloud-run \
+  --service="$SERVICE" --region="$REGION"   # your principals, on this service only
 curl -s -o /dev/null -w "anonymous: %{http_code}\n" "$SERVICE_URL/"   # expect 403
 ```
 
-Ouvrez ensuite `$SERVICE_URL` dans un navigateur connecté avec un utilisateur autorisé : vous franchissez l'authentification Google et visualisez le compteur de visites. Un compte non présent dans les listes est rejeté.
+Ouvrez ensuite `$SERVICE_URL` dans un navigateur connecté en tant qu'utilisateur autorisé : vous franchissez la connexion Google et voyez le compteur de visiteurs. Un compte qui ne figure pas sur les listes est refusé.
 
-#### Explorer davantage {#explore-further-14}
+#### Explore further {#explore-further-14}
 
-- Retirez-vous de `iap_authorized_users` mais conservez un groupe auquel vous appartenez — l'accès fonctionne toujours via le groupe (l'adhésion est gérée dans Google Groups, aucun redéploiement requis).
+- Retirez-vous de `iap_authorized_users` mais conservez un groupe auquel vous appartenez — l'accès fonctionne toujours via le groupe (l'appartenance est gérée dans Google Groups, aucun nouveau déploiement n'est nécessaire).
 
-#### Pièges à éviter {#watch-out-for-14}
+#### Watch out for {#watch-out-for-14}
 
-- Activer IAP rend l'URL `run.app` privée. Les tests de disponibilité et tout système automatisé requièrent désormais une identité autorisée.
-- Les marques constituent un état permanent du projet ; n'en créez une qu'en connaissance de cause.
+- L'activation d'IAP rend l'URL `run.app` privée. Les tests de disponibilité et tout appelant automatisé nécessitent désormais une identité autorisée.
+- Les marques sont un état permanent du projet ; créez-en une en toute connaissance de cause.
 
-#### Retour arrière {#revert-14}
+#### Revert {#revert-14}
 
-Définissez `enable_iap = false` et appliquez. L'attribution du rôle d'appel `allUsers` est restaurée et un `curl` anonyme renvoie à nouveau 200. La marque OAuth subsiste (elle ne peut pas être supprimée).
+Définissez `enable_iap = false` et lancez un apply. La liaison d'invocateur `allUsers` est restaurée et l'accès anonyme `curl` renvoie à nouveau 200. La marque OAuth demeure (elle ne peut pas être supprimée).
 
 ---
 
@@ -1823,50 +1851,50 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Annexe — Variables d'interconnexion de plateforme du Groupe 0 {#appendix--group-0-platform-wiring-variables}
+## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
 
-Celles-ci ne sont jamais affichées sur le formulaire. La plateforme ou un module wrapper les définit ; laissez-les à leurs valeurs par défaut lors du déploiement direct de `App_CloudRun`.
+Ceux-ci ne sont jamais affichés sur le formulaire. La plateforme ou un module wrapper les définit ; laissez-les sur leurs valeurs par défaut lors du déploiement direct de `App_CloudRun`.
 
 | Variable | Rôle |
 |---|---|
-| `module_description`, `module_documentation`, `module_dependency`, `module_services` | Métadonnées du catalogue : description, lien vers la documentation, dépendance envers `Services_GCP`, liste des services. |
-| `credit_cost`, `require_credit_purchases` | Frais de module et obligation de paiement à partir de crédits achetés. |
-| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Visibilité dans le catalogue, autorisation de purge, qui peut déployer, qui assure le support. |
-| `requires_services` | Quelles options `Services_GCP` `create_*` la plateforme doit activer (Postgres et NFS par défaut). |
-| `require_services_gcp_module` | `true` fait échouer le plan lorsqu'aucun réseau `Services_GCP` n'existe ; `false` autorise le mode autonome intégré (inline). |
-| `resource_creator_identity`, `impersonation_service_account` | Identités utilisées par Terraform et les scripts utilitaires. |
-| `job_execution_wait_timeout` | Nombre de secondes pendant lesquelles un apply attend l'exécution d'un job (valeur par défaut : 900). |
-| `module_storage_buckets`, `module_env_vars`, `module_secret_env_vars`, `module_writable_secret_ids`, `module_explicit_secret_values`, `module_service_needs_root_password`, `scripts_dir` | Injectées par les modules wrapper (buckets supplémentaires, variables d'environnement, secrets, répertoire de scripts). |
-| `postgres_extensions`, `mysql_plugins` | Listes d'extensions/plugins, fournies par les modules wrapper. |
-| `application_config` | Mappage de configuration applicative du module wrapper ; remplace la présélection d'application d'exemple intégrée lorsque `App_CloudRun` est appelé en tant que module enfant. |
+| `module_description`, `module_documentation`, `module_dependency`, `module_services` | Métadonnées du catalogue : description, lien vers la doc, dépendance envers `Services_GCP`, liste des services. |
+| `credit_cost`, `require_credit_purchases` | Frais de module et indication s'ils doivent être payés à partir des crédits achetés. |
+| `enable_purge`, `public_access`, `shared_users`, `technical_support_users` | Visibilité dans le catalogue, indicateur de purge sans effet, qui peut déployer, qui assure le support. |
+| `requires_services` | Quels basculements `Services_GCP` `create_*` la plateforme doit activer (Postgres et NFS par défaut). |
+| `require_services_gcp_module` | `true` fait échouer le plan lorsqu'aucun réseau `Services_GCP` n'existe ; `false` autorise le mode intégré autonome. |
+| `resource_creator_identity`, `impersonation_service_account` | Identités utilisées par Terraform et les scripts d'assistance. |
+| `job_execution_wait_timeout` | Secondes pendant lesquelles un apply attend l'exécution d'un job (par défaut 900). |
+| `module_storage_buckets`, `module_env_vars`, `module_secret_env_vars`, `module_writable_secret_ids`, `module_explicit_secret_values`, `scripts_dir` | Injectés par les modules wrappers (buckets supplémentaires, variables d'environnement, secrets, répertoire de scripts). |
+| `postgres_extensions`, `mysql_plugins` | Listes d'extensions/plugins, fournies par les modules wrappers. |
+| `application_config` | Table de configuration d'application du module wrapper ; remplace le modèle d'application d'exemple intégré lorsque `App_CloudRun` est appelé en tant que module enfant. |
 
 ---
 
-## Résumé {#summary}
+## Summary {#summary}
 
 | Tâche / Lab | Type | Résultat |
 |---|---|---|
-| 1 — Déployer la configuration de référence | Automatisé | Le module se lie au socle `Services_GCP` ; compile l'application d'exemple ; crée le service, la base de données et l'utilisateur, le secret, le raccordement NFS/Redis, le bucket de sauvegarde et les jobs |
-| 2 — Accéder et vérifier | Manuel | Le compteur de visites et `/db` confirment la chaîne ; liaison au socle, variables d'environnement injectées, base de données, secret, job d'initialisation, NFS et labels de plateforme relus |
-| Lab 2 — Utilisateurs de support et labels de ressources | Fonctionnalité | Canal d'alerte e-mail créé ; labels personnalisés sur le service, les jobs, les buckets et les secrets ; clés réservées appliquées |
-| Lab 3 — Identité de l'application | Fonctionnalité | Incrémentation de version suivie jusqu'à un nouveau tag d'image, `APP_VERSION` et une nouvelle révision |
-| Lab 4 — Runtime et mise à l'échelle | Fonctionnalité | Instance chaude, montée en charge, CPU toujours actif, ressources, nettoyage des révisions, version canary taguée |
-| Lab 5 — Variables d'environnement et secrets | Fonctionnalité | Variables d'environnement en clair et secrètes ; variable nommée comme un identifiant déplacée automatiquement dans Secret Manager |
-| Lab 6 — Jobs d'initialisation et tests de santé | Fonctionnalité | Job d'initialisation chaîné ajouté avec conservation de `db-init` ; sondes ajustées, test de disponibilité opérationnel sur `/`, alerte de latence ; aucun test pour la mise à l'échelle à zéro |
-| Lab 7 — Tâches Cron, services additionnels et sidecars | Fonctionnalité | Job Cron, service frère (accessible uniquement avec la sortie `ALL_TRAFFIC`) et sidecar |
-| Lab 8 — Intégration CI/CD et GitHub | Fonctionnalité | Binary Authorization relu depuis le service ; garde-fous et pipeline CI/CD et Cloud Deploy |
-| Lab 9 — Stockage et système de fichiers — NFS | Fonctionnalité | Point de montage déplacé ; persistance prouvée par écriture-redémarrage-lecture |
-| Lab 10 — Stockage, système de fichiers et registre d'images | Fonctionnalité | Bucket versionné dédié à l'application monté avec GCS Fuse ; les écritures du job atterrissent dans le bucket |
-| Lab 11 — Cache Redis | Fonctionnalité | Variables Redis injectées ; `redis_auth` remplace `REDIS_URL` par un secret `REDIS_AUTH` |
-| Lab 12 — Backend de base de données | Fonctionnalité | Identité et alias de la base de données (socket vs IP privée) ; rotation automatique du mot de passe de bout en bout |
-| Lab 13 — Sauvegarde et maintenance | Fonctionnalité | Planification et rétention modifiées ; sauvegarde à la demande ; dump de validation restauré et vérifié |
-| Lab 14 — Initialisation personnalisée et SQL | Fonctionnalité | Scripts SQL ordonnancés exécutés depuis un bucket en tant qu'utilisateur applicatif |
-| Lab 15 — Accès et réseau | Fonctionnalité | Ingress interne, egress vers tout le trafic, réseau épinglé ; distinction entre les trois types de 404 |
-| Lab 16 — Identity-Aware Proxy | Fonctionnalité | Garde-fous de plan observés ; connexion Google imposée ; accès anonyme en 403 |
-| Lab 17 — Cloud Armor et CDN | Fonctionnalité | LB + WAF + CDN rattachés et vérifiés ; XSS/SQLi bloqués ; `run.app` fermé |
-| Lab 18 — VPC Service Controls et journalisation d'audit | Fonctionnalité | Configurations d'audit actives ; résultat VPC-SC lu fidèlement depuis les sorties |
-| Lab I — Isolation dans un projet partagé | Fonctionnalité | Compte de service dédié sur le service et chaque job ; rôles supplémentaires ; le périmètre interdit le compte partagé |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer secrets/jobs/stockage, relancer les jobs de base de données, sauvegarder, accès base de données, gestion rigoureuse des quotas |
-| 4 — Observer | Manuel | Journaux de service et de job ; métriques Cloud Run, règles d'alerte, test de disponibilité, journaux d'audit |
-| 5 — Dépannage | Manuel | Diagnostiquer les révisions, les trois 404, la dérive des identifiants de base de données, les jobs d'initialisation, les services frères, Redis, les chemins de stockage, les délais WAF, IAM |
-| 6 — Démantèlement | Automatisé | Delete (corbeille) supprime toutes les ressources du module ; les ressources partagées détenues par `Services_GCP` subsistent ; résidus de labs supprimés manuellement |
+| 1 — Déployer la référence | Automatisé | Le module se lie au socle `Services_GCP` ; build l'application d'exemple ; crée le service, la base de données et l'utilisateur, le secret, le câblage NFS/Redis, le bucket de sauvegarde et les jobs |
+| 2 — Accès et vérification | Manuel | Le compteur de visiteurs et `/db` prouvent la chaîne ; liaison au socle, variables d'environnement injectées, base de données, secret, job d'initialisation, NFS et étiquettes de plateforme relus |
+| Lab 2 — Support Users & Resource Labels | Fonctionnalité | Canal d'e-mails d'alerte créé ; étiquettes personnalisées sur le service, les jobs, les buckets et les secrets ; clés réservées appliquées |
+| Lab 3 — Application Identity | Fonctionnalité | Montée de version tracée vers un nouveau tag d'image, `APP_VERSION` et révision |
+| Lab 4 — Runtime & Scaling | Fonctionnalité | Instance chaude, scale-out, CPU toujours actif, ressources, purge des révisions, canary étiqueté |
+| Lab 5 — Environment Variables & Secrets | Fonctionnalité | Variables d'environnement en clair et secrètes ; variable nommée selon un identifiant de type secret déplacée automatiquement dans Secret Manager |
+| Lab 6 — Initialization Jobs & Health Checks | Fonctionnalité | Job d'initialisation chaîné ajouté tout en conservant `db-init` ; sondes optimisées, test de disponibilité opérationnel sur `/`, alerte de latence ; pas de contrôle pour le passage à l'échelle à zéro (scale-to-zero) |
+| Lab 7 — Cron Jobs, Additional Services & Sidecars | Fonctionnalité | Job cron, service connexe (accessible uniquement avec l'égresse `ALL_TRAFFIC`) et sidecar |
+| Lab 8 — CI/CD & GitHub Integration | Fonctionnalité | Binary Authorization relu depuis le service ; gardes-fous et pipeline CI/CD et Cloud Deploy |
+| Lab 9 — Storage & Filesystem — NFS | Fonctionnalité | Montage déplacé ; persistance prouvée par écriture-redémarrage-lecture |
+| Lab 10 — Storage, Filesystem & Image Registry | Fonctionnalité | Bucket versionné propre à l'application monté avec GCS Fuse ; les écritures du job aboutissent dans le bucket |
+| Lab 11 — Redis Cache | Fonctionnalité | Variables Redis injectées ; `redis_auth` remplace `REDIS_URL` par un secret `REDIS_AUTH` |
+| Lab 12 — Database Backend | Fonctionnalité | Identité de la base de données et alias (socket vs IP privée) ; rotation automatique du mot de passe de bout en bout |
+| Lab 13 — Backup & Maintenance | Fonctionnalité | Planning et rétention modifiés ; sauvegarde à la demande effectuée ; méthode de restauration dans un nouveau déploiement comprise |
+| Lab 14 — Custom Initialisation & SQL | Fonctionnalité | Scripts SQL ordonnés exécutés depuis un bucket en tant qu'utilisateur de l'application |
+| Lab 15 — Access & Networking | Fonctionnalité | Ingrédients internes, égresse tous trafics, réseau épinglé ; distinction entre trois erreurs 404 |
+| Lab 16 — Identity-Aware Proxy | Fonctionnalité | Gardes-fous du plan observés ; connexion Google imposée ; accès anonyme en 403 |
+| Lab 17 — Cloud Armor & CDN | Fonctionnalité | LB + WAF + CDN rattachés et vérifiés ; XSS/SQLi bloqués ; `run.app` fermé |
+| Lab 18 — VPC Service Controls & Audit Logging | Fonctionnalité | Configurations d'audit actives ; résultat VPC-SC lu honnêtement depuis les sorties |
+| Lab I — Isolation in a Shared Project | Fonctionnalité | Compte de service dédié sur le service et chaque job ; rôles supplémentaires ; la barrière refuse le compte partagé |
+| 3 — Opérer | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer les secrets/jobs/stockage, relancer les jobs BDD, sauvegarder, accès BDD, hygiène des quotas |
+| 4 — Observer | Manuel | Journaux du service et des jobs ; métriques Cloud Run, politiques d'alerte, test de disponibilité, journaux d'audit |
+| 5 — Dépanner | Manuel | Diagnostiquer les révisions, les trois erreurs 404, la dérive des identifiants BDD, les jobs d'init, les services connexes, Redis, les chemins de stockage, le timing du WAF, IAM |
+| 6 — Supprimer | Automatisé | La suppression (Corbeille) retire toutes les ressources du module ; les ressources partagées détenues par `Services_GCP` persistent ; les restes du lab sont nettoyés à la main |
