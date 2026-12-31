@@ -235,11 +235,9 @@ Group 1 settings (shown on the form, set at deploy time):
    `DIFY_WEB_URL` is the console's address, which the script copies into `CONSOLE_WEB_URL` and
    `APP_WEB_URL`.
 
-   One value to check, because the code suggests it is wrong on this variant (it was not checked in
-   the baseline): `PGVECTOR_HOST`, `PGVECTOR_USER` and `PGVECTOR_DATABASE` are set to `$(DB_IP)`,
-   `$(DB_USER)` and `$(DB_NAME)`. Cloud Run does not expand that syntax and the start-up script only
-   replaces the password, so the vector store would be given those literal strings. Test a knowledge
-   base (upload a small document and wait for indexing) before relying on retrieval.
+   `PGVECTOR_HOST`, `PGVECTOR_USER` and `PGVECTOR_DATABASE` show the literal `$(DB_IP)`,
+   `$(DB_USER)` and `$(DB_NAME)` here. That is expected: Cloud Run does not expand that syntax, and
+   the start-up script fills in the real values, as it does for the password.
 
 5. See what else the baseline created:
 
@@ -1115,7 +1113,7 @@ create a KMS key ring and keys; they were not exercised in the reference test.
 | `enable_artifact_registry_cmek` | `false` | **No** | When true, creates an Artifact Registry KMS key and enables at-rest encryption of container images with a customer-managed key. |
 
 **Where Dify keeps its data.** Apps, conversations, users and dataset metadata are in PostgreSQL;
-document embeddings are meant to be there too (pgvector; see Task 2, step 4). Uploaded files go to object storage:
+document embeddings are there too (pgvector). Uploaded files go to object storage:
 `STORAGE_TYPE = google-storage` with the bucket `gcs-$SERVICE-storage`, named in
 `GOOGLE_STORAGE_BUCKET_NAME`. `gcs-$SERVICE-data` is the default
 `storage_buckets` entry and Dify does not use it.
