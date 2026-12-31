@@ -8,8 +8,8 @@ This document captures the accumulated engineering knowledge for the RAD Platfor
 
 **RAD (Rapid Application Deployment) Platform** provides Google Cloud infrastructure as Terraform/OpenTofu modules. This Docusaurus site is its documentation layer, covering:
 
-- Module configuration guides (269 modules: 128 Cloud Run + 141 GKE variants, plus platform/infra pages)
-- Hands-on lab guides (273 modules, one-to-one with the module guides)
+- Module configuration guides (one page per Cloud Run, GKE and Common variant, plus platform/infra pages)
+- Hands-on lab guides (one per deployable variant; Common pages have none)
 - Role-based guides (Using RAD, AI Tooling, User/Partner/Agent/Support/Admin/Finance)
 - GCP certification prep (ACE, PCA, PCD, PCDE, PCNE, PDE, PSE — 34 per-section exploration guides plus one guide per certification)
 - Platform design docs: Platform Capabilities, Engineering Practices, Engineering Excellence
@@ -29,13 +29,18 @@ rad.github.io/
 │   ├── design/              # 3 platform design docs (capabilities, practices, excellence)
 │   ├── guides/               # 8 role-based guides (Using RAD, AI Tooling, User/Partner/
 │   │                        # Agent/Support/Admin/Finance)
-│   ├── labs/                 # 354 hands-on lab guides — flat, one file per module
-│   └── modules/               # 533 module configuration guides — flat, one file per module
+│   ├── labs/                 # hands-on lab guides — flat, one file per module
+│   └── modules/               # module configuration guides — flat, one file per module
 │                            # (plus a few platform/infra pages: Services_GCP,
 │                            # Migration_Center, Container_Migration, VMware_Engine)
 │                            # docs/ is updated directly from the source repos
 │                            # (rad-modules, rad-automation, partner-modules);
 │                            # there is no longer an updates/ staging dir — see §11
+│
+├── i18n/fr/                 # The French site, one file per English page — see §16
+├── scripts/
+│   ├── ci-local.sh          # Local checks (never publishes)
+│   └── i18n/                # French translation: translate, check, stale, stamp — see §16
 │
 ├── src/
 │   ├── components/          # Custom React components
@@ -313,7 +318,7 @@ Use a blank-line `---` divider between major sections:
 
 ### 7.1 Infographic `<img>` header (current, live convention)
 
-314 pages across `modules/` (269), `guides/` (8), `design/` (3), and `certification/` (34) carry a single plain `<img>` tag immediately after the H1, linking a GCS-hosted infographic PNG. **`labs/` pages do not have this image** (0 of 273, as of 2026-07-18) — there is no separate lab infographic asset in the bucket, and nothing currently links the module's image onto its lab page either. There is no video, no PDF link, and no wrapping component on any of these — just:
+Most deployable-variant pages in `modules/`, and the pages in `guides/`, `design/` and `certification/`, carry a single plain `<img>` tag immediately after the H1, linking a GCS-hosted infographic PNG. **`labs/` pages do not have this image** (none, as of 2026-12-31) — there is no separate lab infographic asset in the bucket, and nothing currently links the module's image onto its lab page either. There is no video, no PDF link, and no wrapping component on any of these — just:
 
 ```markdown
 # Page Title
@@ -454,11 +459,15 @@ A given page has one canonical source repo. Where the same page exists in more t
 
 ### 11.2 Syncing a source doc into the site
 
-Source docs are now **almost** plain Markdown: as of 2026-07-17 the infographic `<img>` header (§7.1) was ported into the source repos too, so it is **source-owned**, not site-owned, for the 314 pages that carry one — a normal sync no longer strips it. Only the front matter block remains site-owned (source repos ship no YAML front matter at all). When updating `docs/<section>/<file>.md` from its source:
+Source docs are now **almost** plain Markdown: as of 2026-07-17 the infographic `<img>` header (§7.1) was ported into the source repos too, so it is **source-owned**, not site-owned, for the pages that carry one — a normal sync no longer strips it. Only the front matter block remains site-owned (source repos ship no YAML front matter at all). When updating `docs/<section>/<file>.md` from its source:
 
 1. Keep the existing front matter block (`--- … ---`) verbatim.
 2. Replace everything from the first `# ` heading onward with the source body (this now includes the `<img>` infographic tag, if the source page has one — don't strip it back out).
 3. Re-apply the formatting and MDX-safety rules (§6, §8) — escape `<`, `${…}`, and `{…}` in prose, and verify ASCII box alignment — since source bodies are not authored against Docusaurus/MDX.
+4. **Take out what is meant for internal readers.** Source pages, labs above all, may link to test evidence (`../testing/...`), name internal files and tell the story of internal test runs. Those files are not on this site: a link breaks the build, and the rest means nothing to a reader. Remove the links but keep the sentence. In a lab, put the short text "This lab was put together from tests of the shared Foundation code…" (see any synced lab) in place of the account of the test runs.
+   **So the snippet below is not safe on its own:** it puts all of that back. Before you commit, read `git diff` for every line where the published page had different words from the source, and keep the published words.
+5. **Page by page, never "everything that is missing here".** A source page without a page on this site may be left out on purpose. Ask before you add a new one; this repository is public.
+6. Every page whose English changed is now out of date in French: go on with §16.
 
 This is the same preservation the retired `apply_update()` performed automatically; it now happens as part of the sync. A quick way to apply it for a single file:
 
@@ -477,7 +486,9 @@ io.open(dst, "w", encoding="utf-8").write(fm + "\n\n" + body + "\n")
 PY
 ```
 
-> The snippet above preserves only the front matter and replaces everything after it — that's correct now, since the `<img>` header is part of the source body it's replacing with. Only reach for `update_videos.py` (below) if you're doing the separate, not-yet-done work of embedding YouTube videos (§7.2) — it doesn't apply to the current infographic-only pages.
+> The snippet above preserves only the front matter and replaces everything after it — that keeps the `<img>` header, which is part of the source body, but undoes the edits of step 4. Only reach for `update_videos.py` (below) if you're doing the separate, not-yet-done work of embedding YouTube videos (§7.2) — it doesn't apply to the current infographic-only pages.
+
+**Running costs.** A price on a module page is repeated in several places: the opening sentence, the cost table, the daily figure and the "delete or keep" sentence worked out from it, and the settings table when a default changed. Change them all together, in the source page too. Count every container the module runs by default, not only the main one, and leave out resources the application never uses: Supabase was published at US$97 a month while its nine containers cost over US$200 (`87fdffe6`, `a7f66b64`, `b1ed9c98`).
 
 ### 11.3 `update_videos.py`
 
@@ -517,7 +528,7 @@ Two Playwright scripts verify the site after changes:
 | `verify_changes.py` | Headless browser checks: page titles, sidebar visibility, screenshots |
 | `verify_final.py` | Same but records a video to `~/verification/video_final/` |
 
-Run against a local dev server (`yarn start`) before pushing significant structural changes.
+Run against a local dev server (`npm start`) before pushing significant structural changes.
 
 ---
 
@@ -535,3 +546,56 @@ Run against a local dev server (`yarn start`) before pushing significant structu
 | Wrong section in nav | Module in wrong sidebar category | Move the entry in `sidebars.ts` |
 | Module name with underscores in heading | Heading not normalised to spaces per §6.3 | Replace `_` with space in `# ` heading and table cells |
 | New `<img>` insertion missing after a docs sync | Image tag was added directly in `docs/` instead of the source repo | Port the insertion into the canonical source repo too (§7.1, §11.2) so it survives the next sync |
+
+---
+
+## 16. French Site (`i18n/fr`)
+
+Every page under `docs/` has a French page at the same path under `i18n/fr/docusaurus-plugin-content-docs/current/`. The rules for the text (voice, terms, numbers, heading ids) are in `scripts/i18n/prompt.md`, for the model and for people alike. The options of each script are in its header.
+
+### 16.1 Which pages are out of date
+
+The first line after the front matter, `translated-from: <english path> @ <commit> sha256:<hash>`, names the English text the French was made from. `node scripts/i18n/stale.mjs` compares the hash: **any** change to the English file makes its French stale, even an escaped character. `/fr` keeps showing the older French until it is translated again.
+
+### 16.2 Translating with the workflow
+
+`gh workflow run translate-fr.yml` costs money and opens a pull request, so start it only when the user asks. Estimate first; this makes no model call:
+
+```bash
+node scripts/i18n/translate.mjs --from-stale --units --dry-run
+```
+
+- `units` (on by default in the workflow) reuses the French of every paragraph, list item and table row the site already has and sends only the rest. The labs share most of their text.
+- A `pages` list means `--force`: those pages are paid for in full, also when their French is up to date. Use it for a few pages, not to work through the stale ones.
+- A run stops at `max_calls` (150) or `max_usd` (10), whichever comes first, and does nothing above `max_pages` (50) without `approve_large=true`. The dollar figure uses the list prices in `translate.mjs` (`PRICES`); a model that is not listed there is refused while `max_usd` is set.
+- **Merge one run's pull request before you start the next.** Both the stale list and the French to reuse are read from the checkout, so a second run pays for the same text again. The `fr-units` artifact keeps text whose page was not finished; the workflow does not read it back, only a local run with `--units-file` does.
+- Keep the parts sent to the model small (`CHUNK_WORDS`). With parts of up to 10,000 words the model left whole paragraphs in English on 82 of 111 pages (#294).
+
+### 16.3 Translating by hand
+
+For a small change, edit the French page in the same commit as the English one:
+
+1. Finish the English page first.
+2. Edit the French page following `prompt.md`; `node scripts/i18n/ids.mjs <english page>` prints the heading ids it must carry.
+3. Last, stamp it: `node scripts/i18n/stamp.mjs <english page>`. Then run `node scripts/i18n/check.mjs <french page>`.
+
+**Never stamp a page whose French you have not brought up to date.** The stamp is the only thing that says the two belong together: a false one hides the page from `stale.mjs`, and `--units` can then copy the wrong French into other pages.
+
+### 16.4 What the check proves, and what it does not
+
+`check.mjs` fails a page when its headings, ids, code, links or table rows differ from the English, or when 80 or more words are still English (a model sometimes hands a page back untranslated, with perfect structure: #291). Less than that is only a warning, so read the warnings.
+
+- `check.mjs --all` also fails on stale pages, so it is red whenever English has moved on. Judge your own work by naming your files.
+- **It does not prove that the site builds.** It does not compare HTML or JSX tags: a French page that had lost a `</details>` passed it and broke the build (#288). Build before you merge a translation pull request.
+
+---
+
+## 17. Build Memory
+
+A build makes both languages and needs far more than Node's default heap; on 30 December 2026 it also ran out of memory at 6 GB. `deploy.yml` sets 12 GB, `ci-local.sh` sets nothing, so give it locally:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=12288 bash scripts/ci-local.sh
+```
+
+`JavaScript heap out of memory` is this limit, not a fault in a page. Run one build at a time on a shared machine.
