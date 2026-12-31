@@ -69,7 +69,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification** [Get verification code], d'exécuter les commandes affichées en tant que Propriétaire du projet, puis de cliquer sur **Vérifier** [Verify]) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
 Définissez ces variables d'environnement une seule fois ; chaque tâche ci-dessous les réutilise :
@@ -1397,7 +1397,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour les
 
 ---
 
-<!-- translated-from: docs/labs/Emby_CloudRun.md @ 3ab7d334 sha256:669d042cea6e -->
+<!-- translated-from: docs/labs/Emby_CloudRun.md @ ce7fdd13 sha256:54b4ddbf25fc -->
 
 ## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 

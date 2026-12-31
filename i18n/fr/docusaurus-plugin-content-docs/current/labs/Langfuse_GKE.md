@@ -3,7 +3,7 @@ title: "Langfuse sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployer Langfuse sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Langfuse_GKE.md @ 3ab7d334 sha256:d750e701154d -->
+<!-- translated-from: docs/labs/Langfuse_GKE.md @ ce7fdd13 sha256:ddafff3b4bec -->
 
 # Langfuse sur GKE Autopilot — Guide de lab {#langfuse-on-gke-autopilot--lab-guide}
 
@@ -75,7 +75,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** et **kubectl** installés, ainsi que l'élément `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et `gcloud auth application-default login` terminés.
 - Le rôle IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet, afin de pouvoir lire le cluster, Cloud SQL, Secret Manager et Monitoring. L'élément `kubectl` requiert au minimum le rôle **Développeur Kubernetes Engine**.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code** [obtenir le code de vérification], d'exécuter les commandes indiquées en tant que Propriétaire du projet, puis de cliquer sur **Verify** [vérifier]) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Chaque autre paramètre — y compris tous les paramètres des labs de fonctionnalités ci-dessous — se modifie ensuite via **Update** [mettre à jour] sur la page du déploiement après avoir coché **Enable advanced mode** [activer le mode avancé], qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - Les éléments `curl` et `python3` sur votre poste de travail.

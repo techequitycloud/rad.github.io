@@ -3,7 +3,7 @@ title: "Odoo sur GKE Autopilot — Guide de lab"
 description: "Labs pratiques : déployez une configuration de référence, puis choisissez des labs de fonctionnalités pour chaque groupe de configuration — chacun avec un objectif, des paramètres testés, une vérification, des pièges et les étapes de retour arrière — ainsi que les opérations, l'observabilité et le démantèlement."
 ---
 
-<!-- translated-from: docs/labs/Odoo_GKE.md @ cd6b5825 sha256:fa23fa81149c -->
+<!-- translated-from: docs/labs/Odoo_GKE.md @ ce7fdd13 sha256:a91fe16053d6 -->
 
 # Odoo sur GKE Autopilot — Guide de lab {#odoo-on-gke-autopilot--lab-guide}
 
@@ -94,7 +94,7 @@ du module et de la plateforme Google Cloud sous-jacente, et non sur les fonction
   `gcloud auth application-default login` effectués.
 - Les droits IAM **Project Owner** (ou équivalent) sur le projet, afin de pouvoir lire les informations du cluster, de Cloud SQL,
   de Secret Manager et de Monitoring. `kubectl` nécessite au moins **Kubernetes Engine Developer**.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation de déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Project Owner, puis **Verify**) et d'attribuer au compte de service de déploiement RAD le rôle **Owner**. Un projet créé pour vous par RAD ne nécessite aucune de ces étapes.
+- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé pour vous par RAD, guère plus que le nom du tenant et la région). Toutes les autres entrées du guide de configuration — y compris chaque paramètre des labs de fonctionnalités ci-dessous — se modifient ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tout compte tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl`, et facultativement `jq`, sur votre poste de travail.

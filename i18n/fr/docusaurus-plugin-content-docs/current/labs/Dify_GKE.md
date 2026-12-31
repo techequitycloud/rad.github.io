@@ -3,7 +3,7 @@ title: "Dify sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez Dify sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Dify_GKE.md @ 3ab7d334 sha256:f7d6276af6e4 -->
+<!-- translated-from: docs/labs/Dify_GKE.md @ ce7fdd13 sha256:b91db641b7fa -->
 
 # Dify sur GKE Autopilot — Guide de lab {#dify-on-gke-autopilot--lab-guide}
 
@@ -75,7 +75,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
   (`gcloud components install gke-gcloud-auth-plugin`) ; `gcloud auth login` et
   `gcloud auth application-default login` complétés.
 - Le rôle IAM **Propriétaire du projet** (Project Owner, ou équivalent) sur le projet, afin de pouvoir lire le cluster, Cloud SQL, Secret Manager et Cloud Monitoring. `kubectl` nécessite au moins le rôle **Développeur Kubernetes Engine**.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et de donner le rôle **Propriétaire** au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD, guère plus que le nom du locataire et la région). Chaque autre paramètre — y compris chaque réglage des labs de fonctionnalités ci-dessous — est modifié par la suite à l'aide de l'action **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` et `python3` sur votre poste de travail.
@@ -162,7 +162,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
-| `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle de Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe. (par exemple, 'my-project-123') |
+| `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Pour votre propre projet sur RAD, exécutez le script de préparation que RAD vous affiche : il donne au compte de déploiement les rôles dont il a besoin, jamais Owner. (par ex. 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant de locataire utilisé dans la nomenclature des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple prod, dev, t1) — la limite est fixée par la limite GCP de 30 caractères pour l'ID de compte de service. |
 
 ## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}

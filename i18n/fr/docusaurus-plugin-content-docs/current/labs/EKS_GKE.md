@@ -3,7 +3,7 @@ title: "AWS EKS attaché à une flotte Google Cloud — Guide de lab"
 description: "Lab pratique : attacher un cluster AWS EKS à une flotte Google Cloud — enregistrement multicloud, vérification, opérations et suppression."
 ---
 
-<!-- translated-from: docs/labs/EKS_GKE.md @ d8297b62 sha256:6f79c0d1d3d0 -->
+<!-- translated-from: docs/labs/EKS_GKE.md @ ce7fdd13 sha256:d8b44d1a142f -->
 
 # AWS EKS attaché à une flotte Google Cloud — Guide de lab {#aws-eks-attached-to-a-google-cloud-fleet--lab-guide}
 
@@ -34,7 +34,7 @@ Ce lab parcourt le cycle de vie opérationnel complet du module : le déployer,
 - Un **compte AWS** et un utilisateur/rôle IAM autorisé à créer des ressources VPC, EKS, EC2 et IAM. Ayez votre **ID de clé d'accès** et votre **clé d'accès secrète** prêts — les deux sont des entrées de module requises.
 - **gcloud CLI**, **kubectl** et le **`aws` CLI** installés ; `gcloud auth login` et `gcloud auth application-default login` terminés.
 - **Propriétaire du projet** (ou équivalent) IAM sur le projet Google Cloud.
-- **Votre propre projet uniquement.** Ce module masque l'option **GCP Project on RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques du niveau géré par RAD refusent et attache un cluster exécuté dans un autre cloud, il se déploie donc toujours dans un projet que vous apportez. Avant le premier déploiement, la boîte de dialogue de confirmation de déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes qu'il affiche en tant que propriétaire du projet, puis **Verify**) et de donner au compte de service de déploiement RAD le rôle de **Owner**.
+- **Votre propre projet uniquement.** Ce module masque l'option **GCP Project on RAD** (`enable_rad_gcpproject = false`) car il active des API que les politiques du niveau géré par RAD refusent et attache un cluster exécuté dans un autre cloud, il se déploie donc toujours dans un projet que vous apportez. Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page d'entrées. Toutes les autres entrées du Guide de configuration — y compris les entrées de mise à l'échelle et de version dans les tâches de jour 2 — sont modifiées ultérieurement avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

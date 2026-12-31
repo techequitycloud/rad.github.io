@@ -3,7 +3,7 @@ title: "Istio sur GKE — Guide de lab"
 description: "Lab pratique : déployer Istio sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Istio_GKE.md @ 2ea88681 sha256:9d281116b72a -->
+<!-- translated-from: docs/labs/Istio_GKE.md @ ce7fdd13 sha256:2f2bf741a6e4 -->
 
 # Istio sur GKE — Guide de lab {#istio-on-gke--lab-guide}
 
@@ -37,7 +37,7 @@ Ce lab se concentre sur l'exploitation du **module et de la plateforme Google Cl
 - Les outils **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
 - **istioctl** installé localement (ou utiliser la copie téléchargée par le module sur l'hôte de déploiement) — `curl -L https://istio.io/downloadIstio | sh -`.
 - Le rôle IAM **Propriétaire du projet** (Project Owner) (ou `container.admin` + `compute.networkAdmin` + `iam.serviceAccountAdmin` + `resourcemanager.projectIamAdmin` + `serviceusage.serviceUsageAdmin` — ces deux derniers étant requis car le module active les API du projet et crée des attributions IAM au niveau du projet pour le compte de service des nœuds).
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation de déploiement vous demande de prouver que vous le contrôlez (**Obtenir le code de vérification** [Get verification code], d'exécuter les commandes indiquées en tant que Propriétaire du projet, puis de cliquer sur **Vérifier** [Verify]) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres. Tous les autres paramètres du Guide de configuration — y compris les paramètres de dimensionnement et de version des tâches de jour 2 — se modifient ensuite à l'aide du bouton **Mettre à jour** (Update) sur la page du déploiement, après avoir coché **Activer le mode avancé** (Enable advanced mode), accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

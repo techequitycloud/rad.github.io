@@ -3,7 +3,7 @@ title: "App CloudRun — Guide de lab"
 description: "Labs pratiques : déployez un socle de référence, puis choisissez des labs de fonctionnalités pour chaque groupe de configuration — chacun avec un objectif, des paramètres testés, une vérification, des pièges et des étapes de retour arrière — ainsi que les opérations, l'observabilité et le démantèlement."
 ---
 
-<!-- translated-from: docs/labs/App_CloudRun.md @ 12d6f1a9 sha256:243f1a54ec13 -->
+<!-- translated-from: docs/labs/App_CloudRun.md @ ce7fdd13 sha256:e65c2448a813 -->
 
 # App CloudRun — Guide de lab {#app-cloudrun--lab-guide}
 
@@ -83,7 +83,7 @@ Ce lab traite du fonctionnement du **module Cloud Run et de la plateforme Google
 - Un projet Google Cloud avec **la facturation activée**.
 - **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement, la boîte de dialogue de confirmation vous demande de prouver que vous en avez le contrôle (**Get verification code**, exécutez les commandes affichées en tant qu'Owner du projet, puis **Verify**) et d'attribuer au compte de service de déploiement RAD le rôle **Owner**. Un projet créé pour vous par RAD ne nécessite aucune de ces démarches.
+- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page d'entrées (et, dans un projet créé par RAD, guère plus que le nom du tenant et la région). Toutes les autres entrées du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de Jour 2 — sont modifiées par la suite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, option accessible à tout compte tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 - `curl` sur votre poste de travail (ou utilisez Cloud Shell, qui dispose de tout le nécessaire ci-dessus).

@@ -3,7 +3,7 @@ title: "Meilisearch sur GKE Autopilot — Guide de Lab"
 description: "Lab pratique : déployer Meilisearch sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Meilisearch_GKE.md @ d8297b62 sha256:4a8cf7b7fb83 -->
+<!-- translated-from: docs/labs/Meilisearch_GKE.md @ ce7fdd13 sha256:89e9ea38a9db -->
 
 # Meilisearch sur GKE Autopilot — Guide de Lab {#meilisearch-on-gke-autopilot--lab-guide}
 
@@ -51,12 +51,7 @@ consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/M
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - **kubectl** installé.
 - Rôle **Propriétaire du projet** (ou équivalent) IAM sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement, la boîte
-  de dialogue de confirmation du déploiement vous demande de prouver que vous
-  le contrôlez (**Obtenir le code de vérification**, exécutez les commandes
-  affichées en tant que Propriétaire du projet, puis **Vérifier**) et de donner
-  le rôle **Propriétaire** au compte de service de déploiement RAD. Un projet
-  créé par RAD pour vous n'a besoin ni de l'un ni de l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création
   ne demande que la première page d'entrées (et, dans un projet créé par RAD
   pour vous, guère plus que le nom du locataire et la région). Toute autre

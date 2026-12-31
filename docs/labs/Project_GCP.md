@@ -210,7 +210,7 @@ gcloud projects get-iam-policy ${PROJECT} \
   --format="table(bindings.role)"
 ```
 
-**Expected result:** Exactly six roles — `roles/editor`, `roles/resourcemanager.projectIamAdmin`, `roles/iam.serviceAccountAdmin`, `roles/servicenetworking.networksAdmin`, `roles/pubsub.admin`, `roles/run.admin` — and **not** `roles/owner`.
+**Expected result:** Exactly seven roles — `roles/editor`, `roles/resourcemanager.projectIamAdmin`, `roles/iam.serviceAccountAdmin`, `roles/servicenetworking.networksAdmin`, `roles/pubsub.admin`, `roles/run.admin`, `roles/secretmanager.admin` — and **not** `roles/owner`.
 
 ### Step 4.3 — Confirm the End User's Read-Only Bundle
 

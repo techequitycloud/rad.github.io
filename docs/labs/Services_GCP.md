@@ -75,7 +75,7 @@ export NFS_VM=$(gcloud compute instances list \
 | Requirement | Detail |
 |---|---|
 | GCP project with billing | Active billing account linked |
-| Service account | `roles/owner` granted in the target project to the RAD module creator SA |
+| Service account | The seven roles RAD's set-up script grants in the target project (Owner is not required); the list is in the module's README |
 | `gcloud` CLI | Authenticated (`gcloud auth login`) |
 | `kubectl` (optional) | Required only if deploying a GKE cluster |
 | RAD platform access | Permission to deploy modules in the target GCP project |

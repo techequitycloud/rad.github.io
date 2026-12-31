@@ -3,7 +3,7 @@ title: "Services GCP — Guide de lab"
 description: "Lab pratique : déployez le module de fondation Services GCP — VPC, réseau et infrastructure Google Cloud partagée requise par tous les modules RAD."
 ---
 
-<!-- translated-from: docs/labs/Services_GCP.md @ 3ab7d334 sha256:7b59493d8a76 -->
+<!-- translated-from: docs/labs/Services_GCP.md @ ce7fdd13 sha256:9e6ecf023aec -->
 
 # Services GCP — Guide de lab {#services-gcp--lab-guide}
 
@@ -77,7 +77,7 @@ export NFS_VM=$(gcloud compute instances list \
 | Exigence | Détail |
 |---|---|
 | Projet GCP avec facturation | Compte de facturation actif associé |
-| Compte de service | `roles/owner` accordé dans le projet cible au compte de service RAD module creator |
+| Compte de service | Les sept rôles que le script de préparation de RAD accorde dans le projet cible (Owner n'est pas nécessaire) ; la liste figure dans le README du module |
 | CLI `gcloud` | Authentifiée (`gcloud auth login`) |
 | `kubectl` (facultatif) | Requis uniquement si vous déployez un cluster GKE |
 | Accès à la plateforme RAD | Autorisation de déployer des modules dans le projet GCP cible |

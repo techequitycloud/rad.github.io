@@ -3,7 +3,7 @@ title: "Azure AKS attaché à une flotte Google Cloud — Guide de lab"
 description: "Lab pratique : attacher un cluster Azure AKS à une flotte Google Cloud — enregistrement multicloud, vérification, opérations et suppression."
 ---
 
-<!-- translated-from: docs/labs/AKS_GKE.md @ d8297b62 sha256:28679f393f4a -->
+<!-- translated-from: docs/labs/AKS_GKE.md @ ce7fdd13 sha256:79a87b6be0e0 -->
 
 # Azure AKS attaché à une flotte Google Cloud — Guide de lab {#azure-aks-attached-to-a-google-cloud-fleet--lab-guide}
 
@@ -58,10 +58,7 @@ que ce lab ne duplique délibérément pas.
 - **Votre propre projet uniquement.** Ce module masque l'option **Projet GCP sur RAD** (`enable_rad_gcpproject = false`)
   car il active des API que les politiques du niveau géré par RAD refusent et attache un cluster
   exécuté dans un autre cloud, il se déploie donc toujours dans un projet que vous apportez.
-  Avant le premier déploiement, la boîte de dialogue de confirmation de déploiement vous demande
-  de prouver que vous le contrôlez (**Obtenir le code de vérification**, exécutez les commandes
-  qu'il affiche en tant que Propriétaire du projet, puis **Vérifier**) et de donner le rôle
-  **Propriétaire** au compte de service de déploiement RAD.
+  Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la
   première page d'entrées. Toutes les autres entrées du Guide de configuration — y compris les
   entrées de mise à l'échelle et de version dans les tâches de jour 2 — sont modifiées

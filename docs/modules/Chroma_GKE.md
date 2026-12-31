@@ -308,7 +308,7 @@ All other inputs in this group follow standard App_GKE behaviour.
 
 | Variable | Default | Description |
 |---|---|---|
-| `project_id` | _(required)_ | Select an existing project on the RAD platform or enter the project ID of an external GCP project. You must grant Owner role to the RAD GCP Project agent service account when deploying into an external project. (e.g., 'my-project-123') |
+| `project_id` | _(required)_ | Select an existing project on the RAD platform or enter the project ID of an external GCP project. For a project of your own on RAD, run the set-up script RAD shows you: it gives the deploying account the roles it needs, never Owner. (e.g., 'my-project-123') |
 | `tenant_id` | `demo` | Specify a unique tenant or deployment identifier. This uniquely identifies your application deployment and is used in resource naming (1-7 lowercase alphanumeric characters, no hyphens — the 7-character cap comes from GCP's 30-character service-account ID limit). |
 | `region` | `us-central1` | GCP region for resource deployment (e.g., 'us-central1'). Used as fallback when network discovery cannot determine the region from existing VPC subnets. |
 

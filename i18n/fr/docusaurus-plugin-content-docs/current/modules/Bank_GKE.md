@@ -3,7 +3,7 @@ title: "Bank of Anthos sur GKE"
 description: "Référence de configuration pour déployer Bank of Anthos sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Bank_GKE.md @ 2ea88681 sha256:0d1e18aeb992 -->
+<!-- translated-from: docs/modules/Bank_GKE.md @ ce7fdd13 sha256:16c4fd3fcf90 -->
 
 # Bank of Anthos sur GKE {#bank-of-anthos-on-gke}
 
@@ -217,7 +217,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(utilise le projet par défaut)_ | Projet GCP de destination où le cluster et l'application sont déployés. Le compte de service de provisionnement doit y détenir `roles/owner`. |
+| `project_id` | _(utilise le projet par défaut)_ | Projet GCP de destination où le cluster et l'application sont déployés. Le compte de service de provisionnement doit y détenir les rôles que le script de préparation de RAD accorde, ou Owner. |
 | `region` | `us-central1` | Région pour le cluster, le VPC et toutes les ressources régionales. Assurez-vous que le quota est disponible. |
 | `tenant_id` | `demo` | Identifiant de locataire (tenant) utilisé dans le nommage des ressources. Doit comporter entre 1 et 20 caractères, uniquement des lettres minuscules, des chiffres et des tirets — toute autre valeur échoue à la validation lors du plan. |
 

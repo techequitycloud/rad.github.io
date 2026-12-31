@@ -3,7 +3,7 @@ title: "FreeScout sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployer FreeScout sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/FreeScout_CloudRun.md @ 2ea88681 sha256:54ff83412e01 -->
+<!-- translated-from: docs/labs/FreeScout_CloudRun.md @ ce7fdd13 sha256:5486f6ba6825 -->
 
 # FreeScout sur Cloud Run — Guide de lab {#freescout-on-cloud-run--lab-guide}
 
@@ -34,7 +34,7 @@ Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme
 - Un projet Google Cloud avec la **facturation activée**.
 - **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier**), et d'attribuer le rôle de **Propriétaire** au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Tous les autres paramètres du Guide de configuration (y compris les paramètres de mise à l'échelle et de version des tâches de jour 2) se modifient ensuite via **Update** (Mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode** (Activer le mode avancé), accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 

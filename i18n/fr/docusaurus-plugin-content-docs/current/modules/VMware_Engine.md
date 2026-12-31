@@ -3,7 +3,7 @@ title: "Google Cloud VMware Engine"
 description: "Configuration reference for the VMware Engine RAD module on Google Cloud — variables, architecture, networking, and day-2 operations."
 ---
 
-<!-- translated-from: docs/modules/VMware_Engine.md @ 2ea88681 sha256:95f3fa99e354 -->
+<!-- translated-from: docs/modules/VMware_Engine.md @ ce7fdd13 sha256:cd76eeb8ca0c -->
 
 # Google Cloud VMware Engine {#google-cloud-vmware-engine}
 
@@ -159,7 +159,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(requis)_ | Projet Google Cloud cible ; il doit déjà exister et l'identité effectuant le déploiement doit détenir le rôle `roles/owner`. |
+| `project_id` | _(requis)_ | Projet Google Cloud cible ; il doit déjà exister et l'identité effectuant le déploiement doit détenir les rôles que le script de préparation de RAD accorde, ou Owner. |
 | `tenant_id` | `demo` | Identifiant de locataire (tenant) (1 à 20 lettres minuscules, chiffres, tirets). Déclaré uniquement pour la cohérence de la plateforme — ce module n'y fait référence dans aucun nom de ressource. |
 | `region` | `us-west2` | Région du cloud privé et de la stratégie de réseau. |
 | `zone` | `us-west2-a` | Zone du cloud privé et du jump host. Doit se situer au sein de `region`. |

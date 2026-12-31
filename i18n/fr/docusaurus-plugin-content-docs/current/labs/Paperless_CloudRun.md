@@ -3,7 +3,7 @@ title: "Paperless-ngx sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Paperless-ngx sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Paperless_CloudRun.md @ 3ab7d334 sha256:c20c656d7c08 -->
+<!-- translated-from: docs/labs/Paperless_CloudRun.md @ ce7fdd13 sha256:661cf30ff503 -->
 
 # Paperless sur Cloud Run — Guide de lab {#paperless-on-cloud-run--lab-guide}
 
@@ -69,7 +69,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Un projet Google Cloud avec la **facturation activée**.
 - **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
 - Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation de déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, RAD vous demande d'exécuter un seul script de préparation : choisissez **Copy for Cloud Shell**, collez-le dans Cloud Shell en tant que propriétaire (Owner) du projet, puis saisissez `yes` lorsqu'il le demande. Le script prouve que vous contrôlez le projet et donne au compte de service de déploiement de RAD les rôles dont il a besoin, jamais **Owner**. Un projet que RAD crée pour vous n'en a pas besoin.
 - **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres — y compris tout ce qui concerne les labs de fonctionnalités — sont modifiés ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
@@ -118,7 +118,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
-| `project_id` | *(requis)* | **No** | L'ID du projet Google Cloud dans lequel toutes les ressources du module sont déployées. Vous devez accorder le rôle Propriétaire au compte de service du créateur du module. (ex. : 'my-project-123') |
+| `project_id` | *(requis)* | **No** | L'ID du projet Google Cloud dans lequel toutes les ressources du module sont déployées. Pour votre propre projet sur RAD, exécutez le script de préparation que RAD vous affiche : il donne au compte de déploiement les rôles dont il a besoin, jamais Owner. (par ex. 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms (namespace) séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP limitant l'ID de compte de service à 30 caractères. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources. Utilisée comme solution de repli lorsque la découverte réseau ne parvient pas à déterminer la région. (ex. : 'us-central1') |
 
@@ -1631,7 +1631,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `require_services_gcp_module` | voir `true` | **No** | Impose que le module Services_GCP soit déployé avant ce module. Lorsque la valeur est vraie, le déploiement échoue au moment du plan avec une erreur claire si aucun réseau VPC géré par Services_GCP n'est détecté dans le projet. |
 | `shared_users` | voir `[]` | **No** | Liste des utilisateurs qui peuvent afficher et déployer ce module indépendamment du paramètre public_access. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
 | `technical_support_users` | voir `[]` | **No** | Liste des utilisateurs responsables de l'apport d'un support technique pour ce module. Saisissez une ou plusieurs adresses e-mail d'utilisateurs. Métadonnées uniquement. |
-| `resource_creator_identity` | voir `variables.tf` | Oui | E-mail du compte de service utilisé par Terraform pour créer et gérer des ressources dans le projet de destination. Doit se voir attribuer le rôle Owner (propriétaire) dans le projet cible. (par exemple, 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
+| `resource_creator_identity` | voir `variables.tf` | Oui | Adresse e-mail du compte de service utilisé par Terraform pour créer et gérer les ressources dans le projet de destination. Nécessite le rôle Editor et les quelques rôles d'administration que le script de préparation de RAD accorde dans le projet cible ; Owner n'est pas nécessaire. (par ex. 'rad-module-creator@PROJECT_ID.iam.gserviceaccount.com') |
 | `impersonation_service_account` | `""` | Oui | E-mail du compte de service à emprunter (impersonation) lors de l'appel d'API GCP à partir de scripts shell. Laissez vide pour utiliser les propres identifiants de l'exécuteur. |
 | `backup_uri` | `""` | **No** | Non utilisé : l'importation lit backup_file, un nom de fichier brut dans le bucket de sauvegardes. Modifier ceci ne change rien ; il est conservé afin que les configurations existantes puissent toujours être analysées. |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | Mode d'application pour la politique Binary Authorization. |
