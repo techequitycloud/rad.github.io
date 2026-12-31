@@ -1,258 +1,219 @@
 ---
-title: "Gitea on Google Cloud Run"
-description: "Configuration reference for deploying Gitea on Google Cloud Run with the RAD module — variables, architecture, networking, and operations."
+title: "Gitea sur Google Cloud Run"
+description: "Référence de configuration pour le déploiement de Gitea sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gitea_CloudRun.md @ 2ea88681 sha256:e804adf2492d -->
+<!-- translated-from: docs/modules/Gitea_CloudRun.md @ d8297b62 sha256:f14071994247 -->
 
-# Gitea on Google Cloud Run {#gitea-on-google-cloud-run}
+# Gitea sur Google Cloud Run {#gitea-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gitea_CloudRun.png" alt="Gitea on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gitea_CloudRun.png" alt="Gitea sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Gitea is a lightweight, self-hosted Git service and software forge (a community fork of Gogs, 45,000+ GitHub stars) that provides repository hosting, issue tracking, pull requests, code review, a package registry, and a built-in Actions CI/CD system from a single Go binary. This module deploys Gitea on **Cloud Run v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which provisions and manages the shared Google Cloud infrastructure.
+Gitea est un service Git léger et auto-hébergé, ainsi qu'une forge logicielle (un fork communautaire de Gogs, plus de 45 000 étoiles GitHub) qui offre l'hébergement de dépôts, le suivi des problèmes, les pull requests, la revue de code, un registre de paquets et un système CI/CD Actions intégré à partir d'un seul binaire Go. Ce module déploie Gitea sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-This guide focuses on the cloud services Gitea uses and how to explore and operate them from the Google Cloud Console and the command line. For the mechanics common to every Cloud Run application — service identity, ingress and load balancing, scaling and concurrency, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, backups, and the deployment lifecycle — refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than repeating them here.
+Ce guide se concentre sur les services cloud utilisés par Gitea et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
-## What Gitea costs on RAD, and how that compares {#what-gitea-costs-on-rad-and-how-that-compares}
+## Coût de Gitea sur RAD et comparaison {#what-gitea-costs-on-rad-and-how-that-compares}
 
-**Running Gitea in your own Google Cloud project costs about US$83.61/month in Google Cloud charges, on top of a one-time 110-credit RAD module fee** (99 credits — 10% lower — in a RAD-managed project). Gitea is a lightweight, self-hosted Git service and source-code hosting platform (a community fork of Gogs) with 45,000+ GitHub stars. If you deploy into a RAD-managed project, you can pause the whole thing for free and pick it back up later — see "Pause it for free" below.
+**L'exécution de Gitea dans votre propre projet Google Cloud coûte environ 83,61 $ US/mois en frais Google Cloud, en plus d'un coût unique de 110 crédits pour le module RAD** (99 crédits — 10 % de moins — dans un projet géré par RAD). Gitea est un service Git léger et auto-hébergé, ainsi qu'une plateforme d'hébergement de code source (un fork communautaire de Gogs) avec plus de 45 000 étoiles GitHub. Si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement et reprendre plus tard — voir « Mettre en pause gratuitement » ci-dessous.
 
-*Gitea is also available on GKE — see the [GKE guide](Gitea_GKE.md) if you need Kubernetes-based orchestration; this guide covers the lower-cost Cloud Run option.*
+*Gitea est également disponible sur GKE — consultez le [guide GKE](Gitea_GKE.md) si vous avez besoin d'une orchestration basée sur Kubernetes ; ce guide couvre l'option Cloud Run, moins coûteuse.*
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
-| | Own project | RAD-managed project |
+| | Votre propre projet | Projet géré par RAD |
 |---|---|---|
-| Module fee | **110 credits** (one-time) | **99 credits** (one-time, 10% lower) |
-| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | ~US$83.61/month, billed to your own Google billing account at list price | ~67 credits/day (~US$6.70/day), metered hourly at list price plus RAD's margin |
+| Frais de module | **110 crédits** (une fois) | **99 crédits** (une fois, 10 % de moins) |
+| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Coût d'exécution Google Cloud | ~83,61 $ US/mois, facturé à votre propre compte de facturation Google au prix catalogue | ~67 crédits/jour (~6,70 $ US/jour), mesuré à l'heure au prix catalogue plus la marge de RAD |
 
-Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
+Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
 
-**Default running cost in your own project**
+**Coût d'exécution par défaut dans votre propre projet**
 
-| Resource | US$/month (Google list price, us-central1) |
+| Ressource | $/mois (prix catalogue Google, us-central1) |
 |---|---|
-| Cloud Run, 1x vCPU / 2 GiB (scaleToZero) | US$13.16 |
-| Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
-| NFS/cache file server (small VM) | US$13.43 |
-| Cloud NAT and networking | US$5 |
-| Cloud Storage (add-ons, backups) | US$1 |
-| **Total** | **US$83.61** |
+| Cloud Run, 1 vCPU / 2 Gio (scaleToZero) | 13,16 $ US |
+| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ US |
+| Serveur de fichiers NFS/cache (petite VM) | 13,43 $ US |
+| Cloud NAT et réseau | 5 $ US |
+| Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
+| **Total** | **83,61 $ US** |
 
-### How it compares {#how-it-compares}
+### Comparaison {#how-it-compares}
 
-- **Gitea Cloud**'s Enterprise tier starts at US$9.50/user/month (1-year commitment required online; SAML SSO, audit logs, priority support) — verified at [https://about.gitea.com/pricing](https://about.gitea.com/pricing). For a team of five that is roughly US$47.50/month and climbing with headcount; RAD's own-project running cost is a flat ~US$83.61/month (Cloud Run) regardless of how many people use it, on an open-source instance you fully control.
-- The honest trade here is cap vs. control, not price: a managed SaaS plan is cheaper at this scale, and RAD's running cost is what real Cloud SQL, compute and networking actually cost at Google's list price with nothing hidden in a bundled seat price.
-- RAD is not claiming to be cheaper than a bare VPS in cash terms — it usually is not. The case for RAD is what's managed for you.
+- Le niveau Enterprise de **Gitea Cloud** commence à 9,50 $ US/utilisateur/mois (engagement d'un an requis en ligne ; SAML SSO, journaux d'audit, support prioritaire) — vérifié sur [https://about.gitea.com/pricing](https://about.gitea.com/pricing). Pour une équipe de cinq personnes, cela représente environ 47,50 $ US/mois et augmente avec les effectifs ; le coût d'exécution de RAD dans votre propre projet est un forfait d'environ 83,61 $ US/mois (Cloud Run) quel que soit le nombre d'utilisateurs, sur une instance open source que vous contrôlez entièrement.
+- Le véritable compromis ici est entre le plafond et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix par siège groupé.
+- RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-If Gitea is running in a **RAD-managed project**, you can stop paying for it entirely without destroying
-it. Deleting that project first unlinks its billing, then asks Google to delete the project outright —
-Google's own 30-day recoverable soft delete. Unlike deleting the Gitea module on its own, this does not
-tear down Cloud SQL, any VM or the compute resource one by one: the whole project simply stops, and nothing is
-charged while it waits, because billing is already unlinked.
+Si Gitea est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression du module Gitea seul, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
 
-> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-Restoring, within 30 days and only by the project's owner, asks Google to undelete the project and reattaches
-its billing account, then asks you to run Update on each deployment to confirm everything came back. Because
-nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a
-rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits. The 99-credit module
-fee is not charged again.
+La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
 
-What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself
-within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new
-project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
-most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
+Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
-deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
-on it once you delete the project — even though the project itself is recoverable for 30 days. If
-you have customised Gitea and want to keep that work, copy a backup out (to Google Drive, or a
-bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
-this does not matter.
+Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Gitea et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-If Gitea is in your own project (or more than 30 days have passed on a RAD-managed one), the way to stop
-paying is to delete the deployment and redeploy later when you need it again.
+Si Gitea se trouve dans votre propre projet (ou si plus de 30 jours se sont écoulés sur un projet géré par RAD), la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer plus tard lorsque vous en aurez à nouveau besoin.
 
-A redeploy costs the module fee again (builds are included): 110 credits (US$11.00)
-in your own project, or **99 credits** on a RAD-managed one.
+Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) : 110 crédits (11,00 $ US) dans votre propre projet, ou **99 crédits** sur un projet géré par RAD.
 
-Deleting only saves money once Gitea would otherwise sit unused long enough to clear that redeploy cost
-against its own running cost: roughly **about 5 days or more** idle in your own project (against its
-~US$83.61/month Google Cloud bill), or **about 4 days or more** idle in a RAD-managed project
-(against its ~67 credits/day).
+La suppression ne permet d'économiser de l'argent que si Gitea reste inutilisé suffisamment longtemps pour que le coût de redéploiement soit compensé par son propre coût d'exécution : environ **5 jours ou plus** d'inactivité dans votre propre projet (par rapport à sa facture Google Cloud d'environ 83,61 $ US/mois), ou **environ 4 jours ou plus** d'inactivité dans un projet géré par RAD (par rapport à ses ~67 crédits/jour).
 
-Most of Gitea's running cost is the database and the shared file/cache VM. They stop only when nothing else in the project uses them, so deleting this app while something else shares the project saves only this app's own compute share of the total above.
+La majeure partie du coût d'exécution de Gitea est due à la base de données et à la VM de fichiers/cache partagés. Ils ne s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression de cette application alors que quelque chose d'autre partage le projet n'économise que la part de calcul de cette application sur le total ci-dessus.
 
-Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the
-latest backup out before deleting if you want to keep it.
+Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec celui-ci, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
-- **Lab sessions, for training:** a trainer runs a session for a class. Each participant gets the app in their
-  own Google Cloud project for 15 minutes to 24 hours, within an allowance the trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer
-  funds every place, or each participant pays for their own. Everything is deleted when the session ends and
-  unused credits go back to the trainer.
-- **Managed Environments, for consultancies:** a partner runs the app for a client from a ring-fenced wallet it
-  funds, and settles with the client directly. If the wallet runs low, billing pauses and the data is kept, so
-  nobody receives an unexpected charge. At the end the partner hands the project over and the deployments
-  become the client's own.
-- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR, by card, bank
-  transfer or mobile money.
+- **Sessions de lab, pour la formation :** un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
+- **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
+- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
 
-**Sources (8 October 2026):** Google Cloud Billing Catalog API list prices; radmodules.dev/pricing for RAD's own fees and daily-credit estimates; [Google's project delete/restore docs](https://cloud.google.com/resource-manager/docs/delete-restore-projects) for the pause/restore mechanics; [Gitea Cloud pricing](https://about.gitea.com/pricing) for the Gitea Cloud figures.
+**Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tarification de Gitea Cloud](https://about.gitea.com/pricing) pour les chiffres de Gitea Cloud.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
-Gitea runs as a single Go-binary container on Cloud Run v2. The deployment wires together a focused set of Google Cloud services:
+Gitea s'exécute sous forme de conteneur binaire Go unique sur Cloud Run v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
-| Capability | Google Cloud service | Notes |
+| Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Compute | Cloud Run v2 | 1 vCPU / 2 GiB by default, request-based billing, scale-to-zero |
-| Database | Cloud SQL for PostgreSQL 15 | Repository metadata, users, issues, PRs — `GITEA__database__DB_TYPE = "postgres"` |
-| Shared files | Filestore / NFS | Repositories, LFS objects, and attachments on the shared `/mnt/nfs` volume (gen2 required) |
-| Object storage | Cloud Storage | A `data` bucket provisioned by the foundation, plus the automated-backup bucket |
-| Secrets | Secret Manager | `SECRET_KEY`, `INTERNAL_TOKEN`, and the database password managed automatically |
-| Container image | Artifact Registry + Cloud Build | Thin custom build over the official `gitea/gitea` image |
-| Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL, optional external HTTPS load balancer + custom domain |
+| Calcul | Cloud Run v2 | 1 vCPU / 2 Gio par défaut, facturation basée sur les requêtes, mise à l'échelle à zéro |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Métadonnées de dépôt, utilisateurs, problèmes, PR — `GITEA__database__DB_TYPE = "postgres"` |
+| Fichiers partagés | Filestore / NFS | Dépôts, objets LFS et pièces jointes sur le volume partagé `/mnt/nfs` (gen2 requis) |
+| Stockage d'objets | Cloud Storage | Un bucket `data` provisionné par la fondation, plus le bucket de sauvegarde automatisée |
+| Secrets | Secret Manager | `SECRET_KEY`, `INTERNAL_TOKEN` et le mot de passe de la base de données gérés automatiquement |
+| Image de conteneur | Artifact Registry + Cloud Build | Build personnalisé léger sur l'image officielle `gitea/gitea` |
+| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
 
-**Sensible defaults worth knowing up front:**
+**Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 is the wired engine.** `Gitea_Common` sets `GITEA__database__DB_TYPE = "postgres"`; do not switch `database_type` to MySQL.
-- **The image is a near-stock custom build.** Cloud Build produces `FROM gitea/gitea:<version>` plus a small platform entrypoint. The entrypoint exists because Cloud Run does **not** interpolate `$(VAR)` env references — it composes `GITEA__database__{HOST,NAME,USER,SSL_MODE}` from the foundation-injected `DB_*` values at container start and picks the right Postgres SSL mode per connection hop.
-- **DB user and name are tenant-prefixed.** The foundation creates the role and database as `gitea<tenant><hex>` and injects them as `DB_USER` / `DB_NAME`; the entrypoint maps them into Gitea. Never hardcode `gitea` in database settings.
-- **TCP by default.** `enable_cloudsql_volume = false` — Gitea connects to the Cloud SQL private IP over TCP with `SSL_MODE = require` (the entrypoint switches to `disable` automatically on the Unix-socket or proxy-loopback paths).
-- **All repository data lives on NFS.** `GITEA__server__APP_DATA_PATH` is set to the NFS mount (`/mnt/nfs`), so repositories, LFS, and attachments survive restarts and are shared across instances.
-- **The first-run web installer is skipped.** All settings come from environment variables.
-- **The first administrator is created before the site is public.** On a site
-  without any account, `scripts/first-admin.sh` creates `admin_username`
-  (default `siteadmin`) with the password from the Secret Manager secret that
-  ends in `-admin-password`. It never changes an account that exists. If the
-  accounts cannot be read, the web server does not start.
-- **Registration is closed on a new site**; an administrator adds accounts. An
-  existing site keeps its setting. The input `registration` decides:
-  `auto`, `open` or `closed`.
-  With `container_image_source = "prebuilt"` the script is missing: the first person
-  to register is administrator.
-- A **`db-init` job runs on every apply** to idempotently create the Gitea PostgreSQL role and database.
-- **Health probes target `/api/healthz`** — Gitea's unauthenticated health endpoint.
-- **Scale-to-zero, request-based billing.** `min_instance_count = 0`, `max_instance_count = 1`, `cpu_always_allocated = false`. Set `cpu_always_allocated = true` only if you rely on scheduled mirror sync, repository health cron, or timed webhook delivery.
+- **PostgreSQL 15 est le moteur câblé.** `Gitea_Common` définit `GITEA__database__DB_TYPE = "postgres"` ; ne pas basculer `database_type` vers MySQL.
+- **L'image est une build personnalisée quasi-standard.** Cloud Build produit `FROM gitea/gitea:<version>` plus un petit point d'entrée de plateforme. Le point d'entrée existe parce que Cloud Run **n'interpole pas** les références d'environnement `$(VAR)` — il compose `GITEA__database__{HOST,NAME,USER,SSL_MODE}` à partir des valeurs `DB_*` injectées par la fondation au démarrage du conteneur et choisit le bon mode SSL Postgres par saut de connexion.
+- **L'utilisateur et le nom de la base de données sont préfixés par le locataire.** La fondation crée le rôle et la base de données comme `gitea<tenant><hex>` et les injecte comme `DB_USER` / `DB_NAME` ; le point d'entrée les mappe dans Gitea. Ne jamais coder en dur `gitea` dans les paramètres de la base de données.
+- **TCP par défaut.** `enable_cloudsql_volume = false` — Gitea se connecte à l'IP privée de Cloud SQL via TCP avec `SSL_MODE = require` (le point d'entrée bascule automatiquement vers `disable` sur les chemins de socket Unix ou de bouclage proxy).
+- **Toutes les données du dépôt résident sur NFS.** `GITEA__server__APP_DATA_PATH` est défini sur le montage NFS (`/mnt/nfs`), de sorte que les dépôts, LFS et les pièces jointes survivent aux redémarrages et sont partagés entre les instances.
+- **L'installateur web de première exécution est ignoré.** `GITEA__security__INSTALL_LOCK = "true"` — la configuration est entièrement fournie via des variables d'environnement. Le **premier utilisateur à s'inscrire devient l'administrateur**.
+- **L'auto-inscription est activée par défaut** (`GITEA__service__DISABLE_REGISTRATION = "false"`). Enregistrez votre compte administrateur immédiatement après le déploiement, puis désactivez l'inscription pour les forges privées.
+- Un job **`db-init` s'exécute à chaque apply** pour créer de manière idempotente le rôle et la base de données PostgreSQL de Gitea.
+- **Les sondes de santé ciblent `/api/healthz`** — le point de terminaison de santé non authentifié de Gitea.
+- **Mise à l'échelle à zéro, facturation basée sur les requêtes.** `min_instance_count = 0`, `max_instance_count = 1`, `cpu_always_allocated = false`. Définissez `cpu_always_allocated = true` uniquement si vous comptez sur la synchronisation miroir planifiée, le cron de santé du dépôt ou la livraison de webhook temporisée.
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
-All commands assume `PROJECT` and `REGION` are set. Service and resource names are reported in the deployment [Outputs](#5-outputs).
+Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the gitea service {#a-cloud-run--the-gitea-service}
+### A. Cloud Run — le service Gitea {#a-cloud-run--the-gitea-service}
 
-Gitea runs as a Cloud Run v2 service that autoscales by request load between the minimum and maximum instance counts. Each deployment creates an immutable revision; traffic can be split across revisions for safe rollouts.
+Gitea s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes entre le nombre minimal et maximal d'instances. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sûrs.
 
-- **Console:** Cloud Run → select the service for revisions, traffic, logs, and metrics.
-- **CLI:**
+- **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic, les journaux et les métriques.
+- **CLI :**
   ```bash
   gcloud run services list --project "$PROJECT" --region "$REGION"
   gcloud run services describe <service-name> --project "$PROJECT" --region "$REGION"
   gcloud run revisions list --service <service-name> --project "$PROJECT" --region "$REGION"
   ```
 
-See [App_CloudRun](App_CloudRun.md) for scaling, concurrency, execution environment, and traffic splitting.
+Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Gitea stores all relational data (users, repositories metadata, issues, pull requests, Actions state) in a managed Cloud SQL for PostgreSQL 15 instance, reached over the **private VPC IP** (no public endpoint). On first deploy a `db-init` Job creates the tenant-prefixed application role and database.
+Gitea stocke toutes les données relationnelles (utilisateurs, métadonnées des dépôts, problèmes, pull requests, état des Actions) dans une instance Cloud SQL pour PostgreSQL 15 gérée, accessible via l'**IP privée du VPC** (pas de point de terminaison public). Lors du premier déploiement, un job `db-init` crée le rôle et la base de données de l'application préfixés par le locataire.
 
-- **Console:** SQL → select the instance for connections, backups, flags, metrics.
-- **CLI:**
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
-  # the database has no public address, so "gcloud sql connect" cannot reach it.
+  gcloud sql connect <instance-name> --user=postgres --project "$PROJECT"
   ```
 
-The instance name, database, user, and password secret are in the [Outputs](#5-outputs). See [App_CloudRun](App_CloudRun.md) for the connection model, backups, and password rotation.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Repository data — bare Git repositories, LFS objects, and issue attachments — is written under `GITEA__server__APP_DATA_PATH` on an **NFS** share mounted into the service, so it persists across restarts and revisions. A **Cloud Storage** `data` bucket is also provisioned, and scheduled backups land in the foundation's backup bucket. The gen2 execution environment is required for NFS mounts.
+Les données du dépôt — dépôts Git nus, objets LFS et pièces jointes aux problèmes — sont écrites sous `GITEA__server__APP_DATA_PATH` sur un partage **NFS** monté dans le service, de sorte qu'elles persistent après les redémarrages et les révisions. Un bucket **Cloud Storage** `data` est également provisionné, et les sauvegardes planifiées atterrissent dans le bucket de sauvegarde de la fondation. L'environnement d'exécution gen2 est requis pour les montages NFS.
 
-- **Console:** Filestore → Instances (or Compute Engine → VM instances for the self-managed NFS server); Cloud Storage → Buckets.
-- **CLI:**
+- **Console :** Filestore → Instances (ou Compute Engine → Instances de VM pour le serveur NFS autogéré) ; Cloud Storage → Buckets.
+- **CLI :**
   ```bash
-  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
+  gcloud filestore instances list --project "$PROJECT"
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/        # bucket name is in the Outputs
   ```
 
-See [App_CloudRun](App_CloudRun.md) for the NFS mount, GCS Fuse, and CMEK.
+Voir [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
 ### D. Secret Manager {#d-secret-manager}
 
-Three secrets are managed automatically: the database password (injected as `GITEA__database__PASSWD`), Gitea's `SECRET_KEY` (encrypts sensitive stored data such as 2FA and OAuth2 tokens), and its `INTERNAL_TOKEN` (authenticates Gitea's own internal API calls). All are generated once and injected at runtime; plaintext never appears in configuration.
+Trois secrets sont gérés automatiquement : le mot de passe de la base de données (injecté sous le nom `GITEA__database__PASSWD`), le `SECRET_KEY` de Gitea (chiffre les données sensibles stockées telles que les jetons 2FA et OAuth2), et son `INTERNAL_TOKEN` (authentifie les propres appels d'API internes de Gitea). Tous sont générés une seule fois et injectés au moment de l'exécution ; le texte en clair n'apparaît jamais dans la configuration.
 
-- **Console:** Security → Secret Manager.
-- **CLI:**
+- **Console :** Sécurité → Secret Manager.
+- **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~gitea"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-See [App_CloudRun](App_CloudRun.md) for injection and rotation details.
+Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### E. Artifact Registry & Cloud Build {#e-artifact-registry--cloud-build}
+### E. Artifact Registry et Cloud Build {#e-artifact-registry--cloud-build}
 
-The deployment builds a thin custom image (`FROM gitea/gitea:<application_version>` + the platform entrypoint) via Cloud Build and stores it in Artifact Registry. Incrementing `application_version` triggers a rebuild against the matching upstream tag.
+Le déploiement construit une image personnalisée légère (`FROM gitea/gitea:<application_version>` + le point d'entrée de la plateforme) via Cloud Build et la stocke dans Artifact Registry. L'incrémentation de `application_version` déclenche une reconstruction par rapport à la balise amont correspondante.
 
-- **Console:** Artifact Registry → Repositories; Cloud Build → History.
-- **CLI:**
+- **Console :** Artifact Registry → Dépôts ; Cloud Build → Historique.
+- **CLI :**
   ```bash
   gcloud artifacts repositories list --project "$PROJECT" --location "$REGION"
   gcloud builds list --project "$PROJECT" --limit 5
   ```
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
-The service is reachable at its `run.app` URL by default. An external HTTPS load balancer with a custom domain, Cloud CDN, and Cloud Armor can be layered on; ingress settings and VPC egress control connectivity.
+Le service est accessible par son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe avec un domaine personnalisé, Cloud CDN et Cloud Armor peuvent être superposés ; les paramètres d'ingress et le contrôle d'egress VPC contrôlent la connectivité.
 
-- **Console:** Cloud Run (service URL); Network services → Load balancing.
-- **CLI:**
+- **Console :** Cloud Run (URL du service) ; Services réseau → Équilibrage de charge.
+- **CLI :**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-See [App_CloudRun](App_CloudRun.md).
+Voir [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
-Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cloud Monitoring, with optional uptime checks and alert policies.
+Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques Cloud Run et Cloud SQL sont acheminées vers Cloud Monitoring, avec des vérifications de disponibilité et des stratégies d'alerte facultatives.
 
-- **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
-- **CLI:**
+- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de bord / Alertes.
+- **CLI :**
   ```bash
   gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50
   ```
 
 ---
 
-## 3. Gitea Application Behaviour {#3-gitea-application-behaviour}
+## 3. Comportement de l'application Gitea {#3-gitea-application-behaviour}
 
-- **First-deploy database setup.** A `db-init` Job (`postgres:15-alpine`) waits for the Cloud SQL instance, then idempotently creates the tenant-prefixed application role (with `CREATEDB`), creates the Gitea database owned by that role, and grants privileges. The job runs on every apply (`execute_on_apply = true`, up to 3 retries) and is safe to re-run.
-- **Runtime database wiring.** The platform entrypoint logs a line like `Gitea DB wired: host=… sslmode=… name=… user=…` on every start, then hands off to Gitea's stock entrypoint (which writes all `GITEA__*` env vars into `app.ini` and launches the server under s6). When `DB_HOST` starts with `/` it is treated as the Cloud SQL Auth Proxy socket directory (`SSL_MODE=disable`); a loopback host means a proxy sidecar (`disable`); anything else is the private IP over TCP (`SSL_MODE=require`).
-- **Installer skipped.** `INSTALL_LOCK=true`; the first administrator is created by the start script (section 1).
-- **Clone URLs come from `public_domain` / `public_url`.** These drive `GITEA__server__DOMAIN` and `GITEA__server__ROOT_URL`. The defaults (`localhost` / derived) produce wrong clone URLs and redirects — set them to the service's `run.app` host or your custom domain.
-- **HTTPS clone only.** Cloud Run routes only the HTTP `container_port` (3000). The image's bundled SSH daemon is not reachable, so use HTTPS remotes (with a Gitea access token or password); SSH-based `git clone` is not available on this platform.
-- **Gitea Actions.** The built-in Actions CI/CD server ships with Gitea, but job execution requires separate `act_runner` compute that this module does not provision.
-- **Health path.** Startup and liveness probes target `/api/healthz`, which returns HTTP 200 without authentication once Gitea is serving.
-- **Verification CLI:**
+- **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) attend l'instance Cloud SQL, puis crée de manière idempotente le rôle d'application préfixé par le locataire (avec `CREATEDB`), crée la base de données Gitea appartenant à ce rôle et accorde les privilèges. Le job s'exécute à chaque apply (`execute_on_apply = true`, jusqu'à 3 tentatives) et peut être réexécuté en toute sécurité.
+- **Câblage de la base de données à l'exécution.** Le point d'entrée de la plateforme enregistre une ligne comme `Gitea DB wired: host=… sslmode=… name=… user=…` à chaque démarrage, puis passe la main au point d'entrée standard de Gitea (qui écrit toutes les variables d'environnement `GITEA__*` dans `app.ini` et lance le serveur sous s6). Lorsque `DB_HOST` démarre avec `/`, il est traité comme le répertoire de socket du proxy d'authentification Cloud SQL (`SSL_MODE=disable`) ; un hôte de bouclage signifie un sidecar proxy (`disable`) ; tout le reste est l'IP privée via TCP (`SSL_MODE=require`).
+- **Installateur ignoré ; le premier inscrit est administrateur.** `INSTALL_LOCK=true` supprime l'installateur web. Enregistrez le premier compte immédiatement après le déploiement — il reçoit les privilèges d'administrateur. Pour les forges privées, définissez ensuite `GITEA__service__DISABLE_REGISTRATION = "true"` via `environment_variables`.
+- **Les URL de clonage proviennent de `public_domain` / `public_url`.** Celles-ci pilotent `GITEA__server__DOMAIN` et `GITEA__server__ROOT_URL`. Les valeurs par défaut (`localhost` / dérivées) produisent des URL de clonage et des redirections incorrectes — définissez-les sur l'hôte `run.app` du service ou votre domaine personnalisé.
+- **Clonage HTTPS uniquement.** Cloud Run ne route que le port HTTP `container_port` (3000). Le démon SSH intégré à l'image n'est pas accessible, utilisez donc des remotes HTTPS (avec un jeton d'accès Gitea ou un mot de passe) ; `git clone` basé sur SSH n'est pas disponible sur cette plateforme.
+- **Actions Gitea.** Le serveur CI/CD Actions intégré est livré avec Gitea, mais l'exécution des jobs nécessite un calcul `act_runner` séparé que ce module ne provisionne pas.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/healthz`, qui renvoie HTTP 200 sans authentification une fois que Gitea est en service.
+- **CLI de vérification :**
   ```bash
   SERVICE_URL=$(gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)')
   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthz"
@@ -260,197 +221,192 @@ Container logs flow to Cloud Logging; Cloud Run and Cloud SQL metrics flow to Cl
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
-Variables are grouped exactly as they appear on the deployment platform. Only settings specific to or notable for Gitea are listed; every other input is inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
+Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Gitea sont listés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `project_id` | _(required)_ | Target Google Cloud project. |
-| `region` | `us-central1` | Region for the service and regional resources. |
+| `project_id` | _(requis)_ | Projet Google Cloud cible. |
+| `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `tenant_id` | `demo` | Short suffix that makes resource names unique per environment. |
-| `support_users` | `[]` | Emails granted project access and monitoring alerts. |
-| `resource_labels` | `{}` | Labels applied to all resources. |
+| `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. |
+| `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
+| `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `gitea` | Base name for resources. Do not change after first deploy. |
-| `display_name` | `Gitea` | Friendly name shown in the Console. |
-| `application_version` | `1` | Upstream `gitea/gitea` image tag the custom build is based on; increment (e.g. `1.24`) to upgrade. |
+| `application_name` | `gitea` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `display_name` | `Gitea` | Nom convivial affiché dans la console. |
+| `application_version` | `1` | Balise d'image `gitea/gitea` amont sur laquelle est basée la build personnalisée ; incrémenter (par exemple `1.24`) pour mettre à niveau. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Set `false` to provision infrastructure only. |
-| `container_image_source` | `custom` | `custom` builds the thin wrapper image (required); `prebuilt` deploys the stock image, which **does not work on Cloud Run** (no `$(VAR)` env interpolation for the DB wiring). |
-| `cpu_limit` | `1000m` | CPU per instance. |
-| `memory_limit` | `2Gi` | Memory per instance. |
-| `container_port` | `3000` | Gitea's HTTP port (`GITEA__server__HTTP_PORT`). |
-| `min_instance_count` | `0` | Scale-to-zero by default; set `1` to eliminate cold starts. |
-| `max_instance_count` | `1` | Cost ceiling. |
-| `cpu_always_allocated` | `false` | Request-based billing. Set `true` if you rely on scheduled mirror sync, repo health cron, or timed webhook delivery. |
-| `enable_cloudsql_volume` | `false` | TCP to the Cloud SQL private IP (SSL required by the entrypoint). Set `true` for the Unix-socket Auth Proxy path. |
-| `execution_environment` | `gen2` | Required for the NFS mount. |
-| `enable_image_mirroring` | `true` | Mirror the base image into Artifact Registry to avoid Docker Hub rate limits. |
+| `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
+| `container_image_source` | `custom` | `custom` construit l'image wrapper légère (requise) ; `prebuilt` déploie l'image standard, qui **ne fonctionne pas sur Cloud Run** (pas d'interpolation d'environnement `$(VAR)` pour le câblage de la base de données). |
+| `cpu_limit` | `1000m` | CPU par instance. |
+| `memory_limit` | `2Gi` | Mémoire par instance. |
+| `container_port` | `3000` | Port HTTP de Gitea (`GITEA__server__HTTP_PORT`). |
+| `min_instance_count` | `0` | Mise à l'échelle à zéro par défaut ; définir `1` pour éliminer les démarrages à froid. |
+| `max_instance_count` | `1` | Plafond de coût. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Définir `true` si vous comptez sur la synchronisation miroir planifiée, le cron de santé du dépôt ou la livraison de webhook temporisée. |
+| `enable_cloudsql_volume` | `false` | TCP vers l'IP privée de Cloud SQL (SSL requis par le point d'entrée). Définir `true` pour le chemin du proxy d'authentification de socket Unix. |
+| `execution_environment` | `gen2` | Requis pour le montage NFS. |
+| `enable_image_mirroring` | `true` | Mettre en miroir l'image de base dans Artifact Registry pour éviter les limites de débit de Docker Hub. |
 
-All other inputs follow standard App_CloudRun behaviour.
+Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Contrôle d'accès et d'ingress {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `ingress_settings` | `all` | Which networks may reach the service. |
-| `enable_iap` | `false` | Require Google sign-in via Identity-Aware Proxy — note IAP in front of Gitea also gates `git` HTTP clients. |
+| `ingress_settings` | `all` | Quels réseaux peuvent atteindre le service. |
+| `enable_iap` | `false` | Exiger la connexion Google via Identity-Aware Proxy — notez que IAP devant Gitea filtre également les clients HTTP `git`. |
 
-All other inputs follow standard App_CloudRun behaviour.
+Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 6 — Environment Variables, Secrets & Public URL {#group-6--environment-variables-secrets--public-url}
+### Groupe 6 — Variables d'environnement, secrets et URL publique {#group-6--environment-variables-secrets--public-url}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Extra env vars merged over the module defaults. Gitea itself is configured via `GITEA__<section>__<KEY>` names (e.g. `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`) |
-| `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
-| `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
-| `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
-| `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN` — drives clone URLs. Set to your real host. |
-| `public_url` | `""` | Sets `GITEA__server__ROOT_URL`; empty derives `http://<public_domain>/`. Set to `https://<host>/` in production. |
-| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name. |
+| `environment_variables` | carte `EMAIL_SMTP_*` de substitution | Variables d'environnement supplémentaires fusionnées sur les valeurs par défaut du module. Gitea lui-même est configuré via des noms `GITEA__<section>__<KEY>` (par exemple `GITEA__mailer__SMTP_ADDR`, `GITEA__service__DISABLE_REGISTRATION`) ; les clés `EMAIL_SMTP_*` de substitution ne sont pas lues par Gitea. |
+| `public_domain` | `localhost` | Définit `GITEA__server__DOMAIN` — pilote les URL de clonage. Définir sur votre véritable hôte. |
+| `public_url` | `""` | Définit `GITEA__server__ROOT_URL` ; vide dérive `http://<public_domain>/`. Définir sur `https://<host>/` en production. |
+| `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 
-All other inputs follow standard App_CloudRun behaviour.
+Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Automated database/NFS backup cron (UTC). |
-| `backup_retention_days` | `7` | Retention; raise for production/compliance. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restore from a backup on deploy. |
-| `restore_data_keys` | `{}` | Only at the first deployment of a site you restore into: the keys of the site that made the backup. See below. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée de la base de données/NFS (UTC). |
+| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `GITEA__security__SECRET_KEY`: the two-factor secrets, the credentials of mirrors and sign-in sources, and the Actions secrets kept in Gitea. Gitea also writes this key into its settings file (`gitea/conf/app.ini` among its data), and that file is in the backup, because it holds a key and settings that exist nowhere else. **So whoever can read a backup can read what the key protects**: limit who can read the backups bucket and every copy. A restore does not take the key from that file. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { GITEA__security__SECRET_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_CloudRun guide, "Keys after a restore".
+### Groupes 8-11 — CI/CD, SQL personnalisé, Domaine/CDN/WAF, Stockage {#groups-811--cicd-custom-sql-domaincdnwaf-storage}
 
-### Groups 8–11 — CI/CD, Custom SQL, Domain/CDN/WAF, Storage {#groups-811--cicd-custom-sql-domaincdnwaf-storage}
+Comportement standard d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées notables pour Gitea :
 
-Standard App_CloudRun behaviour — see [App_CloudRun](App_CloudRun.md). Gitea-notable entries:
-
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `true` | **Keep enabled** — repositories, LFS, and attachments live on the NFS share. |
-| `nfs_mount_path` | `/data` | Mount path; also becomes `GITEA__server__APP_DATA_PATH`. |
-| `storage_buckets` | one `data` bucket | Foundation-provisioned GCS bucket. |
-| `application_domains` | `[]` | Custom hostnames for the external LB — keep in sync with `public_domain`. |
+| `enable_nfs` | `true` | **Maintenir activé** — les dépôts, LFS et les pièces jointes résident sur le partage NFS. |
+| `nfs_mount_path` | `/data` | Chemin de montage ; devient également `GITEA__server__APP_DATA_PATH`. |
+| `storage_buckets` | un bucket `data` | Bucket GCS provisionné par la fondation. |
+| `application_domains` | `[]` | Noms d'hôtes personnalisés pour l'équilibreur de charge externe — maintenir synchronisé avec `public_domain`. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Gitea is wired for PostgreSQL — do not change. |
-| `db_name` | `gitea` | Base database name; the foundation tenant-prefixes it and injects it as `DB_NAME`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
-| `db_user` | `gitea` | Base application user; tenant-prefixed and injected as `DB_USER`. The password is injected as `GITEA__database__PASSWD`. Not shown in the form: this setting has no effect. Where the app has a database, it and its user are named after the deployment. |
-| `database_password_length` | `32` | Generated password length (16–64). |
-| `enable_auto_password_rotation` | `false` | Automated DB password rotation. |
+| `database_type` | `POSTGRES_15` | Gitea est câblé pour PostgreSQL — ne pas modifier. |
+| `db_name` | `gitea` | Nom de base de la base de données ; la fondation le préfixe par le locataire et l'injecte comme `DB_NAME`. |
+| `db_user` | `gitea` | Utilisateur de base de l'application ; préfixé par le locataire et injecté comme `DB_USER`. Le mot de passe est injecté comme `GITEA__database__PASSWD`. |
+| `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
+| `enable_auto_password_rotation` | `false` | Rotation automatisée du mot de passe de la base de données. |
 
-All other inputs follow standard App_CloudRun behaviour.
+Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Leave empty to use the built-in `db-init` job (`postgres:15-alpine`). |
-| `cron_jobs` | `[]` | Recurring jobs triggered by Cloud Scheduler. |
+| `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (`postgres:15-alpine`). |
+| `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/api/healthz`, 30 s delay, 10 failures | Startup probe against Gitea's health endpoint. |
-| `liveness_probe` | HTTP `/api/healthz`, 15 s delay | Liveness probe. |
-| `uptime_check_config` | disabled, path `/` | Cloud Monitoring uptime check — enable for production. |
-| `alert_policies` | `[]` | Metric alert policies. |
+| `startup_probe` | HTTP `/api/healthz`, délai de 30 s, 10 échecs | Sonde de démarrage vers le point de terminaison de santé de Gitea. |
+| `liveness_probe` | HTTP `/api/healthz`, délai de 15 s | Sonde de vivacité. |
+| `uptime_check_config` | désactivé, chemin `/` | Vérification de disponibilité de Cloud Monitoring — activer pour la production. |
+| `alert_policies` | `[]` | Stratégies d'alerte métrique. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-The Redis inputs (`enable_redis`, `redis_host`, `redis_port`, `redis_auth`) are declared for platform convention but are **not forwarded** by this module — Gitea does not use Redis here; setting them has no effect.
+Les entrées Redis (`enable_redis`, `redis_host`, `redis_port`, `redis_auth`) sont déclarées pour la convention de la plateforme mais **ne sont pas transmises** par ce module — Gitea n'utilise pas Redis ici ; les définir n'a aucun effet.
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_vpc_sc` | `false` | Enforce a VPC-SC perimeter. |
-| `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | Access level CIDRs / dry-run mode. |
-| `enable_audit_logging` | `false` | Detailed Cloud Audit Logs. |
+| `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC. |
+| `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(défini)_ | CIDR de niveau d'accès / mode simulation. |
+| `enable_audit_logging` | `false` | Journaux d'audit Cloud détaillés. |
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
-Returned on a successful deployment — the quickest way to locate and explore the running resources.
+Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
-| `service_name` | Cloud Run service name. |
-| `service_url` | Default `run.app` URL of the service. |
-| `service_location` | Region the service runs in. |
-| `stage_services` | Stage-specific service URLs (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | External HTTPS load balancer IP / URL (when enabled). |
-| `database_instance_name` | Cloud SQL instance name. |
-| `database_name` / `database_user` | Tenant-prefixed application database name / user. |
-| `database_password_secret` | Secret Manager secret holding the DB password. |
-| `database_host` / `database_port` | DB endpoint (sensitive) / port. |
-| `storage_buckets` | Created Cloud Storage buckets. |
-| `network_name` / `network_exists` / `regions` | VPC network, presence, regions. |
-| `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the setup jobs. |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
-| `project_id` / `project_number` | Project identifiers. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | CI/CD status and details. |
-| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
-| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default siteadmin). |
+| `service_name` | Nom du service Cloud Run. |
+| `service_url` | URL `run.app` par défaut du service. |
+| `service_location` | Région dans laquelle le service s'exécute. |
+| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `database_instance_name` | Nom de l'instance Cloud SQL. |
+| `database_name` / `database_user` | Nom / utilisateur de la base de données d'application préfixé par le locataire. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (sensible) / port. |
+| `storage_buckets` | Buckets Cloud Storage créés. |
+| `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
+| `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
+| `initialization_jobs` | Noms des jobs de configuration. |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
+| `project_id` / `project_number` | Identifiants de projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+---
+
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Le module connecte `GITEA__database__DB_TYPE=postgres` ; un autre moteur empêche le démarrage. |
-| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
-| `enable_nfs` | `true` | Critique | Sans le partage NFS, les dépôts / LFS / pièces jointes résident sur un disque éphémère et disparaissent au redémarrage ou en cas de mise à l'échelle à zéro. |
-| `container_image_source` | `custom` | Critique | L'image standard n'a pas de point d'entrée pour la plateforme ; Gitea essaie de joindre un hôte nommé littéralement `$(DB_HOST)` et ne démarre jamais. |
-| `container_port` | `3000` | Critique | Une inéquation avec le port HTTP de Gitea fait échouer toutes les sondes. |
-| Paramètres de base de données via env | ne jamais coder en dur `gitea` | Critique | Les véritables `DB_USER`/`DB_NAME` comportent un préfixe de locataire ; les coder en dur provoque l'échec `password authentication failed`. |
-| `registration` | `closed` sur une forge privée | Élevé | Un site issu d'une ancienne version de module maintient l'inscription ouverte tant que vous ne définissez pas ceci. Vérifiez d'abord sa liste d'utilisateurs : la première personne inscrite est administrateur. |
-| `public_domain` / `public_url` | hôte réel | Élevé | Les valeurs par défaut (`localhost`) génèrent des URL de clonage et des redirections incorrectes dans l'interface utilisateur. |
-| `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent la gen2. |
-| `enable_cloudsql_volume` | `false` (TCP) | Élevé | En mode socket, le point d'entrée s'adapte, mais des surcharges manuelles de `GITEA__database__HOST` non concordantes rompent la sélection du mode SSL. |
-| `cpu_always_allocated` | `false`, ou `true` pour les miroirs/cron | Moyen | La facturation basée sur les requêtes bride les tâches de fond ; la synchronisation planifiée des miroirs et les webhooks programmés se figent en cas d'inactivité. |
-| `min_instance_count` | `0` (ou `1` pour les équipes) | Moyen | La mise à l'échelle à zéro ajoute un démarrage à froid à la première opération `git` après une période d'inactivité. |
-| `uptime_check_config` | activer pour la production | Moyen | Désactivé par défaut ; aucun signal de disponibilité externe. |
-| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conformité de rétention. |
+| `database_type` | `POSTGRES_15` | Critique | Le module câble `GITEA__database__DB_TYPE=postgres` ; un autre moteur interrompt le démarrage. |
+| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline toutes les données de la forge. |
+| `enable_nfs` | `true` | Critique | Sans le partage NFS, les dépôts/LFS/pièces jointes résident sur un disque éphémère et disparaissent au redémarrage ou à la mise à l'échelle à zéro. |
+| `container_image_source` | `custom` | Critique | L'image standard n'a pas de point d'entrée de plateforme ; Gitea essaie de composer un hôte littéralement nommé `$(DB_HOST)` et ne démarre jamais. |
+| `container_port` | `3000` | Critique | Un port HTTP de Gitea non concordant fait échouer toutes les sondes. |
+| Paramètres de base de données via env | ne jamais coder en dur `gitea` | Critique | Les vrais `DB_USER`/`DB_NAME` sont préfixés par le locataire ; le codage en dur échoue avec `password authentication failed`. |
+| `GITEA__service__DISABLE_REGISTRATION` | `true` après le premier administrateur | Élevé | Laissé ouvert, quiconque trouve l'URL peut s'inscrire sur votre forge (le tout premier inscrit est administrateur — réclamez-le immédiatement). |
+| `public_domain` / `public_url` | hôte réel | Élevé | Les valeurs par défaut (`localhost`) produisent des URL de clonage et des redirections cassées dans l'interface utilisateur. |
+| `execution_environment` | `gen2` | Élevé | Les montages NFS nécessitent gen2. |
+| `enable_cloudsql_volume` | `false` (TCP) | Élevé | Si basculé en mode socket, le point d'entrée s'adapte — mais les remplacements manuels `GITEA__database__HOST` non concordants cassent la sélection du mode SSL. |
+| `cpu_always_allocated` | `false`, ou `true` pour les miroirs/cron | Moyen | La facturation basée sur les requêtes limite le travail en arrière-plan ; la synchronisation miroir planifiée et les webhooks temporisés s'arrêtent pendant l'inactivité. |
+| `min_instance_count` | `0` (ou `1` pour les équipes) | Moyen | La mise à l'échelle à zéro ajoute un démarrage à froid à la première opération `git` après l'inactivité. |
+| `uptime_check_config` | activer pour la production | Moyen | Désactivé par défaut ; pas de signal de disponibilité externe. |
+| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 
 ---
 
-Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, entrée (ingress) et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Gitea partagée avec la variante GKE est décrite dans **[Gitea_Common](Gitea_Common.md)**.
+Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Gitea partagée avec la variante GKE est décrite dans **[Gitea_Common](Gitea_Common.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides connexes {#related-guides}
 
 - [Lab pratique : Gitea sur Cloud Run](../labs/Gitea_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Gitea sur GKE Autopilot](Gitea_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.
-- [Gitea Common — Shared Application Configuration](Gitea_Common.md) — la configuration partagée par les deux cibles de déploiement.
-- Déployé aux côtés de [Woodpecker CI sur GKE Autopilot](Woodpecker_GKE.md), [Hoppscotch sur Google Cloud Run](Hoppscotch_CloudRun.md), [GlitchTip sur Google Cloud Run](GlitchTip_CloudRun.md) dans la solution **Source Control & CI/CD**.
+- [Gitea Common — Configuration d'application partagée](Gitea_Common.md) — la configuration partagée par les deux cibles de déploiement.
+- Déployé avec [Woodpecker CI sur GKE Autopilot](Woodpecker_GKE.md), [Hoppscotch sur Google Cloud Run](Hoppscotch_CloudRun.md), [GlitchTip sur Google Cloud Run](GlitchTip_CloudRun.md) dans la solution **Contrôle de code source et CI/CD**.

@@ -358,8 +358,6 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-<!-- translated-from: docs/modules/Affine_GKE.md @ 613df1ea7ef2aa645f7c320d912f20539c29012f sha256:776e01a8848a60965c717fb117b44585c57b7f14b62dbdcaae5460a8c2fbebe0 -->
-
 ## Related guides {#related-guides}
 
 - [Lab pratique : AFFiNE sur GKE Autopilot](../labs/Affine_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.

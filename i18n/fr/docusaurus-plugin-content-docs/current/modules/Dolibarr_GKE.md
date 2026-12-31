@@ -5,8 +5,6 @@ description: "Référence de configuration pour déployer Dolibarr sur GKE Autop
 
 <!-- translated-from: docs/modules/Dolibarr_GKE.md @ 2ea88681 sha256:bf8e2b7ae7f5 -->
 
-<!-- translated-from: docs/modules/Dolibarr_GKE.md @ main sha256:dummy -->
-
 # Dolibarr on GKE Autopilot {#dolibarr-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Dolibarr_GKE.png" alt="Dolibarr on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
